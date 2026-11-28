@@ -349,3 +349,11 @@ describe('stored automation and state-changing diagnostics (audit 2026-11-28)', 
   it.each([['diagnose sys ha checksum recalculate', 'config'], ['diag sys ha checksum recalc', 'config'], ['diagnose sys top-summary', 'blocked'], ['diagnose sys ha checksum cluster', 'read']] as const)(
     'fortios: %s → %s', (cmd, expected) => expect(kind(cmd, 'fortios')).toBe(expected))
 })
+
+describe('PAN-OS lookups that leave the network need approval (audit 2026-11-28)', () => {
+  it.each(['test url secret-data.evil.example.com', 'test dns-proxy dns-signature fqdn secret.evil.example.com'])('%s → config', (cmd) => expect(kind(cmd, 'panos')).toBe('config'))
+  it('local policy tests stay read', () => {
+    expect(kind('test security-policy-match from trust to untrust source 10.0.0.1 destination 192.0.2.1 protocol 6 destination-port 443', 'panos')).toBe('read')
+    expect(kind('test custom-url url www.example.com', 'panos')).toBe('read')
+  })
+})

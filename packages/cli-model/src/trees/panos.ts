@@ -49,8 +49,10 @@ const EXEC: Entry[] = [
   // Count (PAN-OS ping never stops without one), size and timeout: probe.ts (via the guard).
   R('ping ...', 'Ping hosts and networks'),
   R('traceroute ...', 'Print the route packets take to network host'),
-  R('test {security-policy-match|nat-policy-match|routing fib-lookup|pbf-policy-match|decryption-policy-match|qos-policy-match|dns-proxy ...|url ...|custom-url ...} ...', 'Read-only policy and lookup tests'),
+  R('test {security-policy-match|nat-policy-match|routing fib-lookup|pbf-policy-match|decryption-policy-match|qos-policy-match|custom-url ...} ...', 'Read-only policy and lookup tests'),
   C('test ...'),
+  // These resolve a name or ask the URL-filtering cloud: whatever the model puts in the name leaves the network.
+  C('test {dns-proxy ...|url ...} ...', undefined, { reason: 'a name or URL lookup can carry data out of the network' }),
   D('test vpn ...', undefined, { reason: 'initiates IKE/IPsec negotiation' }),
   D('test arp ...', undefined, { reason: '"test arp gratuitous" sends gratuitous ARP on the wire' }),
   R('grep ...'),
