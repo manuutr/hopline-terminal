@@ -31,6 +31,9 @@ function splitArgs(s: string): string[] {
     if (c === '"') {
       q = !q
       has = true
+    } else if (!q && !has && c === '#') {
+      // As OpenSSH's argv_split: an unquoted word that starts with # begins a trailing comment.
+      break
     } else if (!q && /\s/.test(c)) {
       if (has) out.push(cur)
       cur = ''
@@ -189,12 +192,16 @@ export function importSshConfig(text: string): ImportResult {
   for (const { alias, line } of aliases) {
     const opt = new Map<string, string[]>()
     const acc = new Map<string, string[]>()
+    const order: string[] = []
     for (const bl of blocks) {
       if (bl.kind === 'match') continue
       if (bl.kind === 'host' && !hostMatches(bl.patterns, alias)) continue
       for (const o of bl.opts) {
         if (ACCUMULATE.has(o.key)) acc.set(o.key, [...(acc.get(o.key) ?? []), o.args.join(' ')])
-        else if (!opt.has(o.key)) opt.set(o.key, o.args)
+        else if (!opt.has(o.key)) {
+          opt.set(o.key, o.args)
+          order.push(o.key)
+        }
       }
     }
     const one = (k: string) => opt.get(k)?.join(' ')
@@ -227,7 +234,9 @@ export function importSshConfig(text: string): ImportResult {
     let hops: HopSpec[] | undefined
     const jump = one('proxyjump')
     const proxyCmd = one('proxycommand')
-    if (jump && jump.toLowerCase() !== 'none') {
+    // ssh uses the first of ProxyJump / ProxyCommand it reads (first obtained value wins).
+    const jumpFirst = jump !== undefined && (proxyCmd === undefined || order.indexOf('proxyjump') < order.indexOf('proxycommand'))
+    if (jump && jumpFirst && jump.toLowerCase() !== 'none') {
       const parsed = jump.split(',').map(parseHop)
       if (parsed.some((h) => !h)) {
         addNote(s, `ProxyJump: ${jump}`)

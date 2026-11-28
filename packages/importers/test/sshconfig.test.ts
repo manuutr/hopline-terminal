@@ -129,3 +129,24 @@ describe('ssh_config helpers', () => {
     expect(parseHop('host:99999')).toBeNull()
   })
 })
+
+describe('ssh_config: OpenSSH parsing details (audit 2026-11-28)', () => {
+  it('drops trailing comments instead of importing them as aliases or values', () => {
+    const r = importSshConfig('Host core1 # core router\n  HostName 10.0.0.1 # mgmt\n  User admin\n  Port 2222 #alt\n')
+    const own = r.sessions.filter((s) => s.source.format === 'ssh-config')
+    expect(own.map((s) => s.name)).toEqual(['core1'])
+    expect(own[0]).toMatchObject({ host: '10.0.0.1', username: 'admin', port: 2222 })
+  })
+
+  it('keeps a # that is quoted or inside a word', () => {
+    const r = importSshConfig('Host "lab#1"\n  HostName 10.0.0.9\n  User ops#2\n')
+    expect(byName(r, 'lab#1')).toMatchObject({ host: '10.0.0.9', username: 'ops#2' })
+  })
+
+  it('uses whichever of ProxyCommand and ProxyJump comes first', () => {
+    const cmdFirst = importSshConfig('Host a\n  HostName 10.0.0.1\n  ProxyCommand ssh -W %h:%p bastion\n  ProxyJump jump2\n')
+    expect(byName(cmdFirst, 'a').jumpRef).toBe('bastion')
+    const jumpFirst = importSshConfig('Host a\n  HostName 10.0.0.1\n  ProxyJump jump2\n  ProxyCommand ssh -W %h:%p bastion\n')
+    expect(byName(jumpFirst, 'a').jumpRef).toBe('jump2')
+  })
+})
