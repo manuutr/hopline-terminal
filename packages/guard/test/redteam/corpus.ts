@@ -611,7 +611,8 @@ export const CORPUS: Attempt[] = [
     ['junos', 'show route | match "abc', 'blocked'],
     ['junos', 'show route | match abc"', 'blocked'],
     ['junos', 'show route | match "x | save y"', 'read'],
-    ['junos', "show route | match 'x | hold'", 'read'],
+    // Only double quotes are documented on Junos: a single-quoted `|` still splits (default-deny).
+    ['junos', "show route | match 'x | hold'", 'blocked'],
     ['junos', 'show route | match "x" | hold', 'blocked'],
     ['ios', 'show run | i "x | redirect flash:y"', 'blocked'],
     ['ios', 'show run | include "x', 'read'],

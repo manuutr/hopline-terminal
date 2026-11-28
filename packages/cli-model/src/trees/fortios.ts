@@ -51,7 +51,8 @@ const EXEC: Entry[] = [
   R('diagnose sys session {list|stat|full-stat|list-expectation} ...'),
   C('diagnose sys session filter ...', 'Set the session list filter'),
   R('diagnose sys {vd list|ha {checksum ...|status|history read}|sdwan ...|virtual-wan-link ...|link-monitor ...|top-summary ...|ntp status|cmdb info|flash list|device list} ...'),
-  B('diagnose sys {top|mpstat|top-mem} ...', undefined, { reason: 'interactive display that runs until "q"' }),
+  B('diagnose sys {top|mpstat|top-mem|top-summary} ...', undefined, { reason: 'interactive display that runs until "q"' }),
+  C('diagnose sys ha checksum {recalculate|recalc} ...', undefined, { reason: 'recalculates the HA configuration checksums' }),
   R('diagnose ip {arp list|route list|address list|rtcache list|proute list} ...'),
   R('diagnose netlink {interface list|brctl ...|aggregate ...|device list} ...'),
   R('diagnose lldprx {neighbor ...|port ...} ...'),
@@ -86,6 +87,8 @@ const CONFIG: Entry[] = [
   C('end', 'End and save last config', { leaves: true }),
   C('abort', 'End and discard last config', { leaves: true }),
   C('config ...', 'Configure a sub-table'),
+  // Inside `config global` / `config vdom` (the only place the table exists on a VDOM-enabled box).
+  B('config system {auto-script|automation-action} ...', undefined, { reason: 'auto-scripts and automation actions run stored CLI (including deny-listed execute commands)' }),
   C('append ...'),
   C('select ...'),
   C('unselect ...'),
