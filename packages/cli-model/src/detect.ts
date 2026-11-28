@@ -4,10 +4,26 @@ import type { DetectedMode, ModeId, PlatformId } from './types'
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78DEHMNOZc]/g
 
+/**
+ * Apply backspaces the way a terminal does: move the cursor left, then overwrite. Pagers erase
+ * `--More--` with backspaces and spaces before the prompt (`\b\b… …\b\bR1#`); blank cells
+ * left after the cursor are not part of the line.
+ */
+function applyBackspaces(line: string): string {
+  if (!line.includes('\b')) return line
+  const cells: string[] = []
+  let cursor = 0
+  for (const ch of line) {
+    if (ch === '\b') cursor = Math.max(0, cursor - 1)
+    else cells[cursor++] = ch
+  }
+  return cells.slice(cursor).every((c) => c === ' ') ? cells.slice(0, cursor).join('') : cells.join('')
+}
+
 function lastLines(text: string): string[] {
+  const clean = text.replace(ANSI, '').replace(/\r\n?/g, '\n')
   // eslint-disable-next-line no-control-regex
-  const clean = text.replace(ANSI, '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
-  return clean.split('\n')
+  return clean.split('\n').map((line) => applyBackspaces(line).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ''))
 }
 
 function subMode(platform: PlatformId, suffix: string): ModeId {
