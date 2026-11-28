@@ -72,8 +72,12 @@ const NOT_DONE = String.raw`(?!["']?<redacted>)(?![=:])`
  * refuses them as a value; the specific rules below skip over them to the real secret.
  */
 const QUAL = String.raw`(?!(?:address|hostname|manager|operator|port-access|user-name|inside|outside|set|add|remove|print|edit|export|ipv4|ipv6)(?:[ \t]|$))`
-/** A secret value: quoted string or a single token (bounded). */
-const VAL = String.raw`(?:"[^"\n]{0,4096}"|'[^'\n]{0,4096}'|[^\s;{]{1,4096})`
+/**
+ * A secret value: quoted string or a single token (bounded). A `;` or `{` ends the token only when
+ * whitespace or the end follows (Junos `password x;`, `community x {`); inside a token
+ * (`P@ss;w0rd`, `ab{cd`) it is part of the secret.
+ */
+const VAL = String.raw`(?:"[^"\n]{0,4096}"|'[^'\n]{0,4096}'|(?:[^\s;{]|[;{](?=[^\s;{]))(?:[^\s;{]|[;{](?=[^\s;{])){0,4095})`
 
 /**
  * Secret-bearing keywords (regex source each). Exported so the crash scrubber reuses the same list
@@ -104,6 +108,12 @@ export const SECRET_KEYWORDS: readonly string[] = [
   'psksecret',
   'psk-secret',
   'key\\s+(?:0|6|7)',
+  // IKEv2 profile `authentication local|remote pre-share key X`, RADIUS `pac key X`, MACsec CAK.
+  'pre-share\\s+key',
+  'pac\\s+key',
+  'key-octet-string',
+  // AireOS `config ap mgmtuser add … enablesecret X`.
+  'enablesecret',
   'server-key',
   'tacacs-server\\s+key',
   'radius-server\\s+key',
@@ -240,10 +250,10 @@ export const REDACT_RULES: readonly RedactRule[] = [
   ),
   R(
     'aaa-server-host-key',
-    '`tacacs-server|radius-server host <h> [options] key [type] X` (IOS, NX-OS, EOS, AOS-CX `key plaintext`, ProCurve quoted).',
-    new RegExp(String.raw`(\b(?:tacacs|radius)(?:-server)?[ \t]+host[ \t]+\S{1,255}(?:[ \t]+(?!key\b)\S{1,64}){0,12}?[ \t]+key[ \t]+)${types(2)}${NOT_DONE}(${VAL})`, 'gi'),
+    '`tacacs-server|radius-server host <h> [options] key [type] X` (IOS, NX-OS, EOS, AOS-CX `key plaintext`, ProCurve quoted), and the AAA group `server-private <ip> [options] key X`.',
+    new RegExp(String.raw`(\b(?:(?:tacacs|radius)(?:-server)?[ \t]+host|server-private)[ \t]+\S{1,255}(?:[ \t]+(?!key\b)\S{1,64}){0,12}?[ \t]+key[ \t]+)${types(2)}${NOT_DONE}(${VAL})`, 'gi'),
     3,
-    { gate: /host/i }
+    { gate: /host|server-private/i }
   ),
   R(
     'procurve-password',
@@ -303,6 +313,40 @@ export const REDACT_RULES: readonly RedactRule[] = [
     2,
     { gate: /config/i }
   ),
+  R(
+    'username-password-spaces',
+    'IOS `username U … password|secret [type] X` where X may contain spaces (it must be the last option); stops before a trailing NX-OS/EOS option such as `role`.',
+    new RegExp(
+      String.raw`^([ \t]*username[ \t]+\S{1,128}(?:[ \t]+(?!password\b|secret\b)\S{1,64}){0,12}?[ \t]+(?:password|secret)[ \t]+)${types(2)}${NOT_DONE}` +
+        String.raw`(${VAL}(?:[ \t]+(?!(?:role|expire|sshkey|privilege|shell|nopassword|autocommand|view|priv-lvl|group)\b)(?!<redacted>)[^\s]{1,4096}){0,16})`,
+      'gim'
+    ),
+    3,
+    { gate: /username/i }
+  ),
+  R(
+    'ios-key-chain-show',
+    'IOS `show key chain`: `key 1 -- text "X"`.',
+    new RegExp(String.raw`(\bkey[ \t]+\d{1,10}[ \t]+--[ \t]+text[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
+    2,
+    { gate: /--/ }
+  ),
+  R(
+    'ios-show-snmp-community',
+    'IOS `show snmp community`: `Community name:`, `Community Index:` and `Community SecurityName:` carry the community string.',
+    /^([ \t]*Community[ \t]+(?:name|Index|SecurityName):[ \t]*)(?!<redacted>)(\S{1,4096})/gim,
+    2,
+    { gate: /Community/i }
+  ),
+  {
+    id: 'ios-show-isakmp-key',
+    description: 'IOS `show crypto isakmp key`: the last column of the rows under the `Preshared Key` header.',
+    gate: /Preshared Key/i,
+    apply: (t) => redactIsakmpKeyTable(t)
+  },
+  R('panos-key-header', 'PAN-OS `X-PAN-KEY: <api key>` header.', /(\bX-PAN-KEY["']?[ \t]*[:=][ \t]*["']?)(?!<redacted>)([^\s"']{1,4096})/gi, 2, { gate: /X-PAN-KEY/i }),
+  R('url-key-param', 'An API key in a URL query (`?key=…`, `&key=…`), as in the PAN-OS XML API.', /([?&](?:amp;)?key=)(?!<redacted>)([^\s&#"'<>]{1,4096})/gi, 2, { gate: /key=/i }),
+  R('panos-api-key-shape', 'PAN-OS API keys (`LUFRPT…`), wherever they appear.', /\bLUFRPT[A-Za-z0-9+/=]{10,4096}/g, 0, { gate: /LUFRPT/ }),
   // ---- the generic keyword rule
   R(
     'keyword-secret',
@@ -313,7 +357,7 @@ export const REDACT_RULES: readonly RedactRule[] = [
   R(
     'server-key-line',
     'TACACS/RADIUS `key <value>` lines inside server blocks (`  key 7 0822455D0A16`); not `key 1` under a key chain (a key id).',
-    new RegExp(String.raw`^([ \t]*key[ \t]+)${types(2)}(?!chain\b|config-key\b|\d+(?:[ \t]|$))${NOT_DONE}(${VAL})`, 'gim'),
+    new RegExp(String.raw`^([ \t]*key[ \t]+)${types(2)}(?!chain\b|config-key\b|\d+(?:[ \t]|$)|--(?:[ \t]|$))${NOT_DONE}(${VAL})`, 'gim'),
     3,
     { gate: /key/i }
   ),
@@ -402,6 +446,41 @@ export function redact(input: string): RedactResult {
     count += r.count
   }
   return { text, count }
+}
+
+/**
+ * `show crypto isakmp key` prints `Keyring  Hostname/Address  Preshared Key` and then one row per
+ * peer whose last column is the key. Rows run until a line that is not a table row (a prompt, or a
+ * blank line after at least one row).
+ */
+function redactIsakmpKeyTable(input: string): RedactResult {
+  const lines = input.split('\n')
+  let count = 0
+  let inTable = false
+  let rows = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (/^\s*Keyring\s+Hostname\/Address\s+Preshared Key\s*\r?$/i.test(line)) {
+      inTable = true
+      rows = 0
+      continue
+    }
+    if (!inTable) continue
+    if (!line.trim()) {
+      if (rows) inTable = false
+      continue
+    }
+    const m = /^(\s*\S+\s+\S+\s+)(\S+)(\s*\r?)$/.exec(line)
+    if (!m || /[#>]\s*$/.test(line)) {
+      inTable = false
+      continue
+    }
+    rows++
+    if (m[2] === REDACTED) continue
+    lines[i] = m[1] + REDACTED + m[3]
+    count++
+  }
+  return count ? { text: lines.join('\n'), count } : { text: input, count: 0 }
 }
 
 /** The line after a key body: a PEM END line, or a PuTTY .ppk `Private-MAC:` line. */
