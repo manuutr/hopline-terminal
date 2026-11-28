@@ -4,5 +4,9 @@
 - **On-device verification.** Real Junos commit-history samples can help validate how Hopline identifies pending and confirmed commits across releases. Include both the command and a sanitized result.
 - **Privacy fixtures.** A partial terminal selection can omit the header identifying a description column. Include the complete command output and the partial selection when reporting an example. Review exported session logs locally before sharing them.
 - **Electron tests.** The session-host timing checks are sensitive to CPU starvation. Run with an isolated profile and a quiet machine. Record the affected OS, test and trace when a retry changes the result.
+- **Telnet newline split.** A CR at the end of one write and an LF at the start of the next are encoded as CR NUL LF (`packages/transports/src/telnet-codec.ts`, `encodeData`). Pasted CRLF text split across writes could send an extra line. A fix needs to carry state across writes.
+- **Template backtracking.** `cisco_ios_show_platform.textfsm` uses `^(-+\s*)+$$`, which backtracks exponentially on a long run of dashes followed by other text. The main-process vm timeout bounds it at about 200 ms. Upstream `^-[-\s]*$$` would match the same lines; patching locally would be lost on the next template refresh.
+- **Shell prompts.** An NX-OS `bash-4.4#` prompt is detected as an exec prompt named `bash-4.4`, and an IOS `R1(tcl)#` prompt falls back to config mode. Both need the user to have entered the shell already.
+- **More aliasing.** VLAN names, the Junos `show lldp neighbors` system-name column and `<hostname> uptime is` lines can still reach a model verbatim.
 
 [Project direction](ROADMAP.md)
