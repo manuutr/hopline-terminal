@@ -355,9 +355,16 @@ export const REDACT_RULES: readonly RedactRule[] = [
     3
   ),
   R(
+    'eos-macsec-key',
+    'EOS MACsec profile `key <ckn> 0|7 <cak>`: the connectivity association key, not the key name.',
+    new RegExp(String.raw`^([ \t]*key[ \t]+[0-9A-Fa-f]{2,64}[ \t]+[07][ \t]+)${NOT_DONE}(${VAL})`, 'gim'),
+    2,
+    { gate: /key/i }
+  ),
+  R(
     'server-key-line',
     'TACACS/RADIUS `key <value>` lines inside server blocks (`  key 7 0822455D0A16`); not `key 1` under a key chain (a key id).',
-    new RegExp(String.raw`^([ \t]*key[ \t]+)${types(2)}(?!chain\b|config-key\b|\d+(?:[ \t]|$)|--(?:[ \t]|$))${NOT_DONE}(${VAL})`, 'gim'),
+    new RegExp(String.raw`^([ \t]*key[ \t]+)${types(2)}(?!chain\b|config-key\b|\d+(?:[ \t]|$)|--(?:[ \t]|$)|[0-9A-Fa-f]{2,64}[ \t]+[07][ \t]+\S)${NOT_DONE}(${VAL})`, 'gim'),
     3,
     { gate: /key/i }
   ),
@@ -450,34 +457,28 @@ export function redact(input: string): RedactResult {
 
 /**
  * `show crypto isakmp key` prints `Keyring  Hostname/Address  Preshared Key` and then one row per
- * peer whose last column is the key. Rows run until a line that is not a table row (a prompt, or a
- * blank line after at least one row).
+ * peer whose last column is the key. Fails closed: under the header, the last word of every
+ * non-blank line is redacted (bracketed masks, continuation rows, keys ending in `#`), until a
+ * one-word line that ends in `#` or `>` (the next prompt).
  */
 function redactIsakmpKeyTable(input: string): RedactResult {
   const lines = input.split('\n')
   let count = 0
   let inTable = false
-  let rows = 0
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
     if (/^\s*Keyring\s+Hostname\/Address\s+Preshared Key\s*\r?$/i.test(line)) {
       inTable = true
-      rows = 0
       continue
     }
-    if (!inTable) continue
-    if (!line.trim()) {
-      if (rows) inTable = false
-      continue
-    }
-    const m = /^(\s*\S+\s+\S+\s+)(\S+)(\s*\r?)$/.exec(line)
-    if (!m || /[#>]\s*$/.test(line)) {
+    if (!inTable || !line.trim()) continue
+    if (/^\s*\S+[#>]\s*\r?$/.test(line)) {
       inTable = false
       continue
     }
-    rows++
-    if (m[2] === REDACTED) continue
-    lines[i] = m[1] + REDACTED + m[3]
+    const m = /^(.*?\s)?(\S+)(\s*\r?)$/.exec(line)
+    if (!m || m[2] === REDACTED) continue
+    lines[i] = (m[1] ?? '') + REDACTED + m[3]
     count++
   }
   return count ? { text: lines.join('\n'), count } : { text: input, count: 0 }

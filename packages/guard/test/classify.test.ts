@@ -357,3 +357,19 @@ describe('PAN-OS lookups that leave the network need approval (audit 2026-11-28)
     expect(kind('test custom-url url www.example.com', 'panos')).toBe('read')
   })
 })
+
+describe('junos: relative edit paths cannot sidestep the deny-list (audit 2026-11-28)', () => {
+  const kinds = (lines: string[]) => classifyConfigLines(lines, 'junos').map((c) => c.kind)
+  it.each([
+    [['edit event-options', 'set policy p then execute-commands commands "request system reboot"']],
+    [['edit system', 'set scripts op file x.slax']],
+    [['edit system', 'edit scripts']],
+    [['edit system scripts', 'set op file x.slax']]
+  ])('blocks stored automation reached by edit %#', (lines) => expect(kinds(lines)).toContain('blocked'))
+  it.each([[['edit interfaces ge-0/0/0', 'set disable']], [['edit interfaces', 'set ge-0/0/0 disable']], [['edit interfaces', 'set ge-0/0/0 unit 0 disable']]])(
+    'holds a relative disable for confirmation %#', (lines) => expect(kinds(lines)).toContain('disruptive'))
+  it('ordinary relative changes stay config', () => {
+    expect(kinds(['edit system', 'set host-name r1'])).toEqual(['config', 'config'])
+    expect(kinds(['edit protocols bgp', 'set group a type external'])).toEqual(['config', 'config'])
+  })
+})

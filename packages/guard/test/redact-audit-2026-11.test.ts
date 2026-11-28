@@ -42,10 +42,26 @@ describe('redact: secrets found in the 2026-11 audit', () => {
     expect(text.split('\n').at(-1)).toBe('edge1#')
   })
 
+  it('fails closed on unusual isakmp key rows', () => {
+    const out = [
+      'Keyring      Hostname/Address                            Preshared Key',
+      'default      0.0.0.0        [0.0.0.0        ]           Wild1',
+      '             198.51.100.7                                Cont2',
+      'default      203.0.113.9                                 Ends#',
+      'vrf-a        203.0.113.10                                After3',
+      'edge1#'
+    ].join('\n')
+    const { text } = redact(out)
+    expect(text).not.toMatch(/Wild1|Cont2|Ends#|After3/)
+    expect(text).toContain('198.51.100.7')
+    expect(text.endsWith('edge1#')).toBe(true)
+  })
+
   it('keeps the context an engineer needs around the secret', () => {
     expect(redact('username admin password 5 $5$abc role network-admin').text).toBe('username admin password 5 <redacted> role network-admin')
     expect(redact('    key 1 -- text "BgpK3yPlain"').text).toBe('    key 1 -- text <redacted>')
     expect(redact(' authentication-key "x";').text).toBe(' authentication-key <redacted>;')
     expect(redact('community public {').text).toBe('community <redacted> {')
+    expect(redact('   key 0abc1234 7 1234567890ABCDEF').text).toBe('   key 0abc1234 7 <redacted>')
   })
 })

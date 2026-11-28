@@ -122,6 +122,11 @@ const CONFIG: Entry[] = [
   // Stored automation runs CLI later, as on the other platforms' deny-lists (IOS EEM, kron, aliases).
   B('{set|activate} event-options ...', undefined, { reason: 'event policies run stored CLI when an event fires' }),
   B('{set|activate} system scripts ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  // The same hierarchies reached relative to an `edit` level (the model keeps no edit path).
+  B('edit event-options ...', undefined, { reason: 'event policies run stored CLI when an event fires' }),
+  B('edit {system scripts|scripts} ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  B('{set|activate} scripts ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  D('set [<word>] [unit <word>] disable', undefined, { reason: 'disables the interface or protocol at this level: if the session runs over it, access is lost' }),
   C('delete ...', 'Delete a data element', { rule: bareDelete }),
   D('delete {protocols|routing-options|interfaces|routing-instances|security|system|vlans|policy-options|firewall} ...', undefined, { reason: 'deletes a whole configuration hierarchy' }),
   C('delete {interfaces|protocols|policy-options|firewall|vlans|system|security|routing-instances|routing-options} <word> ...'),
