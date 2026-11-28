@@ -149,7 +149,7 @@ export function SessionDialog(): React.JSX.Element {
         }}
       >
         <Field label="Name" className="col-span-6">
-          <Input autoFocus value={form.name} onChange={(e) => up('name', e.target.value)} placeholder="core-sw1" />
+          <Input autoFocus value={form.name} onChange={(e) => up('name', e.target.value)} placeholder="e.g. core-sw1" />
         </Field>
         <Field label="Protocol" className="col-span-2">
           <SelectMenu
@@ -267,7 +267,7 @@ export function SessionDialog(): React.JSX.Element {
               setTagText(e.target.value)
               up('tags', e.target.value.split(/[\s,]+/).map((t) => t.trim().toLowerCase()).filter(Boolean))
             }}
-            placeholder="core, prod, dc1"
+            placeholder="e.g. core, prod, dc1"
           />
         </Field>
         <Field label="Color" className="col-span-3">
@@ -342,7 +342,7 @@ export function SessionDialog(): React.JSX.Element {
         )}
         {!isSerial && !form.credentialId && !newCred && (
           <Field label="Username" className="col-span-6">
-            <Input value={form.username} onChange={(e) => up('username', e.target.value)} placeholder="admin" />
+            <Input value={form.username} onChange={(e) => up('username', e.target.value)} placeholder="e.g. admin" />
           </Field>
         )}
         {!isSerial && newCred && (
