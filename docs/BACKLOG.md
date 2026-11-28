@@ -7,6 +7,9 @@
 - **Telnet newline split.** A CR at the end of one write and an LF at the start of the next are encoded as CR NUL LF (`packages/transports/src/telnet-codec.ts`, `encodeData`). Pasted CRLF text split across writes could send an extra line. A fix needs to carry state across writes.
 - **Template backtracking.** `cisco_ios_show_platform.textfsm` uses `^(-+\s*)+$$`, which backtracks exponentially on a long run of dashes followed by other text. The main-process vm timeout bounds it at about 200 ms. Upstream `^-[-\s]*$$` would match the same lines; patching locally would be lost on the next template refresh.
 - **Shell prompts.** An NX-OS `bash-4.4#` prompt is detected as an exec prompt named `bash-4.4`, and an IOS `R1(tcl)#` prompt falls back to config mode. Both need the user to have entered the shell already.
+- **Pager erase on real IOS.** Prompt detection is verified against the simulator, which erases the whole ` --More-- `. If a device erases only nine columns, the prompt keeps a leading space and stays unrecognized until the next prompt (it fails closed). A sanitized raw capture of quitting the pager would settle it.
+- **Redaction edge cases.** `enable password` values with spaces keep the words after the first, and Junos `ntp authentication-key … value X` in set form keeps X (the device shows it as `$9$`, which is masked).
+- **Import and platform gaps.** AOS-CX `job` and `schedule` are unknown commands, so they fall back to config instead of being refused. CSV hosts written as `host:port` or `[v6]:port` keep the suffix in the host field.
 - **More aliasing.** VLAN names, the Junos `show lldp neighbors` system-name column and `<hostname> uptime is` lines can still reach a model verbatim.
 
 [Project direction](ROADMAP.md)
