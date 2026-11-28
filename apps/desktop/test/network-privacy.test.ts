@@ -41,6 +41,23 @@ describe('network labels and device evidence', () => {
     expect(p.mask('warehouse-2 and pear-42')).not.toMatch(/warehouse|pear/)
   })
 
+  it('masks BGP neighbor descriptions, SNMP locations and static host names while keeping peer addresses', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'router bgp 65001',
+      ' neighbor 10.0.0.2 description ACME-PAYROLL-PEER',
+      ' neighbor 2001:db8::2 description "Globex transit"',
+      'set protocols bgp group ext neighbor 192.0.2.9 description "Initech upstream"',
+      'snmp-server location Building 7 cage 12',
+      'ip host nyc-core-04 10.9.9.4',
+      'snmp {', '    location "Hangar 18";', '}', 'RP/0/RP0/CPU0:xr1#show inventory location 0/RP0/CPU0'
+    ].join('\n'))
+    expect(out).not.toMatch(/ACME|PAYROLL|Globex|Initech|Building 7|cage 12|nyc-core-04|Hangar/)
+    expect(out).toContain('location 0/RP0/CPU0')
+    expect(out).toContain('neighbor 10.0.0.2 description label-')
+    expect(out).toContain('10.9.9.4')
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)
