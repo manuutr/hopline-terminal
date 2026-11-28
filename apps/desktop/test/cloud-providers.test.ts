@@ -127,6 +127,19 @@ it('withholds truncated, refused and malformed tool calls from execution', async
   expect(send).toHaveBeenCalledTimes(3)
 })
 
+// Gemini's OpenAI-compatible endpoint can report finish_reason "stop" on a reply that carries tool calls.
+it.each(['openai', 'gemini'] as const)('%s runs tool calls that arrive with finish_reason stop, including the connection check', async vendor => {
+  const send = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(reply({ tool_calls: [call('read_status')] }, 'stop'))
+    .mockResolvedValueOnce(reply({ tool_calls: [call('connection_check')] }, 'stop'))
+    .mockResolvedValueOnce(reply({ content: 'All interfaces are up.', tool_calls: [] }, 'stop'))
+  const provider = new ChatCompletionsProvider(vendor, 'fake-key', 'm', send)
+  const result = await provider.turn(turn)
+  expect(result).toMatchObject({ stop: 'tool_use', message: { parts: [{ type: 'tool_call', id: 'call_1', name: 'read_status' }] } })
+  expect(await provider.check(async () => {})).toMatchObject({ ok: true })
+  expect(await provider.turn(turn)).toMatchObject({ stop: 'end', message: { parts: [{ type: 'text', text: 'All interfaces are up.' }] } })
+})
+
 it('rejects oversized or non-JSON replies without echoing their contents', async () => {
   const send = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response('sensitive content from a proxy'))

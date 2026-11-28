@@ -134,7 +134,10 @@ export class ChatCompletionsProvider implements LlmProvider {
       req.onText(message.content)
     }
     const refused = !!message.refusal || finish === 'content_filter'
-    if (!refused && finish === 'tool_calls') {
+    // Gemini's OpenAI-compatible endpoint reports "stop" on replies that carry tool calls.
+    // A truncated ("length") or filtered reply still withholds its calls.
+    const toolTurn = finish === 'tool_calls' || (finish === 'stop' && !!message.tool_calls?.length)
+    if (!refused && toolTurn) {
       const ids = new Set<string>()
       for (const call of message.tool_calls ?? []) {
         if (ids.has(call.id)) throw new CloudError('other', 'The provider repeated a tool call ID.')
@@ -148,7 +151,7 @@ export class ChatCompletionsProvider implements LlmProvider {
     }
     return {
       message: { role: 'assistant', parts },
-      stop: refused ? 'refusal' : finish === 'length' ? 'max_tokens' : finish === 'tool_calls' ? 'tool_use' : finish === 'stop' ? 'end' : 'other',
+      stop: refused ? 'refusal' : finish === 'length' ? 'max_tokens' : toolTurn ? 'tool_use' : finish === 'stop' ? 'end' : 'other',
       ...(refused ? { detail: 'The provider declined this request.' } : {}),
       ...(usage ? { usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } } : {})
     }
