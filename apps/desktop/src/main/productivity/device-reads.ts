@@ -58,7 +58,8 @@ const NOT_EXEC = 'The session is in configuration mode. Leave it (end or exit) a
 
 export class DeviceReads {
   private readonly snapshots = new Map<string, Snapshot>()
-  private readonly busy = new Set<string>()
+  /** Tabs with a read running, and how to stop it. */
+  private readonly busy = new Map<string, AbortController>()
 
   constructor(private readonly d: DeviceReadsDeps) {}
 
@@ -113,10 +114,11 @@ export class DeviceReads {
   }
 
   /** Take the before snapshot (replacing an earlier one of this session). */
-  async before(tabId: string): Promise<SnapshotSummary> {
+  /** Take the before snapshot (replacing an earlier one of this session); `only` limits it to some checks. */
+  async before(tabId: string, only?: readonly CheckId[]): Promise<SnapshotSummary> {
     return this.once(tabId, async () => {
       const tab = this.tab(tabId)
-      const snap = await this.snapshot(tabId, 'before')
+      const snap = await this.snapshot(tabId, 'before', only)
       this.snapshots.delete(tab.session.id)
       this.snapshots.set(tab.session.id, snap)
       while (this.snapshots.size > MAX_SNAPSHOTS) this.snapshots.delete(this.snapshots.keys().next().value!)
@@ -130,12 +132,18 @@ export class DeviceReads {
       const tab = this.tab(tabId)
       const was = this.snapshots.get(tab.session.id)
       if (!was) throw new Error('Take a before snapshot first')
-      const now = await this.snapshot(tabId, 'after')
+      // The same checks as the before snapshot.
+      const now = await this.snapshot(tabId, 'after', was.reads.map((r) => r.id))
       if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
         throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
       const { checks, headline } = compareSnapshots(was.reads, now.reads)
       return { before: was.summary, after: now.summary, checks, headline }
     })
+  }
+
+  /** Stop the read running on the tab: the command on the device is interrupted, the rest are not sent. */
+  cancel(tabId: string): void {
+    this.busy.get(tabId)?.abort()
   }
 
   /** Drop the before snapshot of the tab's session. */
@@ -144,11 +152,13 @@ export class DeviceReads {
     this.snapshots.delete(tab.session.id)
   }
 
-  private async snapshot(tabId: string, phase: 'before' | 'after'): Promise<Snapshot> {
+  private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[]): Promise<Snapshot> {
     const tab = this.tab(tabId)
     const platform = tab.session.platform
-    const checks = checkCommands(platform)
-    if (!checks.length) throw new Error(`Hopline has no change-check commands for this platform (${platform || 'not set'})`)
+    const all = checkCommands(platform)
+    if (!all.length) throw new Error(`Hopline has no change-check commands for this platform (${platform || 'not set'})`)
+    const checks = only?.length ? all.filter((c) => only.includes(c.id)) : all
+    if (!checks.length) throw new Error('Choose at least one check')
     const { hostname, results } = await this.read(tabId, checks.map((c) => c.command), 'change-check', `change check, ${phase}`)
     const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
     const reads: CheckRead[] = []
@@ -181,10 +191,13 @@ export class DeviceReads {
     const p = await this.d.runner.term.prompt(tab)
     if (p.mode === 'config') throw new Error(NOT_EXEC)
     const results: (ReadStep & { output: string })[] = []
+    const signal = this.busy.get(tabId)?.signal
     for (const command of commands) {
+      if (signal?.aborted) throw new Error('Stopped')
       const plan = await this.d.runner.analyze(tabId, [command], { readOnly: true })
       if (!plan) throw new Error('The tab is closed')
-      const r = await this.d.runner.run(tabId, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note, session: tab.session })
+      const r = await this.d.runner.run(tabId, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note, session: tab.session, ...(signal ? { signal } : {}) })
+      if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
       results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
     }
     return { hostname: p.hostname, results }
@@ -199,7 +212,7 @@ export class DeviceReads {
   /** One read at a time per tab: a second click waits for nothing, it is refused. */
   private async once<T>(tabId: string, fn: () => Promise<T>): Promise<T> {
     if (this.busy.has(tabId)) throw new Error('A read is already running on this tab')
-    this.busy.add(tabId)
+    this.busy.set(tabId, new AbortController())
     try {
       return await fn()
     } finally {

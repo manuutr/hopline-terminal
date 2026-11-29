@@ -546,7 +546,10 @@ describe('IPC never returns secrets', () => {
   })
 
   it('device read channels: a tab id only, of a tab in this window; failed reads come back as statuses', async () => {
-    for (const ch of ['device:neighbors', 'device:checkPlan', 'device:checkBefore', 'device:checkAfter', 'device:checkForget']) {
+    expect(() => handlers['device:checkBefore']!.schema.parse({ tabId: 'tab-ai', checks: ['show running-config'] })).toThrow()
+    expect(() => handlers['device:checkBefore']!.schema.parse({ tabId: 'tab-ai', checks: [] })).toThrow()
+    await call('device:cancel', { tabId: 'tab-ai' })
+    for (const ch of ['device:neighbors', 'device:checkPlan', 'device:checkBefore', 'device:checkAfter', 'device:checkForget', 'device:cancel']) {
       expect(() => handlers[ch]!.schema.parse({ tabId: 'tab-ai', command: 'reload' })).toThrow()
       expect(() => handlers[ch]!.schema.parse({ tabId: 'x'.repeat(65) })).toThrow()
       await expect(call(ch, { tabId: 'tab-other' })).rejects.toThrow(/not open in this window/)

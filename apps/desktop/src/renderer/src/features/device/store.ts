@@ -11,7 +11,20 @@ export interface CheckPlan {
   before: SnapshotSummary | null
 }
 
+const SKIP_KEY = 'hopline.changeCheck.skip'
+/** Checks the user unticked, remembered on this machine (a big routing table is the usual one). */
+function readSkip(): CheckId[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SKIP_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as CheckId[]) : []
+  } catch {
+    return []
+  }
+}
+
 interface State {
+  /** Checks left out of the next before snapshot. */
+  skip: CheckId[]
   open: boolean
   view: DeviceView
   /** The tab a read is running on, and what it is doing. */
@@ -22,7 +35,7 @@ interface State {
   errors: Record<string, string>
 }
 
-export const useDevice = create<State>(() => ({ open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {} }))
+export const useDevice = create<State>(() => ({ skip: readSkip(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {} }))
 
 export function openDevice(view: DeviceView, tabId?: string): void {
   useDevice.setState({ open: true, view })
@@ -72,10 +85,27 @@ export function loadPlan(tabId: string): Promise<void> {
   )
 }
 
+export function toggleCheck(id: CheckId, on: boolean): void {
+  const skip = on ? useDevice.getState().skip.filter((x) => x !== id) : [...new Set([...useDevice.getState().skip, id])]
+  useDevice.setState({ skip })
+  try {
+    localStorage.setItem(SKIP_KEY, JSON.stringify(skip))
+  } catch {
+    // Storage full or disabled: the choice holds until the window reloads.
+  }
+}
+
+/** Stop the read running on the tab. */
+export function stopRead(tabId: string): void {
+  void window.hopline.device.cancel(tabId).catch(() => undefined)
+}
+
 export function takeBefore(tabId: string): Promise<void> {
   return task(tabId, 'Taking the before snapshot…', async () => {
-    const before = await window.hopline.device.checkBefore(tabId)
     const plan = useDevice.getState().plans[tabId]
+    const skip = useDevice.getState().skip
+    const chosen = plan?.checks.map((c) => c.id).filter((id) => !skip.includes(id))
+    const before = await window.hopline.device.checkBefore(tabId, chosen?.length ? chosen : undefined)
     if (plan) setFor('plans', tabId, { ...plan, before })
     else await loadPlan(tabId)
     setFor('reports', tabId, undefined)

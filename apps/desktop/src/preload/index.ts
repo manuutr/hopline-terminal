@@ -207,7 +207,8 @@ const api: HoplineApi = {
   device: {
     neighbors: (tabId) => inv('device:neighbors', { tabId }),
     checkPlan: (tabId) => inv('device:checkPlan', { tabId }),
-    checkBefore: (tabId) => inv('device:checkBefore', { tabId }),
+    checkBefore: (tabId, checks) => inv('device:checkBefore', checks ? { tabId, checks } : { tabId }),
+    cancel: (tabId) => inv('device:cancel', { tabId }),
     checkAfter: (tabId) => inv('device:checkAfter', { tabId }),
     checkForget: (tabId) => inv('device:checkForget', { tabId })
   },

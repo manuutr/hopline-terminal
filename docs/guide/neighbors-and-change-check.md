@@ -37,7 +37,7 @@ Other platforms show "Hopline has no neighbor commands for this platform".
 
 ![A change check after shutting Gi1/0/3: Interfaces changed, the other checks unchanged](img/change-check.png)
 
-1. Open **Change check** and choose **Take before snapshot**. Hopline reads interfaces, BGP peers, OSPF neighbors and the routing table, using each platform's own commands.
+1. Open **Change check**, untick any check you do not need, and choose **Take before snapshot**. Hopline reads interfaces, BGP peers, OSPF neighbors and the routing table, using each platform's own commands. Your choice of checks is remembered on this computer. **Stop** ends a read: the command running on the device is interrupted, the rest are not sent, and no snapshot is kept.
 2. Make your change in the terminal. Leave configuration mode when you are done (`end`): show commands only run at the exec prompt, and the panel says so if you compare too early.
 3. Choose **Compare now**. The findings at the top list what is gone, what changed and what is new, most important first. Each check below says **no change**, **changed**, **could not compare** or **not available**.
 
@@ -46,9 +46,10 @@ You can compare as often as you like; the before snapshot stays until you choose
 How rows are compared:
 
 - Rows are matched by what identifies them: the port, the BGP peer, the OSPF neighbor and interface, or the prefix and length. Routes with several next hops are compared as a group.
-- Uptimes, timers, message counters and queue depths are ignored. A BGP prefix count that moves while the peer stays up is noted but not counted as a change. A count that turns into `Idle` or `Active` is.
+- Timers, message counters and queue depths are ignored. A BGP prefix count that moves while the peer stays up is noted but not counted as a change. A count that turns into `Idle` or `Active` is, and so is a peer whose uptime went down (it reset and came back) or whose flap count went up.
+- For a prefix with several next hops, the finding names the paths that went and came.
 - When no bundled template parses the output, the check compares the text with clocks and counters masked, and says **compared as text**.
 
-Hopline never reports "no change" for something it could not read. A command that fails after the change, output larger than Hopline keeps (64 KB), or a check missing from one snapshot shows **could not compare**, at the top of the findings. A command that fails both times (for example `show ip bgp summary` on a device without BGP) shows **not available**.
+Hopline never reports "no change" for something it could not read. A command that fails after the change, output larger than Hopline keeps (64 KB), or a check missing from one snapshot shows **could not compare**, at the top of the findings. A full routing table on a router with about 900 or more routes is too large: the before snapshot marks it **too large**, so discard and leave it out. A command that fails both times (for example `show ip bgp summary` on a device without BGP) shows **not available**.
 
 If the prompt shows a different hostname than when the snapshot was taken (a nested SSH or Telnet hop), the comparison is refused.

@@ -13,6 +13,8 @@
 - **Token shapes.** GitLab `glpat-` tokens, Slack webhook URLs and PGP `PRIVATE KEY BLOCK`s are not masked.
 - **Account sign-in on Windows.** During each ChatGPT or Copilot turn, a plaintext `auth.json` exists under the profile's `run-*` folder. File modes protect it on Linux and macOS, but not on Windows.
 - **Cisco template lookup.** `sh cdp nei`, `sh inv` and upper-case commands find no template, because the ntc index requires longer abbreviations and matches case-sensitively.
+- **Change check on large routers.** The routing-table check reads the full table, which is larger than Hopline keeps (64 KB) on a router with about 900 or more routes; it then shows "too large" and should be left out. A per-protocol route summary (`show ip route summary`, `show route summary`) would compare counts on any size. The commands also scroll through the terminal: a quiet mode would need the session host to read without echoing.
+- **Neighbor view.** It is a one-hop link list. A drawn diagram, and LLDP on IOS XR, AOS-CX, VRP and FortiOS (`TOPOLOGY_COMMANDS`), are not done. The comparison has been run against the simulated IOS XE, EOS, NX-OS, Junos, IOS XR and PAN-OS devices only.
 - **More aliasing.** VLAN names, the Junos `show lldp neighbors` system-name column and `<hostname> uptime is` lines can still reach a model verbatim.
 
 [Project direction](ROADMAP.md)

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { compareCheck, compareSnapshots, keyColumns, type CheckRead } from '@shared/device-reads'
+import { compareCheck, compareSnapshots, durationSeconds, keyColumns, type CheckRead } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { parseLinks, portKey, shortPort } from '../src/main/fleet/topology'
@@ -39,18 +39,37 @@ describe('change check: comparing two reads', () => {
     const ecmp = [['', 'O', '10.1.0.0', '16', '10.0.0.1', '1d'], ['', 'O', '10.1.0.0', '16', '10.0.0.5', '1d']]
     expect(compareCheck(r(ecmp), r([...ecmp].reverse().map((x) => [...x.slice(0, 5), '2d']))).outcome).toBe('same')
     const lost = compareCheck(r(ecmp), r([ecmp[0]!]))
-    expect(lost.changed).toEqual([{ key: '10.1.0.0/16', changes: [{ column: 'rows', before: '2', after: '1' }] }])
+    expect(lost.changed).toEqual([{ key: '10.1.0.0/16', changes: [{ column: 'paths', before: 'O 10.0.0.5', after: 'none' }] }])
+    // One of two next hops replaced: the finding names both, not "2 → 2".
+    const moved = compareCheck(r(ecmp), r([ecmp[0]!, ['', 'O', '10.1.0.0', '16', '10.0.0.9', '1d']]))
+    expect(moved.changed).toEqual([{ key: '10.1.0.0/16', changes: [{ column: 'paths', before: 'O 10.0.0.5', after: 'O 10.0.0.9' }] }])
+    expect(moved.summary[0]).toBe('route 10.1.0.0/16: paths O 10.0.0.5 → O 10.0.0.9')
     expect(keyColumns('routes', H)).toEqual([0, 2, 3])
+  })
+
+  it('reports a BGP peer that bounced and came back (its uptime went down)', () => {
+    const t = (up: string) => read({ table: { headers: BGP, rows: [['10.0.0.2', '65002', '100', '90', up, '120']] } })
+    expect(compareCheck(t('1d02h'), t('1d03h')).outcome).toBe('same')
+    expect(compareCheck(t('1d02h'), t('00:00:41')).changed).toEqual([{ key: '10.0.0.2', changes: [{ column: 'UP_DOWN', before: '1d02h', after: '00:00:41 (reset)' }] }])
+    expect(compareCheck(t('never'), t('00:00:41')).outcome).toBe('same')
+    expect(['00:10:00', '1d02h', '5w6d', '1y2w', '2h15m', 'never', '12'].map(durationSeconds)).toEqual([600, 93_600, 3_542_400, 32_745_600, 8100, null, null])
   })
 
   it('never says "no change" when a reading is missing or incomplete', () => {
     expect(compareCheck(read({}), read({ status: 'timeout', reason: 'no prompt after 8 s' }))).toMatchObject({ outcome: 'unreadable', summary: ['BGP peers: could not read after the change (no prompt after 8 s)'] })
     expect(compareCheck(read({ status: 'error', reason: 'BGP not active' }), read({ status: 'error', reason: 'BGP not active' })).outcome).toBe('unavailable')
-    expect(compareCheck(read({ status: 'error' }), read({})).outcome).toBe('unreadable')
+    expect(compareCheck(read({ status: 'error' }), read({}))).toMatchObject({ outcome: 'unreadable', summary: ['BGP peers: not read before the change, so not compared'] })
     expect(compareCheck(read({ truncated: true }), read({})).outcome).toBe('unreadable')
     const r = compareSnapshots([read({}), read({ id: 'ospf', label: 'OSPF neighbors' })], [read({})])
     expect(r.checks.find((c) => c.id === 'ospf')).toMatchObject({ outcome: 'unreadable', reason: 'not read after the change' })
     expect(r.headline).toEqual(['OSPF neighbors: not read after the change'])
+  })
+
+  it('masks timers in text mode', () => {
+    const t = (n: string) => read({ id: 'ospf', label: 'OSPF neighbors', output: `neighbor 10.0.0.9\n  status: full\n  lifetime remain:              ${n}\n  Dead timer due in 00:00:${n}` })
+    expect(compareCheck(t('33'), t('35')).outcome).toBe('same')
+    const init = read({ ...t('35'), output: t('35').output.replace('full', 'init') })
+    expect(compareCheck(t('33'), init).outcome).toBe('changed')
   })
 
   it('compares as text, with clocks masked, when no template parsed the output', () => {
@@ -146,6 +165,25 @@ describe('live reads on a simulated switch', () => {
     expect(reads.plan(tabId).before).toBeNull()
   }, 30_000)
 
+  it('takes only the chosen checks, and compares the same ones after', async () => {
+    const { audit, reads, tabId } = await setup()
+    const b = await reads.before(tabId, ['interfaces', 'ospf'])
+    expect(b.checks.map((c) => c.id)).toEqual(['interfaces', 'ospf'])
+    const r = await reads.after(tabId)
+    expect(r.checks.map((c) => [c.id, c.outcome])).toEqual([['interfaces', 'same'], ['ospf', 'same']])
+    expect(audit.list().map((x) => x.command).sort()).toEqual(['show interfaces status', 'show interfaces status', 'show ip ospf neighbor', 'show ip ospf neighbor'])
+  })
+
+  it('Stop ends a snapshot: the rest is not sent and no snapshot is kept', async () => {
+    const { reads, tabId } = await setup()
+    const sentBefore = host.sent.length
+    const p = reads.before(tabId)
+    reads.cancel(tabId)
+    await expect(p).rejects.toThrow('Stopped')
+    expect(host.sent.length - sentBefore).toBeLessThanOrEqual(1)
+    expect(reads.plan(tabId).before).toBeNull()
+  })
+
   it('refuses a second read on a busy tab, and reads nothing on a closed tab', async () => {
     const { reads, tabId } = await setup()
     const first = reads.neighbors(tabId)
@@ -154,4 +192,38 @@ describe('live reads on a simulated switch', () => {
     host.close(tabId)
     await expect(reads.neighbors(tabId)).rejects.toThrow(/closed/)
   })
+})
+
+describe('live reads on every simulated platform with neighbor or check commands', () => {
+  const PLATFORMS = ['eos', 'nxos', 'junos', 'iosxr', 'panos'] as const
+  let host: SimHost
+  beforeAll(async () => {
+    registerParser((p, c, t, o) => parseSafe(p, c, t, o?.budgetMs, o?.budget))
+    host = await simHost(PLATFORMS.map((p) => ({ name: `dev-${p}`, platform: p })))
+  })
+  afterAll(async () => {
+    registerParser(null)
+    await host.stop()
+  })
+
+  it.each(PLATFORMS)('%s: two snapshots with nothing changed report no change, and links carry both ports', async (platform) => {
+    const audit = new AuditLog(openDb(':memory:'))
+    const reads = new DeviceReads({ runner: new GuardedRunner({ term: host, settings: testSettings(), audit }), repo: { listSessions: () => host.sessions } })
+    const { tabId } = await host.openBackground(`sess-dev-${platform}`)
+    const v = await reads.neighbors(tabId)
+    // A command the device refuses (no CDP on the simulated IOS XR) is a reported step, not an error.
+    if (v.supported) for (const l of v.links) expect([l.localPort, l.remotePort].every(Boolean), JSON.stringify(l)).toBe(true)
+    if (platform !== 'iosxr') expect(v.steps.every((s) => s.status === 'ok'), JSON.stringify(v.steps)).toBe(true)
+    const checks = checkCommands(platform)
+    if (checks.length) {
+      await reads.before(tabId)
+      // Let clocks, uptimes and counters move between the two reads.
+      await new Promise((r) => setTimeout(r, 1100))
+      const r = await reads.after(tabId)
+      const wrong = r.checks.filter((c) => c.outcome === 'changed')
+      expect(wrong.map((c) => ({ id: c.id, mode: c.mode, summary: c.summary, lines: c.lines?.slice(0, 6) })), platform).toEqual([])
+    }
+    expect(host.sent.filter((s) => s.device === `dev-${platform}`).every((s) => s.kind === 'read')).toBe(true)
+    host.close(tabId)
+  }, 30_000)
 })

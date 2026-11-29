@@ -3,7 +3,7 @@ import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@share
 import { Badge, Button, PanelHeader, Segmented, Tooltip, cn } from '../../design'
 import { focusOrOpen } from '../../lib/connect'
 import { activeTab, sessionById, useUi } from '../../store'
-import { closeDevice, compareNow, discardBefore, loadNeighbors, loadPlan, takeBefore, useDevice, type DeviceView } from './store'
+import { closeDevice, compareNow, discardBefore, loadNeighbors, loadPlan, stopRead, takeBefore, toggleCheck, useDevice, type DeviceView } from './store'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
@@ -58,7 +58,10 @@ function Status({ tabId }: { tabId: string }) {
   const error = useDevice((s) => s.errors[tabId])
   return (
     <>
-      <div role="status" className={cn('text-xs text-fg-muted', !busy && 'sr-only')}>{busy}</div>
+      <div className={cn('flex items-center gap-2', !busy && 'sr-only')}>
+        <div role="status" className="min-w-0 flex-1 text-xs text-fg-muted">{busy}</div>
+        {busy && <Button size="sm" variant="ghost" onClick={() => stopRead(tabId)}>Stop</Button>}
+      </div>
       {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-md bg-danger-soft px-2.5 py-1.5 text-xs text-danger">{error}</div>}
     </>
   )
@@ -141,6 +144,7 @@ function ChangeCheck({ tabId }: { tabId: string }) {
   const plan = useDevice((s) => s.plans[tabId])
   const report = useDevice((s) => s.reports[tabId])
   const busy = useDevice((s) => !!s.busy)
+  const skip = useDevice((s) => s.skip)
   if (!plan) return <Status tabId={tabId} />
   if (!plan.checks.length) return <p className="text-fg-muted">Hopline has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
   const before = plan.before
@@ -152,11 +156,21 @@ function ChangeCheck({ tabId }: { tabId: string }) {
       <ul aria-label="Checks" className="space-y-0.5">
         {plan.checks.map((c) => {
           const b = before?.checks.find((x) => x.id === c.id)
+          // Before a snapshot, each check can be left out; after it, only the ones it took are listed.
+          if (before && !b) return null
+          const note = b ? (b.truncated ? 'too large' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
           return (
             <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
-              <span className="w-28 shrink-0 text-fg">{c.label}</span>
+              {before ? (
+                <span className="w-28 shrink-0 text-fg">{c.label}</span>
+              ) : (
+                <label className="flex w-28 shrink-0 items-center gap-1.5 text-fg">
+                  <input type="checkbox" className="accent-[var(--c-accent)]" checked={!skip.includes(c.id)} disabled={busy} onChange={(e) => toggleCheck(c.id, e.target.checked)} />
+                  {c.label}
+                </label>
+              )}
               <span className="min-w-0 flex-1 truncate font-mono text-fg-subtle" title={c.command}>{c.command}</span>
-              {b && <span className={cn('shrink-0', b.status === 'ok' ? 'text-fg-subtle' : 'text-warn')} title={b.reason}>{b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status}</span>}
+              {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={b.truncated ? 'Larger than Hopline keeps (64 KB): it cannot be compared. Discard and leave it out.' : b.reason}>{note}</span>}
             </li>
           )
         })}
@@ -170,7 +184,7 @@ function ChangeCheck({ tabId }: { tabId: string }) {
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardBefore(tabId)}>Discard</Button>
           </>
         ) : (
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
+          <Button variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
         )}
       </div>
       <Status tabId={tabId} />

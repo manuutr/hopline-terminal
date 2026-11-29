@@ -24,14 +24,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     if (!p) return
     if (open && p.isCollapsed()) {
       p.expand()
-      const want = panelSize('device', 360, 280, 640)
-      if (p.getSize().inPixels < 280 || want !== 360) p.resize(want)
+      const want = panelSize('device', 360, 240, 640)
+      if (p.getSize().inPixels < 240 || want !== 360) p.resize(want)
     }
     if (!open && !p.isCollapsed()) p.collapse()
   }, [open])
   return (
     <Group orientation="horizontal" className="h-full" groupRef={group}>
-      <Panel id="terminal-column" minSize={240} style={{ overflow: 'hidden' }}>
+      <Panel id="terminal-column" minSize={160} style={{ overflow: 'hidden' }}>
         {children}
       </Panel>
       <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
@@ -39,13 +39,13 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
         id="device"
         panelRef={ref}
         defaultSize={0}
-        minSize={280}
+        minSize={240}
         maxSize={640}
         collapsible
         collapsedSize={0}
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
-          savePanelSize('device', size.inPixels, 280)
+          savePanelSize('device', size.inPixels, 240)
           const isOpen = size.inPixels > 0
           if (isOpen !== useDevice.getState().open) useDevice.setState({ open: isOpen })
         }}
