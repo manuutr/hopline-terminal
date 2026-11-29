@@ -10,7 +10,7 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
   const diagram = panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })
   await expect(diagram.getByRole('button')).toHaveCount(1)
   await expect(diagram.getByRole('img')).toHaveCount(2)
-  await expect(diagram.getByRole('button', { name: 'Connect to dist-eos1 (dist-eos1, Gi1/0/48 to Ethernet48)' })).toBeVisible()
+  await expect(diagram.getByRole('button', { name: 'dist-eos1 10.255.0.10 Connect (saved as dist-eos1; Gi1/0/48 to Ethernet48)' })).toBeVisible()
   await expect(diagram.getByRole('img', { name: /^AP-3F-East, .* not saved$/ })).toBeVisible()
   await axeCheck(page, 'device panel: neighbor diagram')
 
@@ -24,7 +24,7 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
   await panel.getByRole('radio', { name: 'Diagram' }).click()
 
   // A matched neighbor opens its saved session in a tab (keyboard, from the diagram).
-  await diagram.getByRole('button', { name: /^Connect to dist-eos1/ }).focus()
+  await diagram.getByRole('button', { name: /^dist-eos1 .*Connect/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: /dist-eos1/ })).toBeVisible()
 

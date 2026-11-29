@@ -103,13 +103,15 @@ function Neighbor({ g, x, w }: { g: Group; x: number; w: number }) {
   const detail = [first.platform, first.ip].filter(Boolean).join(' · ')
   const ports = g.links.map((l) => `${l.localPort ?? 'unknown port'} to ${l.remotePort ?? 'unknown port'}`).join(', ')
   const connect = () => session && focusOrOpen(session)
+  // The trailing spaces keep the texts apart in the box's text content (the label-in-name check reads it).
   const body = (
     <>
       <rect x={x + 0.5} y={y + 0.5} width={w - 1} height={h - 1} rx={5} fill="var(--c-raised)" stroke={session ? 'var(--c-accent)' : 'var(--c-line-strong)'} strokeOpacity={session ? 0.6 : 1} className="transition-[fill] group-hover/nb:fill-[var(--c-hover)] group-focus-visible/nb:stroke-[var(--c-ring)]" />
-      <text x={x + 8} y={y + 15} fill={session ? 'var(--c-fg)' : 'var(--c-fg-muted)'} fontSize={11.5}>{fit(g.name, w - 16)}</text>
-      {detail && <text x={x + 8} y={y + 29} fill="var(--c-fg-subtle)" fontFamily="var(--font-sans)">{fit(detail, w - 16 - (session ? 52 : 0))}</text>}
+      <text x={x + 8} y={y + 15} fill={session ? 'var(--c-fg)' : 'var(--c-fg-muted)'} fontSize={11.5}>{fit(g.name, w - 16)} </text>
+      {detail && <text x={x + 8} y={y + 29} fill="var(--c-fg-subtle)" fontFamily="var(--font-sans)">{fit(detail, w - 16 - (session ? 52 : 0))} </text>}
       {session && <text x={x + w - 8} y={y + 29} textAnchor="end" fill="var(--c-accent)" fontFamily="var(--font-sans)">Connect</text>}
-      <title>{[g.name, detail, session ? `Saved as ${session.name} (matched by ${ref!.by}); click to connect` : 'Not a saved session'].filter(Boolean).join('\n')}</title>
+      {/* Hover text for the others; a saved neighbour's button name already says all of it (and axe reads <title> as content). */}
+      {!session && <title>{[g.name, detail, 'Not a saved session'].filter(Boolean).join('\n')}</title>}
     </>
   )
   if (!session) return <g role="img" aria-label={`${g.name}, ${ports}, not saved`}>{body}</g>
@@ -117,7 +119,8 @@ function Neighbor({ g, x, w }: { g: Group; x: number; w: number }) {
     <g
       role="button"
       tabIndex={0}
-      aria-label={`Connect to ${session.name} (${g.name}, ${ports})`}
+      // Starts with the box's visible text (name, platform and address, "Connect"): WCAG 2.5.3, label in name.
+      aria-label={`${[g.name, detail, 'Connect'].filter(Boolean).join(' ')} (saved as ${session.name}; ${ports})`}
       className="group/nb cursor-pointer outline-none"
       onClick={connect}
       onKeyDown={(e) => {
