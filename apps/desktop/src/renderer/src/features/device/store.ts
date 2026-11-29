@@ -1,0 +1,105 @@
+import { create } from 'zustand'
+import type { ChangeReport, CheckId, NeighborView, SnapshotSummary } from '@shared/device-reads'
+import { errorText } from '../../lib/errors'
+import { announce } from '../a11y/LiveRegion'
+
+export type DeviceView = 'neighbors' | 'check'
+
+export interface CheckPlan {
+  platform: string
+  checks: { id: CheckId; label: string; command: string }[]
+  before: SnapshotSummary | null
+}
+
+interface State {
+  open: boolean
+  view: DeviceView
+  /** The tab a read is running on, and what it is doing. */
+  busy: { tabId: string; what: string } | null
+  neighbors: Record<string, NeighborView>
+  plans: Record<string, CheckPlan>
+  reports: Record<string, ChangeReport>
+  errors: Record<string, string>
+}
+
+export const useDevice = create<State>(() => ({ open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {} }))
+
+export function openDevice(view: DeviceView, tabId?: string): void {
+  useDevice.setState({ open: true, view })
+  if (!tabId) return
+  const s = useDevice.getState()
+  // Opening the neighbour view reads them once; Refresh reads again.
+  if (view === 'neighbors' && !s.neighbors[tabId] && !s.busy) void loadNeighbors(tabId)
+  if (view === 'check' && !s.plans[tabId]) void loadPlan(tabId)
+}
+
+export const closeDevice = (): void => useDevice.setState({ open: false })
+
+const setFor = <K extends 'neighbors' | 'plans' | 'reports' | 'errors'>(key: K, tabId: string, value: State[K][string] | undefined) =>
+  useDevice.setState((s) => {
+    const next = { ...s[key] } as Record<string, unknown>
+    if (value === undefined) delete next[tabId]
+    else next[tabId] = value
+    return { [key]: next } as Partial<State>
+  })
+
+async function task<T>(tabId: string, what: string, fn: () => Promise<T>): Promise<T | undefined> {
+  if (useDevice.getState().busy) return undefined
+  useDevice.setState({ busy: { tabId, what } })
+  setFor('errors', tabId, undefined)
+  try {
+    return await fn()
+  } catch (e) {
+    setFor('errors', tabId, errorText(e))
+    return undefined
+  } finally {
+    useDevice.setState({ busy: null })
+  }
+}
+
+export function loadNeighbors(tabId: string): Promise<void> {
+  return task(tabId, 'Reading CDP and LLDP neighbors…', async () => {
+    const v = await window.hopline.device.neighbors(tabId)
+    setFor('neighbors', tabId, v)
+    announce(`${v.links.length} neighbor${v.links.length === 1 ? '' : 's'}`)
+  }).then(() => undefined)
+}
+
+export function loadPlan(tabId: string): Promise<void> {
+  return window.hopline.device.checkPlan(tabId).then(
+    (p) => setFor('plans', tabId, p),
+    (e: unknown) => setFor('errors', tabId, errorText(e))
+  )
+}
+
+export function takeBefore(tabId: string): Promise<void> {
+  return task(tabId, 'Taking the before snapshot…', async () => {
+    const before = await window.hopline.device.checkBefore(tabId)
+    const plan = useDevice.getState().plans[tabId]
+    if (plan) setFor('plans', tabId, { ...plan, before })
+    else await loadPlan(tabId)
+    setFor('reports', tabId, undefined)
+    announce('Before snapshot taken')
+  }).then(() => undefined)
+}
+
+export function compareNow(tabId: string): Promise<void> {
+  return task(tabId, 'Reading again and comparing…', async () => {
+    const r = await window.hopline.device.checkAfter(tabId)
+    setFor('reports', tabId, r)
+    const changed = r.checks.filter((c) => c.outcome === 'changed' || c.outcome === 'unreadable').length
+    announce(changed ? `${changed} check${changed === 1 ? '' : 's'} differ from the before snapshot` : 'No change since the before snapshot')
+  }).then(() => undefined)
+}
+
+export async function discardBefore(tabId: string): Promise<void> {
+  await window.hopline.device.checkForget(tabId).catch(() => undefined)
+  const plan = useDevice.getState().plans[tabId]
+  if (plan) setFor('plans', tabId, { ...plan, before: null })
+  setFor('reports', tabId, undefined)
+}
+
+/** A tab closed: drop what the panel shows for it (main keeps the snapshot by session until quit). */
+export function forgetTab(tabId: string): void {
+  for (const k of ['neighbors', 'plans', 'reports', 'errors'] as const) setFor(k, tabId, undefined)
+}

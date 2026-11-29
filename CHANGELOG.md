@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Saved session rows announce their visible details, and split connection tabs announce the pane count.
+- The device panel, beside the terminal, lists the CDP and LLDP links of the device in the focused tab, one row per link with both ports and the platform. A neighbor that matches a saved session has **Connect**. Open it from **Neighbors** in the status bar or the Session menu. [Guide](docs/guide/neighbors-and-change-check.md)
+- **Change check** snapshots interfaces, BGP peers, OSPF neighbors and the routing table before you change a device by hand. **Compare now** reads them again and lists what is gone, changed or new. It ignores uptimes and counters, and says **could not compare** when a reading is missing instead of reporting no change. The snapshot stays in memory until Hopline quits.
 - Assistant requests now mask IKEv2 and AAA pre-shared keys, `show snmp community`, `show crypto isakmp key` and `show key chain` secrets, passwords that contain spaces, `;` or `{`, MACsec keys and PAN-OS API keys. BGP peer descriptions, SNMP locations and static host names now get aliases.
 - Junos `top` and `up` prefixes no longer hide the command they carry, and Junos event policies and scripts are refused at any level, including configuration groups. A relative `disable` asks for the typed confirmation. FortiOS auto-scripts are refused under `config global` and `config vdom`. On Junos, a single quote no longer hides a pipe. PAN-OS URL and DNS-proxy lookups need approval.
 - Gemini and OpenAI tool calls that arrive with `finish_reason: "stop"` now run, and the connection check accepts those models.

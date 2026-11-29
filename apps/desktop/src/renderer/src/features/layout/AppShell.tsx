@@ -10,6 +10,7 @@ import { SessionTree } from '../sessions/SessionTree'
 import { SettingsDialog } from '../settings/SettingsDialog'
 import { AuditDialog } from '../audit/AuditDialog'
 import { FilesSplit } from '../files/FilesSplit'
+import { DeviceSplit } from '../device/DeviceSplit'
 import { ForwardsDialog } from '../forwards/ForwardsDialog'
 import { TerminalArea } from '../terminal/TerminalArea'
 import { PromptHost } from '../../lib/prompt'
@@ -136,7 +137,9 @@ export function AppShell(): React.JSX.Element {
             <ButtonBar />
             <div className="min-h-0 flex-1">
               <FilesSplit>
-                <TerminalArea />
+                <DeviceSplit>
+                  <TerminalArea />
+                </DeviceSplit>
               </FilesSplit>
             </div>
           </section>

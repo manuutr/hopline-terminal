@@ -1,6 +1,6 @@
 # Safety and audit
 
-Hopline Terminal sends commands to devices for you in several ways: the assistant, fleet workers, snippets, the button bar, send to many, multi-device runs, command block re-runs, config backups and the auto-detect probe. All of them go through the same rules. What you type into the terminal yourself is never filtered.
+Hopline Terminal sends commands to devices for you in several ways: the assistant, fleet workers, snippets, the button bar, send to many, multi-device runs, the neighbors view, change checks, command block re-runs, config backups and the auto-detect probe. All of them go through the same rules. What you type into the terminal yourself is never filtered.
 
 All enforcement runs outside the window. The window, and the model, can only ask.
 
@@ -98,7 +98,7 @@ The refusal is enforced in three places: in main for every caller, in the signed
 **Open audit log** in the palette. Every command Hopline Terminal sent or tried to send for you is recorded, whether it was executed, blocked, refused, rejected, timed out or cut off, with:
 
 - time, session, host;
-- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `backup`, `transfer`, `forward`, `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
+- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `backup`, `transfer`, `forward`, `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
 - the command, its kind and the decision (`executed`, `blocked`, `refused`, `rejected`, `timeout`, `capped`, `error`, `inserted`, `cancelled`, `verified`, `not-verified`, `confirmed`, `rolled-back`, `expired`, `unknown`);
 - the reason, the approver (your OS user name), duration, bytes and the number of secrets redacted;
 - for fleet runs, the run id and the lane.

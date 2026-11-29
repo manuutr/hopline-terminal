@@ -25,6 +25,8 @@ import { registerLinksIpc } from './ipc/links'
 import { frameOptions, registerWindowIpc, watchFrame } from './ipc/window'
 import { keymapHandlers, multiHandlers, registerProductivityIpc, snippetHandlers } from './ipc/productivity'
 import { MultiService } from './productivity/multi'
+import { DeviceReads } from './productivity/device-reads'
+import { deviceReadHandlers } from './ipc/device-reads'
 import { FleetService } from './fleet/service'
 import { registerFleetIpc } from './ipc/fleet'
 import { registerParser } from './productivity/parsers'
@@ -667,6 +669,8 @@ if (primary) void app.whenReady().then(async () => {
   snippets = new SnippetService(productivity, runner, repo)
   registerProductivityIpc({ ...keymapHandlers(productivity), ...snippetHandlers(productivity, snippets, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)), ...multiHandlers(multi) })
   registerBlocksIpc({ term, audit, settings, owns: (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents) })
+  // Live neighbours and change checks of the open tab (read-only, through the guard, kept in memory).
+  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
   // F10 fleet agent (read-only): a coordinator and per-device workers on background connections.
   fleet = new FleetService({
     host: term,

@@ -1,8 +1,9 @@
-import { ArrowLeftRight, FileClock, FolderOpen, SquareTerminal } from 'lucide-react'
+import { ArrowLeftRight, FileClock, FolderOpen, GitCompareArrows, Network, SquareTerminal } from 'lucide-react'
 import { registerActions } from '../../lib/actions'
 import { BACKUP_ACTIONS } from '../backups/actions'
 import { activeBlocks, BLOCK_ACTIONS } from '../blocks/actions'
 import { closeFiles, openFiles, useFiles } from '../files/store'
+import { closeDevice, openDevice, useDevice } from '../device/store'
 import { openForwards } from '../forwards/ForwardsDialog'
 import { sessionById, useUi } from '../../store'
 
@@ -12,6 +13,13 @@ const sshTab = (): string | null => {
   const t = ui.tabs.find((x) => x.tabId === ui.activeTabId)
   const s = t && sessionById(ui, t.sessionId)
   return t && s?.protocol === 'ssh' ? t.tabId : null
+}
+
+/** The active tab, when it is connected (live reads need a prompt). */
+const liveTab = (): string | null => {
+  const ui = useUi.getState()
+  const t = ui.tabs.find((x) => x.tabId === ui.activeTabId)
+  return t?.state === 'connected' ? t.tabId : null
 }
 
 /**
@@ -36,6 +44,24 @@ export function installExternalActions(): void {
       keys: ['Mod+J'],
       when: () => useFiles.getState().open || !!sshTab(),
       run: () => (useFiles.getState().open ? closeFiles() : openFiles(sshTab() ?? undefined))
+    },
+    {
+      id: 'device.neighbors',
+      title: () => (useDevice.getState().open && useDevice.getState().view === 'neighbors' ? 'Hide CDP/LLDP neighbors' : 'CDP/LLDP neighbors'),
+      category: 'Sessions',
+      icon: Network,
+      keywords: 'cdp lldp neighbors neighbours topology links ports map',
+      when: () => (useDevice.getState().open && useDevice.getState().view === 'neighbors') || !!liveTab(),
+      run: () => (useDevice.getState().open && useDevice.getState().view === 'neighbors' ? closeDevice() : openDevice('neighbors', liveTab() ?? undefined))
+    },
+    {
+      id: 'device.changeCheck',
+      title: 'Change check (before and after)…',
+      category: 'Sessions',
+      icon: GitCompareArrows,
+      keywords: 'pre post before after snapshot compare diff change check verify',
+      when: () => !!liveTab(),
+      run: () => openDevice('check', liveTab() ?? undefined)
     },
     {
       id: 'forwards.open',

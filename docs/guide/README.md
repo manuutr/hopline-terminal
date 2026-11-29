@@ -16,6 +16,8 @@ Shortcuts are written with **Mod**: Ctrl+Shift on Windows and Linux, ⌘ on macO
 5. [Productivity](productivity.md): the command palette, snippets and the button bar, send to many devices, multi-device runs, config backups and diffs, parsed tables.
 6. [Autocomplete](autocomplete.md): ghost text and command help from each platform's command model.
 
+[Neighbors and change check](neighbors-and-change-check.md): the CDP/LLDP links of the device on screen, and a before-and-after check for a change you make by hand.
+
 [Packet capture](packet-capture.md) covers chat attachments, offline packet decoding, IOS XE collection, SFTP/SCP transfer, Wireshark display filters and AI-assisted frame analysis.
 
 ## The assistant

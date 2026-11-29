@@ -14,6 +14,8 @@ import { agentHandlers } from '../src/main/ipc/agent'
 import { blocksHandlers } from '../src/main/ipc/blocks'
 import { PacketWorkspace } from '../src/main/packets/workspace'
 import { packetsHandlers } from '../src/main/ipc/packets'
+import { deviceReadHandlers } from '../src/main/ipc/device-reads'
+import { DeviceReads } from '../src/main/productivity/device-reads'
 import { workspaceChatHandlers } from '../src/main/ipc/workspace-chat'
 import { WorkspaceChat } from '../src/main/agent/workspace-chat'
 import { aiHandlers } from '../src/main/ipc/ai'
@@ -193,6 +195,7 @@ beforeAll(async () => {
   ollamaUrl = ollama.url
   handlers = { ...handlers, ...termHandlers(host, prompts, repo), ...agentHandlers(agent), ...aiHandlers(new AiService(settings, { anthropicBaseURL: anthropic.url })), ...blocksHandlers({ term: agentTerm, audit: new AuditLog(db), settings, owns: (tabId) => tabId === 'tab-ai' }), ...keymapHandlers(productivity), ...snippetHandlers(productivity, new SnippetService(productivity, runner, repo), (tabId) => tabId === 'tab-ai'),
     ...multiHandlers(new MultiService({ host: { ...term, tabsOf: () => [], ownedBy: () => false, close: () => {}, openBackground: () => Promise.reject(new Error('no device')) }, runner, repo, emit: (_wc, ev) => window_.send('multi:event', ev) })),
+    ...deviceReadHandlers(new DeviceReads({ runner, repo }), (tabId) => tabId === 'tab-ai'),
     ...fleetHandlers(new FleetService({ host: { ...term, close: () => {}, openBackground: () => Promise.reject(new Error('no device')) }, repo, settings, audit: new AuditLog(db), provider: async () => Promise.reject(new Error('no model')), emit: (_wc, ev) => window_.send('fleet:event', ev) })) }
   const packets = new PacketWorkspace({
     choose: async () => null, saveAs: async () => null, download: () => undefined, receive: async () => null, destination: async () => false,
@@ -540,6 +543,29 @@ describe('IPC never returns secrets', () => {
     const { runId } = await call<{ runId: string }>('multi:start', { previewId: p.previewId, confirmConfig: false, concurrency: 2 })
     await call('multi:cancel', runId)
     await call('multi:decline', p.previewId)
+  })
+
+  it('device read channels: a tab id only, of a tab in this window; failed reads come back as statuses', async () => {
+    for (const ch of ['device:neighbors', 'device:checkPlan', 'device:checkBefore', 'device:checkAfter', 'device:checkForget']) {
+      expect(() => handlers[ch]!.schema.parse({ tabId: 'tab-ai', command: 'reload' })).toThrow()
+      expect(() => handlers[ch]!.schema.parse({ tabId: 'x'.repeat(65) })).toThrow()
+      await expect(call(ch, { tabId: 'tab-other' })).rejects.toThrow(/not open in this window/)
+    }
+    const plan = await call<{ checks: { command: string }[]; before: unknown }>('device:checkPlan', { tabId: 'tab-ai' })
+    expect(plan.before).toBeNull()
+    // The stand-in device refuses every command: each step reports it, nothing is thrown.
+    const v = await call<{ steps: { status: string }[] }>('device:neighbors', { tabId: 'tab-ai' })
+    expect(v.steps.every((s) => s.status === 'error')).toBe(true)
+    if (plan.checks.length) {
+      const before = await call<{ checks: { status: string }[] }>('device:checkBefore', { tabId: 'tab-ai' })
+      expect(before.checks.every((c) => c.status === 'error')).toBe(true)
+      const after = await call<{ checks: { outcome: string }[] }>('device:checkAfter', { tabId: 'tab-ai' })
+      expect(after.checks.every((c) => c.outcome === 'unavailable')).toBe(true)
+    } else {
+      await expect(call('device:checkBefore', { tabId: 'tab-ai' })).rejects.toThrow(/no change-check commands/)
+      await expect(call('device:checkAfter', { tabId: 'tab-ai' })).rejects.toThrow(/before snapshot/)
+    }
+    await call('device:checkForget', { tabId: 'tab-ai' })
   })
 
   it('fleet channels: strict inputs, scopes resolved in main and started by id, no device list from the renderer (F10)', async () => {

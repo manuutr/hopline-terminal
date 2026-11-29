@@ -448,6 +448,29 @@ test('guide: button bar and multi-device runs', async ({ hop }) => {
   })
 })
 
+test('guide: neighbors and change check', async ({ hop }) => {
+  const { page } = hop
+  await prep(hop)
+  await hop.connect('core-sw1')
+  const panel = page.getByRole('region', { name: 'Device' })
+  await step(page, 'neighbors-panel', async () => {
+    await page.getByRole('button', { name: 'Show device neighbors and change check' }).click()
+    await expect(panel.getByRole('list', { name: 'Links of core-sw1' }).getByRole('listitem')).toHaveCount(3)
+    await shot(page, 'neighbors-panel', { light: true })
+  }, false)
+  await step(page, 'change-check', async () => {
+    await panel.getByRole('radio', { name: 'Change check' }).click()
+    await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+    await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
+    await page.locator('.xterm').first().click()
+    await page.keyboard.type('configure terminal\rinterface GigabitEthernet1/0/3\rshutdown\rend\r')
+    await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+    await panel.getByRole('button', { name: 'Compare now' }).click()
+    await expect(panel.getByRole('region', { name: 'Change check result' })).toBeVisible()
+    await shot(page, 'change-check', { light: true })
+  }, false)
+})
+
 test('guide: files and port forwards', async ({ hop }) => {
   const { page, app } = hop
   await prep(hop)

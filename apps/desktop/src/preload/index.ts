@@ -204,6 +204,13 @@ const api: HoplineApi = {
     deleteDump: (id) => inv('crash:deleteDump', id),
     deleteAllDumps: () => inv('crash:deleteAllDumps')
   },
+  device: {
+    neighbors: (tabId) => inv('device:neighbors', { tabId }),
+    checkPlan: (tabId) => inv('device:checkPlan', { tabId }),
+    checkBefore: (tabId) => inv('device:checkBefore', { tabId }),
+    checkAfter: (tabId) => inv('device:checkAfter', { tabId }),
+    checkForget: (tabId) => inv('device:checkForget', { tabId })
+  },
   workspaceChat: {
     ask: (req) => inv('workspaceChat:ask', req),
     cancel: () => inv('workspaceChat:cancel'),
