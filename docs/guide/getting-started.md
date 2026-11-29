@@ -46,7 +46,7 @@ Check the checksum before opening the installer.
 
 In **Settings › Updates & privacy**, choose **Check now** or enable scheduled checks. After you review the first-run choices, an eligible installed build schedules its first automatic check after about 30 seconds and repeats every six hours. Stable and beta use separate feeds.
 
-The 1.2.1 packages notify you when a newer release is available. Download and verify its installer, then replace your installed copy. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Hopline Terminal can download the update in the background and install it on quit. An explicit restart waits until you close any live device sessions.
+The 1.3.0 packages notify you when a newer release is available. Download and verify its installer, then replace your installed copy. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Hopline Terminal can download the update in the background and install it on quit. An explicit restart waits until you close any live device sessions.
 
 The public packages check GitHub Releases anonymously. If you previously installed a private build, install the public package once to switch feeds. [Release downloads](https://github.com/manuutr/hopline-terminal/releases) · [Update feed configuration](../SIGNING.md#update-feed)
 
