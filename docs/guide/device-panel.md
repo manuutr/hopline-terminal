@@ -19,12 +19,12 @@ Each view except Notes has **Copy**, which puts Markdown for a ticket on the cli
 
 ![The neighbor diagram beside the terminal: core-sw1 on the left, a line per cable to edge-r1, AP-3F-East and dist-eos1, with the local port above each line and the neighbor's port below](img/neighbors-panel.png)
 
-Opening the view reads the neighbors once. **Refresh** reads them again. Choose **Diagram** or **List**; Hopline remembers the choice.
+Opening the view reads the neighbors once. **Refresh** reads them again. Choose **Diagram** or **List**; Hopline Terminal remembers the choice.
 
 - **Diagram** draws the device like a patch panel: this device on the left, one line per cable with your port above the line and the neighbor's port below it, and the neighbor on the right with its platform and address. Several cables to the same neighbor (port-channel members, for example) end on one box. Hover a line or box for the full text. It shows one hop, as read just now: the cabling of this device, not a map of the network.
 - **List** has one row per link. When CDP and LLDP both report the same cable, the row shows **CDP + LLDP**. Two cables to the same switch are two rows.
 - Ports use the usual short names (`Gi1/0/1`, `Te1/1/1`).
-- When a neighbor looks like one of your saved sessions (by name, host or management address), its box (or row) has **Connect**, which opens that session; in the diagram, Tab to the box and press Enter. Other neighbors show **not saved**. Hopline never adds them to your sessions.
+- When a neighbor looks like one of your saved sessions (by name, host or management address), its box (or row) has **Connect**, which opens that session; in the diagram, Tab to the box and press Enter. Other neighbors show **not saved**. Hopline Terminal never adds them to your sessions.
 - If one of the commands fails (CDP disabled, for example), the panel says which one and why, and lists what the other command found.
 
 Neighbor names come from the device and are shown as plain text, cut to 64 characters. They are never sent to the assistant from this view.
@@ -36,17 +36,17 @@ Neighbor names come from the device and are shown as plain text, cut to 64 chara
 | Junos | `show lldp neighbors` |
 | PAN-OS | `show lldp neighbors all` |
 
-Other platforms show "Hopline has no neighbor commands for this platform".
+Other platforms show "Hopline Terminal has no neighbor commands for this platform".
 
 ## Check
 
 ![A change check after shutting Gi1/0/3: Interfaces changed, the other checks unchanged](img/change-check.png)
 
-1. Open **Check**, untick any check you do not need, and choose **Take before snapshot**. Hopline reads interfaces, BGP peers, OSPF neighbors and the routing table, using each platform's own commands. Your choice of checks is remembered on this computer. **Stop** ends a read: the command running on the device is interrupted, the rest are not sent, and no snapshot is kept.
+1. Open **Check**, untick any check you do not need, and choose **Take before snapshot**. Hopline Terminal reads interfaces, BGP peers, OSPF neighbors and the routing table, using each platform's own commands. Your choice of checks is remembered on this computer. **Stop** ends a read: the command running on the device is interrupted, the rest are not sent, and no snapshot is kept.
 2. Make your change in the terminal. Leave configuration mode when you are done (`end`): show commands only run at the exec prompt, and the panel says so if you compare too early.
 3. Choose **Compare now**. The findings at the top list what is gone, what changed and what is new, most important first. Each check below says **no change**, **changed**, **could not compare** or **not available**.
 
-You can compare as often as you like; the before snapshot stays until you choose **Retake before** or **Discard**, or quit Hopline. It is kept in memory for the session, so it survives a window reload but not a restart.
+You can compare as often as you like; the before snapshot stays until you choose **Retake before** or **Discard**, or quit Hopline Terminal. It is kept in memory for the session, so it survives a window reload but not a restart.
 
 How rows are compared:
 
@@ -55,7 +55,7 @@ How rows are compared:
 - For a prefix with several next hops, the finding names the paths that went and came.
 - When no bundled template parses the output, the check compares the text with clocks and counters masked, and says **compared as text**.
 
-Hopline never reports "no change" for something it could not read. A command that fails after the change, output larger than Hopline keeps (64 KB), or a check missing from one snapshot shows **could not compare**, at the top of the findings. A full routing table on a router with about 900 or more routes is too large: the before snapshot marks it **too large**, so discard and leave it out. A command that fails both times (for example `show ip bgp summary` on a device without BGP) shows **not available**.
+Hopline Terminal never reports "no change" for something it could not read. A command that fails after the change, output larger than Hopline Terminal keeps (64 KB), or a check missing from one snapshot shows **could not compare**, at the top of the findings. A full routing table on a router with about 900 or more routes is too large: the before snapshot marks it **too large**, so discard and leave it out. A command that fails both times (for example `show ip bgp summary` on a device without BGP) shows **not available**.
 
 If the prompt shows a different hostname than when the snapshot was taken (a nested SSH or Telnet hop), the comparison is refused.
 
@@ -65,7 +65,7 @@ If the prompt shows a different hostname than when the snapshot was taken (a nes
 
 Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes), and choose **Start watching**. The latest output is shown with the lines that are new since the previous read highlighted, and **Changes** lists each read that differed, newest first. Clocks, dates and uptimes are ignored when comparing; counters and rates are not, so `show interfaces Gi1/0/1 | include errors|rate` shows each read where an error counter rose or the rate moved. Filter the output to the lines you care about: on a full `show interfaces`, the counters change on every read.
 
-- The command must be read-only; anything else is refused before Hopline connects.
+- The command must be read-only; anything else is refused before Hopline Terminal connects.
 - The watch runs on a second connection to the same device, with the session's saved password or key, so your terminal stays quiet. If the session has no saved credential, choose **Watch in this tab**: the command then runs in your terminal and you see each read there.
 - One watch per tab. It stops after an hour, when you choose **Stop**, when the tab closes, or when the window closes. A refused command or a lost connection stops it too.
 

@@ -114,7 +114,7 @@ const DRAWS = [
 
 function NeighborList({ v }: { v: NeighborView }) {
   const draw = useDevice((s) => s.draw)
-  if (!v.supported) return <p className="text-fg-muted">Hopline has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
+  if (!v.supported) return <p className="text-fg-muted">Hopline Terminal has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
   const failed = v.steps.filter((s) => s.status !== 'ok')
   return (
     <div className="space-y-2">
@@ -182,12 +182,12 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   const busy = useDevice((s) => !!s.busy)
   const skip = useDevice((s) => s.skip)
   if (!plan) return <Status tabId={tabId} />
-  if (!plan.checks.length) return <p className="text-fg-muted">Hopline has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
+  if (!plan.checks.length) return <p className="text-fg-muted">Hopline Terminal has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
   const before = plan.before
   return (
     <div className="space-y-3">
       <p className="text-xs text-fg-muted">
-        {before ? 'Make your change in the terminal, then compare.' : 'Take a snapshot before you change this device, then compare after.'} Read-only commands, run on this tab and kept in memory until Hopline quits.
+        {before ? 'Make your change in the terminal, then compare.' : 'Take a snapshot before you change this device, then compare after.'} Read-only commands, run on this tab and kept in memory until Hopline Terminal quits.
       </p>
       <ul aria-label="Checks" className="space-y-0.5">
         {plan.checks.map((c) => {
@@ -206,7 +206,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
                 </label>
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-fg-subtle" title={c.command}>{c.command}</span>
-              {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={b.truncated ? 'Larger than Hopline keeps (64 KB): it cannot be compared. Discard and leave it out.' : b.reason}>{note}</span>}
+              {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={b.truncated ? 'Larger than Hopline Terminal keeps (64 KB): it cannot be compared. Discard and leave it out.' : b.reason}>{note}</span>}
             </li>
           )
         })}

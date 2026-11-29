@@ -59,10 +59,10 @@ export function preflight(platform: string, lines: readonly string[], start: Mod
 
 /** "3 configuration lines, 1 disruptive", for the dialog title area. */
 export function preflightSummary(p: Preflight): string {
-  if (!p.supported) return 'The platform is not set, so Hopline cannot tell what these lines do.'
+  if (!p.supported) return 'The platform is not set, so Hopline Terminal cannot tell what these lines do.'
   const parts: string[] = []
   const n = (k: PreflightKind, one: string, many: string) => p.counts[k] && parts.push(`${p.counts[k]} ${p.counts[k] === 1 ? one : many}`)
-  n('blocked', 'line Hopline would never send for you', 'lines Hopline would never send for you')
+  n('blocked', 'line Hopline Terminal would never send for you', 'lines Hopline Terminal would never send for you')
   n('disruptive', 'disruptive line', 'disruptive lines')
   n('config', 'configuration line', 'configuration lines')
   n('read', 'read-only line', 'read-only lines')

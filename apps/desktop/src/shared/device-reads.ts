@@ -199,7 +199,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
   if (failed(before))
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
   if (before.truncated || after.truncated)
-    return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Hopline keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
+    return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Hopline Terminal keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
 
   const keys = before.table && after.table && before.table.headers.join('\0') === after.table.headers.join('\0') ? keyColumns(before.id, after.table.headers) : null
   if (before.table && after.table && keys) return compareTables(b, before.id, before.label, before.table, after.table, keys)

@@ -156,7 +156,7 @@ export class DeviceReads {
     const tab = this.tab(tabId)
     const platform = tab.session.platform
     const all = checkCommands(platform)
-    if (!all.length) throw new Error(`Hopline has no change-check commands for this platform (${platform || 'not set'})`)
+    if (!all.length) throw new Error(`Hopline Terminal has no change-check commands for this platform (${platform || 'not set'})`)
     const checks = only?.length ? all.filter((c) => only.includes(c.id)) : all
     if (!checks.length) throw new Error('Choose at least one check')
     const { hostname, results } = await this.read(tabId, checks.map((c) => c.command), 'change-check', `change check, ${phase}`)
