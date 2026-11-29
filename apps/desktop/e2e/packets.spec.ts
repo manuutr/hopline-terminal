@@ -90,6 +90,7 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     await page.getByRole('button', { name: 'Inspect frame 2' }).click()
     await page.getByText('Decoded header fields').click()
     await expect(page.getByRole('region', { name: 'Selected frame' })).toContainText('dns.flags.rcode')
+    await expect(page.getByRole('region', { name: 'Selected frame' })).toContainText('DNS response code 3 (NXDOMAIN)')
     if (process.env.HOPLINE_SHOTS) {
       await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'packets.png') })
       await sizeWindow(app, page, 820, 620)

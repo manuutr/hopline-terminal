@@ -348,7 +348,7 @@ export function SessionDialog(): React.JSX.Element {
         {!isSerial && newCred && (
           <div className="col-span-6 grid grid-cols-6 gap-3 border-t border-line pt-3">
             <Field label="Profile name" className="col-span-6">
-              <Input value={newCred.name} onChange={(e) => setNewCred({ ...newCred, name: e.target.value })} placeholder="Lab admin" />
+              <Input value={newCred.name} onChange={(e) => setNewCred({ ...newCred, name: e.target.value })} placeholder="e.g. Lab admin" />
             </Field>
             <Field label="Username" className="col-span-3">
               <Input value={newCred.username} onChange={(e) => setNewCred({ ...newCred, username: e.target.value })} />

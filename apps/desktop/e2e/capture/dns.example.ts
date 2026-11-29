@@ -29,7 +29,7 @@ test('identify the DNS response in the downloadable two-frame capture', async ()
     await expect(frames.getByRole('row')).toHaveCount(2)
     await frames.getByRole('button', { name: 'Inspect frame 2' }).click()
     await expect(frames).toContainText('192.0.2.53')
-    await expect(dialog.getByRole('region', { name: 'Selected frame' })).toContainText('DNS response code 3')
+    await expect(dialog.getByRole('region', { name: 'Selected frame' })).toContainText('DNS response code 3 (NXDOMAIN)')
     await picture(page, 'dns-failure', 'filtered-response', undefined, dialog)
   } finally {
     await app.close()
