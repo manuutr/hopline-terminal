@@ -103,7 +103,9 @@ describe('ssh_config helpers', () => {
     for (const text of [reviewer, big]) {
       const t = performance.now()
       const r = importSshConfig(text)
-      expect(performance.now() - t).toBeLessThan(50)
+      // Linear vs exponential: the hostile input froze the old matcher for 111 s. 250 ms leaves room
+      // for a busy shared CI runner (Windows measured 63 ms) and still fails a regression by orders of magnitude.
+      expect(performance.now() - t).toBeLessThan(250)
       expect(r.sessions).toHaveLength(1)
       expect(r.sessions[0]!.username).toBe('')
     }
@@ -112,7 +114,7 @@ describe('ssh_config helpers', () => {
     expect(globMatch('*a'.repeat(511) + '*', host)).toBe(true)
     expect(globMatch('*' + 'a'.repeat(511) + 'b', host)).toBe(false)
     expect(globMatch('*a'.repeat(511) + 'b', host)).toBe(false)
-    expect(performance.now() - t).toBeLessThan(50)
+    expect(performance.now() - t).toBeLessThan(250)
     // Over the cap: never matches, without doing the work.
     expect(globMatch('*', 'a'.repeat(1025))).toBe(false)
   })
