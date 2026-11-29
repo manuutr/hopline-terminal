@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NO_LOCKS, type PolicyLocks } from '@shared/policy'
 import type { UpdateMode, UpdateStatus } from '@shared/privacy'
 import type { Settings } from '@shared/types'
-import { UpdateService, type UpdaterBackend } from '../src/main/update/service'
+import { UpdateService, type ManualInstaller, type UpdaterBackend } from '../src/main/update/service'
 
 /** A stand-in for electron-updater: records what the service asked of it. */
 function fakeBackend(latest: string | null, opts: { failCheck?: boolean; failDownload?: boolean } = {}) {
@@ -42,13 +42,16 @@ function fakeBackend(latest: string | null, opts: { failCheck?: boolean; failDow
 
 const baseSettings = { updateAutoCheck: true, updateChannel: 'stable', privacyReviewed: true } as Settings
 
-function service(o: { backend?: ReturnType<typeof fakeBackend>; settings?: Partial<Settings>; locks?: Partial<PolicyLocks>; mode?: UpdateMode; open?: number; dev?: boolean } = {}) {
+function service(o: { backend?: ReturnType<typeof fakeBackend>; settings?: Partial<Settings>; locks?: Partial<PolicyLocks>; mode?: UpdateMode; open?: number; dev?: boolean; installer?: ManualInstaller } = {}) {
   const backend = o.backend ?? fakeBackend('0.8.0')
   let built = 0
   const emitted: UpdateStatus[] = []
   const s = { ...baseSettings, ...o.settings }
   let open = o.open ?? 0
+  let frozen = 0
   const svc = new UpdateService({
+    freeze: (on) => void (frozen += on ? 1 : -1),
+    ...(o.installer ? { installer: o.installer } : {}),
     backend: () => (built++, backend),
     settings: () => s,
     locks: () => ({ ...NO_LOCKS, ...o.locks }),
@@ -62,7 +65,7 @@ function service(o: { backend?: ReturnType<typeof fakeBackend>; settings?: Parti
     firstDelayMs: 1000,
     intervalMs: 5000
   })
-  return { svc, backend, emitted, built: () => built, settings: s, setOpen: (n: number) => (open = n) }
+  return { svc, backend, emitted, built: () => built, settings: s, setOpen: (n: number) => (open = n), frozen: () => frozen }
 }
 
 afterEach(() => vi.useRealTimers())
@@ -142,7 +145,7 @@ describe('UpdateService: download in the background, never restart with sessions
 
   it('notify mode (deb/rpm, unsigned macOS) says what is new and never downloads', async () => {
     const t = service({ mode: 'notify' })
-    expect((await t.svc.check(true)).state).toEqual({ kind: 'available', version: '0.8.0', url: 'https://github.com/o/r/releases/tag/v0.8.0' })
+    expect((await t.svc.check(true)).state).toEqual({ kind: 'available', version: '0.8.0', url: 'https://github.com/o/r/releases/tag/v0.8.0', installer: null })
     expect(t.backend.calls.download).toBe(0)
   })
 
@@ -173,5 +176,106 @@ describe('UpdateService: channels', () => {
 
   it('a channel fixed by the policy is reported as managed', () => {
     expect(service({ locks: { updateChannel: 'stable' } }).svc.status().managed).toEqual({ disabled: false, channel: true })
+  })
+})
+
+/** A stand-in for update/manual.ts: records what was downloaded and opened. */
+function fakeInstaller(o: { action?: 'install' | 'open' | 'show' | null; fail?: string; failOpen?: string } = {}) {
+  const calls = { download: [] as string[], open: [] as [string, string][] }
+  const action = o.action === undefined ? 'install' : o.action
+  const inst: ManualInstaller & { calls: typeof calls } = {
+    calls,
+    asset: (v) => (action ? { file: `Hopline-Terminal-${v}-win-x64.exe`, action } : null),
+    async download(v, file, onProgress) {
+      calls.download.push(file)
+      onProgress(37.6)
+      if (o.fail) throw new Error(o.fail)
+      return `/data/updates/${file}`
+    },
+    async open(path, a) {
+      if (o.failOpen) throw new Error(o.failOpen)
+      calls.open.push([path, a])
+    }
+  }
+  return inst
+}
+
+describe('UpdateService: the Update button (notify mode)', () => {
+  it('a check only offers it: nothing downloads until the click', async () => {
+    const installer = fakeInstaller()
+    const t = service({ mode: 'notify', installer })
+    expect((await t.svc.check(true)).state).toMatchObject({ kind: 'available', version: '0.8.0', installer: 'install' })
+    expect(installer.calls.download).toEqual([])
+    expect(t.backend.calls.download).toBe(0)
+  })
+
+  it('the scheduled check never downloads either', async () => {
+    vi.useFakeTimers()
+    const installer = fakeInstaller()
+    const t = service({ mode: 'notify', installer })
+    t.svc.start()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(t.svc.status().state.kind).toBe('available')
+    expect(installer.calls.download).toEqual([])
+    t.svc.stop()
+  })
+
+  it('no matching download (Windows on Arm, unknown Linux packaging): the release page only', async () => {
+    const installer = fakeInstaller({ action: null })
+    const t = service({ mode: 'notify', installer })
+    expect((await t.svc.check(true)).state).toMatchObject({ kind: 'available', installer: null })
+    expect((await t.svc.fetchInstaller()).state.kind).toBe('available')
+    expect(installer.calls.download).toEqual([])
+  })
+
+  it('Update downloads with progress, then Install opens it only with no session open', async () => {
+    const installer = fakeInstaller()
+    const t = service({ mode: 'notify', installer, open: 1 })
+    await t.svc.check(true)
+    const s = await t.svc.fetchInstaller()
+    expect(s.state).toEqual({ kind: 'fetched', version: '0.8.0', action: 'install', url: 'https://github.com/o/r/releases/tag/v0.8.0' })
+    expect(t.emitted.find((e) => e.state.kind === 'downloading' && e.state.percent === 38)).toBeTruthy()
+    expect(installer.calls.download).toEqual(['Hopline-Terminal-0.8.0-win-x64.exe'])
+    expect(await t.svc.install()).toEqual({ ok: false, reason: 'sessions', open: 1 })
+    expect(installer.calls.open).toEqual([])
+    expect(t.frozen()).toBe(0)
+    t.setOpen(0)
+    expect(await t.svc.install()).toEqual({ ok: true })
+    expect(installer.calls.open).toEqual([['/data/updates/Hopline-Terminal-0.8.0-win-x64.exe', 'install']])
+    // A check after the download does not throw the download away.
+    expect((await t.svc.check(true)).state.kind).toBe('fetched')
+  })
+
+  it('a deb, rpm or AppImage does not close Hopline Terminal: open sessions do not block it', async () => {
+    const installer = fakeInstaller({ action: 'open' })
+    const t = service({ mode: 'notify', installer, open: 3 })
+    await t.svc.check(true)
+    await t.svc.fetchInstaller()
+    expect(await t.svc.install()).toEqual({ ok: true })
+    expect(installer.calls.open[0]![1]).toBe('open')
+  })
+
+  it('a failed download is an error line, and the system refusing to open it is reported', async () => {
+    const bad = service({ mode: 'notify', installer: fakeInstaller({ fail: 'The download does not match the release checksum. It was deleted.' }) })
+    await bad.svc.check(true)
+    expect((await bad.svc.fetchInstaller()).state).toMatchObject({ kind: 'error', during: 'download', message: 'The download does not match the release checksum. It was deleted.' })
+    expect(await bad.svc.install()).toEqual({ ok: false, reason: 'not-ready' })
+    const t = service({ mode: 'notify', installer: fakeInstaller({ failOpen: 'Failed to open path' }) })
+    await t.svc.check(true)
+    await t.svc.fetchInstaller()
+    expect(await t.svc.install()).toEqual({ ok: false, reason: 'failed', message: 'Failed to open path' })
+    expect(t.frozen()).toBe(0)
+  })
+
+  it('never in auto mode, without an offer, or against the team policy', async () => {
+    const installer = fakeInstaller()
+    const auto = service({ installer })
+    await auto.svc.check(true)
+    expect((await auto.svc.fetchInstaller()).state.kind).toBe('ready')
+    const idle = service({ mode: 'notify', installer })
+    expect((await idle.svc.fetchInstaller()).state.kind).not.toBe('downloading')
+    const locked = service({ mode: 'notify', installer, locks: { updatesDisabled: true } })
+    await locked.svc.fetchInstaller()
+    expect(installer.calls.download).toEqual([])
   })
 })

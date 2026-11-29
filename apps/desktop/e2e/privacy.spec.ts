@@ -117,6 +117,9 @@ const installed = join(work, 'Hopline-current.AppImage')
 writeFileSync(installed, 'the installed AppImage')
 const payload = Buffer.from('#!/bin/sh\necho fake Hopline Terminal 99\n')
 const sha512 = createHash('sha512').update(payload).digest('base64')
+const sha256 = createHash('sha256').update(payload).digest('hex')
+const releaseFile = 'Hopline-Terminal-99.0.0-linux-x86_64.AppImage'
+let manualDownloads = 0
 let staging = 0
 let downloads = 0
 const rolloutHeaders: string[] = []
@@ -135,6 +138,9 @@ test.describe('auto-update against a local server', () => {
         )
       }
       if (path === '/Hopline-99.0.0-linux-x86_64.AppImage') return (downloads++, res.end(payload))
+      // The release itself, as the Update button reads it (HOPLINE_E2E_RELEASES_URL).
+      if (path === '/download/v99.0.0/SHA256SUMS.txt') return res.end(`${sha256}  ${releaseFile}\n`)
+      if (path === `/download/v99.0.0/${releaseFile}`) return (manualDownloads++, res.end(payload))
       res.statusCode = 404
       res.end()
     })
@@ -146,9 +152,9 @@ test.describe('auto-update against a local server', () => {
     rmSync(work, { recursive: true, force: true })
   })
 
-  test('an AppImage (nothing checks its signature) is notify-only: it links to the release, never downloads', async () => {
+  test('an AppImage (nothing checks its signature) is notify-only: it downloads only on Update, checks the release checksum, never installs', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-    const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_UPDATE_URL: feed.url, APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache-notify') } })
+    const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_UPDATE_URL: feed.url, HOPLINE_E2E_RELEASES_URL: feed.url, APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache-notify') } })
     try {
       staging = 100
       const before = downloads
@@ -161,6 +167,19 @@ test.describe('auto-update against a local server', () => {
       await expect(page.getByTestId('update-ready')).toHaveCount(0)
       expect(downloads).toBe(before)
       expect(await page.evaluate(() => window.hopline.updates.restart())).toEqual({ ok: false, reason: 'not-ready' })
+      expect(manualDownloads).toBe(0)
+
+      // The Update button: the release's AppImage, checked against SHA256SUMS.txt, then shown (never run).
+      await dlg.getByRole('button', { name: 'Update', exact: true }).click()
+      await expect(dlg.getByTestId('update-status')).toContainText('Hopline Terminal 99.0.0 is downloaded and matches the release checksum')
+      expect(manualDownloads).toBe(1)
+      expect(downloads).toBe(before)
+      await dlg.getByRole('button', { name: 'Show in folder' }).click()
+      type Opened = { path: string; action: string } | undefined
+      await expect.poll(() => app.evaluate(() => (globalThis as { __hoplineInstallerOpened?: Opened }).__hoplineInstallerOpened)).toMatchObject({ action: 'show' })
+      const opened = await app.evaluate(() => (globalThis as { __hoplineInstallerOpened?: Opened }).__hoplineInstallerOpened)
+      expect(opened!.path.endsWith(releaseFile)).toBe(true)
+      expect(readFileSync(opened!.path)).toEqual(payload)
     } finally {
       await app.close()
       rmSync(dir, { recursive: true, force: true })

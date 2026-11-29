@@ -10,10 +10,20 @@ export type { UpdateChannel }
  * How this install can update itself:
  * - `auto`: download in the background, install when Hopline quits. Only where the update's signature
  *   is checked before it runs: signed Windows (with a publisher name) and signed macOS;
- * - `notify`: say a new version exists and link to it (every Linux package, unsigned Windows and macOS),
- *   because nothing would check the download's signature, or installing would need a root prompt.
+ * - `notify`: say a new version exists (every Linux package, unsigned Windows and macOS), because
+ *   nothing would check the download's signature, or installing would need a root prompt. The user
+ *   may then press Update: the installer downloads, its checksum is compared with the release's, and
+ *   it opens for the user to run (`InstallerAction`). Nothing downloads without that click.
  */
 export type UpdateMode = 'auto' | 'notify'
+
+/**
+ * What the Update button does with a downloaded installer in `notify` mode (main/update/manual.ts):
+ * - `install`: close Hopline Terminal and open the installer (Windows setup, macOS disk image);
+ * - `open`: open the package with the system's software installer (deb, rpm);
+ * - `show`: show the new AppImage in its folder, to run in place of this one.
+ */
+export type InstallerAction = 'install' | 'open' | 'show'
 
 export type UpdateState =
   /** Never checked in this run. */
@@ -22,12 +32,19 @@ export type UpdateState =
   | { kind: 'off'; reason: 'policy' | 'setting' | 'consent' | 'dev' }
   | { kind: 'checking' }
   | { kind: 'current'; checkedAt: number }
-  /** A newer version exists. In `notify` mode this is the end state; `url` is its release page. */
-  | { kind: 'available'; version: string; url: string | null }
+  /**
+   * A newer version exists and this install cannot apply it itself (`notify` mode); `url` is its
+   * release page. `installer`: what the Update button would do, or null when this platform or
+   * packaging has no matching download (the release page is the way then).
+   */
+  | { kind: 'available'; version: string; url: string | null; installer: InstallerAction | null }
   | { kind: 'downloading'; version: string; percent: number }
   /** Downloaded and verified: installs when Hopline quits. */
   | { kind: 'ready'; version: string }
-  | { kind: 'error'; message: string; at: number }
+  /** `notify` mode, after the Update button: the installer is downloaded and its checksum matched. */
+  | { kind: 'fetched'; version: string; action: InstallerAction; url: string | null }
+  /** `during: 'download'`: the Update button's download failed (the check itself worked). */
+  | { kind: 'error'; message: string; at: number; during?: 'download' }
 
 export interface UpdateStatus {
   state: UpdateState
@@ -41,6 +58,9 @@ export interface UpdateStatus {
 }
 
 export type RestartResult = { ok: true } | { ok: false; reason: 'sessions'; open: number } | { ok: false; reason: 'not-ready' }
+
+/** Opening a downloaded installer: refused with sessions open when it closes Hopline Terminal. */
+export type InstallResult = RestartResult | { ok: false; reason: 'failed'; message: string }
 
 /** A native crash dump kept on this machine. It is process memory and cannot be scrubbed. */
 export interface CrashDump {

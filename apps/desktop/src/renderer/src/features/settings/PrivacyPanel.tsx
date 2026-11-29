@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { SettingsPatch } from '@shared/types'
-import type { UpdateStatus } from '@shared/privacy'
+import type { InstallerAction, UpdateStatus } from '@shared/privacy'
 import { Button, Input, Segmented } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
@@ -26,15 +26,26 @@ export function updateLine(u: UpdateStatus): string {
     case 'current':
       return `Up to date (checked ${when(s.checkedAt)}).`
     case 'available':
-      return `Hopline Terminal ${s.version} is available. Install it the way you installed Hopline Terminal.`
+      return s.installer ? `Hopline Terminal ${s.version} is available.` : `Hopline Terminal ${s.version} is available. Install it the way you installed Hopline Terminal.`
+    case 'fetched':
+      return `Hopline Terminal ${s.version} is downloaded and matches the release checksum. ${FETCHED_NEXT[s.action]}`
     case 'downloading':
       return `Downloading Hopline Terminal ${s.version}… ${s.percent}%`
     case 'ready':
       return `Hopline Terminal ${s.version} is ready. It installs when you quit Hopline Terminal.`
     case 'error':
-      return `Could not check: ${s.message}`
+      return `${s.during === 'download' ? 'Could not download' : 'Could not check'}: ${s.message}`
   }
 }
+
+/** What happens next with a downloaded installer, by what opening it does. */
+const FETCHED_NEXT: Record<InstallerAction, string> = {
+  install: 'Install closes Hopline Terminal and opens the installer.',
+  open: 'Open it in your software installer, then restart Hopline Terminal.',
+  show: 'Quit Hopline Terminal and run the new AppImage from your Downloads folder in place of this one.'
+}
+
+const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', open: 'Open installer', show: 'Show in folder' }
 
 export function PrivacyPanel(): React.JSX.Element {
   const settings = useUi((s) => s.settings)
@@ -75,6 +86,17 @@ export function PrivacyPanel(): React.JSX.Element {
       const r = await window.hopline.updates.restart()
       if (!r.ok && r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Hopline Terminal never restarts with sessions open. The update installs when you quit.' })
     })
+  const fetchUpdate = () =>
+    run('fetch', async () => {
+      usePrivacy.setState({ update: await window.hopline.updates.fetch() })
+    })
+  const installUpdate = () =>
+    run('install', async () => {
+      const r = await window.hopline.updates.install()
+      if (r.ok) return
+      if (r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Installing closes Hopline Terminal. Close your sessions first.' })
+      else if (r.reason === 'failed') toast.error('Could not open the installer', { description: r.message })
+    })
   const testCrash = () =>
     run('test', async () => {
       const r = await window.hopline.crash.test()
@@ -93,6 +115,8 @@ export function PrivacyPanel(): React.JSX.Element {
 
   const dsnValid = dsn.trim() === '' || /^https?:\/\/[A-Za-z0-9]{8,64}@[^\s/]+(\/[^\s]*)?\/\d+$/.test(dsn.trim())
   const ready = update?.state.kind === 'ready'
+  const fetched = update?.state.kind === 'fetched' ? update.state : null
+  const offer = update?.state.kind === 'available' && update.state.installer ? update.state : null
   return (
     <>
       <p data-settings-extra className="pb-3 text-xs text-fg-muted">
@@ -124,14 +148,24 @@ export function PrivacyPanel(): React.JSX.Element {
             <span data-testid="update-status" className="text-xs text-fg-muted">
               {update ? updateLine(update) : '…'}
             </span>
-            {update?.state.kind === 'available' && update.state.url && (
-              <Button size="sm" variant="ghost" onClick={() => update.state.kind === 'available' && update.state.url && void window.hopline.links.open(update.state.url)}>
+            {offer && (
+              <Button size="sm" disabled={busy === 'fetch'} onClick={() => void fetchUpdate()}>
+                Update
+              </Button>
+            )}
+            {fetched && (
+              <Button size="sm" disabled={busy === 'install'} onClick={() => void installUpdate()}>
+                {INSTALL_LABEL[fetched.action]}
+              </Button>
+            )}
+            {(update?.state.kind === 'available' || update?.state.kind === 'fetched') && update.state.url && (
+              <Button size="sm" variant="ghost" onClick={() => (update.state.kind === 'available' || update.state.kind === 'fetched') && update.state.url && void window.hopline.links.open(update.state.url)}>
                 Release notes
               </Button>
             )}
           </div>
         </Row>
-        <Row label="" hint={ready ? 'Restart works only with no session open.' : undefined}>
+        <Row label="" hint={ready ? 'Restart works only with no session open.' : fetched?.action === 'install' ? 'Install works only with no session open.' : offer ? 'Downloads the installer from the GitHub release and checks it against the release checksums. You run it.' : undefined}>
           <div className="flex items-center gap-2">
             <Button size="sm" disabled={locks.updatesDisabled || busy === 'check' || update?.state.kind === 'checking' || update?.state.kind === 'downloading'} onClick={() => void checkNow()}>
               Check now

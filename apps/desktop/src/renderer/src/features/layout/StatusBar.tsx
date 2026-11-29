@@ -26,7 +26,8 @@ import { cn } from '../../design'
 
 /**
  * A downloaded update (quiet: it installs when Hopline quits, never with sessions open), or a new
- * version this install cannot apply itself (deb/rpm, unsigned macOS).
+ * version this install cannot apply itself (deb/rpm, unsigned macOS): Settings has the Update
+ * button where a matching installer exists, the release page otherwise.
  */
 function UpdateItem(): React.JSX.Element | null {
   const u = usePrivacy((s) => s.update?.state)
@@ -35,6 +36,22 @@ function UpdateItem(): React.JSX.Element | null {
       <Tooltip label={`Hopline Terminal ${u.version} installs when you quit. It never restarts while sessions are open.`} side="top">
         <button data-testid="update-ready" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
           <ArrowUpCircle className="size-3" /> {UPDATE_READY_TEXT}
+        </button>
+      </Tooltip>
+    )
+  if (u?.kind === 'fetched')
+    return (
+      <Tooltip label="Downloaded and matching the release checksum. Open Settings to install it." side="top">
+        <button data-testid="update-fetched" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
+          <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} downloaded
+        </button>
+      </Tooltip>
+    )
+  if (u?.kind === 'available' && u.installer)
+    return (
+      <Tooltip label="Open Settings to download and install it." side="top">
+        <button data-testid="update-available" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
+          <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} available
         </button>
       </Tooltip>
     )

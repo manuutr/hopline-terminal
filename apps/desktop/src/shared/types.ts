@@ -9,7 +9,7 @@ import type { BackupResult, BackupRetention, BackupSchedule, BackupScheduleInput
 import type { Classification, Platform, SessionPlatform } from '@hopline/guard'
 import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } from './egress'
 import type { PolicyInfo } from './policy'
-import type { CrashStatus, RendererError, RestartResult, UpdateStatus } from './privacy'
+import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
 import type { ForwardApi, ForwardSpec, TransferApi } from './files'
 
 export type { Platform, SessionPlatform, Classification }
@@ -1052,6 +1052,10 @@ export interface HoplineApi {
     check(): Promise<UpdateStatus>
     /** Install now and restart: refused in main while any session is open. */
     restart(): Promise<RestartResult>
+    /** The Update button (notify mode): download the installer and check it against the release checksums. */
+    fetch(): Promise<UpdateStatus>
+    /** Open the downloaded installer; refused while any session is open when it closes Hopline Terminal. */
+    install(): Promise<InstallResult>
     onStatus(cb: (s: UpdateStatus) => void): () => void
   }
   /** Opt-in crash reports (D7). */

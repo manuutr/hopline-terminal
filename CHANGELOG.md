@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Update** in Settings › Updates & privacy downloads the new version's installer for your system, checks it against the release checksums, and opens it. On Windows and macOS, Hopline Terminal closes so the installer can run, and it waits until no session is open. A deb or rpm opens in your software installer. A new AppImage goes to your Downloads folder. Nothing downloads until you press Update. Signed builds still install updates by themselves when you quit.
+
 ## 1.3.0 · 2026-11-29
 
 - The device panel, beside the terminal, lists the CDP and LLDP links of the device in the focused tab, as a patch-panel diagram (this device, a line per cable with both ports, each neighbor with its platform and address) or as a list. A neighbor that matches a saved session has **Connect**. Open it from **Device** in the status bar or the Session menu. [Guide](docs/guide/device-panel.md)

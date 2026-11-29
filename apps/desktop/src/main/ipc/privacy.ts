@@ -27,6 +27,10 @@ export function privacyHandlers(d: PrivacyDeps): Record<string, Handler> {
     'update:check': h(none, () => d.updates.check(true)),
     // Refused in main while any session is open (UpdateService.restart).
     'update:restart': h(none, () => d.updates.restart()),
+    // The Update button (notify mode): no arguments; main picks the file and the release.
+    'update:fetch': h(none, () => d.updates.fetchInstaller()),
+    // Refused in main while any session is open when the installer closes Hopline (UpdateService.install).
+    'update:install': h(none, () => d.updates.install()),
     'crash:status': h(none, () => d.crash.status()),
     'crash:test': h(none, () => d.crash.sendTest()),
     // A renderer error: dropped in main unless the user opted in; scrubbed before it leaves.
