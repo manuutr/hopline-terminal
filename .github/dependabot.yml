@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # The types follow the Node runtime the app targets (engines: >=24.11, CI on 24): a new major
+      # comes with a deliberate runtime upgrade, not from Dependabot.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       compatible-updates:
         update-types: [minor, patch]
