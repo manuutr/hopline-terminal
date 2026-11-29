@@ -211,6 +211,9 @@ jobs:
           case "$RUNNER_OS" in
             Linux)
               node scripts/check-fuses.mjs release/linux-unpacked/hopline linux
+              # The runner's AppArmor blocks the Chromium sandbox (the unpacked chrome-sandbox is not
+              # setuid root, as the deb/rpm make it): allow user namespaces for this binary instead.
+              ../../scripts/ci/allow-electron-userns.sh release/linux-unpacked/hopline hopline-ci-smoke
               xvfb-run --auto-servernum release/linux-unpacked/hopline --smoke ;;
             Windows)
               node scripts/check-fuses.mjs release/win-unpacked/hopline.exe win32
