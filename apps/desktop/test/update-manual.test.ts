@@ -53,7 +53,7 @@ describe('downloadInstaller', () => {
     const fetch = async (url: string) => {
       urls.push(url)
       if (url.endsWith('/SHA256SUMS.txt')) return new Response(o.sums ?? `${sha}  ${file}\n`, { status: o.status ?? 200 })
-      const r = new Response(o.body ?? payload, { headers: { 'content-length': String((o.body ?? payload).length) } })
+      const r = new Response(new Uint8Array(o.body ?? payload), { headers: { 'content-length': String((o.body ?? payload).length) } })
       if (o.redirectTo) Object.defineProperty(r, 'url', { value: o.redirectTo })
       return r
     }

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { hostname, userInfo } from 'node:os'
 import { readFileSync } from 'node:fs'
 import { chmod, copyFile } from 'node:fs/promises'
+import { Readable } from 'node:stream'
 import { basename, dirname, join } from 'node:path'
 import type { AppUpdater } from 'electron-updater'
 import type { InstallerAction, UpdateMode } from '@shared/privacy'
@@ -12,7 +13,7 @@ import type { SettingsService } from './settings'
 import { CrashReporting, ensurePrivateDir } from './crash/service'
 import type { EgressLog } from './egress/store'
 import { UpdateService, type ManualInstaller, type UpdaterBackend } from './update/service'
-import { downloadInstaller, installerAsset, linuxPackage } from './update/manual'
+import { allowedUrl, downloadInstaller, installerAsset, linuxPackage } from './update/manual'
 import { decideUpdateMode, hasPublisherName } from './update/mode'
 import { registerPrivacyIpc } from './ipc/privacy'
 
@@ -74,6 +75,30 @@ function packageType(): string | null {
 }
 
 /**
+ * A GET through Chromium's network stack (proxies apply, as for update checks) that checks every
+ * redirect hop is https before following it. net.fetch would follow redirects without saying where
+ * it ended up, and refuses `redirect: 'manual'`.
+ */
+function httpsOnlyFetch(url: string): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const req = net.request({ url, redirect: 'manual' })
+    req.on('redirect', (_status, _method, to) => {
+      if (allowedUrl(to)) return req.followRedirect()
+      req.abort()
+      reject(new Error('The download was redirected away from https.'))
+    })
+    req.on('response', (res) => {
+      const headers = new Headers()
+      for (const [k, v] of Object.entries(res.headers)) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v))
+      const body = Readable.toWeb(res as unknown as Readable) as unknown as ReadableStream<Uint8Array>
+      resolve(new Response(body, { status: res.statusCode, headers }))
+    })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+/**
  * The Update button's half in main (update/manual.ts): which file, where it goes (an owner-only
  * folder in the app's data), and how the system gets it. e2e: a local release server, and opening
  * is only recorded.
@@ -84,7 +109,7 @@ function manualInstaller(e2e: boolean): ManualInstaller {
   return {
     asset: (version) => installerAsset(facts(), version),
     download: (version, file, onProgress) =>
-      downloadInstaller({ fetch: (url) => net.fetch(url), dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress }),
+      downloadInstaller({ fetch: httpsOnlyFetch, dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress }),
     open: async (path: string, action: InstallerAction) => {
       if (e2e) {
         ;(globalThis as { __hoplineInstallerOpened?: { path: string; action: InstallerAction } }).__hoplineInstallerOpened = { path, action }

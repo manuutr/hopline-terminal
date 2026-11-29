@@ -74,7 +74,7 @@ export const MAX_INSTALLER_BYTES = 800 * 1024 * 1024
 const MAX_SUMS_BYTES = 64 * 1024
 
 /** https only, except loopback (the e2e test's local release server). */
-function allowedUrl(u: string): boolean {
+export function allowedUrl(u: string): boolean {
   try {
     const url = new URL(u)
     return url.protocol === 'https:' || (url.protocol === 'http:' && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(url.hostname))
@@ -87,7 +87,8 @@ async function get(d: DownloadDeps, url: string): Promise<Response> {
   if (!allowedUrl(url)) throw new Error('The release address is not https.')
   const r = await d.fetch(url)
   if (!r.ok) throw new Error(`The release server answered ${r.status}.`)
-  // GitHub answers with a redirect to its file host; fetch follows it, and the end must be https too.
+  // GitHub answers with a redirect to its file host. Where the fetch reports where it ended (Node's
+  // does; main's httpsOnlyFetch checks every hop instead), the end must be https too.
   if (r.url && !allowedUrl(r.url)) throw new Error('The download was redirected away from https.')
   return r
 }
