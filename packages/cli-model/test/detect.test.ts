@@ -76,3 +76,15 @@ describe('detectMode: tier 2', () => {
     expect(d?.hostname).toBe(host)
   })
 })
+
+describe('prompts after a pager is erased (audit 2026-11-28)', () => {
+  // The IOS simulator's pager erase (BS, space, BS over the whole ` --More-- `).
+  const erase = '\b'.repeat(10) + ' '.repeat(10) + '\b'.repeat(10)
+  it('applies backspaces instead of deleting them', () => {
+    expect(detectMode('ios', 'line1\r\n --More-- ' + erase + 'R1#')).toMatchObject({ mode: 'exec', hostname: 'R1' })
+    expect(detectMode('iosxe', 'x\r\n --More-- ' + erase + 'R1(config-if)#')).toMatchObject({ hostname: 'R1' })
+  })
+  it('still sees an unerased pager as busy', () => {
+    expect(detectMode('ios', 'line1\r\n --More-- ')).toBeNull()
+  })
+})

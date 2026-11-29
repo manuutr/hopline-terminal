@@ -15,7 +15,7 @@ Hopline is an Electron desktop terminal for network engineers. The working surfa
 
 ## Review evidence
 
-Capture interactions against isolated development fixtures. The user guide keeps the images used in its walkthroughs. [Capture instructions](docs/contributing/development.md#screenshots-and-the-demo)
+Capture interactions against isolated development fixtures. The user guide keeps the images used in its walkthroughs. [Capture instructions](docs/contributing/development.md#documentation-assets)
 
 ## Microinteractions in 1.0
 

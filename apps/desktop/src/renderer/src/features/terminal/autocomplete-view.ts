@@ -32,6 +32,11 @@ const LAT_KEEP = 400
 
 export class TermAutocomplete {
   private mode: ModeId | null = null
+
+  /** The CLI mode the prompt on screen shows, or null when it is not known. */
+  currentMode(): ModeId | null {
+    return this.mode
+  }
   /** Buffer column where the typed line starts (after the prompt), and its absolute row. */
   private anchor: { x: number; row: number } | null = null
   private ghostEl: HTMLDivElement

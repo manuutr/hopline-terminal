@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
-import { Button, Dialog } from '../design'
+import { Button, Dialog, cn } from '../design'
 import { useAi } from '../features/ai/store'
 import { activeWorkspace, useUi } from '../store'
 import { findPane, panes } from './layout'
@@ -12,6 +12,12 @@ export interface ConfirmOptions {
   tone?: 'danger' | 'primary'
   /** Monospace preview under the description (e.g. the lines about to be pasted). */
   preview?: string
+  /** Pre-flight: the preview line by line, each marked with what the guard makes of it. */
+  checked?: { text: string; kind: 'read' | 'config' | 'disruptive' | 'blocked' | 'comment'; reason: string }[]
+  /** One line above the preview (the pre-flight summary). */
+  note?: string
+  /** How many lines the preview leaves out. */
+  more?: number
   /** Cancel has focus, so Enter does not confirm (stopping a fleet lane or run: review P2). */
   defaultCancel?: boolean
   /** The cancel button's label (default "Cancel"). */
@@ -99,7 +105,20 @@ export function ConfirmHost(): React.JSX.Element {
       }
     >
       <p>{req?.description}</p>
-      {req?.preview && (
+      {req?.note && <p className="mt-2 text-sm text-fg-muted" data-testid="confirm-note">{req.note}</p>}
+      {req?.checked ? (
+        <div role="list" aria-label="Lines to paste" className="selectable mt-3 max-h-48 overflow-auto rounded-md border border-line bg-term py-1.5 font-mono text-xs leading-5">
+          {req.checked.map((l, i) => (
+            <div key={i} role="listitem" className="flex items-baseline gap-3 px-2.5" title={l.reason || undefined}>
+              <span className={cn('min-w-0 flex-1 whitespace-pre', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
+              {(l.kind === 'config' || l.kind === 'disruptive' || l.kind === 'blocked') && (
+                <span className={cn('shrink-0 font-sans', l.kind === 'blocked' ? 'text-danger' : l.kind === 'disruptive' ? 'text-warn' : 'text-fg-subtle')}>{l.kind === 'blocked' ? 'deny-listed' : l.kind}</span>
+              )}
+            </div>
+          ))}
+          {!!req.more && <div className="px-2.5 text-fg-subtle">… {req.more} more</div>}
+        </div>
+      ) : req?.preview && (
         <pre className="selectable mt-3 max-h-40 overflow-auto whitespace-pre rounded-md border border-line bg-term px-2.5 py-2 font-mono text-xs leading-5 text-fg">{req.preview}</pre>
       )}
     </Dialog>

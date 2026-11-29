@@ -49,6 +49,9 @@ const headerFields: readonly Field[] = [
   'dns.flags.rcode', 'icmp.type', 'icmp.code', 'icmpv6.type', 'tls.handshake.type', 'tls.alert_message.desc', 'bgp.type', 'http.response.code'
 ]
 
+// RFC 1035 and RFC 2136 response codes, as engineers name them.
+const RCODES: Record<number, string> = { 0: 'NOERROR', 1: 'FORMERR', 2: 'SERVFAIL', 3: 'NXDOMAIN', 4: 'NOTIMP', 5: 'REFUSED', 6: 'YXDOMAIN', 7: 'YXRRSET', 8: 'NXRRSET', 9: 'NOTAUTH', 10: 'NOTZONE' }
+
 function packet(line: string): PacketRow {
   const c = columns(line)
   const detail: string[] = []
@@ -59,7 +62,10 @@ function packet(line: string): PacketRow {
     detail.push(flags.join(' '), `Seq ${c('tcp.seq')} · Ack ${c('tcp.ack')}`)
   }
   if (c('tcp.analysis.ack_rtt')) detail.push(`ACK RTT ${(Number(c('tcp.analysis.ack_rtt')) * 1000).toFixed(2)} ms`)
-  if (c('dns.flags.rcode')) detail.push('DNS response code ' + c('dns.flags.rcode'))
+  if (c('dns.flags.rcode')) {
+    const name = RCODES[Number(c('dns.flags.rcode'))]
+    detail.push('DNS response code ' + c('dns.flags.rcode') + (name ? ` (${name})` : ''))
+  }
   if (c('icmp.type')) detail.push(`ICMP type ${c('icmp.type')} code ${c('icmp.code')}`)
   if (c('icmpv6.type')) detail.push('ICMPv6 type ' + c('icmpv6.type'))
   return {

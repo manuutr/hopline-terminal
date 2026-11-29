@@ -35,6 +35,11 @@ export function termHandlers(host: TermHost, prompts: Pick<PromptBroker, 'answer
       repo.bulkUpdate([id], { platform })
       return repo.getSession(id)!
     }),
+    // Notes of a saved session (quick-connect sessions have none until saved).
+    'sessions:setNotes': h(S.SetNotes, ({ id, notes }) => {
+      if (repo.getSession(id)) return repo.setNotes(id, notes)
+      throw new Error(host.ephemeral.get(id) ? 'Save this session to keep notes' : 'No such session')
+    }),
     'prompt:answer': h(S.PromptAnswer, ({ id, value }, e) => prompts.answer(e.sender, id, value)),
     'term:open': h(S.TermOpen, ({ tabId, sessionId, cols, rows, password }, e) => host.open(e.sender, tabId, sessionId, cols, rows, password)),
     'term:close': h(S.Id, (tabId, e) => host.close(tabId, e.sender)),

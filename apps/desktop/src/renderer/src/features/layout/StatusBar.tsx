@@ -8,6 +8,7 @@ import { ArrowUpCircle, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldChe
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { showOverview } from '../workspace/store'
 import { closeFiles, openFiles, useFiles } from '../files/store'
+import { closeDevice, openDevice, useDevice } from '../device/store'
 import { Kbd, Tooltip } from '../../design'
 import { panes } from '../../lib/layout'
 import { activeTab, activeWorkspace, sessionById, useUi, type Tab } from '../../store'
@@ -111,6 +112,7 @@ function TabPlatformChip({ tab }: { tab: Tab }): React.JSX.Element | null {
 export function StatusBar(): React.JSX.Element {
   const sc = useShortcutMap()
   const filesOpen = useFiles((s) => s.open)
+  const deviceOpen = useDevice((s) => s.open)
   const focusedTab = useUi(activeTab)
   const { settings, vault, sessions, quick } = useUi()
   const readOnlyLocked = useTrust((s) => s.policy.locks.readOnly)
@@ -166,6 +168,13 @@ export function StatusBar(): React.JSX.Element {
         <Tooltip label="Browse remote files" shortcut={sc('files.toggle')} side="top">
           <button aria-label="Browse remote files" aria-pressed={filesOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => filesOpen ? closeFiles() : openFiles(focusedTab.tabId)}>
             <FolderOpen className="size-3" /> Files
+          </button>
+        </Tooltip>
+      )}
+      {focusedTab?.state === 'connected' && (
+        <Tooltip label="Device panel: neighbors, change check, watch, notes" side="top">
+          <button aria-label="Show the device panel" aria-pressed={deviceOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
+            <Network className="size-3" /> Device
           </button>
         </Tooltip>
       )}

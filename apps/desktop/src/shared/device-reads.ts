@@ -1,0 +1,366 @@
+/**
+ * Live reads around the open session: the CDP/LLDP neighbours of the device on screen, and a
+ * before/after change check for a change the engineer types by hand. Both are read-only, run
+ * through the guard on the open tab, and keep nothing on disk: they describe the device right now,
+ * for the person at the keyboard. The comparison here is pure, so main, the renderer and the tests
+ * share it.
+ */
+import { diffLines, normalizeOutput, stripEcho } from './output-diff'
+import type { RunStatus } from './productivity'
+
+// ------------------------------------------------------------------ neighbours
+
+export type NeighborMatchBy = 'name' | 'short name' | 'host' | 'ip'
+
+/** One link of the device on screen: CDP and LLDP entries for the same local port are one link. */
+export interface NeighborLink {
+  /** The advertised neighbour name, cleaned and capped. Display only (device-controlled text). */
+  name: string
+  localPort?: string
+  remotePort?: string
+  platform?: string
+  ip?: string
+  via: ('CDP' | 'LLDP')[]
+  /** The saved session this neighbour appears to be (by name, host or management address). */
+  session?: { id: string; name: string; by: NeighborMatchBy }
+}
+
+export interface ReadStep {
+  command: string
+  status: RunStatus
+  reason?: string
+}
+
+export interface NeighborView {
+  tabId: string
+  sessionId: string
+  /** The hostname the prompt showed. */
+  device: string
+  platform: string
+  /** The platform has neighbour commands Hopline knows. */
+  supported: boolean
+  at: number
+  links: NeighborLink[]
+  steps: ReadStep[]
+}
+
+// ------------------------------------------------------------------ change check
+
+export type CheckId = 'interfaces' | 'bgp' | 'ospf' | 'routes'
+
+export interface CheckTable {
+  headers: string[]
+  rows: string[][]
+}
+
+/** One check of a snapshot, as main keeps it (redacted output). */
+export interface CheckRead {
+  id: CheckId
+  label: string
+  command: string
+  status: RunStatus
+  reason?: string
+  /** Redacted output (echo and prompt included). */
+  output: string
+  table?: CheckTable
+  /** The output or the table was capped, so it is not complete. */
+  truncated?: boolean
+}
+
+export interface SnapshotSummary {
+  sessionId: string
+  device: string
+  platform: string
+  at: number
+  checks: { id: CheckId; label: string; command: string; status: RunStatus; reason?: string; rows?: number; truncated?: boolean }[]
+}
+
+export interface CellChange {
+  column: string
+  before: string
+  after: string
+}
+
+export interface RowChange {
+  key: string
+  changes: CellChange[]
+}
+
+export type CheckOutcome = 'same' | 'changed' | 'unreadable' | 'unavailable'
+
+export interface CheckDiff {
+  id: CheckId
+  label: string
+  command: string
+  outcome: CheckOutcome
+  /** How it was compared: parsed rows, or normalised text lines when no template parsed both. */
+  mode: 'table' | 'text'
+  /** Why it could not be compared, or why it is not available. */
+  reason?: string
+  /** One sentence per finding, most important first. */
+  summary: string[]
+  headers?: string[]
+  added: string[][]
+  removed: string[][]
+  changed: RowChange[]
+  /** Text mode: the lines that differ (normalised), capped. */
+  lines?: { op: 'add' | 'del'; text: string }[]
+}
+
+export interface ChangeReport {
+  before: SnapshotSummary
+  after: SnapshotSummary
+  checks: CheckDiff[]
+  /** Short findings across checks, most important first. */
+  headline: string[]
+}
+
+/** Columns that change on every read (clocks, counters, queue depths), never compared. */
+const NOISE = /^(UP_?DOWN|UP_?TIME|UPTIME|AGE|DEAD_?TIME|HOLD.*|TIME.*|.*_TIME|LAST.*|MSG_.*|MESSAGES_.*|IN_?PKT|OUT_?PKT|TABLE_VERSION|TBL_?VER|BGP_VERSION|IN(PUT)?_?Q(UEUE)?|OUT(PUT)?_?Q(UEUE)?|OUT_Q|EXPIRE.*|TTL|.*COUNTERS?.*|.*PACKETS.*|.*BYTES.*)$/
+/** Prefix counts: a number that moves on a healthy peer. A number turning into a state is a finding. */
+const COUNT = /^(STATE_OR_PREFIXES_RECEIVED|STATE_PFXRCD|RECEIVED|ACCEPTED|ACTIVE|DAMPED|PREFIXES?_?(RECEIVED|RCVD)?)$/
+
+const KEYS: Record<CheckId, string[][]> = {
+  // Each inner list: the first column present is used; lists marked by a leading '?' are optional extras.
+  interfaces: [['PORT', 'INTERFACE', 'INTF', 'NAME']],
+  bgp: [['?VRF'], ['?ADDRESS_FAMILY'], ['BGP_NEIGHBOR', 'BGP_NEIGH', 'PEER_IP', 'NEIGHBOR', 'NEIGHBOR_IP', 'PEER']],
+  ospf: [['NEIGHBOR_ID', 'NEIGHBOR', 'ROUTER_ID'], ['?INTERFACE']],
+  routes: [['?VRF'], ['NETWORK', 'DESTINATION', 'PREFIX', 'ROUTE'], ['?PREFIX_LENGTH', '?MASK']]
+}
+
+/** Key columns for a check's table, or null when none of its identifying columns is there. */
+export function keyColumns(id: CheckId, headers: string[]): number[] | null {
+  const out: number[] = []
+  for (const group of KEYS[id]) {
+    const optional = group.every((c) => c.startsWith('?'))
+    const names = group.map((c) => c.replace(/^\?/, ''))
+    const i = names.map((n) => headers.indexOf(n)).find((x) => x >= 0)
+    if (i === undefined) {
+      if (!optional) return null
+      continue
+    }
+    out.push(i)
+  }
+  return out.length ? out : null
+}
+
+/** Text mode: a number after a timer label (`lifetime remain: 33`, `Dead timer due in 00:00:34`, `age 12`) changes on every read. */
+const TIMER = /\b(remain\w*|expir\w*|dead|due in|hold\w*|age|ttl|uptime|up time|elapsed|lifetime|timer|time to live|seconds?)(\b[^\d\n]{0,24})\d+(?:[:.]\d+)*/gi
+
+const numeric = (s: string) => /^\d+$/.test(s.trim())
+/** A peer's uptime column: compared only to catch a reset (the uptime went down between the reads). */
+const UPTIME = /^(UP_?DOWN|UP_?TIME|UPTIME)$/
+
+/** Seconds in an uptime as devices print it (`00:10:00`, `1d02h`, `5w6d`, `1y2w`, `3d`, `2h15m`); null otherwise. */
+export function durationSeconds(v: string): number | null {
+  const t = v.trim().toLowerCase()
+  const hms = /^(\d+):(\d{2}):(\d{2})$/.exec(t)
+  if (hms) return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3])
+  if (!/^(\d+[ywdhms])+$/.test(t)) return null
+  const unit: Record<string, number> = { y: 31_536_000, w: 604_800, d: 86_400, h: 3600, m: 60, s: 1 }
+  let total = 0
+  for (const [, n, u] of t.matchAll(/(\d+)([ywdhms])/g)) total += Number(n) * unit[u!]!
+  return total
+}
+const MAX_ROWS_SHOWN = 200
+const MAX_LINES_SHOWN = 200
+
+const noun: Record<CheckId, [string, string]> = {
+  interfaces: ['interface', 'interfaces'],
+  bgp: ['BGP peer', 'BGP peers'],
+  ospf: ['OSPF neighbor', 'OSPF neighbors'],
+  routes: ['route', 'routes']
+}
+const n = (id: CheckId, count: number) => `${count} ${noun[id][count === 1 ? 0 : 1]}`
+
+function base(b: CheckRead): Omit<CheckDiff, 'outcome' | 'mode' | 'summary'> {
+  return { id: b.id, label: b.label, command: b.command, added: [], removed: [], changed: [] }
+}
+
+/** Rows grouped by key; a key may have several rows (equal-cost routes). */
+function groups(t: CheckTable, keys: number[], compared: number[]): Map<string, { row: string[]; sig: string }[]> {
+  const m = new Map<string, { row: string[]; sig: string }[]>()
+  for (const row of t.rows) {
+    const k = keys.map((i) => row[i] ?? '').join('\0')
+    const sig = compared.map((i) => row[i] ?? '').join('\0')
+    m.set(k, [...(m.get(k) ?? []), { row, sig }])
+  }
+  return m
+}
+
+/** Compare one check's before and after reads. */
+export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
+  const b = base(before)
+  const failed = (r: CheckRead) => r.status !== 'ok'
+  if (failed(before) && failed(after))
+    return { ...b, outcome: 'unavailable', mode: 'text', reason: after.reason || before.reason || `not read (${after.status})`, summary: [] }
+  if (failed(after))
+    return { ...b, outcome: 'unreadable', mode: 'text', reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
+  if (failed(before))
+    return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
+  if (before.truncated || after.truncated)
+    return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Hopline Terminal keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
+
+  const keys = before.table && after.table && before.table.headers.join('\0') === after.table.headers.join('\0') ? keyColumns(before.id, after.table.headers) : null
+  if (before.table && after.table && keys) return compareTables(b, before.id, before.label, before.table, after.table, keys)
+
+  // No template parsed both (or the columns differ): compare the text with clocks and counters masked.
+  const clean = (r: CheckRead) => normalizeOutput(stripEcho(r.output, r.command)).replace(TIMER, '$1$2<n>')
+  const ops = diffLines(clean(before), clean(after)).filter((o) => o.op !== 'same') as { op: 'add' | 'del'; text: string }[]
+  if (!ops.length) return { ...b, outcome: 'same', mode: 'text', summary: [] }
+  const del = ops.filter((o) => o.op === 'del').length
+  const add = ops.length - del
+  return { ...b, outcome: 'changed', mode: 'text', summary: [`${before.label}: ${del} line${del === 1 ? '' : 's'} gone, ${add} new (compared as text)`], lines: ops.slice(0, MAX_LINES_SHOWN) }
+}
+
+/** A row's key as the user reads it: `10.1.0.0/16`, `blue 10.1.0.0/16`, `Gi1/0/3`. */
+function keyLabel(headers: string[], keys: number[], row: string[]): string {
+  const parts = keys.map((i) => [headers[i]!, (row[i] ?? '').trim()] as const).filter(([, v]) => v)
+  const out: string[] = []
+  for (const [h, v] of parts) {
+    if ((h === 'PREFIX_LENGTH' || h === 'MASK') && out.length && !out[out.length - 1]!.includes('/')) out[out.length - 1] += `/${v}`
+    else out.push(v)
+  }
+  return out.join(' ')
+}
+
+function compareTables(b: ReturnType<typeof base>, id: CheckId, label: string, before: CheckTable, after: CheckTable, keys: number[]): CheckDiff {
+  const headers = after.headers
+  const compared = headers.map((_, i) => i).filter((i) => !keys.includes(i) && !NOISE.test(headers[i]!))
+  const uptime = id === 'bgp' ? headers.findIndex((h) => UPTIME.test(h)) : -1
+  const cellsText = (row: string[]) => compared.map((i) => row[i] ?? '').filter((x) => x.trim()).join(' ')
+  const was = groups(before, keys, compared)
+  const now = groups(after, keys, compared)
+  const added: string[][] = []
+  const removed: string[][] = []
+  const changed: RowChange[] = []
+  let moved = 0
+  for (const [k, rows] of now) {
+    const old = was.get(k)
+    if (!old) {
+      added.push(...rows.map((r) => r.row))
+      continue
+    }
+    const a = rows.map((r) => r.sig).sort().join('\n')
+    const o = old.map((r) => r.sig).sort().join('\n')
+    // A BGP peer that bounced and came back reads the same, except for an uptime that went down.
+    if (a === o && uptime >= 0 && rows.length === 1 && old.length === 1) {
+      const was0 = durationSeconds(old[0]!.row[uptime] ?? '')
+      const now0 = durationSeconds(rows[0]!.row[uptime] ?? '')
+      if (was0 !== null && now0 !== null && now0 < was0) changed.push({ key: keyLabel(headers, keys, rows[0]!.row), changes: [{ column: 'UP_DOWN', before: old[0]!.row[uptime]!, after: `${rows[0]!.row[uptime]!} (reset)` }] })
+      continue
+    }
+    if (a === o) continue
+    if (rows.length === 1 && old.length === 1) {
+      const cells = compared
+        .filter((i) => (rows[0]!.row[i] ?? '') !== (old[0]!.row[i] ?? ''))
+        .map((i) => ({ column: headers[i]!, before: old[0]!.row[i] ?? '', after: rows[0]!.row[i] ?? '' }))
+      // Only a prefix count moved: a healthy peer does that between two reads.
+      if (cells.every((c) => COUNT.test(c.column) && numeric(c.before) && numeric(c.after))) {
+        moved++
+        continue
+      }
+      changed.push({ key: keyLabel(headers, keys, rows[0]!.row), changes: cells })
+    } else {
+      // Several rows under one key (equal-cost next hops): name the ones that went and came.
+      const nowSigs = new Set(rows.map((r) => r.sig))
+      const wasSigs = new Set(old.map((r) => r.sig))
+      const gone = old.filter((r) => !nowSigs.has(r.sig)).map((r) => cellsText(r.row))
+      const came = rows.filter((r) => !wasSigs.has(r.sig)).map((r) => cellsText(r.row))
+      changed.push({ key: keyLabel(headers, keys, rows[0]!.row), changes: [{ column: id === 'routes' ? 'paths' : 'rows', before: gone.join('; ') || 'none', after: came.join('; ') || 'none' }] })
+    }
+  }
+  for (const [k, rows] of was) if (!now.has(k)) removed.push(...rows.map((r) => r.row))
+
+  const summary: string[] = []
+  const keyOf = (row: string[]) => keyLabel(headers, keys, row)
+  const list = (rows: string[][]) => rows.slice(0, 3).map(keyOf).join(', ') + (rows.length > 3 ? ', …' : '')
+  if (removed.length) summary.push(`${n(id, removed.length)} gone: ${list(removed)}`)
+  for (const c of changed.slice(0, 5)) summary.push(`${noun[id][0]} ${c.key}: ${c.changes.map((x) => `${x.column.toLowerCase().replace(/_/g, ' ')} ${x.before || '(empty)'} → ${x.after || '(empty)'}`).join(', ')}`)
+  if (changed.length > 5) summary.push(`${n(id, changed.length - 5)} more changed`)
+  if (added.length) summary.push(`${n(id, added.length)} new: ${list(added)}`)
+  if (moved) summary.push(`${n(id, moved)} with a different prefix count (not counted as a change)`)
+  const outcome: CheckOutcome = removed.length || changed.length || added.length ? 'changed' : 'same'
+  return {
+    ...b,
+    label,
+    outcome,
+    mode: 'table',
+    summary,
+    headers,
+    added: added.slice(0, MAX_ROWS_SHOWN),
+    removed: removed.slice(0, MAX_ROWS_SHOWN),
+    changed: changed.slice(0, MAX_ROWS_SHOWN)
+  }
+}
+
+/** Compare two snapshots of the same device. A check missing from either side is unreadable. */
+export function compareSnapshots(before: CheckRead[], after: CheckRead[]): { checks: CheckDiff[]; headline: string[] } {
+  const checks: CheckDiff[] = []
+  for (const a of after) {
+    const b = before.find((x) => x.id === a.id)
+    checks.push(b ? compareCheck(b, a) : { ...base(a), outcome: 'unreadable', mode: 'text', reason: 'not in the before snapshot', summary: [] })
+  }
+  for (const b of before) if (!after.some((a) => a.id === b.id)) checks.push({ ...base(b), outcome: 'unreadable', mode: 'text', reason: 'not read after the change', summary: [`${b.label}: not read after the change`] })
+  // Headline: what broke first (unreadable after, gone, changed), then what is new.
+  const order: CheckOutcome[] = ['unreadable', 'changed']
+  const headline = order.flatMap((o) => checks.filter((c) => c.outcome === o).flatMap((c) => c.summary.slice(0, 3)))
+  return { checks, headline: headline.slice(0, 12) }
+}
+
+/** The renderer's view of these channels (preload). */
+export interface DeviceReadsApi {
+  neighbors(tabId: string): Promise<NeighborView>
+  checkPlan(tabId: string): Promise<{ platform: string; checks: { id: CheckId; label: string; command: string }[]; before: SnapshotSummary | null }>
+  checkBefore(tabId: string, checks?: CheckId[]): Promise<SnapshotSummary>
+  /** Stop the read running on the tab. */
+  cancel(tabId: string): Promise<void>
+  checkAfter(tabId: string): Promise<ChangeReport>
+  checkForget(tabId: string): Promise<void>
+}
+
+// ------------------------------------------------------------------ watch
+
+export interface WatchStart {
+  tabId: string
+  command: string
+  intervalSec: number
+  /** Run in the open tab instead of a background connection (its output then shows in the terminal). */
+  inTab?: boolean
+}
+
+export interface WatchInfo {
+  id: string
+  tabId: string
+  /** As classified (abbreviations kept as typed). */
+  command: string
+  intervalSec: number
+  background: boolean
+  startedAt: number
+  runs: number
+}
+
+/** One read of a watch, or its end (`done`). */
+export interface WatchEvent {
+  id: string
+  tabId: string
+  at: number
+  run?: number
+  status?: RunStatus
+  reason?: string
+  /** Redacted output of this read, capped. */
+  output?: string
+  /** Lines that differ from the previous read (normalised: clocks and counters masked), capped. */
+  changed?: { op: 'add' | 'del'; text: string }[]
+  changedCount?: number
+  /** Indexes of the output's lines that are new since the previous read. */
+  addedLines?: number[]
+  done?: boolean
+}
+
+export interface WatchApi {
+  start(req: WatchStart): Promise<WatchInfo>
+  stop(id: string): Promise<void>
+  list(): Promise<WatchInfo[]>
+  onEvent(cb: (e: WatchEvent) => void): () => void
+}

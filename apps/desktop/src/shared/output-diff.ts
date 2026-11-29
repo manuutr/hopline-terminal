@@ -15,6 +15,7 @@ const NOISE: [RegExp, string][] = [
   // uptime 3 weeks, 2 days, 4 hours, 12 minutes / up 12d03h / 1w2d / 00:12:44
   [/\b\d+ (years?|weeks?|days?|hours?|minutes?|seconds?)\b(?! (input|output))(,? \d+ (years?|weeks?|days?|hours?|minutes?|seconds?)\b)*/g, '<duration>'],
   [/\b\d+[wdhms](\d+[wdhms])+\b/g, '<duration>'],
+  // ---- counters and rates from here (kept by `{ counters: true }`)
   [/\b\d+ (bits|packets|bytes)\/sec\b/gi, '<rate>'],
   // Counters: 12345 packets input, 0 bytes, rates, "Last clearing"
   [/\b\d[\d,]*( (packets?|pkts|bytes|octets|frames|errors|drops|discards|runts|giants|collisions|broadcasts|multicasts|unicasts?|CRC|overruns?|underruns?|input|output|resets|interrupts))/gi, '<n>$1'],
@@ -23,14 +24,21 @@ const NOISE: [RegExp, string][] = [
   [/\b(txload|rxload|reliability) \d+\/255/g, '$1 <n>/255']
 ]
 
-/** The output with run-to-run noise replaced by placeholders, and trailing blanks and the final prompt dropped. */
-export function normalizeOutput(text: string): string {
+/** Where the counter and rate rules start in NOISE (the rules before it are clocks, dates and uptimes). */
+const COUNTERS_FROM = NOISE.findIndex(([re]) => re.source.includes('bits|packets|bytes'))
+
+/**
+ * The output with run-to-run noise replaced by placeholders, and trailing blanks and the final prompt
+ * dropped. `counters: true` keeps packet/byte/error counters and rates (a watch is often about them).
+ */
+export function normalizeOutput(text: string, opts: { counters?: boolean } = {}): string {
+  const rules = opts.counters ? NOISE.slice(0, COUNTERS_FROM) : NOISE
   let lines = text.replace(/\r\n?/g, '\n').split('\n')
   // The prompt the command ended on names the device, so it always differs.
   while (lines.length && (!lines[lines.length - 1]!.trim() || /^[\w.@()/:~-]+[#>$%]\s*$/.test(lines[lines.length - 1]!))) lines.pop()
   lines = lines.map((l) => {
     let x = l.replace(/\s+$/, '')
-    for (const [re, to] of NOISE) x = x.replace(re, to)
+    for (const [re, to] of rules) x = x.replace(re, to)
     return x
   })
   return lines.join('\n')

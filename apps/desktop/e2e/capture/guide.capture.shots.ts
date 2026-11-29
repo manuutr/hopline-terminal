@@ -448,6 +448,50 @@ test('guide: button bar and multi-device runs', async ({ hop }) => {
   })
 })
 
+test('guide: neighbors and change check', async ({ hop }) => {
+  const { page } = hop
+  await prep(hop)
+  await hop.connect('core-sw1')
+  const panel = page.getByRole('region', { name: 'Device' })
+  await step(page, 'neighbors-panel', async () => {
+    await page.getByRole('button', { name: 'Show the device panel' }).click()
+    await expect(panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })).toBeVisible()
+    await shot(page, 'neighbors-panel', { light: true })
+  }, false)
+  await step(page, 'change-check', async () => {
+    await panel.getByRole('radio', { name: 'Check' }).click()
+    await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+    await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
+    await page.locator('.xterm').first().click()
+    await page.keyboard.type('configure terminal\rinterface GigabitEthernet1/0/3\rshutdown\rend\r')
+    await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+    await panel.getByRole('button', { name: 'Compare now' }).click()
+    await expect(panel.getByRole('region', { name: 'Change check result' })).toBeVisible()
+    await shot(page, 'change-check', { light: true })
+  }, false)
+  await step(page, 'watch-panel', async () => {
+    await panel.getByRole('radio', { name: 'Watch' }).click()
+    await panel.getByRole('textbox', { name: 'Show command' }).fill('show interfaces status')
+    await panel.getByRole('combobox', { name: 'Interval' }).selectOption('5')
+    await panel.getByRole('button', { name: 'Start watching' }).click()
+    const inTab = panel.getByRole('button', { name: 'Watch in this tab' })
+    await expect(panel.getByLabel('Latest output').or(inTab)).toBeVisible({ timeout: 15_000 })
+    if (await inTab.isVisible()) await inTab.click()
+    await expect(panel.getByLabel('Latest output')).toBeVisible({ timeout: 15_000 })
+    hop.sims.ios.device.interfaces.find((i) => i.short === 'Gi1/0/5')!.adminUp = false
+    await expect(panel.getByRole('region', { name: 'Changes between reads' })).toContainText('changed', { timeout: 15_000 })
+    await shot(page, 'watch-panel')
+  }, false)
+  await step(page, 'paste-preflight', async () => {
+    await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set('configure terminal\ninterface GigabitEthernet1/0/4\n description spare\n shutdown\nend\n'))
+    await page.locator('.xterm').first().click()
+    await page.keyboard.press('Control+Shift+V')
+    await expect(page.getByRole('dialog', { name: /^Paste 5 lines/ })).toBeVisible()
+    await shot(page, 'paste-preflight')
+    await page.keyboard.press('Escape')
+  })
+})
+
 test('guide: files and port forwards', async ({ hop }) => {
   const { page, app } = hop
   await prep(hop)

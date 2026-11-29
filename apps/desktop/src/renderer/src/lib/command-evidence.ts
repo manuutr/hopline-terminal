@@ -16,9 +16,9 @@ export interface TicketEvidence {
 
 const OUTPUT_LIMIT = 16_000
 export const scrubTerminalText = (s: string) => redact(cleanTerminalText(s)).text
-const field = (s: string) => scrubTerminalText(s).replace(/\s+/g, ' ').trim()
+export const field = (s: string) => scrubTerminalText(s).replace(/\s+/g, ' ').trim()
 // Indented code keeps device output literal even when it contains fences, HTML or Markdown links.
-const literal = (s: string) => s.split('\n').map((line) => '    ' + line).join('\n')
+export const literal = (s: string) => s.split('\n').map((line) => '    ' + line).join('\n')
 
 export function outputExcerpt(s: string): string {
   const text = scrubTerminalText(s)

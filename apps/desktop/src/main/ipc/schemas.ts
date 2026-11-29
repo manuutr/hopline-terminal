@@ -124,6 +124,7 @@ export const QuickConnectInput = z
   })
   .strict()
 export const RemoveMany = z.object({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) }).strict()
+export const SetNotes = z.object({ id: z.string().min(1).max(80), notes: z.string().max(4000) }).strict()
 export const SetPlatform = z.object({ id: z.string().min(1).max(80), platform: z.enum(SESSION_PLATFORMS) }).strict()
 export const SaveEphemeral = z.object({ id, patch: z.object({ name, folderId: id.nullable() }).strict() }).strict()
 

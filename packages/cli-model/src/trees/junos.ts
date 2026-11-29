@@ -9,6 +9,18 @@ const IFOPTS = '{terse|descriptions|extensive|detail|brief|statistics|media|ters
 export const bareDelete: ArgRule = (args) =>
   args.length ? undefined : { risk: 'blocked', reason: 'a bare "delete" removes the entire configuration at this level' }
 
+/**
+ * Scan a `set`/`edit`/`activate` path wherever it sits (top level, relative to an `edit` level,
+ * or inside `groups`): stored automation is refused and a trailing `disable` needs confirmation.
+ */
+const AUTOMATION = new Set(['event-options', 'scripts', 'execute-commands', 'event-script'])
+export const configPath: ArgRule = (args) => {
+  const words = args.map((a) => a.toLowerCase())
+  if (words.some((w) => AUTOMATION.has(w))) return { risk: 'blocked', reason: 'event policies and scripts run stored CLI or code on the device' }
+  if (words.at(-1) === 'disable') return { risk: 'disruptive', reason: 'disables the interface or protocol at this level: if the session runs over it, access is lost' }
+  return undefined
+}
+
 const SHOW: Entry[] = [
   N('show', 'Show system information', { container: true }),
   R('show interfaces [<if>] ...', 'Show interface information'),
@@ -116,17 +128,26 @@ const PIPE: Entry[] = [
 
 const CONFIG: Entry[] = [
   C('run', 'Run an operational-mode command', { exec: 'exec', container: true }),
-  C('set ...', 'Set a parameter'),
+  C('set ...', 'Set a parameter', { rule: configPath }),
   D('set interfaces <word> [unit <word>] disable', undefined, { reason: 'shuts the interface down: if the session runs over it, access is lost' }),
   C('set {interfaces|protocols|policy-options|routing-options|system|vlans|firewall|security|routing-instances|snmp|chassis|class-of-service|services|forwarding-options|groups|apply-groups} ...'),
+  // Stored automation runs CLI later, as on the other platforms' deny-lists (IOS EEM, kron, aliases).
+  B('{set|activate} event-options ...', undefined, { reason: 'event policies run stored CLI when an event fires' }),
+  B('{set|activate} system scripts ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  // The same hierarchies reached relative to an `edit` level (the model keeps no edit path).
+  B('edit event-options ...', undefined, { reason: 'event policies run stored CLI when an event fires' }),
+  B('edit {system scripts|scripts} ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  B('{set|activate} scripts ...', undefined, { reason: 'op, commit and event scripts run stored code on the device' }),
+  D('set [<word>] [unit <word>] disable', undefined, { reason: 'disables the interface or protocol at this level: if the session runs over it, access is lost' }),
   C('delete ...', 'Delete a data element', { rule: bareDelete }),
   D('delete {protocols|routing-options|interfaces|routing-instances|security|system|vlans|policy-options|firewall} ...', undefined, { reason: 'deletes a whole configuration hierarchy' }),
   C('delete {interfaces|protocols|policy-options|firewall|vlans|system|security|routing-instances|routing-options} <word> ...'),
   C('deactivate ...', 'Add the inactive tag to a statement'),
-  C('activate ...', 'Remove the inactive tag from a statement'),
-  C('edit ...', 'Edit a sub-element'),
-  C('up [<n>]', 'Exit one level of configuration hierarchy'),
-  C('top', 'Exit to top level of configuration'),
+  C('activate ...', 'Remove the inactive tag from a statement', { rule: configPath }),
+  C('edit ...', 'Edit a sub-element', { rule: configPath }),
+  // `top <command>` and `up [<n>] <command>` run a configuration command at another level: classify it.
+  C('up [<n>]', 'Exit one level of configuration hierarchy', { exec: 'config' }),
+  C('top', 'Exit to top level of configuration', { exec: 'config' }),
   C('exit [configuration-mode]', 'Exit from this level', { leaves: true }),
   C('quit', 'Quit from this level', { leaves: true }),
   C('commit [{check|confirmed [<1-65535>]|comment <line>|synchronize|and-quit|at <word>}] ...', 'Commit current set of changes'),

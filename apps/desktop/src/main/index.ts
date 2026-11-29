@@ -25,6 +25,9 @@ import { registerLinksIpc } from './ipc/links'
 import { frameOptions, registerWindowIpc, watchFrame } from './ipc/window'
 import { keymapHandlers, multiHandlers, registerProductivityIpc, snippetHandlers } from './ipc/productivity'
 import { MultiService } from './productivity/multi'
+import { DeviceReads } from './productivity/device-reads'
+import { deviceReadHandlers, watchHandlers } from './ipc/device-reads'
+import { WatchService } from './productivity/watch'
 import { FleetService } from './fleet/service'
 import { registerFleetIpc } from './ipc/fleet'
 import { registerParser } from './productivity/parsers'
@@ -152,6 +155,7 @@ if (process.platform === 'linux' && /microsoft/i.test(release())) {
 
 /** Multi-device runs, stopped when the window that started them reloads or closes. */
 let multi: MultiService | undefined
+let watch: WatchService | undefined
 /** Fleet runs (F10), stopped the same way. */
 let fleet: FleetService | undefined
 let snippets: SnippetService | undefined
@@ -216,9 +220,9 @@ function createWindow(host?: SessionHostClient): void {
   // A reload or close drops the renderer's ports: close its tabs so nothing keeps running unseen.
   const wc = win.webContents
   wc.on('did-start-navigation', (d) => {
-    if (d.isMainFrame && !d.isSameDocument) (host?.closeFor(wc), multi?.cancelFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc))
+    if (d.isMainFrame && !d.isSameDocument) (host?.closeFor(wc), multi?.cancelFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc))
   })
-  wc.on('destroyed', () => (host?.closeFor(wc), multi?.cancelFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc)))
+  wc.on('destroyed', () => (host?.closeFor(wc), multi?.cancelFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc)))
   // No new windows and no navigation: see 'web-contents-created' above. Links go through links:open.
   // Closing the window ends every session in it: ask first.
   let flushed = false
@@ -667,6 +671,11 @@ if (primary) void app.whenReady().then(async () => {
   snippets = new SnippetService(productivity, runner, repo)
   registerProductivityIpc({ ...keymapHandlers(productivity), ...snippetHandlers(productivity, snippets, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)), ...multiHandlers(multi) })
   registerBlocksIpc({ term, audit, settings, owns: (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents) })
+  // Live neighbours and change checks of the open tab (read-only, through the guard, kept in memory).
+  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
+  // Watch a show command (read-only, through the guard; a background connection unless asked otherwise).
+  watch = new WatchService({ host: term, runner, emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('watch:event', ev) })
+  registerAll(watchHandlers(watch, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
   // F10 fleet agent (read-only): a coordinator and per-device workers on background connections.
   fleet = new FleetService({
     host: term,

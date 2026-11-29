@@ -15,6 +15,7 @@ import { panes } from '../../lib/layout'
 import { askText } from '../../lib/prompt'
 import { openSettings } from '../../lib/settings-nav'
 import { showPackets } from '../packets/store'
+import { useDevice } from '../device/store'
 import { showOverview, showScratchpad, appendTerminalSelection } from '../workspace/store'
 import { bufferText } from '../../lib/buffer-text'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -389,6 +390,10 @@ export const MENU_META: Record<string, MenuMeta> = {
   'packets.open': t('Packet &capture…'),
   'files.toggle': t('&SFTP browser', { kind: 'checkbox', checked: () => useFiles.getState().open }),
   'forwards.open': t('&Port forwards…'),
+  'device.neighbors': t('CDP/LLDP &neighbors', { kind: 'checkbox', checked: () => useDevice.getState().open && useDevice.getState().view === 'neighbors' }),
+  'device.changeCheck': t('C&hange check…'),
+  'device.watch': t('&Watch a show command…'),
+  'device.notes': t('Session no&tes'),
   'multi.send': t('Send to &many…'),
   'multi.run': t('Run on many de&vices…'),
   'snippets.run': t('Run a s&nippet…'),

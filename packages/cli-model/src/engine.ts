@@ -19,7 +19,7 @@ export interface Token {
  * Split a CLI line into tokens. `|` is always its own token unless it sits inside double quotes
  * on a platform where quotes group (Junos `match "a|b"`). Unbalanced quotes are reported.
  */
-export function tokenize(line: string, quotes: boolean): { tokens: Token[]; unbalanced: boolean } {
+export function tokenize(line: string, quotes: boolean | 'double'): { tokens: Token[]; unbalanced: boolean } {
   const tokens: Token[] = []
   let i = 0
   let unbalanced = false
@@ -41,7 +41,7 @@ export function tokenize(line: string, quotes: boolean): { tokens: Token[]; unba
     while (i < n) {
       const ch = line[i]!
       if (ch === ' ' || ch === '\t' || ch === '|') break
-      if (quotes && (ch === '"' || ch === "'")) {
+      if (quotes && (ch === '"' || (ch === "'" && quotes !== 'double'))) {
         quoted = true
         const close = line.indexOf(ch, i + 1)
         if (close < 0) {
@@ -126,7 +126,8 @@ function walk(ctx: WalkCtx, node: CommandNode, i: number, steps: Step[]): void {
   const n = ctx.tokens.length
   if (node.exec && i < n) {
     for (const root of ctx.model.roots(node.exec)) walk(ctx, root, i, steps)
-    return
+    // A prefix with its own arguments (Junos `up <n> <command>`) is also read with them.
+    if (!node.keywords.length && !node.params.length) return
   }
   if (i === n) {
     ctx.out.push({ steps, node, status: node.runnable ? 'ok' : 'incomplete', at: i, ambiguous: ctx.ambiguous, mode: ctx.mode })

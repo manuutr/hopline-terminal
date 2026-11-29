@@ -325,6 +325,13 @@ export class Repo {
   }
 
   /** Bulk edit: apply `patch` to every session in `ids` in one transaction. */
+  /** A saved session's notes (the device panel's Notes view). */
+  setNotes(id: string, notes: string): Session {
+    const r = this.db.prepare('UPDATE sessions SET notes = ?, updated_at = ? WHERE id = ?').run(notes, Date.now(), id)
+    if (!r.changes) throw new Error('No such session')
+    return this.getSession(id)!
+  }
+
   bulkUpdate(ids: string[], patch: SessionPatch): Session[] {
     const out = this.db.transaction(() => {
       if (patch.folderId && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(patch.folderId)) throw new Error('unknown folder')

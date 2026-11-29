@@ -1,0 +1,67 @@
+import { expect, test } from './fixtures'
+import { axeCheck } from './support/axe'
+
+test('neighbors beside the terminal: one row per link, matched sessions connect; read-only and audited', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  // The diagram (default): one box per neighbor, its cables' ports in the name; saved ones connect.
+  const diagram = panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })
+  await expect(diagram.getByRole('button')).toHaveCount(1)
+  await expect(diagram.getByRole('img')).toHaveCount(2)
+  await expect(diagram.getByRole('button', { name: 'dist-eos1 10.255.0.10 Connect (saved as dist-eos1; Gi1/0/48 to Ethernet48)' })).toBeVisible()
+  await expect(diagram.getByRole('img', { name: /^AP-3F-East, .* not saved$/ })).toBeVisible()
+  await axeCheck(page, 'device panel: neighbor diagram')
+
+  // The list: one row per link.
+  await panel.getByRole('radio', { name: 'List' }).click()
+  const links = panel.getByRole('list', { name: 'Links of core-sw1' })
+  await expect(links.getByRole('listitem')).toHaveCount(3)
+  await expect(links.getByRole('listitem', { name: /^Gi1\/0\/48 to dist-eos1 port Ethernet48$/ })).toBeVisible()
+  await expect(links.getByRole('listitem', { name: /AP-3F-East/ })).toContainText('not saved')
+  await axeCheck(page, 'device panel: neighbors')
+  await panel.getByRole('radio', { name: 'Diagram' }).click()
+
+  // A matched neighbor opens its saved session in a tab (keyboard, from the diagram).
+  await diagram.getByRole('button', { name: /^dist-eos1 .*Connect/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: /dist-eos1/ })).toBeVisible()
+
+  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string }[]> } } }).hopline.audit.list(50))
+  expect(audit.filter((a) => a.source === 'neighbors').map((a) => [a.command, a.kind]).sort()).toEqual([['show cdp neighbors detail', 'read'], ['show lldp neighbors detail', 'read']])
+})
+
+test('change check: before, a hand-typed shutdown, after: exactly that interface is reported', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Check' }).click()
+  await expect(panel.getByRole('list', { name: 'Checks' })).toContainText('show interfaces status')
+  await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+  await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
+
+  // Comparing in configuration mode is refused with a plain reason; nothing is sent.
+  await page.locator('.xterm').first().click()
+  await page.keyboard.type('configure terminal\r')
+  await page.keyboard.type('interface GigabitEthernet1/0/3\r')
+  await page.keyboard.type('shutdown\r')
+  await expect.poll(hop.termText).toMatch(/\(config-if\)#\s*$/)
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  await expect(panel.getByRole('alert')).toContainText('configuration mode')
+
+  await page.locator('.xterm').first().click()
+  await page.keyboard.type('end\r')
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  const result = panel.getByRole('region', { name: 'Change check result' })
+  await expect(result.getByRole('list', { name: 'Findings' })).toContainText('interface Gi1/0/3: status connected → disabled')
+  await expect(result.locator('details').filter({ hasText: 'Interfaces' }).first()).toContainText('changed')
+  await axeCheck(page, 'device panel: change check')
+
+  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; kind: string; reason: string }[]> } } }).hopline.audit.list(100))
+  const rows = audit.filter((a) => a.source === 'change-check')
+  expect(rows.length).toBeGreaterThanOrEqual(8)
+  expect(rows.every((r) => r.kind === 'read')).toBe(true)
+})

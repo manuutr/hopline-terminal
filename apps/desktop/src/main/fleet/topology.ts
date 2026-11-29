@@ -126,3 +126,66 @@ export function matchSession(n: Neighbor, sessions: Session[]): { session: Sessi
   }
   return null
 }
+
+/** One CDP/LLDP entry with its ports, for the live neighbour view (one entry per link, not per device). */
+export interface LinkEntry extends Neighbor {
+  localPort?: string
+  remotePort?: string
+  platform?: string
+}
+
+const MAX_PORT = 40
+/** Cisco's long interface names in their usual short form (the CLI accepts both): GigabitEthernet1/0/6 → Gi1/0/6. */
+const SHORT: [RegExp, string][] = [
+  [/^TenGigabitEthernet/i, 'Te'],
+  [/^TwentyFiveGigE/i, 'Twe'],
+  [/^FortyGigabitEthernet/i, 'Fo'],
+  [/^HundredGigE/i, 'Hu'],
+  [/^TwoGigabitEthernet/i, 'Tw'],
+  [/^FiveGigabitEthernet/i, 'Fi'],
+  [/^AppGigabitEthernet/i, 'Ap'],
+  [/^GigabitEthernet/i, 'Gi'],
+  [/^FastEthernet/i, 'Fa'],
+  [/^Port-channel/i, 'Po']
+]
+export function shortPort(name: string): string {
+  for (const [re, to] of SHORT) if (re.test(name)) return name.replace(re, to).replace(/^(\w+)\s+(?=\d)/, '$1')
+  return name
+}
+const port = (s: string): string | undefined => {
+  const v = shortPort(cleanShown(s)).slice(0, MAX_PORT)
+  return v && v !== '-' ? v : undefined
+}
+const firstCol = (headers: string[], names: string[]) => names.map((n) => headers.indexOf(n)).find((i) => i >= 0) ?? -1
+
+/**
+ * Links in one command's (redacted) output: the bundled template gives the ports and the platform;
+ * when no template parses the output, the labelled names are listed without ports. Not deduplicated:
+ * two uplinks to the same switch are two links.
+ */
+export function parseLinks(platform: SessionPlatform, command: string, text: string): LinkEntry[] {
+  const p = parseSafe(platform, command, text)
+  const iName = p ? firstCol(p.headers, ['NEIGHBOR_NAME', 'NEIGHBOR']) : -1
+  if (!p?.rows.length || iName < 0) return fromLabels(text)
+  const iIp = firstCol(p.headers, ['MGMT_ADDRESS', 'MANAGEMENT_IP'])
+  const iLocal = firstCol(p.headers, ['LOCAL_INTERFACE'])
+  const iRemote = firstCol(p.headers, ['NEIGHBOR_PORT_ID', 'NEIGHBOR_INTERFACE'])
+  const iPlatform = firstCol(p.headers, ['PLATFORM'])
+  const out: LinkEntry[] = []
+  for (const r of p.rows) {
+    const raw = cell(r[iName])
+    if (!raw.trim()) continue
+    const ip = iIp >= 0 ? validIp(cell(r[iIp])) : undefined
+    const localPort = iLocal >= 0 ? port(cell(r[iLocal])) : undefined
+    const remotePort = iRemote >= 0 ? port(cell(r[iRemote])) : undefined
+    const plat = iPlatform >= 0 ? cleanShown(cell(r[iPlatform])).replace(/^cisco\s+/i, '').slice(0, 40) : ''
+    out.push({ name: normaliseName(raw), shown: cleanShown(raw), ...(ip ? { ip } : {}), ...(localPort ? { localPort } : {}), ...(remotePort ? { remotePort } : {}), ...(plat ? { platform: plat } : {}) })
+  }
+  return out
+}
+
+/** An interface name in comparable form: `GigabitEthernet1/0/2` and `Gi1/0/2` → `gi1/0/2`, `Ethernet1` → `et1`. */
+export function portKey(name: string): string {
+  const m = /^([a-z]+)[\s-]*(.*)$/i.exec(name.trim())
+  return m ? (m[1]!.slice(0, 2) + m[2]!).toLowerCase() : name.trim().toLowerCase()
+}

@@ -183,7 +183,7 @@ export function importCsv(text: string, mapping?: CsvMapping, options: CsvOption
     }
     const portRaw = get('port')
     let port = protocol === 'serial' ? 0 : Number(portRaw || DEFAULT_PORTS[protocol])
-    if (!(Number.isInteger(port) && port >= 0 && port < 65536)) {
+    if (protocol !== 'serial' && !(Number.isInteger(port) && port > 0 && port < 65536)) {
       b.warn(item, `Invalid port "${portRaw}"; using ${DEFAULT_PORTS[protocol]}`)
       port = DEFAULT_PORTS[protocol]
     }

@@ -36,6 +36,7 @@ import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
 import { TermAutocomplete } from './autocomplete-view'
+import { preflight, preflightSummary } from '../../lib/preflight'
 import { BlockLayer, blockAtPoint } from '../blocks/BlockLayer'
 import { useBlocks } from '../blocks/store'
 import type { Block } from '../../lib/blocks'
@@ -52,6 +53,8 @@ import { MentionList, mentionComplete, mentionKey } from '../fleet/MentionList'
 
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
+/** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
+const MAX_PREFLIGHT = 500
 
 /** One row of the terminal's context menu (design/Menu: the menu bar's look). */
 
@@ -570,7 +573,19 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (lines.length < 2 && !o?.confirm) return void term.paste(text)
       // Several lines run as several commands on a device: ask first, in-app (Enter pastes, Esc cancels).
       const preview = lines.slice(0, 8).join('\n') + (lines.length > 8 ? `\n… ${lines.length - 8} more` : '')
-      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, lines.length > 1 ? 'Each line is sent as a command.' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.', 'Paste', { tone: 'primary', preview }).then((ok) => {
+      // Pre-flight: each line as the guard sees it, from the mode the prompt shows. It informs; it never blocks.
+      const s = sessionById(useUi.getState(), tab.sessionId)
+      const pf = preflight(s?.platform ?? '', lines.slice(0, MAX_PREFLIGHT), autocomplete?.currentMode() ?? null)
+      const risky = pf.worst === 'disruptive' || pf.worst === 'blocked'
+      const note = pf.supported ? preflightSummary(pf) + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '') : preflightSummary(pf)
+      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, lines.length > 1 ? 'Each line is sent as a command.' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.', 'Paste', {
+        tone: risky ? 'danger' : 'primary',
+        preview,
+        note,
+        ...(pf.supported ? { checked: pf.lines.slice(0, 200), more: Math.max(0, lines.length - 200) } : {}),
+        // A disruptive or deny-listed line: Enter does not paste by accident.
+        defaultCancel: risky
+      }).then((ok) => {
         if (ok && !disposed) term.paste(text)
       })
     }

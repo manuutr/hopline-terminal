@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentEvent, FrameState, HoplineApi, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { MultiEvent } from '@shared/productivity'
+import type { WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
 import type { FleetEvent } from '@shared/fleet'
 import type { DeepLink } from '@shared/settings-registry'
@@ -91,7 +92,8 @@ const api: HoplineApi = {
     bulkUpdate: (ids, patch) => inv('sessions:bulkUpdate', { ids, patch }),
     createEphemeral: (s) => inv('sessions:createEphemeral', s),
     saveEphemeral: (id, patch) => inv('sessions:saveEphemeral', { id, patch }),
-    setPlatform: (id, platform) => inv('sessions:setPlatform', { id, platform })
+    setPlatform: (id, platform) => inv('sessions:setPlatform', { id, platform }),
+    setNotes: (id, notes) => inv('sessions:setNotes', { id, notes })
   },
   credentials: {
     list: () => inv('credentials:list'),
@@ -203,6 +205,20 @@ const api: HoplineApi = {
     sendDump: (id) => inv('crash:sendDump', id),
     deleteDump: (id) => inv('crash:deleteDump', id),
     deleteAllDumps: () => inv('crash:deleteAllDumps')
+  },
+  device: {
+    neighbors: (tabId) => inv('device:neighbors', { tabId }),
+    checkPlan: (tabId) => inv('device:checkPlan', { tabId }),
+    checkBefore: (tabId, checks) => inv('device:checkBefore', checks ? { tabId, checks } : { tabId }),
+    cancel: (tabId) => inv('device:cancel', { tabId }),
+    checkAfter: (tabId) => inv('device:checkAfter', { tabId }),
+    checkForget: (tabId) => inv('device:checkForget', { tabId })
+  },
+  watch: {
+    start: (req) => inv('watch:start', req),
+    stop: (id) => inv('watch:stop', id),
+    list: () => inv('watch:list'),
+    onEvent: (cb) => on<[WatchEvent]>('watch:event', cb)
   },
   workspaceChat: {
     ask: (req) => inv('workspaceChat:ask', req),

@@ -1,0 +1,71 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+
+const clip = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())
+const setClip = (page: Page, t: string) => page.evaluate((x) => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set(x), t)
+
+test('paste pre-flight: each line marked, a disruptive block keeps Cancel focused, nothing sent on Escape', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await setClip(page, 'configure terminal\ninterface GigabitEthernet1/0/3\n description test\n shutdown\nend\n')
+  await page.keyboard.press('Control+Shift+V')
+  const ask = page.getByRole('dialog', { name: 'Paste 5 lines into core-sw1?' })
+  await expect(ask.getByTestId('confirm-note')).toHaveText('1 disruptive line, 4 configuration lines.')
+  await expect(ask.getByRole('listitem').filter({ hasText: 'shutdown' })).toContainText('disruptive')
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(ask).toBeHidden()
+  await page.waitForTimeout(300)
+  expect(await hop.termText()).not.toMatch(/configure terminal/)
+})
+
+test('watch: a show command read again, the change since the last read shown and copied for a ticket; audited as watch', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Watch' }).click()
+  await panel.getByRole('textbox', { name: 'Show command' }).fill('show interfaces status')
+  await panel.getByRole('combobox', { name: 'Interval' }).selectOption('5')
+  await panel.getByRole('button', { name: 'Start watching' }).click()
+  // Without a stored credential (no keychain in CI) the background connection fails: watch in the tab.
+  const inTab = panel.getByRole('button', { name: 'Watch in this tab' })
+  await expect(panel.getByLabel('Latest output').or(inTab)).toBeVisible({ timeout: 15_000 })
+  if (await inTab.isVisible()) await inTab.click()
+  await expect(panel.getByLabel('Latest output')).toContainText('Gi1/0/3', { timeout: 15_000 })
+  hop.sims.ios.device.interfaces.find((i) => i.short === 'Gi1/0/3')!.adminUp = false
+  const changes = panel.getByRole('region', { name: 'Changes between reads' })
+  await expect(changes).toContainText('2 lines changed', { timeout: 15_000 })
+  await expect(changes).toContainText(/Gi1\/0\/3.*disabled/)
+  await panel.getByRole('button', { name: 'Copy watch for ticket' }).click()
+  await expect.poll(() => clip(page)).toContain('# Watched command')
+  expect(await clip(page)).toMatch(/Gi1\/0\/3.*disabled/)
+  await panel.getByRole('button', { name: 'Stop' }).click()
+  await expect(panel.getByRole('status').filter({ hasText: 'Stopped' })).toBeVisible()
+  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; kind: string }[]> } } }).hopline.audit.list(100))
+  const rows = audit.filter((a) => a.source === 'watch')
+  expect(rows.length).toBeGreaterThanOrEqual(2)
+  expect(rows.every((r) => r.kind === 'read')).toBe(true)
+})
+
+test('notes beside the terminal are saved with the session; the change check copies for a ticket', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Notes' }).click()
+  await panel.getByRole('textbox', { name: /Notes for this session/ }).fill('Uplink Gi1/0/48 to dist-eos1. Circuit CKT-2231.')
+  await expect(panel.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible()
+  const saved = await page.evaluate(() => (window as unknown as { hopline: { sessions: { list: () => Promise<{ sessions: { name: string; notes: string }[] }> } } }).hopline.sessions.list())
+  expect(saved.sessions.find((s) => s.name === 'core-sw1')?.notes).toBe('Uplink Gi1/0/48 to dist-eos1. Circuit CKT-2231.')
+
+  await panel.getByRole('radio', { name: 'Check' }).click()
+  await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+  await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
+  hop.sims.ios.device.interfaces.find((i) => i.short === 'Gi1/0/3')!.adminUp = false
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  await expect(panel.getByRole('list', { name: 'Findings' })).toContainText('Gi1/0/3')
+  await panel.getByRole('button', { name: 'Copy change check for ticket' }).click()
+  await expect.poll(() => clip(page)).toContain('# Change check')
+  expect(await clip(page)).toContain('interface Gi1/0/3: status connected → disabled')
+})

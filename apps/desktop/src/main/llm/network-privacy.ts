@@ -12,6 +12,10 @@ const declaration = /^\s*(?:set\s+(?:system\s+)?)?(?:host[- ]?name|sysname)[\s:]
 const prompt = /^\s*(?:(?:[\w.-]+@)|(?:[\w/-]+:))?([\w.-]+)(?:\([\w/-]+\))?[#>]/
 const syslogHost = /^(?:<\d+>)?(?:\d{4}\s+)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+([\w.-]+)\s+(?:%|[\w-]+\[\d+\]:)/
 const description = /^\s*(?:(?:set\s+(?:interfaces\s+\S+\s+(?:unit\s+\d+\s+)?)?)?(?:description|alias))\s*(?::\s*|\s+)(.+?)\s*$/i
+// BGP `neighbor <peer> description X` (IOS, NX-OS, EOS, the Junos set form), SNMP `location X`, static `ip host NAME`.
+const peerDescription = /^\s*(?:set\s+protocols\s+bgp\s+(?:group\s+\S+\s+)?)?neighbor\s+\S+\s+description\s+(.+?)\s*$/i
+const snmpLocation = /^\s*(?:(?:snmp-server|set\s+snmp)\s+location\s+(.+?)|location\s+("[^"\n]+")\s*;?)\s*$/i
+const staticHost = /^\s*ip\s+host\s+(?:vrf\s+\S+\s+)?([\w.-]+)\s+\S/i
 const portDescription = /^\s*(?:-\s*)?(?:(?:Local |Remote )?Port Description|ifAlias)\s*:\s*(.+?)\s*$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
@@ -151,13 +155,14 @@ export class NetworkPrivacy {
         continue
       }
       fixed = undefined
-      const host = neighbor.exec(line) ?? declaration.exec(line) ?? prompt.exec(line) ?? syslogHost.exec(line)
+      const host = neighbor.exec(line) ?? declaration.exec(line) ?? prompt.exec(line) ?? syslogHost.exec(line) ?? staticHost.exec(line)
       if (host) {
         const value = fieldValue(host[1]!)
         this.remember(value, 'device')
         if (value.includes('.') && !isIP(value)) this.remember(value.split('.')[0]!, 'device')
       }
-      const label = (description.exec(line) ?? panInterfaceComment.exec(line))?.[1]
+      const located = snmpLocation.exec(line)
+      const label = (description.exec(line) ?? peerDescription.exec(line) ?? panInterfaceComment.exec(line))?.[1] ?? located?.[1] ?? located?.[2]
       if (label) this.remember(fieldValue(label), 'label')
     }
   }

@@ -282,8 +282,12 @@ export interface PlatformProfile {
    * consulted for them; the configuration tree must block their dangerous forms itself.
    */
   configShadowsExec?: readonly string[]
-  /** Double quotes group a token (`"two words"`). */
-  quotes: boolean
+  /**
+   * Quotes group a token (`"two words"`): `true` for double and single quotes, `'double'` where
+   * only double quotes are documented (a single quote is then an ordinary character, so a `|`
+   * after it still splits the line).
+   */
+  quotes: boolean | 'double'
   keys: KeyBehavior
   completion: { tab: 'unique-only' | 'list-on-ambiguous' | 'cycle'; space: boolean; helpFormat: 'cisco' | 'junos' | 'panos' | 'fortios' }
   structured?: { suffix: string; format: 'json' | 'xml' }

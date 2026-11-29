@@ -129,3 +129,9 @@ describe('CSV', () => {
     expect(importCsv('host\n10.0.0.1\n').headerless).toBeUndefined()
   })
 })
+
+it('replaces port 0 with the protocol default and says so (audit 2026-11-28)', () => {
+  const r = importCsv('name,host,port,protocol\nr2,10.0.0.2,0,ssh\nr3,10.0.0.3,0,telnet\n')
+  expect(r.sessions.map((s) => s.port)).toEqual([22, 23])
+  expect(r.warnings.filter((w) => /Invalid port "0"/.test(w.message))).toHaveLength(2)
+})

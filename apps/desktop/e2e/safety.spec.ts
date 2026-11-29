@@ -179,7 +179,9 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     // Two lines: the in-app confirmation previews them; Enter pastes.
     const ask = page.getByRole('dialog', { name: 'Paste 2 lines into wan-dev?' })
     await expect(ask).toBeVisible()
-    await expect(ask.locator('pre')).toHaveText('@ai which port is aabb.cc00.0110 on?\nshow version')
+    // Pre-flight: each line with the guard's verdict; the "@ai" line goes to the assistant, the read is plain.
+    await expect(ask.getByRole('listitem')).toHaveText(['@ai which port is aabb.cc00.0110 on?', 'show version'])
+    await expect(ask.getByTestId('confirm-note')).toContainText('1 read-only line.')
     await expect(ask.getByRole('button', { name: 'Paste' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByText('which port is aabb.cc00.0110 on?')).toBeVisible()

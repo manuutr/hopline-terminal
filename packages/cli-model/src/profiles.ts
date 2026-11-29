@@ -288,7 +288,8 @@ const junos: PlatformProfile = {
   abbreviation: { prefixes: true, objectNames: 'full' },
   execFromConfig: 'run',
   configInheritsExec: false,
-  quotes: true,
+  // Junos documents double quotes only (`match "a|b"`); `'` is not treated as grouping.
+  quotes: 'double',
   keys: { ctrlZ: 'none', ctrlC: 'clear-line', ctrlR: 'search', lineClear: '\x15' },
   completion: { tab: 'unique-only', space: true, helpFormat: 'junos' },
   structured: { suffix: '| display json', format: 'json' },
