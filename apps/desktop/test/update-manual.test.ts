@@ -12,8 +12,8 @@ describe('installerAsset: the release file this install came from', () => {
     expect(installerAsset({ platform: 'darwin', arch: 'arm64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-mac-arm64.dmg', action: 'install' })
     expect(installerAsset({ platform: 'darwin', arch: 'x64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-mac-x64.dmg', action: 'install' })
     expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'appimage' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-x86_64.AppImage', action: 'show' })
-    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-amd64.deb', action: 'open' })
-    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-x86_64.rpm', action: 'open' })
+    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-amd64.deb', action: 'show' })
+    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-x86_64.rpm', action: 'show' })
   })
   it('nothing where no build exists, the packaging is unknown, or the version is not a version', () => {
     expect(installerAsset({ platform: 'win32', arch: 'arm64', linuxPackage: null }, v)).toBeNull()
@@ -71,6 +71,18 @@ describe('downloadInstaller', () => {
     expect(readFileSync(path)).toEqual(payload)
     expect(readdirSync(f.dir)).toEqual([file])
     expect(seen.at(-1)).toBe(100)
+  })
+
+  it('a stalled download ends with an error and leaves nothing behind', async () => {
+    const f = fake()
+    const stalled = async (url: string) => {
+      if (url.endsWith('/SHA256SUMS.txt')) return f.fetch(url)
+      // One chunk, then nothing more.
+      const body = new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(new Uint8Array(payload.subarray(0, 100))) })
+      return new Response(body, { headers: { 'content-length': String(payload.length) } })
+    }
+    await expect(downloadInstaller({ fetch: stalled, dir: f.dir, idleMs: 50 }, { base, version: '1.3.1', file })).rejects.toThrow(/stalled/)
+    expect(readdirSync(f.dir)).toEqual([])
   })
 
   it('a mismatch deletes the download', async () => {

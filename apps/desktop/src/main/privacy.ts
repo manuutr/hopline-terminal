@@ -2,7 +2,7 @@ import { app, crashReporter, net, shell } from 'electron'
 import { execFileSync } from 'node:child_process'
 import { hostname, userInfo } from 'node:os'
 import { readFileSync } from 'node:fs'
-import { chmod, copyFile } from 'node:fs/promises'
+import { chmod, copyFile, rm } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { basename, dirname, join } from 'node:path'
 import type { AppUpdater } from 'electron-updater'
@@ -108,21 +108,22 @@ function manualInstaller(e2e: boolean): ManualInstaller {
   const facts = () => ({ platform: process.platform, arch: process.arch, linuxPackage: linuxPackage(process.env, packageType) })
   return {
     asset: (version) => installerAsset(facts(), version),
-    download: (version, file, onProgress) =>
-      downloadInstaller({ fetch: httpsOnlyFetch, dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress }),
+    download: async (version, file, onProgress) => {
+      const path = await downloadInstaller({ fetch: httpsOnlyFetch, dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress })
+      if (e2e || installerAsset(facts(), version)?.action !== 'show') return path
+      // Linux: the package goes where the user looks for downloads, ready to run or install.
+      const dest = join(app.getPath('downloads'), basename(path))
+      await copyFile(path, dest)
+      if (dest.endsWith('.AppImage')) await chmod(dest, 0o755)
+      await rm(path, { force: true })
+      return dest
+    },
     open: async (path: string, action: InstallerAction) => {
       if (e2e) {
         ;(globalThis as { __hoplineInstallerOpened?: { path: string; action: InstallerAction } }).__hoplineInstallerOpened = { path, action }
         return
       }
-      if (action === 'show') {
-        // A new AppImage to run in place of this one: in Downloads, executable, shown in its folder.
-        const dest = join(app.getPath('downloads'), basename(path))
-        await copyFile(path, dest)
-        await chmod(dest, 0o755)
-        shell.showItemInFolder(dest)
-        return
-      }
+      if (action === 'show') return void shell.showItemInFolder(path)
       const err = await shell.openPath(path)
       if (err) throw new Error(err)
       // The Windows installer replaces this app's files and the disk image holds its replacement:

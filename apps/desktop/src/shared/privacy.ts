@@ -20,10 +20,9 @@ export type UpdateMode = 'auto' | 'notify'
 /**
  * What the Update button does with a downloaded installer in `notify` mode (main/update/manual.ts):
  * - `install`: close Hopline Terminal and open the installer (Windows setup, macOS disk image);
- * - `open`: open the package with the system's software installer (deb, rpm);
- * - `show`: show the new AppImage in its folder, to run in place of this one.
+ * - `show`: the file is in Downloads; show it in its folder (AppImage, deb, rpm).
  */
-export type InstallerAction = 'install' | 'open' | 'show'
+export type InstallerAction = 'install' | 'show'
 
 export type UpdateState =
   /** Never checked in this run. */
@@ -42,7 +41,7 @@ export type UpdateState =
   /** Downloaded and verified: installs when Hopline quits. */
   | { kind: 'ready'; version: string }
   /** `notify` mode, after the Update button: the installer is downloaded and its checksum matched. */
-  | { kind: 'fetched'; version: string; action: InstallerAction; url: string | null }
+  | { kind: 'fetched'; version: string; action: InstallerAction; url: string | null; file: string }
   /** `during: 'download'`: the Update button's download failed (the check itself worked). */
   | { kind: 'error'; message: string; at: number; during?: 'download' }
 

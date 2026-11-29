@@ -180,7 +180,7 @@ describe('UpdateService: channels', () => {
 })
 
 /** A stand-in for update/manual.ts: records what was downloaded and opened. */
-function fakeInstaller(o: { action?: 'install' | 'open' | 'show' | null; fail?: string; failOpen?: string } = {}) {
+function fakeInstaller(o: { action?: 'install' | 'show' | null; fail?: string; failOpen?: string; failTimes?: number } = {}) {
   const calls = { download: [] as string[], open: [] as [string, string][] }
   const action = o.action === undefined ? 'install' : o.action
   const inst: ManualInstaller & { calls: typeof calls } = {
@@ -189,7 +189,7 @@ function fakeInstaller(o: { action?: 'install' | 'open' | 'show' | null; fail?: 
     async download(v, file, onProgress) {
       calls.download.push(file)
       onProgress(37.6)
-      if (o.fail) throw new Error(o.fail)
+      if (o.fail && (o.failTimes === undefined || calls.download.length <= o.failTimes)) throw new Error(o.fail)
       return `/data/updates/${file}`
     },
     async open(path, a) {
@@ -233,7 +233,7 @@ describe('UpdateService: the Update button (notify mode)', () => {
     const t = service({ mode: 'notify', installer, open: 1 })
     await t.svc.check(true)
     const s = await t.svc.fetchInstaller()
-    expect(s.state).toEqual({ kind: 'fetched', version: '0.8.0', action: 'install', url: 'https://github.com/o/r/releases/tag/v0.8.0' })
+    expect(s.state).toEqual({ kind: 'fetched', version: '0.8.0', action: 'install', url: 'https://github.com/o/r/releases/tag/v0.8.0', file: 'Hopline-Terminal-0.8.0-win-x64.exe' })
     expect(t.emitted.find((e) => e.state.kind === 'downloading' && e.state.percent === 38)).toBeTruthy()
     expect(installer.calls.download).toEqual(['Hopline-Terminal-0.8.0-win-x64.exe'])
     expect(await t.svc.install()).toEqual({ ok: false, reason: 'sessions', open: 1 })
@@ -247,12 +247,12 @@ describe('UpdateService: the Update button (notify mode)', () => {
   })
 
   it('a deb, rpm or AppImage does not close Hopline Terminal: open sessions do not block it', async () => {
-    const installer = fakeInstaller({ action: 'open' })
+    const installer = fakeInstaller({ action: 'show' })
     const t = service({ mode: 'notify', installer, open: 3 })
     await t.svc.check(true)
     await t.svc.fetchInstaller()
     expect(await t.svc.install()).toEqual({ ok: true })
-    expect(installer.calls.open[0]![1]).toBe('open')
+    expect(installer.calls.open[0]![1]).toBe('show')
   })
 
   it('a failed download is an error line, and the system refusing to open it is reported', async () => {
@@ -265,6 +265,15 @@ describe('UpdateService: the Update button (notify mode)', () => {
     await t.svc.fetchInstaller()
     expect(await t.svc.install()).toEqual({ ok: false, reason: 'failed', message: 'Failed to open path' })
     expect(t.frozen()).toBe(0)
+  })
+
+  it('a failed download can be tried again', async () => {
+    const installer = fakeInstaller({ fail: 'The download stalled.', failTimes: 1 })
+    const t = service({ mode: 'notify', installer })
+    await t.svc.check(true)
+    expect((await t.svc.fetchInstaller()).state).toMatchObject({ kind: 'error', during: 'download' })
+    expect((await t.svc.fetchInstaller()).state).toMatchObject({ kind: 'fetched', version: '0.8.0' })
+    expect(installer.calls.download).toHaveLength(2)
   })
 
   it('never in auto mode, without an offer, or against the team policy', async () => {

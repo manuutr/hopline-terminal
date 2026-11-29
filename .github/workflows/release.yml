@@ -244,10 +244,18 @@ jobs:
             $publisher = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
             if ($publisher -cne $env:EXPECTED_PUBLISHER) { throw "Unexpected publisher on $file" }
           }
+      # Squirrel.Mac installs an update from the zip, and only a Developer ID build installs updates
+      # (update/mode.ts). Without one the zips are two more downloads nobody needs.
+      - name: Keep the macOS zips only for a Developer ID build
+        if: runner.os == 'macOS'
+        env:
+          SIGNED: ${{ secrets.MAC_CSC_LINK != '' }}
+        run: if [ "$SIGNED" != true ]; then rm -f apps/desktop/release/*.zip; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hopline-${{ matrix.name }}
-          # The installers, the update feeds (latest*.yml / beta*.yml) and block maps for differential updates.
+          # The installers and the update feeds (latest*.yml / beta*.yml). No block maps: they only
+          # shorten signed auto-update downloads, and electron-updater downloads in full without them.
           path: |
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
@@ -255,7 +263,6 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
-            apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
             apps/desktop/release/beta*.yml
             apps/desktop/release/alpha*.yml

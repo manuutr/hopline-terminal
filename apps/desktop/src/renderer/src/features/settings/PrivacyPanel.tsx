@@ -28,24 +28,25 @@ export function updateLine(u: UpdateStatus): string {
     case 'available':
       return s.installer ? `Hopline Terminal ${s.version} is available.` : `Hopline Terminal ${s.version} is available. Install it the way you installed Hopline Terminal.`
     case 'fetched':
-      return `Hopline Terminal ${s.version} is downloaded and matches the release checksum. ${FETCHED_NEXT[s.action]}`
+      return `Hopline Terminal ${s.version} is downloaded and matches the release checksum. ${fetchedNext(s.action, s.file)}`
     case 'downloading':
       return `Downloading Hopline Terminal ${s.version}… ${s.percent}%`
     case 'ready':
       return `Hopline Terminal ${s.version} is ready. It installs when you quit Hopline Terminal.`
     case 'error':
-      return `${s.during === 'download' ? 'Could not download' : 'Could not check'}: ${s.message}`
+      return s.during === 'download' ? `Could not download the update: ${s.message}` : `Could not check: ${s.message}`
   }
 }
 
-/** What happens next with a downloaded installer, by what opening it does. */
-const FETCHED_NEXT: Record<InstallerAction, string> = {
-  install: 'Install closes Hopline Terminal and opens the installer.',
-  open: 'Open it in your software installer, then restart Hopline Terminal.',
-  show: 'Quit Hopline Terminal and run the new AppImage from your Downloads folder in place of this one.'
+/** What happens next with a downloaded installer: Windows and macOS open it, Linux names the step. */
+function fetchedNext(action: InstallerAction, file: string): string {
+  if (action === 'install') return 'Install closes Hopline Terminal and opens the installer.'
+  if (file.endsWith('.deb')) return `It is in your Downloads folder. Install it with: sudo apt install ./${file}`
+  if (file.endsWith('.rpm')) return `It is in your Downloads folder. Install it with: sudo dnf install ./${file}`
+  return 'It is in your Downloads folder. Quit Hopline Terminal and run the new AppImage in place of this one.'
 }
 
-const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', open: 'Open installer', show: 'Show in folder' }
+const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', show: 'Show in folder' }
 
 export function PrivacyPanel(): React.JSX.Element {
   const settings = useUi((s) => s.settings)
@@ -117,6 +118,7 @@ export function PrivacyPanel(): React.JSX.Element {
   const ready = update?.state.kind === 'ready'
   const fetched = update?.state.kind === 'fetched' ? update.state : null
   const offer = update?.state.kind === 'available' && update.state.installer ? update.state : null
+  const retry = update?.state.kind === 'error' && update.state.during === 'download'
   return (
     <>
       <p data-settings-extra className="pb-3 text-xs text-fg-muted">
@@ -148,9 +150,9 @@ export function PrivacyPanel(): React.JSX.Element {
             <span data-testid="update-status" className="text-xs text-fg-muted">
               {update ? updateLine(update) : '…'}
             </span>
-            {offer && (
+            {(offer || retry) && (
               <Button size="sm" disabled={busy === 'fetch'} onClick={() => void fetchUpdate()}>
-                Update
+                {retry ? 'Try again' : 'Update'}
               </Button>
             )}
             {fetched && (

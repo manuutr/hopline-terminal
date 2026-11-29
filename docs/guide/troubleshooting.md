@@ -8,7 +8,9 @@
 
 **The AppImage does nothing.** Make it executable (`chmod +x Hopline-*.AppImage`). If it complains about FUSE, install `libfuse2` (Debian, Ubuntu) or `fuse-libs` (Fedora), or run it with `--appimage-extract-and-run`.
 
-**Settings says "Could not check" for updates.** Hopline Terminal could not read the release feed (offline, a proxy, or the release repository is not reachable). Nothing else is affected. Linux packages and unsigned builds never install updates themselves; they link to the release page.
+**Settings says "Could not check" for updates.** Hopline Terminal could not read the release feed (offline, a proxy, or the release repository is not reachable). Nothing else is affected. Linux packages and unsigned builds never install updates themselves; press **Update** to download the installer, or use the release page.
+
+**Settings says "Could not download the update".** The download failed, stalled for a minute, or did not match the release checksum (the file is then deleted). Press **Try again**, or download the installer from the release page.
 
 **The window looks wrong under WSL.** Hopline Terminal uses software rendering by default to avoid WSLg rendering artefacts. Set `HOPLINE_GPU=1` to enable WebGL for terminals and GPU compositing. In this mode Chromium draws the surrounding UI tiles on the CPU.
 

@@ -77,6 +77,8 @@ export class UpdateService {
   private lastCheckedAt: number | null = null
   private running: Promise<UpdateStatus> | null = null
   private fetchedPath: string | null = null
+  /** The last `available` state: a failed download can be tried again from it. */
+  private offer: Extract<UpdateState, { kind: 'available' }> | null = null
 
   constructor(private readonly d: UpdateDeps) {}
 
@@ -117,6 +119,7 @@ export class UpdateService {
 
   private set(state: UpdateState): void {
     this.state = state
+    if (state.kind === 'available') this.offer = state
     this.d.emit(this.status())
   }
 
@@ -231,9 +234,9 @@ export class UpdateService {
    * it against the release checksums. Only ever on a click: the scheduled check never downloads here.
    */
   async fetchInstaller(): Promise<UpdateStatus> {
-    const s = this.state
+    const s = this.state.kind === 'error' && this.state.during === 'download' ? this.offer : this.state
     const inst = this.d.installer
-    if (s.kind !== 'available' || !inst || this.d.mode() !== 'notify' || this.d.locks().updatesDisabled || this.d.dev) return this.status()
+    if (s?.kind !== 'available' || !inst || this.d.mode() !== 'notify' || this.d.locks().updatesDisabled || this.d.dev) return this.status()
     const asset = inst.asset(s.version)
     if (!asset) return this.status()
     const { version, url } = s
@@ -244,7 +247,7 @@ export class UpdateService {
         if (this.state.kind === 'downloading') this.set({ ...this.state, percent: Math.max(0, Math.min(100, Math.round(percent))) })
       })
       this.fetchedPath = path
-      return this.done({ kind: 'fetched', version, action: asset.action, url })
+      return this.done({ kind: 'fetched', version, action: asset.action, url, file: asset.file })
     } catch (e) {
       return this.done({ kind: 'error', message: errorText(e), at: this.now(), during: 'download' })
     }

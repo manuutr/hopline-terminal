@@ -8,8 +8,8 @@ import type { InstallerAction } from '@shared/privacy'
  * The Update button for builds that cannot install an update themselves (unsigned Windows and
  * macOS, every Linux package; update/mode.ts). On a click, and only then, it downloads the
  * installer this install came from, checks it against SHA256SUMS.txt from the same release, and
- * hands it to the system: the Windows installer, the macOS disk image, the Linux software
- * installer, or the folder holding a new AppImage.
+ * hands it to the system: the Windows installer or the macOS disk image opens, and a Linux package
+ * (AppImage, deb, rpm) goes to Downloads and is shown in its folder.
  *
  * The checksum catches a broken or truncated download. It is not a signature: it comes from the
  * same GitHub release as the installer, so it says nothing about who published that release. That
@@ -40,9 +40,11 @@ export function installerAsset(f: InstallerFacts, version: string): { file: stri
   if (f.platform === 'win32') return f.arch === 'x64' ? { file: `${p}-win-x64.exe`, action: 'install' } : null
   if (f.platform === 'darwin') return f.arch === 'arm64' || f.arch === 'x64' ? { file: `${p}-mac-${f.arch}.dmg`, action: 'install' } : null
   if (f.platform !== 'linux' || f.arch !== 'x64') return null
+  // What opens a .deb or .rpm differs by distribution (and a sandboxed software centre may not read
+  // the app's data folder), so Linux files go to Downloads and the status line names the command.
   if (f.linuxPackage === 'appimage') return { file: `${p}-linux-x86_64.AppImage`, action: 'show' }
-  if (f.linuxPackage === 'deb') return { file: `${p}-linux-amd64.deb`, action: 'open' }
-  if (f.linuxPackage === 'rpm') return { file: `${p}-linux-x86_64.rpm`, action: 'open' }
+  if (f.linuxPackage === 'deb') return { file: `${p}-linux-amd64.deb`, action: 'show' }
+  if (f.linuxPackage === 'rpm') return { file: `${p}-linux-x86_64.rpm`, action: 'show' }
   return null
 }
 
@@ -67,6 +69,15 @@ export interface DownloadDeps {
   fetch: (url: string) => Promise<Response>
   /** Owner-only folder for downloads; emptied of older installers before each one. */
   dir: string
+  /** Give up when no byte arrives for this long (default a minute): a stalled download must end. */
+  idleMs?: number
+}
+
+/** `p`, or a rejection after `ms` with `message` (the timer never outlives it). */
+function within<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error(message)), ms)))
+  return Promise.race([p, late]).finally(() => clearTimeout(t))
 }
 
 /** No installer is near this; a bigger answer is not ours. */
@@ -85,7 +96,7 @@ export function allowedUrl(u: string): boolean {
 
 async function get(d: DownloadDeps, url: string): Promise<Response> {
   if (!allowedUrl(url)) throw new Error('The release address is not https.')
-  const r = await d.fetch(url)
+  const r = await within(d.fetch(url), d.idleMs ?? 60_000, 'The release server did not answer.')
   if (!r.ok) throw new Error(`The release server answered ${r.status}.`)
   // GitHub answers with a redirect to its file host. Where the fetch reports where it ended (Node's
   // does; main's httpsOnlyFetch checks every hop instead), the end must be https too.
@@ -122,10 +133,10 @@ export async function downloadInstaller(
   const out = createWriteStream(part, { mode: 0o600 })
   let got = 0
   let shown = -1
+  const reader = res.body.getReader()
   try {
-    const reader = res.body.getReader()
     for (;;) {
-      const { done, value } = await reader.read()
+      const { done, value } = await within(reader.read(), d.idleMs ?? 60_000, 'The download stalled.')
       if (done) break
       got += value.byteLength
       if (got > MAX_INSTALLER_BYTES) throw new Error('The installer is larger than expected.')
@@ -136,6 +147,7 @@ export async function downloadInstaller(
     }
     await new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(e) : resolve())))
   } catch (e) {
+    await reader.cancel().catch(() => undefined)
     out.destroy()
     await rm(part, { force: true })
     throw e
