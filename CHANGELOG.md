@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.1 · 2026-11-29
+
 - **Update** in Settings › Updates & privacy downloads the new version's installer for your system and checks it against the release checksums. On Windows and macOS, **Install now** opens it and closes Hopline Terminal, and it waits until no session is open. On Linux the AppImage, deb or rpm goes to your Downloads folder with the command that installs it. Nothing downloads until you press Update. Signed builds still install updates by themselves when you quit.
 - Releases list ten files instead of 32: the six installers, the three update feeds and `SHA256SUMS.txt`. The per-file `.sha256` files and the block maps are gone, and the macOS zips are published only for a Developer ID build.
 
