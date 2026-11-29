@@ -24,8 +24,8 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     if (!p) return
     if (open && p.isCollapsed()) {
       p.expand()
-      const want = panelSize('device', 360, 240, 640)
-      if (p.getSize().inPixels < 240 || want !== 360) p.resize(want)
+      const want = panelSize('device', 360, 264, 640)
+      if (p.getSize().inPixels < 264 || want !== 360) p.resize(want)
     }
     if (!open && !p.isCollapsed()) p.collapse()
   }, [open])
@@ -39,13 +39,13 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
         id="device"
         panelRef={ref}
         defaultSize={0}
-        minSize={240}
+        minSize={264}
         maxSize={640}
         collapsible
         collapsedSize={0}
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
-          savePanelSize('device', size.inPixels, 240)
+          savePanelSize('device', size.inPixels, 264)
           const isOpen = size.inPixels > 0
           if (isOpen !== useDevice.getState().open) useDevice.setState({ open: isOpen })
         }}

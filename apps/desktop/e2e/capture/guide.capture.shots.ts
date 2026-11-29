@@ -455,7 +455,7 @@ test('guide: neighbors and change check', async ({ hop }) => {
   const panel = page.getByRole('region', { name: 'Device' })
   await step(page, 'neighbors-panel', async () => {
     await page.getByRole('button', { name: 'Show the device panel' }).click()
-    await expect(panel.getByRole('list', { name: 'Links of core-sw1' }).getByRole('listitem')).toHaveCount(3)
+    await expect(panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })).toBeVisible()
     await shot(page, 'neighbors-panel', { light: true })
   }, false)
   await step(page, 'change-check', async () => {

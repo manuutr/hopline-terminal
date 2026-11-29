@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Saved session rows announce their visible details, and split connection tabs announce the pane count.
-- The device panel, beside the terminal, lists the CDP and LLDP links of the device in the focused tab, one row per link with both ports and the platform. A neighbor that matches a saved session has **Connect**. Open it from **Neighbors** in the status bar or the Session menu. [Guide](docs/guide/device-panel.md)
+- The device panel, beside the terminal, lists the CDP and LLDP links of the device in the focused tab, as a patch-panel diagram (this device, a line per cable with both ports, each neighbor with its platform and address) or as a list. A neighbor that matches a saved session has **Connect**. Open it from **Device** in the status bar or the Session menu. [Guide](docs/guide/device-panel.md)
 - **Watch** runs a show command again every 5 seconds to 5 minutes on a second connection and highlights what changed between reads. **Notes** keeps per-session notes beside the terminal. Each view has **Copy** for a ticket.
 - Pasting several lines shows what each line is (configuration, disruptive, deny-listed), following the CLI modes the lines enter. With a disruptive or deny-listed line, Cancel has focus.
 - **Change check** snapshots interfaces, BGP peers, OSPF neighbors and the routing table before you change a device by hand. **Compare now** reads them again and lists what is gone, changed or new. It ignores uptimes and counters, and says **could not compare** when a reading is missing instead of reporting no change. The snapshot stays in memory until Hopline quits.

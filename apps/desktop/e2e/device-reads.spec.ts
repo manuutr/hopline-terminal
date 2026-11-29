@@ -6,14 +6,26 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
   await hop.connect('core-sw1')
   await page.getByRole('button', { name: 'Show the device panel' }).click()
   const panel = page.getByRole('region', { name: 'Device' })
+  // The diagram (default): one box per neighbor, its cables' ports in the name; saved ones connect.
+  const diagram = panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })
+  await expect(diagram.getByRole('button')).toHaveCount(1)
+  await expect(diagram.getByRole('img')).toHaveCount(2)
+  await expect(diagram.getByRole('button', { name: 'Connect to dist-eos1 (dist-eos1, Gi1/0/48 to Ethernet48)' })).toBeVisible()
+  await expect(diagram.getByRole('img', { name: /^AP-3F-East, .* not saved$/ })).toBeVisible()
+  await axeCheck(page, 'device panel: neighbor diagram')
+
+  // The list: one row per link.
+  await panel.getByRole('radio', { name: 'List' }).click()
   const links = panel.getByRole('list', { name: 'Links of core-sw1' })
   await expect(links.getByRole('listitem')).toHaveCount(3)
   await expect(links.getByRole('listitem', { name: /^Gi1\/0\/48 to dist-eos1 port Ethernet48$/ })).toBeVisible()
   await expect(links.getByRole('listitem', { name: /AP-3F-East/ })).toContainText('not saved')
   await axeCheck(page, 'device panel: neighbors')
+  await panel.getByRole('radio', { name: 'Diagram' }).click()
 
-  // A matched neighbor opens its saved session in a tab.
-  await links.getByRole('listitem', { name: /dist-eos1/ }).getByRole('button', { name: 'Connect' }).click()
+  // A matched neighbor opens its saved session in a tab (keyboard, from the diagram).
+  await diagram.getByRole('button', { name: /^Connect to dist-eos1/ }).focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: /dist-eos1/ })).toBeVisible()
 
   const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string }[]> } } }).hopline.audit.list(50))

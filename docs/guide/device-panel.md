@@ -17,13 +17,14 @@ Each view except Notes has **Copy**, which puts Markdown for a ticket on the cli
 
 ## Neighbors
 
-![The device panel beside the terminal, listing three CDP and LLDP links of core-sw1](img/neighbors-panel.png)
+![The neighbor diagram beside the terminal: core-sw1 on the left, a line per cable to edge-r1, AP-3F-East and dist-eos1, with the local port above each line and the neighbor's port below](img/neighbors-panel.png)
 
-Opening the view reads the neighbors once. **Refresh** reads them again.
+Opening the view reads the neighbors once. **Refresh** reads them again. Choose **Diagram** or **List**; Hopline remembers the choice.
 
-- Each row is one link. When CDP and LLDP both report the same cable, the row shows **CDP + LLDP**. Two cables to the same switch are two rows.
+- **Diagram** draws the device like a patch panel: this device on the left, one line per cable with your port above the line and the neighbor's port below it, and the neighbor on the right with its platform and address. Several cables to the same neighbor (port-channel members, for example) end on one box. Hover a line or box for the full text. It shows one hop, as read just now: the cabling of this device, not a map of the network.
+- **List** has one row per link. When CDP and LLDP both report the same cable, the row shows **CDP + LLDP**. Two cables to the same switch are two rows.
 - Ports use the usual short names (`Gi1/0/1`, `Te1/1/1`).
-- When a neighbor looks like one of your saved sessions (by name, host or management address), the row has **Connect**, which opens that session. Other neighbors show **not saved**. Hopline never adds them to your sessions.
+- When a neighbor looks like one of your saved sessions (by name, host or management address), its box (or row) has **Connect**, which opens that session; in the diagram, Tab to the box and press Enter. Other neighbors show **not saved**. Hopline never adds them to your sessions.
 - If one of the commands fails (CDP disabled, for example), the panel says which one and why, and lists what the other command found.
 
 Neighbor names come from the device and are shown as plain text, cut to 64 characters. They are never sent to the assistant from this view.

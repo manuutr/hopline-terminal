@@ -7,7 +7,8 @@ import { focusOrOpen, notifyError } from '../../lib/connect'
 import { changeReportTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
 import { toast } from '../../lib/notify'
 import { activeTab, sessionById, useUi } from '../../store'
-import { clearWatch, closeDevice, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
+import { NeighborDiagram } from './NeighborDiagram'
+import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
@@ -106,7 +107,13 @@ function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   )
 }
 
+const DRAWS = [
+  { value: 'diagram', label: 'Diagram' },
+  { value: 'list', label: 'List' }
+] as const
+
 function NeighborList({ v }: { v: NeighborView }) {
+  const draw = useDevice((s) => s.draw)
   if (!v.supported) return <p className="text-fg-muted">Hopline has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
   const failed = v.steps.filter((s) => s.status !== 'ok')
   return (
@@ -117,15 +124,22 @@ function NeighborList({ v }: { v: NeighborView }) {
       {!v.links.length ? (
         <p className="text-fg-muted">{failed.length === v.steps.length ? 'No neighbor table could be read.' : 'No CDP or LLDP neighbors.'}</p>
       ) : (
-        <div>
-          <div className="flex items-center gap-2 pb-1">
-            <span className="size-2 rounded-sm bg-accent" aria-hidden />
-            <span className="font-mono text-sm text-fg">{v.device || 'this device'}</span>
-            <span className="text-xs text-fg-subtle">{v.links.length} link{v.links.length === 1 ? '' : 's'}</span>
-          </div>
-          <ul aria-label={`Links of ${v.device || 'this device'}`} className="ml-[3px] border-l border-line-strong">
-            {v.links.map((l, i) => <LinkRow key={`${l.localPort ?? ''}-${l.name}-${i}`} l={l} />)}
-          </ul>
+        <div className="space-y-2">
+          <Segmented label="Show neighbors as" size="sm" value={draw} onChange={setNeighborDraw} items={DRAWS} />
+          {draw === 'diagram' ? (
+            <NeighborDiagram v={v} />
+          ) : (
+            <div>
+              <div className="flex items-center gap-2 pb-1">
+                <span className="size-2 rounded-sm bg-accent" aria-hidden />
+                <span className="font-mono text-sm text-fg">{v.device || 'this device'}</span>
+                <span className="text-xs text-fg-subtle">{v.links.length} link{v.links.length === 1 ? '' : 's'}</span>
+              </div>
+              <ul aria-label={`Links of ${v.device || 'this device'}`} className="ml-[3px] border-l border-line-strong">
+                {v.links.map((l, i) => <LinkRow key={`${l.localPort ?? ''}-${l.name}-${i}`} l={l} />)}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

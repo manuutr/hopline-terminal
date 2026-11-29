@@ -22,6 +22,25 @@ export interface CheckPlan {
   before: SnapshotSummary | null
 }
 
+const DRAW_KEY = 'hopline.neighbors.draw'
+export type NeighborDraw = 'diagram' | 'list'
+const readDraw = (): NeighborDraw => {
+  try {
+    return localStorage.getItem(DRAW_KEY) === 'list' ? 'list' : 'diagram'
+  } catch {
+    return 'diagram'
+  }
+}
+/** Diagram or list for the neighbours, remembered on this machine. */
+export function setNeighborDraw(draw: NeighborDraw): void {
+  useDevice.setState({ draw })
+  try {
+    localStorage.setItem(DRAW_KEY, draw)
+  } catch {
+    // Storage disabled: the choice holds until the window reloads.
+  }
+}
+
 const SKIP_KEY = 'hopline.changeCheck.skip'
 /** Checks the user unticked, remembered on this machine (a big routing table is the usual one). */
 function readSkip(): CheckId[] {
@@ -36,6 +55,7 @@ function readSkip(): CheckId[] {
 interface State {
   /** Checks left out of the next before snapshot. */
   skip: CheckId[]
+  draw: NeighborDraw
   open: boolean
   view: DeviceView
   /** The tab a read is running on, and what it is doing. */
@@ -47,7 +67,7 @@ interface State {
   watches: Record<string, WatchState>
 }
 
-export const useDevice = create<State>(() => ({ skip: readSkip(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {} }))
+export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {} }))
 
 export function openDevice(view: DeviceView, tabId?: string): void {
   useDevice.setState({ open: true, view })
