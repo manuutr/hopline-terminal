@@ -138,6 +138,8 @@ module.exports = {
       }
     }
   },
-  deb: { packageCategory: 'net', priority: 'optional' },
-  rpm: { packageCategory: 'Applications/Internet' }
+  // The package name, not the product name: rpm refuses a space ("Hopline Terminal"), and the deb
+  // must keep the name 1.2.1 shipped under so an upgrade replaces it.
+  deb: { packageName: 'hopline-terminal', packageCategory: 'net', priority: 'optional' },
+  rpm: { packageName: 'hopline-terminal', packageCategory: 'Applications/Internet' }
 }
