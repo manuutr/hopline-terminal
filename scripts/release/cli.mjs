@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Usage:
 //   node scripts/release/cli.mjs stage <dir> <percent>   set stagingPercentage in the feeds (100 removes it)
-//   node scripts/release/cli.mjs sums <dir>              write SHA256SUMS.txt and a .sha256 per file
+//   node scripts/release/cli.mjs sums <dir>              write SHA256SUMS.txt
 //   node scripts/release/cli.mjs refresh <dir>           fix sha512/size in the feeds after files changed
 import { existsSync, statSync } from 'node:fs'
 import { checksums, refreshFeeds, stage } from './lib.mjs'

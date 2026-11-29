@@ -1,6 +1,6 @@
 import type { Settings } from '@shared/types'
 import type { PolicyLocks } from '@shared/policy'
-import type { RestartResult, UpdateMode, UpdateState, UpdateStatus } from '@shared/privacy'
+import type { InstallResult, InstallerAction, RestartResult, UpdateMode, UpdateState, UpdateStatus } from '@shared/privacy'
 
 /**
  * Auto-update (Phase 7). The update check is the only thing Hopline sends on its own (D8), and it
@@ -10,6 +10,10 @@ import type { RestartResult, UpdateMode, UpdateState, UpdateStatus } from '@shar
  * update downloads in the background, the status bar says "Update ready — restart when you're
  * done", and it installs when Hopline quits. "Restart now" is refused in main while any session
  * is open, whatever the renderer asks.
+ *
+ * Where the build cannot install an update itself (`notify` mode), the Update button downloads the
+ * installer on a click, compares it with the release checksums and opens it (`installer`,
+ * main/update/manual.ts). A Windows or macOS installer closes Hopline, so it obeys the same rule.
  *
  * electron-updater sits behind `UpdaterBackend` so the state machine is tested with a fake, and
  * the e2e test drives the real one against a local server.
@@ -47,9 +51,20 @@ export interface UpdateDeps {
   dev: boolean
   /** Install when Hopline quits. False in tests: the updater must never install there. */
   installOnQuit: boolean
+  /** `notify` mode: the Update button (main/update/manual.ts). Absent: the release page only. */
+  installer?: ManualInstaller
   now?: () => number
   firstDelayMs?: number
   intervalMs?: number
+}
+
+export interface ManualInstaller {
+  /** The release file for this install and what opening it does; null: no matching download. */
+  asset: (version: string) => { file: string; action: InstallerAction } | null
+  /** Download it, check it against the release checksums, return its path. */
+  download: (version: string, file: string, onProgress: (percent: number) => void) => Promise<string>
+  /** Hand it to the system. `install` also quits Hopline Terminal. */
+  open: (path: string, action: InstallerAction) => Promise<void>
 }
 
 export const FIRST_CHECK_DELAY_MS = 30_000
@@ -61,6 +76,9 @@ export class UpdateService {
   private timer: ReturnType<typeof setTimeout> | null = null
   private lastCheckedAt: number | null = null
   private running: Promise<UpdateStatus> | null = null
+  private fetchedPath: string | null = null
+  /** The last `available` state: a failed download can be tried again from it. */
+  private offer: Extract<UpdateState, { kind: 'available' }> | null = null
 
   constructor(private readonly d: UpdateDeps) {}
 
@@ -101,6 +119,7 @@ export class UpdateService {
 
   private set(state: UpdateState): void {
     this.state = state
+    if (state.kind === 'available') this.offer = state
     this.d.emit(this.status())
   }
 
@@ -163,7 +182,7 @@ export class UpdateService {
     if (this.running) return this.running
     const off = this.offReason(!manual)
     if (off) return Promise.resolve(this.status())
-    if (this.state.kind === 'downloading' || this.state.kind === 'ready') return Promise.resolve(this.status())
+    if (this.state.kind === 'downloading' || this.state.kind === 'ready' || this.state.kind === 'fetched') return Promise.resolve(this.status())
     this.running = this.run().finally(() => (this.running = null))
     return this.running
   }
@@ -181,7 +200,7 @@ export class UpdateService {
       const version = r.updateInfo?.version
       const available = r.isUpdateAvailable ?? (!!version && version !== this.d.version)
       if (!available || !version) return this.done({ kind: 'current', checkedAt: this.lastCheckedAt })
-      if (this.d.mode() === 'notify') return this.done({ kind: 'available', version, url: this.d.releaseUrl(version) })
+      if (this.d.mode() === 'notify') return this.done({ kind: 'available', version, url: this.d.releaseUrl(version), installer: this.d.installer?.asset(version)?.action ?? null })
       this.set({ kind: 'downloading', version, percent: 0 })
       await b.downloadUpdate()
       return this.done({ kind: 'ready', version })
@@ -208,6 +227,55 @@ export class UpdateService {
     }
     this.b.quitAndInstall(false, true)
     return { ok: true }
+  }
+
+  /**
+   * The Update button (`notify` mode): download the installer for the version on offer and check
+   * it against the release checksums. Only ever on a click: the scheduled check never downloads here.
+   */
+  async fetchInstaller(): Promise<UpdateStatus> {
+    const s = this.state.kind === 'error' && this.state.during === 'download' ? this.offer : this.state
+    const inst = this.d.installer
+    if (s?.kind !== 'available' || !inst || this.d.mode() !== 'notify' || this.d.locks().updatesDisabled || this.d.dev) return this.status()
+    const asset = inst.asset(s.version)
+    if (!asset) return this.status()
+    const { version, url } = s
+    this.fetchedPath = null
+    this.set({ kind: 'downloading', version, percent: 0 })
+    try {
+      const path = await inst.download(version, asset.file, (percent) => {
+        if (this.state.kind === 'downloading') this.set({ ...this.state, percent: Math.max(0, Math.min(100, Math.round(percent))) })
+      })
+      this.fetchedPath = path
+      return this.done({ kind: 'fetched', version, action: asset.action, url, file: asset.file })
+    } catch (e) {
+      return this.done({ kind: 'error', message: errorText(e), at: this.now(), during: 'download' })
+    }
+  }
+
+  /**
+   * Open the downloaded installer. `install` (Windows setup, macOS disk image) closes Hopline
+   * Terminal, so like "Restart now" it is refused while any session is open.
+   */
+  async install(): Promise<InstallResult> {
+    const s = this.state
+    if (s.kind !== 'fetched' || !this.fetchedPath || !this.d.installer || this.d.locks().updatesDisabled) return { ok: false, reason: 'not-ready' }
+    const quits = s.action === 'install'
+    if (quits) {
+      this.d.freeze?.(true)
+      const open = this.d.openSessions()
+      if (open > 0) {
+        this.d.freeze?.(false)
+        return { ok: false, reason: 'sessions', open }
+      }
+    }
+    try {
+      await this.d.installer.open(this.fetchedPath, s.action)
+      return { ok: true }
+    } catch (e) {
+      if (quits) this.d.freeze?.(false)
+      return { ok: false, reason: 'failed', message: errorText(e) }
+    }
   }
 
   stop(): void {

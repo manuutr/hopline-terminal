@@ -54,11 +54,12 @@ describe('release scripts', () => {
     expect(linux).not.toContain('blockMapSize')
   })
 
-  it('sums: one .sha256 per artifact in sha256sum format, and SHA256SUMS.txt that sha256sum -c accepts', async () => {
+  it('sums: one SHA256SUMS.txt in sha256sum format that sha256sum -c accepts, and no file per artifact', async () => {
     const { dir } = release()
     const rows = await checksums(dir)
     expect(rows).toHaveLength(2)
-    expect(readFileSync(join(dir, 'Hopline-0.7.0-win-x64.exe.sha256'), 'utf8')).toBe(`${createHash('sha256').update('installer v1').digest('hex')}  Hopline-0.7.0-win-x64.exe\n`)
+    expect(rows).toContain(`${createHash('sha256').update('installer v1').digest('hex')}  Hopline-0.7.0-win-x64.exe`)
+    expect(existsSync(join(dir, 'Hopline-0.7.0-win-x64.exe.sha256'))).toBe(false)
     if (process.platform === 'linux') expect(execFileSync('sha256sum', ['-c', 'SHA256SUMS.txt'], { cwd: dir, encoding: 'utf8' })).toMatch(/AppImage: OK[\s\S]*exe: OK/)
   })
 

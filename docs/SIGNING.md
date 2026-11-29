@@ -151,15 +151,17 @@ A user (Settings › Updates & privacy) or a team policy (`crashReportDsn`) can 
 
 ## Which builds install updates
 
-Auto-install happens only where the downloaded update's signature is checked before it runs (Phase 6–8 review, M1). Everything else is **notify-only**: Hopline Terminal says a new version exists and links to its release page, and never downloads or installs it.
+Auto-install happens only where the downloaded update's signature is checked before it runs (Phase 6–8 review, M1). Everything else is **notify-only**: Hopline Terminal says a new version exists and links to its release page, and never downloads or installs anything on its own.
+
+On a notify-only build, **Settings › Updates & privacy › Update** downloads the installer this copy came from, on that click only. It checks the file against `SHA256SUMS.txt` from the same release and deletes it on a mismatch, then hands it over: the Windows installer or the macOS disk image opens and Hopline Terminal quits (refused while a session is open), and a Linux AppImage, deb or rpm is put in Downloads and shown in its folder, with the install command in Settings. The user runs it. A download stalled for a minute ends with **Try again**. The file is written by Hopline Terminal itself, not by a browser, so it does not carry the Windows download mark or the macOS quarantine flag, and SmartScreen and Gatekeeper may not warn about the unsigned installer the way they do for a browser download. The checksum catches a broken or truncated download; it is not a signature, because it comes from the same release as the installer. Builds with no matching download (Windows on Arm, Linux on Arm, a Linux package without `resources/package-type`) keep the release-page link. The code is `src/main/update/manual.ts`.
 
 | Build | Updates |
 | --- | --- |
 | Windows, signed, with `publisherName` in `app-update.yml` (Azure, or SignPath with `SIGNPATH_PUBLISHER`) | Download in the background, install at quit. electron-updater checks the installer's Authenticode publisher |
-| Windows, unsigned (no signing secrets) | Notify-only |
+| Windows, unsigned (no signing secrets) | Notify-only, with the Update button |
 | macOS, Developer ID signed | Download in the background, install at quit. Squirrel.Mac checks the same Developer ID |
-| macOS, ad-hoc (no Developer ID) | Notify-only |
-| Linux AppImage, deb, rpm | Notify-only. electron-updater never checks an AppImage signature (the GPG `.asc` files are for people), and deb/rpm would need a root prompt |
+| macOS, ad-hoc (no Developer ID) | Notify-only, with the Update button |
+| Linux AppImage, deb, rpm | Notify-only, with the Update button. electron-updater never checks an AppImage signature (the GPG `.asc` files are for people), and deb/rpm would need a root prompt |
 
 The rule is in `src/main/update/mode.ts`. Before signing secrets exist, update integrity would rest only on HTTPS plus whoever can publish a release; notify-only keeps that from becoming silent code execution on every install.
 

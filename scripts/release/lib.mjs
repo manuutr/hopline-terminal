@@ -126,8 +126,8 @@ function isArtifact(name) {
 }
 
 /**
- * Write a sha256sum-format `<file>.sha256` next to each artifact, and
- * SHA256SUMS.txt covering all of them (`sha256sum -c SHA256SUMS.txt` accepts it).
+ * Write SHA256SUMS.txt covering every artifact (`sha256sum -c SHA256SUMS.txt` accepts it). One
+ * file for all of them keeps the release page short; the app's Update button reads it too.
  * @param {string} dir release folder
  * @returns {Promise<string[]>} the SHA256SUMS.txt rows
  */
@@ -135,9 +135,7 @@ export async function checksums(dir) {
   const rows = []
   for (const name of readdirSync(dir).sort()) {
     if (!isArtifact(name) || !isFile(join(dir, name))) continue
-    const row = `${await hashFile(join(dir, name), 'sha256', 'hex')}  ${name}`
-    writeFileSync(join(dir, `${name}.sha256`), `${row}\n`)
-    rows.push(row)
+    rows.push(`${await hashFile(join(dir, name), 'sha256', 'hex')}  ${name}`)
   }
   writeFileSync(join(dir, 'SHA256SUMS.txt'), rows.length ? `${rows.join('\n')}\n` : '')
   return rows

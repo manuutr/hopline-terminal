@@ -552,7 +552,7 @@ CI (GitHub Actions) runs typecheck, unit, build and e2e under xvfb on Linux on e
 - **Updates** (`src/main/update/service.ts`, wired in `src/main/privacy.ts`): electron-updater from GitHub Releases, with stable/beta channels, `stagingPercentage` and differential downloads.
   - Never before the first-run privacy screen; never against the policy's `disableUpdates`.
   - Where the update is verified (signed Windows with `publisherName`, Developer ID macOS: `update/mode.ts`), it downloads in the background and installs on quit. "Restart and install" is refused in main while any connection is live, and freezes new connections once accepted.
-  - Unsigned Windows, ad-hoc macOS and every Linux package (AppImage, deb, rpm) are notify-only.
+  - Unsigned Windows, ad-hoc macOS and every Linux package (AppImage, deb, rpm) are notify-only. Their Update button (`update/manual.ts`) downloads the matching installer on a click, checks it against the release's `SHA256SUMS.txt` and opens it for the user to run.
 - **Crash reporting** (`src/main/crash/`): a `@sentry/core` client with no integrations, constructed only after opt-in.
   - `beforeSend` rebuilds every event from an allow-list and scrubs its message (`scrub.ts`).
   - Renderer errors reach main over `crash:report`; dead processes are reported by type and reason only.

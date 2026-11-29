@@ -4,7 +4,7 @@ Hopline Terminal has no account and no analytics. These features can contact an 
 
 | What | When | Default | Where it goes |
 | --- | --- | --- | --- |
-| **Update checks** | Every six hours, and when you press Check now | On | GitHub sees your IP address and the requested release. The 1.0.1 updater also sends a random per-install rollout ID. Hopline Terminal 1.1 keeps that ID local. |
+| **Update checks** | Every six hours, and when you press Check now | On | GitHub sees your IP address and the requested release. The 1.0.1 updater also sends a random per-install rollout ID. Hopline Terminal 1.1 keeps that ID local. **Update** downloads the installer and `SHA256SUMS.txt` from the same GitHub release, only when you press it. |
 | **Subscription sign-in** | When you start sign-in, the official client requests a device code and checks for approval | Off until you choose Sign in | OpenAI for ChatGPT or GitHub for Copilot |
 | **Assistant requests** | When you configure or test a connection, or ask the assistant a question | Off until you set up a provider | Your selected cloud API, the signed-in ChatGPT or Copilot client, or the Ollama server you chose |
 | **Crash reports** | Only after you turn them on | Off | The release's built-in Sentry or GlitchTip DSN, your own, or your team's |

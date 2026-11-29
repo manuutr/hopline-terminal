@@ -24,7 +24,7 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
 5. With hosted runners and the `Release` workflow enabled, the owner’s tag starts a build. The workflow checks that the tagged commit belongs to `main` and matches the desktop package version. It then:
    - runs typecheck, unit tests and e2e on Linux, Windows and macOS;
    - packages on each OS (signed where the secrets exist, see [docs/SIGNING.md](docs/SIGNING.md));
-   - writes one **draft** release with the installers, the update feeds (`latest*.yml`, `beta*.yml`), block maps, `SHA256SUMS.txt`, a `.sha256` per file and, with a GPG key, `.asc` signatures.
+   - writes one **draft** release with the installers, the update feeds (`latest*.yml`, `beta*.yml`), `SHA256SUMS.txt` and, with a GPG key, `.asc` signatures. The macOS zips (what Squirrel.Mac installs) are included only for a Developer ID build, and no block maps are published: without them a signed auto-update downloads in full.
 
    As @manuutr, review the files and their checksums in the draft, then choose **Publish release**. A workflow rerun cannot replace an existing release. If an upload was interrupted, inspect the draft and add the missing verified assets before publishing.
 
@@ -91,9 +91,8 @@ Hopline Terminal used this process for v0.5.0 and the first stable release, v1.0
 3. Smoke the Windows build: `win-local-build.cmd` ends with `win-unpacked\hopline.exe --smoke` and `check-fuses.mjs` (see "Smoke test and fuses" above). Exit code 0 means both passed; pipe through `| more` to see the lines, since `hopline.exe` is a GUI program.
 4. Put the files in one folder:
    - the installers;
-   - `latest*.yml` from each build. For a stable release, copy `latest.yml` to `beta.yml` and `latest-linux.yml` to `beta-linux.yml` if the builder omitted the beta feeds;
-   - the `.blockmap` files.
-5. Run `node scripts/release/cli.mjs sums <dir>` for `SHA256SUMS.txt` and the `.sha256` files.
+   - `latest*.yml` from each build. For a stable release, copy `latest.yml` to `beta.yml` and `latest-linux.yml` to `beta-linux.yml` if the builder omitted the beta feeds.
+5. Run `node scripts/release/cli.mjs sums <dir>` for `SHA256SUMS.txt`.
 6. With a release key, run `GPG_PRIVATE_KEY="$(gpg --armor --export-secret-keys <fpr>)" bash scripts/release/gpg-sign.sh <dir>`.
 7. Create the release: `gh release create vX.Y.Z --verify-tag --title X.Y.Z --draft --notes-file notes.md <dir>/*`.
 8. Review all uploaded assets before publishing. If a macOS build becomes available later, the owner can review and attach it manually.

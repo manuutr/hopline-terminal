@@ -196,6 +196,8 @@ const api: HoplineApi = {
     status: () => inv('update:status'),
     check: () => inv('update:check'),
     restart: () => inv('update:restart'),
+    fetch: () => inv('update:fetch'),
+    install: () => inv('update:install'),
     onStatus: (cb) => on<[UpdateStatus]>('update:status', cb)
   },
   crash: {

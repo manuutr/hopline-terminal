@@ -644,6 +644,9 @@ describe('IPC never returns secrets', () => {
     expect(await call('update:status')).toMatchObject({ state: { kind: 'off', reason: 'dev' }, current: '0.7.0' })
     expect(await call('update:check')).toMatchObject({ state: { kind: 'off', reason: 'dev' } })
     expect(await call('update:restart')).toEqual({ ok: false, reason: 'not-ready' })
+    // The Update button does nothing without an update on offer (and in a dev build at all).
+    expect(await call('update:fetch')).toMatchObject({ state: { kind: 'off', reason: 'dev' } })
+    expect(await call('update:install')).toEqual({ ok: false, reason: 'not-ready' })
     const st = await call<{ target: string; enabled: boolean }>('crash:status')
     expect(st).toMatchObject({ enabled: true, target: '127.0.0.1:9 / 1', dsnSource: 'user', dumps: [] })
     expect(await call('crash:test')).toMatchObject({ ok: true, status: 200 })

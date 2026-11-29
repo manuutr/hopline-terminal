@@ -1,16 +1,19 @@
-import { app, crashReporter, net } from 'electron'
+import { app, crashReporter, net, shell } from 'electron'
 import { execFileSync } from 'node:child_process'
 import { hostname, userInfo } from 'node:os'
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { chmod, copyFile, rm } from 'node:fs/promises'
+import { Readable } from 'node:stream'
+import { basename, dirname, join } from 'node:path'
 import type { AppUpdater } from 'electron-updater'
-import type { UpdateMode } from '@shared/privacy'
+import type { InstallerAction, UpdateMode } from '@shared/privacy'
 import type { Repo } from './db/repo'
 import type { PolicyService } from './policy/policy'
 import type { SettingsService } from './settings'
 import { CrashReporting, ensurePrivateDir } from './crash/service'
 import type { EgressLog } from './egress/store'
-import { UpdateService, type UpdaterBackend } from './update/service'
+import { UpdateService, type ManualInstaller, type UpdaterBackend } from './update/service'
+import { allowedUrl, downloadInstaller, installerAsset, linuxPackage } from './update/manual'
 import { decideUpdateMode, hasPublisherName } from './update/mode'
 import { registerPrivacyIpc } from './ipc/privacy'
 
@@ -55,11 +58,79 @@ function winPublisher(): boolean {
 /**
  * How this install can update (update/mode.ts): auto-install only where the update's signature is
  * checked before it runs (signed Windows with a publisher, signed macOS). Everything else, every
- * Linux package included, announces the new version and links to its release page.
+ * Linux package included, announces the new version and links to its release page; its Update
+ * button downloads the installer on a click and opens it (update/manual.ts).
  */
 export function updateMode(): UpdateMode {
   const e2eAuto = !!process.env['HOPLINE_E2E'] && !app.isPackaged && process.env['HOPLINE_E2E_UPDATE_MODE'] === 'auto'
   return decideUpdateMode({ platform: process.platform, macSigned, winPublisher, e2eAuto })
+}
+
+function packageType(): string | null {
+  try {
+    return readFileSync(join(process.resourcesPath, 'package-type'), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A GET through Chromium's network stack (proxies apply, as for update checks) that checks every
+ * redirect hop is https before following it. net.fetch would follow redirects without saying where
+ * it ended up, and refuses `redirect: 'manual'`.
+ */
+function httpsOnlyFetch(url: string): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const req = net.request({ url, redirect: 'manual' })
+    req.on('redirect', (_status, _method, to) => {
+      if (allowedUrl(to)) return req.followRedirect()
+      req.abort()
+      reject(new Error('The download was redirected away from https.'))
+    })
+    req.on('response', (res) => {
+      const headers = new Headers()
+      for (const [k, v] of Object.entries(res.headers)) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v))
+      const body = Readable.toWeb(res as unknown as Readable) as unknown as ReadableStream<Uint8Array>
+      resolve(new Response(body, { status: res.statusCode, headers }))
+    })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+/**
+ * The Update button's half in main (update/manual.ts): which file, where it goes (an owner-only
+ * folder in the app's data), and how the system gets it. e2e: a local release server, and opening
+ * is only recorded.
+ */
+function manualInstaller(e2e: boolean): ManualInstaller {
+  const base = (e2e && process.env['HOPLINE_E2E_RELEASES_URL']) || __HOPLINE_RELEASES_URL__
+  const facts = () => ({ platform: process.platform, arch: process.arch, linuxPackage: linuxPackage(process.env, packageType) })
+  return {
+    asset: (version) => installerAsset(facts(), version),
+    download: async (version, file, onProgress) => {
+      const path = await downloadInstaller({ fetch: httpsOnlyFetch, dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress })
+      if (e2e || installerAsset(facts(), version)?.action !== 'show') return path
+      // Linux: the package goes where the user looks for downloads, ready to run or install.
+      const dest = join(app.getPath('downloads'), basename(path))
+      await copyFile(path, dest)
+      if (dest.endsWith('.AppImage')) await chmod(dest, 0o755)
+      await rm(path, { force: true })
+      return dest
+    },
+    open: async (path: string, action: InstallerAction) => {
+      if (e2e) {
+        ;(globalThis as { __hoplineInstallerOpened?: { path: string; action: InstallerAction } }).__hoplineInstallerOpened = { path, action }
+        return
+      }
+      if (action === 'show') return void shell.showItemInFolder(path)
+      const err = await shell.openPath(path)
+      if (err) throw new Error(err)
+      // The Windows installer replaces this app's files and the disk image holds its replacement:
+      // let the system take over, then quit (no session is open: UpdateService.install checked).
+      if (action === 'install') setTimeout(() => app.quit(), 1500)
+    }
+  }
 }
 
 export interface PrivacySetup {
@@ -147,6 +218,7 @@ export function setupPrivacy(o: {
     releaseUrl: (v) => `${__HOPLINE_RELEASES_URL__}/tag/v${encodeURIComponent(v)}`,
     dev: dev && !testFeed,
     installOnQuit: !e2e,
+    installer: manualInstaller(e2e),
     ...(testFeed ? { firstDelayMs: Number(process.env['HOPLINE_E2E_UPDATE_DELAY'] ?? 600_000) } : {})
   })
 

@@ -2,7 +2,7 @@
 
 ## Install
 
-Download the build for your OS from the [GitHub Releases page](https://github.com/manuutr/hopline-terminal/releases). Each release has a `SHA256SUMS.txt` and a `.sha256` file next to every installer. Releases signed with the project's GPG key also carry `.asc` signatures.
+Download the build for your OS from the [GitHub Releases page](https://github.com/manuutr/hopline-terminal/releases). Each release has a `SHA256SUMS.txt` with the checksum of every installer. Releases signed with the project's GPG key also carry `.asc` signatures.
 
 | OS | File | Notes |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ Download the build for your OS from the [GitHub Releases page](https://github.co
 # Linux, with the installer and checksum manifest in the same folder
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
-# macOS, with the DMG and its matching .sha256 file in the same folder
-shasum -a 256 -c Hopline-Terminal-*.dmg.sha256
+# macOS, with the DMG and SHA256SUMS.txt in the same folder
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 # With a GPG-signed release
 gpg --import hopline-release-key.asc
@@ -46,7 +46,7 @@ Check the checksum before opening the installer.
 
 In **Settings › Updates & privacy**, choose **Check now** or enable scheduled checks. After you review the first-run choices, an eligible installed build schedules its first automatic check after about 30 seconds and repeats every six hours. Stable and beta use separate feeds.
 
-The 1.3.0 packages notify you when a newer release is available. Download and verify its installer, then replace your installed copy. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Hopline Terminal can download the update in the background and install it on quit. An explicit restart waits until you close any live device sessions.
+Unsigned builds and every Linux package tell you when a newer release is available. Press **Update** in **Settings › Updates & privacy**: Hopline Terminal downloads the installer for your system from the GitHub release and checks it against the release's `SHA256SUMS.txt`. On Windows and macOS, **Install now** opens the installer and closes Hopline Terminal (only with no session open). On Linux the AppImage, deb or rpm goes to your Downloads folder, and Settings shows the command that installs it. Nothing downloads until you press Update. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Hopline Terminal downloads the update in the background and installs it when you quit. An explicit restart waits until you close any live device sessions.
 
 The public packages check GitHub Releases anonymously. If you previously installed a private build, install the public package once to switch feeds. [Release downloads](https://github.com/manuutr/hopline-terminal/releases) · [Update feed configuration](../SIGNING.md#update-feed)
 
