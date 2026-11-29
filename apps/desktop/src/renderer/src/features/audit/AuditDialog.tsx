@@ -125,6 +125,7 @@ export function AuditDialog(): React.JSX.Element {
                       {r.source === 'safety-net' && <Badge tone="neutral">safety net</Badge>}
                       {r.source === 'neighbors' && <Badge tone="neutral">neighbors</Badge>}
                       {r.source === 'change-check' && <Badge tone="neutral">change check</Badge>}
+                      {r.source === 'watch' && <Badge tone="neutral">watch</Badge>}
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-2.5 py-1.5 text-fg-muted">{r.approver ?? '—'}</td>

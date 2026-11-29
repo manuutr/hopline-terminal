@@ -14,7 +14,8 @@ import { agentHandlers } from '../src/main/ipc/agent'
 import { blocksHandlers } from '../src/main/ipc/blocks'
 import { PacketWorkspace } from '../src/main/packets/workspace'
 import { packetsHandlers } from '../src/main/ipc/packets'
-import { deviceReadHandlers } from '../src/main/ipc/device-reads'
+import { deviceReadHandlers, watchHandlers } from '../src/main/ipc/device-reads'
+import { WatchService } from '../src/main/productivity/watch'
 import { DeviceReads } from '../src/main/productivity/device-reads'
 import { workspaceChatHandlers } from '../src/main/ipc/workspace-chat'
 import { WorkspaceChat } from '../src/main/agent/workspace-chat'
@@ -196,6 +197,7 @@ beforeAll(async () => {
   handlers = { ...handlers, ...termHandlers(host, prompts, repo), ...agentHandlers(agent), ...aiHandlers(new AiService(settings, { anthropicBaseURL: anthropic.url })), ...blocksHandlers({ term: agentTerm, audit: new AuditLog(db), settings, owns: (tabId) => tabId === 'tab-ai' }), ...keymapHandlers(productivity), ...snippetHandlers(productivity, new SnippetService(productivity, runner, repo), (tabId) => tabId === 'tab-ai'),
     ...multiHandlers(new MultiService({ host: { ...term, tabsOf: () => [], ownedBy: () => false, close: () => {}, openBackground: () => Promise.reject(new Error('no device')) }, runner, repo, emit: (_wc, ev) => window_.send('multi:event', ev) })),
     ...deviceReadHandlers(new DeviceReads({ runner, repo }), (tabId) => tabId === 'tab-ai'),
+    ...watchHandlers(new WatchService({ host: { ...term, close: () => {}, openBackground: () => Promise.reject(new Error('no saved credentials')) }, runner, emit: (_wc, ev) => window_.send('watch:event', ev) }), (tabId) => tabId === 'tab-ai'),
     ...fleetHandlers(new FleetService({ host: { ...term, close: () => {}, openBackground: () => Promise.reject(new Error('no device')) }, repo, settings, audit: new AuditLog(db), provider: async () => Promise.reject(new Error('no model')), emit: (_wc, ev) => window_.send('fleet:event', ev) })) }
   const packets = new PacketWorkspace({
     choose: async () => null, saveAs: async () => null, download: () => undefined, receive: async () => null, destination: async () => false,
@@ -421,6 +423,12 @@ describe('IPC never returns secrets', () => {
     expect(plat).toMatchObject({ platform: 'junos' })
     await expect(call('sessions:setPlatform', { id: q.id, platform: 'vyos' })).rejects.toThrow()
     await expect(call('sessions:setPlatform', { id: 'nope', platform: 'ios' })).rejects.toThrow(/No such session/)
+    // Notes of a saved session, bounded; a quick-connect session has none until it is saved.
+    expect(await call<{ notes: string }>('sessions:setNotes', { id: q.id, notes: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })).toMatchObject({ notes: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })
+    await expect(call('sessions:setNotes', { id: 'nope', notes: '' })).rejects.toThrow(/No such session/)
+    expect(() => handlers['sessions:setNotes']!.schema.parse({ id: q.id, notes: 'x'.repeat(4001) })).toThrow()
+    const quick2 = await call<{ id: string }>('sessions:createEphemeral', quick)
+    await expect(call('sessions:setNotes', { id: quick2.id, notes: 'x' })).rejects.toThrow(/Save this session/)
 
     // A typed password reaches the session host and is never echoed back.
     await call('term:open', { tabId: '6f1c1e0e-58e4-4d2b-9a43-4b4ea5d3c1a1', sessionId: q.id, cols: 80, rows: 24, password: 'CANARY-PASSWORD-7f3a' })
@@ -569,6 +577,19 @@ describe('IPC never returns secrets', () => {
       await expect(call('device:checkAfter', { tabId: 'tab-ai' })).rejects.toThrow(/before snapshot/)
     }
     await call('device:checkForget', { tabId: 'tab-ai' })
+  })
+
+  it('watch channels: a read-only command on a tab of this window; refusals before any connection', async () => {
+    expect(() => handlers['watch:start']!.schema.parse({ tabId: 'tab-ai', command: 'show clock', intervalSec: 1 })).toThrow()
+    expect(() => handlers['watch:start']!.schema.parse({ tabId: 'tab-ai', command: 'show clock', intervalSec: 5, sessionId: 's' })).toThrow()
+    await expect(call('watch:start', { tabId: 'tab-other', command: 'show clock', intervalSec: 5 })).rejects.toThrow(/not open in this window/)
+    await expect(call('watch:start', { tabId: 'tab-ai', command: 'reload', intervalSec: 5 })).rejects.toThrow(/Only read-only/)
+    await expect(call('watch:start', { tabId: 'tab-ai', command: 'show clock', intervalSec: 5 })).rejects.toThrow(/background connection/)
+    const w = await call<{ id: string; background: boolean }>('watch:start', { tabId: 'tab-ai', command: 'show clock', intervalSec: 5, inTab: true })
+    expect(w.background).toBe(false)
+    expect((await call<{ id: string }[]>('watch:list')).map((x) => x.id)).toEqual([w.id])
+    await call('watch:stop', w.id)
+    expect(await call('watch:list')).toEqual([])
   })
 
   it('fleet channels: strict inputs, scopes resolved in main and started by id, no device list from the renderer (F10)', async () => {

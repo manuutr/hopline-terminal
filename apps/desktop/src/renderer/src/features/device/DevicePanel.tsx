@@ -1,14 +1,31 @@
-import { RefreshCw, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
 import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
-import { Badge, Button, PanelHeader, Segmented, Tooltip, cn } from '../../design'
-import { focusOrOpen } from '../../lib/connect'
+import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn } from '../../design'
+import { writeClipboard } from '../../lib/clipboard'
+import { focusOrOpen, notifyError } from '../../lib/connect'
+import { changeReportTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
+import { toast } from '../../lib/notify'
 import { activeTab, sessionById, useUi } from '../../store'
-import { closeDevice, compareNow, discardBefore, loadNeighbors, loadPlan, stopRead, takeBefore, toggleCheck, useDevice, type DeviceView } from './store'
+import { clearWatch, closeDevice, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
-  { value: 'check', label: 'Change check' }
+  { value: 'check', label: 'Check' },
+  { value: 'watch', label: 'Watch' },
+  { value: 'notes', label: 'Notes' }
 ] as const
+
+/** Copy Markdown for a ticket (local clipboard only). */
+function CopyTicket({ text, what }: { text: () => string; what: string }) {
+  return (
+    <Tooltip label={`Copy ${what} for a ticket (Markdown, secrets masked)`}>
+      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(() => toast('Copied for ticket', { description: what }), (e: unknown) => notifyError('Could not copy', e))}>
+        <ClipboardCopy /> Copy
+      </Button>
+    </Tooltip>
+  )
+}
 
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -41,12 +58,16 @@ export function DevicePanel(): React.JSX.Element {
         <Segmented label="Device view" size="sm" value={view} onChange={setView} items={VIEWS} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
-        {!tab || !connected ? (
-          <p className="text-fg-muted">Connect to a device to read its neighbors and check a change.</p>
+        {view === 'notes' && session ? (
+          <Notes sessionId={session.id} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
+        ) : !tab || !connected ? (
+          <p className="text-fg-muted">Connect to a device to read its neighbors, check a change or watch a command.</p>
         ) : view === 'neighbors' ? (
-          <Neighbors tabId={tab.tabId} />
+          <Neighbors tabId={tab.tabId} session={session?.name ?? ''} />
+        ) : view === 'check' ? (
+          <ChangeCheck tabId={tab.tabId} session={session?.name ?? ''} />
         ) : (
-          <ChangeCheck tabId={tab.tabId} />
+          <Watch tabId={tab.tabId} session={session?.name ?? ''} />
         )}
       </div>
     </aside>
@@ -69,13 +90,14 @@ function Status({ tabId }: { tabId: string }) {
 
 // ------------------------------------------------------------------ neighbors
 
-function Neighbors({ tabId }: { tabId: string }) {
+function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   const v = useDevice((s) => s.neighbors[tabId])
   const busy = useDevice((s) => !!s.busy)
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle">{v ? `Read at ${time(v.at)} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
+        {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
         <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
       </div>
       <Status tabId={tabId} />
@@ -140,7 +162,7 @@ function LinkRow({ l }: { l: NeighborLink }) {
 
 // ------------------------------------------------------------------ change check
 
-function ChangeCheck({ tabId }: { tabId: string }) {
+function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   const plan = useDevice((s) => s.plans[tabId])
   const report = useDevice((s) => s.reports[tabId])
   const busy = useDevice((s) => !!s.busy)
@@ -188,7 +210,7 @@ function ChangeCheck({ tabId }: { tabId: string }) {
         )}
       </div>
       <Status tabId={tabId} />
-      {report && <Report r={report} />}
+      {report && <Report r={report} session={session} />}
     </div>
   )
 }
@@ -200,12 +222,13 @@ const OUTCOME: Record<CheckDiff['outcome'], { text: string; tone: 'ok' | 'warn' 
   unavailable: { text: 'not available', tone: 'neutral' }
 }
 
-function Report({ r }: { r: ChangeReport }) {
+function Report({ r, session }: { r: ChangeReport; session: string }) {
   const differs = r.checks.some((c) => c.outcome === 'changed' || c.outcome === 'unreadable')
   return (
     <section aria-label="Change check result" className="space-y-3 border-t border-line pt-3">
-      <div className="text-xs text-fg-subtle">
-        After: {time(r.after.at)} · compared with {time(r.before.at)}
+      <div className="flex items-center gap-2 text-xs text-fg-subtle">
+        <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
+        <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
       </div>
       {differs ? (
         <ul aria-label="Findings" className="space-y-1">
@@ -255,6 +278,129 @@ function DiffRow({ op, text }: { op: 'add' | 'del'; text: string }) {
     <div className="truncate font-mono" title={text}>
       <span className={op === 'add' ? 'text-ok' : 'text-danger'}>{op === 'add' ? '+ ' : '− '}</span>
       <span className="text-fg-muted">{text}</span>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ watch
+
+const INTERVALS = [5, 10, 30, 60, 300] as const
+const every = (sec: number) => (sec < 60 ? `${sec} s` : `${sec / 60} min`)
+
+function Watch({ tabId, session }: { tabId: string; session: string }) {
+  const w = useDevice((s) => s.watches[tabId])
+  const busy = useDevice((s) => !!s.busy)
+  const error = useDevice((s) => s.errors[tabId])
+  const [command, setCommand] = useState('')
+  const [interval, setIntervalSec] = useState<number>(10)
+  useEffect(listenWatches, [])
+  if (w) return <WatchView w={w} tabId={tabId} session={session} />
+  const canStart = !!command.trim() && !busy
+  const start = (inTab = false) => canStart && void startWatch(tabId, command.trim(), interval, inTab)
+  return (
+    <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), start())}>
+      <p className="text-xs text-fg-muted">Run a show command again every few seconds and see what changed. It runs on a second connection to this device, so your terminal stays quiet, and stops after an hour.</p>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium text-fg-muted">Show command</span>
+        <Input value={command} maxLength={512} spellCheck={false} className="w-full font-mono" placeholder="e.g. show interfaces Gi1/0/1 | include rate|errors" onChange={(e) => setCommand(e.target.value)} />
+      </label>
+      <label className="flex items-center gap-2">
+        <span className="text-xs font-medium text-fg-muted">Every</span>
+        <Select value={interval} onChange={(e) => setIntervalSec(Number(e.target.value))} aria-label="Interval">
+          {INTERVALS.map((s) => <option key={s} value={s}>{every(s)}</option>)}
+        </Select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" size="sm" disabled={!canStart}>Start watching</Button>
+        {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
+      </div>
+      <Status tabId={tabId} />
+    </form>
+  )
+}
+
+function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; session: string }) {
+  const last = w.reads.at(-1)
+  const lastOk = [...w.reads].reverse().find((r) => r.status === 'ok')
+  const changes = w.reads.filter((r) => r.changedCount || r.status !== 'ok').reverse()
+  const added = new Set(lastOk === last ? (lastOk?.addedLines ?? []) : [])
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg" title={w.info.command}>{w.info.command}</span>
+        <CopyTicket what="watch" text={() => watchTicket(w, session)} />
+        {w.ended ? <Button size="sm" onClick={() => clearWatch(tabId)}>New watch</Button> : <Button size="sm" onClick={() => stopWatch(tabId)}>Stop</Button>}
+      </div>
+      <div role="status" className="text-xs text-fg-subtle">
+        {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}. `}
+        {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
+      </div>
+      {last && last.status !== 'ok' && <p className="text-xs text-warn">{last.status}: {last.reason}</p>}
+      {lastOk?.output !== undefined && (
+        <pre aria-label="Latest output" className="selectable max-h-80 overflow-auto rounded-md border border-line bg-term px-2.5 py-2 font-mono text-xs leading-5 text-fg-muted">
+          {lastOk.output.split('\n').map((line, i) => (
+            <div key={i} className={cn('whitespace-pre', added.has(i) && 'bg-warn/12 text-fg')}>{line || ' '}</div>
+          ))}
+        </pre>
+      )}
+      <section aria-label="Changes between reads" className="space-y-1.5">
+        <div className="text-xs font-medium text-fg-muted">Changes</div>
+        {!changes.length ? (
+          <p className="text-xs text-fg-subtle">{w.info.runs > 1 ? 'No change between reads.' : 'Waiting for a second read.'}</p>
+        ) : (
+          changes.slice(0, 20).map((r) => (
+            <div key={`${r.run}-${r.at}`} className="text-xs">
+              <div className="text-fg-subtle">{time(r.at)} · {r.status === 'ok' ? `${r.changedCount} line${r.changedCount === 1 ? '' : 's'} changed` : `${r.status}: ${r.reason ?? ''}`}</div>
+              {(r.changed ?? []).slice(0, 8).map((c, i) => (
+                <div key={i} className="truncate font-mono" title={c.text}><span className={c.op === 'add' ? 'text-ok' : 'text-danger'}>{c.op === 'add' ? '+ ' : '− '}</span><span className="text-fg-muted">{c.text}</span></div>
+              ))}
+            </div>
+          ))
+        )}
+      </section>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ notes
+
+function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean; notes: string }) {
+  const [text, setText] = useState(notes)
+  const [state, setState] = useState<'saved' | 'editing' | 'saving'>('saved')
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Another window or the session dialog changed them: follow, unless this one is being edited.
+  useEffect(() => {
+    if (state === 'saved') setText(notes)
+  }, [notes, state])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
+  const save = (v: string) => {
+    setState('saving')
+    saveNotes(sessionId, v).then(() => setState('saved'), (e: unknown) => (setState('editing'), notifyError('Could not save the notes', e)))
+  }
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to the assistant.</label>
+      <textarea
+        id="device-notes"
+        value={text}
+        maxLength={4000}
+        spellCheck
+        className="min-h-40 w-full flex-1 resize-none rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-sm text-fg focus:border-accent/60 focus:outline-none"
+        onChange={(e) => {
+          const v = e.target.value
+          setText(v)
+          setState('editing')
+          clearTimeout(timer.current)
+          timer.current = setTimeout(() => save(v), 600)
+        }}
+        onBlur={() => {
+          if (state !== 'editing') return
+          clearTimeout(timer.current)
+          save(text)
+        }}
+      />
+      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : 'Editing'} · {text.length}/4000</div>
     </div>
   )
 }

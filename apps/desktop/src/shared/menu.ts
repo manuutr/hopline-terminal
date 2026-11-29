@@ -158,6 +158,8 @@ export const MENU: readonly MenuTop[] = [
       sep(),
       cmd('device.neighbors'),
       cmd('device.changeCheck'),
+      cmd('device.watch'),
+      cmd('device.notes'),
       sep(),
       cmd('multi.send'),
       cmd('multi.run'),

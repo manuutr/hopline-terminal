@@ -29,6 +29,8 @@ export interface Preflight {
 
 const ORDER: Exclude<PreflightKind, 'comment'>[] = ['read', 'config', 'disruptive', 'blocked']
 const COMMENT = /^\s*(!|#)/
+/** "@ai …" lines go to the assistant (TerminalView), never to the device. */
+const AI = /^\s*@ai\b/i
 
 export function preflight(platform: string, lines: readonly string[], start: ModeId | null): Preflight {
   const counts: Record<PreflightKind, number> = { read: 0, config: 0, disruptive: 0, blocked: 0, comment: 0 }
@@ -37,8 +39,8 @@ export function preflight(platform: string, lines: readonly string[], start: Mod
   const out: PreflightLine[] = []
   let worst: Preflight['worst'] = null
   for (const text of lines) {
-    if (!text.trim() || COMMENT.test(text)) {
-      out.push({ text, kind: 'comment', reason: '' })
+    if (!text.trim() || COMMENT.test(text) || AI.test(text)) {
+      out.push({ text, kind: 'comment', reason: AI.test(text) ? 'goes to the assistant, not the device' : '' })
       counts.comment++
       continue
     }

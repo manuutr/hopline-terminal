@@ -4,7 +4,7 @@ import { axeCheck } from './support/axe'
 test('neighbors beside the terminal: one row per link, matched sessions connect; read-only and audited', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
-  await page.getByRole('button', { name: 'Show device neighbors and change check' }).click()
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
   const panel = page.getByRole('region', { name: 'Device' })
   const links = panel.getByRole('list', { name: 'Links of core-sw1' })
   await expect(links.getByRole('listitem')).toHaveCount(3)
@@ -23,9 +23,9 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
 test('change check: before, a hand-typed shutdown, after: exactly that interface is reported', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
-  await page.getByRole('button', { name: 'Show device neighbors and change check' }).click()
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
   const panel = page.getByRole('region', { name: 'Device' })
-  await panel.getByRole('radio', { name: 'Change check' }).click()
+  await panel.getByRole('radio', { name: 'Check' }).click()
   await expect(panel.getByRole('list', { name: 'Checks' })).toContainText('show interfaces status')
   await panel.getByRole('button', { name: 'Take before snapshot' }).click()
   await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()

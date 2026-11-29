@@ -318,3 +318,49 @@ export interface DeviceReadsApi {
   checkAfter(tabId: string): Promise<ChangeReport>
   checkForget(tabId: string): Promise<void>
 }
+
+// ------------------------------------------------------------------ watch
+
+export interface WatchStart {
+  tabId: string
+  command: string
+  intervalSec: number
+  /** Run in the open tab instead of a background connection (its output then shows in the terminal). */
+  inTab?: boolean
+}
+
+export interface WatchInfo {
+  id: string
+  tabId: string
+  /** As classified (abbreviations kept as typed). */
+  command: string
+  intervalSec: number
+  background: boolean
+  startedAt: number
+  runs: number
+}
+
+/** One read of a watch, or its end (`done`). */
+export interface WatchEvent {
+  id: string
+  tabId: string
+  at: number
+  run?: number
+  status?: RunStatus
+  reason?: string
+  /** Redacted output of this read, capped. */
+  output?: string
+  /** Lines that differ from the previous read (normalised: clocks and counters masked), capped. */
+  changed?: { op: 'add' | 'del'; text: string }[]
+  changedCount?: number
+  /** Indexes of the output's lines that are new since the previous read. */
+  addedLines?: number[]
+  done?: boolean
+}
+
+export interface WatchApi {
+  start(req: WatchStart): Promise<WatchInfo>
+  stop(id: string): Promise<void>
+  list(): Promise<WatchInfo[]>
+  onEvent(cb: (e: WatchEvent) => void): () => void
+}

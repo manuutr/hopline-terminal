@@ -172,9 +172,9 @@ export function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
       {focusedTab?.state === 'connected' && (
-        <Tooltip label="CDP/LLDP neighbors and change check" side="top">
-          <button aria-label="Show device neighbors and change check" aria-pressed={deviceOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
-            <Network className="size-3" /> Neighbors
+        <Tooltip label="Device panel: neighbors, change check, watch, notes" side="top">
+          <button aria-label="Show the device panel" aria-pressed={deviceOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
+            <Network className="size-3" /> Device
           </button>
         </Tooltip>
       )}

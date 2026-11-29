@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { DeviceReads } from '../productivity/device-reads'
+import { WATCH_MAX_SEC, WATCH_MIN_SEC, type WatchService } from '../productivity/watch'
 import { handler as h, type Handler } from '.'
 import type { Owns } from './productivity'
 
@@ -24,5 +25,21 @@ export function deviceReadHandlers(reads: DeviceReads, owns: Owns): Record<strin
     'device:checkAfter': h(Tab, ({ tabId }, e) => reads.after(mine(tabId, e.sender))),
     'device:cancel': h(Tab, ({ tabId }, e) => reads.cancel(mine(tabId, e.sender))),
     'device:checkForget': h(Tab, ({ tabId }, e) => reads.forget(mine(tabId, e.sender)))
+  }
+}
+
+const WatchStartSchema = z
+  .object({ tabId, command: z.string().trim().min(1).max(512), intervalSec: z.number().int().min(WATCH_MIN_SEC).max(WATCH_MAX_SEC), inTab: z.boolean().optional() })
+  .strict()
+
+/** Watches of the asking window's own tabs; main classifies the command and refuses anything but a read. */
+export function watchHandlers(watch: WatchService, owns: Owns): Record<string, Handler> {
+  return {
+    'watch:start': h(WatchStartSchema, (req, e) => {
+      if (!owns(req.tabId, e.sender)) throw new Error('This session is not open in this window')
+      return watch.start(req, e.sender)
+    }),
+    'watch:stop': h(z.string().min(1).max(64), (id, e) => watch.stop(id, e.sender)),
+    'watch:list': h({ parse: (): undefined => undefined }, (_, e) => watch.list(e.sender))
   }
 }

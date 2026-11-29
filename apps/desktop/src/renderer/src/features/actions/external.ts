@@ -1,4 +1,4 @@
-import { ArrowLeftRight, FileClock, FolderOpen, GitCompareArrows, Network, SquareTerminal } from 'lucide-react'
+import { ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, SquareTerminal } from 'lucide-react'
 import { registerActions } from '../../lib/actions'
 import { BACKUP_ACTIONS } from '../backups/actions'
 import { activeBlocks, BLOCK_ACTIONS } from '../blocks/actions'
@@ -62,6 +62,24 @@ export function installExternalActions(): void {
       keywords: 'pre post before after snapshot compare diff change check verify',
       when: () => !!liveTab(),
       run: () => openDevice('check', liveTab() ?? undefined)
+    },
+    {
+      id: 'device.watch',
+      title: 'Watch a show command…',
+      category: 'Sessions',
+      icon: Eye,
+      keywords: 'watch repeat poll monitor refresh interval changes',
+      when: () => !!liveTab(),
+      run: () => openDevice('watch', liveTab() ?? undefined)
+    },
+    {
+      id: 'device.notes',
+      title: 'Session notes',
+      category: 'Sessions',
+      icon: NotebookPen,
+      keywords: 'notes memo circuit contact quirks',
+      when: () => !!useUi.getState().activeTabId,
+      run: () => openDevice('notes')
     },
     {
       id: 'forwards.open',

@@ -567,7 +567,7 @@ export interface AuditRow {
    * `backup`: a config backup capture. `transfer`: SFTP/SCP file operations; `forward`: port forwards.
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
    */
-  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check'
+  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -926,6 +926,7 @@ export interface HoplineApi {
     saveEphemeral(id: string, patch: { name: string; folderId: string | null }): Promise<Session>
     /** Set (or correct) the platform of a saved or quick-connect session; open tabs use it at once. */
     setPlatform(id: string, platform: SessionPlatform): Promise<Session>
+    setNotes(id: string, notes: string): Promise<Session>
   }
   credentials: {
     /** Metadata only: never a password, key or passphrase. */
@@ -1072,6 +1073,7 @@ export interface HoplineApi {
   workspaceChat: import('./workspace-chat').WorkspaceChatApi
   packets: import('./packets').PacketsApi
   device: import('./device-reads').DeviceReadsApi
+  watch: import('./device-reads').WatchApi
   /** SFTP/SCP file transfers (shared/files.ts). */
   transfer: TransferApi
   /** Port forwarding per tab (shared/files.ts). */

@@ -15,6 +15,10 @@ describe('paste pre-flight', () => {
     expect(preflight('iosxe', ['show version', 'show clock'], null)).toMatchObject({ modeKnown: false, worst: 'read' })
   })
 
+  it('leaves "@ai" lines to the assistant', () => {
+    expect(preflight('iosxe', ['@ai which port is this?', 'show version'], 'exec').lines.map((l) => l.kind)).toEqual(['comment', 'read'])
+  })
+
   it('says it cannot tell when the platform is not set', () => {
     const p = preflight('auto', ['reload'], 'exec')
     expect(p.supported).toBe(false)
