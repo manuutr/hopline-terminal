@@ -2,16 +2,18 @@
 
 ## Unreleased
 
-- Saved session rows announce their visible details, and split connection tabs announce the pane count.
+## 1.3.0 · 2026-11-29
+
 - The device panel, beside the terminal, lists the CDP and LLDP links of the device in the focused tab, as a patch-panel diagram (this device, a line per cable with both ports, each neighbor with its platform and address) or as a list. A neighbor that matches a saved session has **Connect**. Open it from **Device** in the status bar or the Session menu. [Guide](docs/guide/device-panel.md)
+- **Change check** snapshots interfaces, BGP peers, OSPF neighbors and the routing table before you change a device by hand. **Compare now** reads them again and lists what is gone, changed or new. It ignores uptimes and counters, and says **could not compare** when a reading is missing instead of reporting no change. The snapshot stays in memory until Hopline Terminal quits.
 - **Watch** runs a show command again every 5 seconds to 5 minutes on a second connection and highlights what changed between reads. **Notes** keeps per-session notes beside the terminal. Each view has **Copy** for a ticket.
 - Pasting several lines shows what each line is (configuration, disruptive, deny-listed), following the CLI modes the lines enter. With a disruptive or deny-listed line, Cancel has focus.
-- **Change check** snapshots interfaces, BGP peers, OSPF neighbors and the routing table before you change a device by hand. **Compare now** reads them again and lists what is gone, changed or new. It ignores uptimes and counters, and says **could not compare** when a reading is missing instead of reporting no change. The snapshot stays in memory until Hopline Terminal quits.
 - Assistant requests now mask IKEv2 and AAA pre-shared keys, `show snmp community`, `show crypto isakmp key` and `show key chain` secrets, passwords that contain spaces, `;` or `{`, MACsec keys and PAN-OS API keys. BGP peer descriptions, SNMP locations and static host names now get aliases.
 - Junos `top` and `up` prefixes no longer hide the command they carry, and Junos event policies and scripts are refused at any level, including configuration groups. A relative `disable` asks for the typed confirmation. FortiOS auto-scripts are refused under `config global` and `config vdom`. On Junos, a single quote no longer hides a pipe. PAN-OS URL and DNS-proxy lookups need approval.
 - Gemini and OpenAI tool calls that arrive with `finish_reason: "stop"` now run, and the connection check accepts those models.
 - Packet frame details name the DNS response code, for example `3 (NXDOMAIN)`.
 - The session host applies backspaces when it reads the prompt, so a `--More--` pager erased over its full width no longer hides it. ssh_config imports ignore trailing comments and use whichever of ProxyJump or ProxyCommand comes first. CSV imports replace port 0 with the protocol default.
+- Saved session rows announce their visible details, and split connection tabs announce the pane count.
 
 ## 1.2.1 · 2026-11-27
 
