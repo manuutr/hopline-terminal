@@ -368,6 +368,15 @@ describe('junos: relative edit paths cannot sidestep the deny-list (audit 2026-1
   ])('blocks stored automation reached by edit %#', (lines) => expect(kinds(lines)).toContain('blocked'))
   it.each([[['edit interfaces ge-0/0/0', 'set disable']], [['edit interfaces', 'set ge-0/0/0 disable']], [['edit interfaces', 'set ge-0/0/0 unit 0 disable']]])(
     'holds a relative disable for confirmation %#', (lines) => expect(kinds(lines)).toContain('disruptive'))
+  it.each([
+    'set groups g event-options policy p then execute-commands commands "request system reboot"',
+    'set groups g system scripts op file x.slax',
+    'activate groups g event-options'
+  ])('blocks stored automation inside configuration groups: %s', (cmd) => expect(classify(cmd, 'junos', { mode: 'config' }).kind).toBe('blocked'))
+  it('holds a disable inside configuration groups for confirmation', () => {
+    expect(classify('set groups g interfaces ge-0/0/0 disable', 'junos', { mode: 'config' }).kind).toBe('disruptive')
+    expect(kinds(['edit groups g event-options', 'set policy p then execute-commands commands "x"'])).toEqual(['blocked', 'blocked'])
+  })
   it('ordinary relative changes stay config', () => {
     expect(kinds(['edit system', 'set host-name r1'])).toEqual(['config', 'config'])
     expect(kinds(['edit protocols bgp', 'set group a type external'])).toEqual(['config', 'config'])

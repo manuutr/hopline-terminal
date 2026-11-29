@@ -10,6 +10,9 @@
 - **Pager erase on real IOS.** Prompt detection is verified against the simulator, which erases the whole ` --More-- `. If a device erases only nine columns, the prompt keeps a leading space and stays unrecognized until the next prompt (it fails closed). A sanitized raw capture of quitting the pager would settle it.
 - **Redaction edge cases.** `enable password` values with spaces keep the words after the first, and Junos `ntp authentication-key … value X` in set form keeps X (the device shows it as `$9$`, which is masked).
 - **Import and platform gaps.** AOS-CX `job` and `schedule` are unknown commands, so they fall back to config instead of being refused. CSV hosts written as `host:port` or `[v6]:port` keep the suffix in the host field.
+- **Token shapes.** GitLab `glpat-` tokens, Slack webhook URLs and PGP `PRIVATE KEY BLOCK`s are not masked.
+- **Account sign-in on Windows.** During each ChatGPT or Copilot turn, a plaintext `auth.json` exists under the profile's `run-*` folder. File modes protect it on Linux and macOS, but not on Windows.
+- **Cisco template lookup.** `sh cdp nei`, `sh inv` and upper-case commands find no template, because the ntc index requires longer abbreviations and matches case-sensitively.
 - **More aliasing.** VLAN names, the Junos `show lldp neighbors` system-name column and `<hostname> uptime is` lines can still reach a model verbatim.
 
 [Project direction](ROADMAP.md)

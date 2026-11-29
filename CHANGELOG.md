@@ -3,11 +3,11 @@
 ## Unreleased
 
 - Saved session rows announce their visible details, and split connection tabs announce the pane count.
-- **Assistant privacy.** Requests now mask IKEv2 and AAA pre-shared keys, `show snmp community`, `show crypto isakmp key` and `show key chain` secrets, passwords that contain spaces, `;` or `{`, MACsec keys and PAN-OS API keys. BGP peer descriptions, SNMP locations and static host names now get aliases.
-- **Command safety.** Junos `top` and `up` prefixes no longer hide the command they carry. FortiOS auto-scripts are refused under `config global` and `config vdom`. Junos event policies and scripts are refused. Junos single quotes no longer hide a pipe. PAN-OS URL and DNS-proxy lookups need approval.
-- **Gemini and OpenAI.** Tool calls that arrive with `finish_reason: "stop"` now run, and the connection check accepts those models.
-- **Packets.** Frame details name the DNS response code, for example `3 (NXDOMAIN)`.
-- **Prompts and imports.** The session host applies backspaces when it reads the prompt, so a `--More--` pager erased over its full width no longer hides the prompt. ssh_config imports ignore trailing comments and honor the first of ProxyJump or ProxyCommand. CSV imports replace port 0 with the protocol default.
+- Assistant requests now mask IKEv2 and AAA pre-shared keys, `show snmp community`, `show crypto isakmp key` and `show key chain` secrets, passwords that contain spaces, `;` or `{`, MACsec keys and PAN-OS API keys. BGP peer descriptions, SNMP locations and static host names now get aliases.
+- Junos `top` and `up` prefixes no longer hide the command they carry, and Junos event policies and scripts are refused at any level, including configuration groups. A relative `disable` asks for the typed confirmation. FortiOS auto-scripts are refused under `config global` and `config vdom`. On Junos, a single quote no longer hides a pipe. PAN-OS URL and DNS-proxy lookups need approval.
+- Gemini and OpenAI tool calls that arrive with `finish_reason: "stop"` now run, and the connection check accepts those models.
+- Packet frame details name the DNS response code, for example `3 (NXDOMAIN)`.
+- The session host applies backspaces when it reads the prompt, so a `--More--` pager erased over its full width no longer hides it. ssh_config imports ignore trailing comments and use whichever of ProxyJump or ProxyCommand comes first. CSV imports replace port 0 with the protocol default.
 
 ## 1.2.1 · 2026-11-27
 

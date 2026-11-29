@@ -458,8 +458,8 @@ export function redact(input: string): RedactResult {
 /**
  * `show crypto isakmp key` prints `Keyring  Hostname/Address  Preshared Key` and then one row per
  * peer whose last column is the key. Fails closed: under the header, the last word of every
- * non-blank line is redacted (bracketed masks, continuation rows, keys ending in `#`), until a
- * one-word line that ends in `#` or `>` (the next prompt).
+ * non-blank line is redacted (bracketed masks, continuation rows, keys ending in `#`), until the
+ * next prompt, bare or followed by the next command.
  */
 function redactIsakmpKeyTable(input: string): RedactResult {
   const lines = input.split('\n')
@@ -472,7 +472,8 @@ function redactIsakmpKeyTable(input: string): RedactResult {
       continue
     }
     if (!inTable || !line.trim()) continue
-    if (/^\s*\S+[#>]\s*\r?$/.test(line)) {
+    // The next prompt, bare or with the next command typed after it (`edge1#show ip route`).
+    if (/^\s*\S+[#>]\s*\r?$/.test(line) || /^[\w.\-/:()@]+[#>]\s*\S/.test(line)) {
       inTable = false
       continue
     }

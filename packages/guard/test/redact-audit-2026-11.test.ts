@@ -57,6 +57,14 @@ describe('redact: secrets found in the 2026-11 audit', () => {
     expect(text.endsWith('edge1#')).toBe(true)
   })
 
+  it('ends the isakmp table at the next command in a multi-command selection', () => {
+    const after = ['edge1#show ip route 10.0.0.0', 'Routing entry for 10.0.0.0/8', '  Known via "static", distance 1, metric 0']
+    const out = ['Keyring      Hostname/Address                            Preshared Key', 'default      203.0.113.9                                 Ends#', ...after].join('\n')
+    const { text } = redact(out)
+    expect(text).not.toContain('Ends#')
+    expect(text.split('\n').slice(-3)).toEqual(after)
+  })
+
   it('keeps the context an engineer needs around the secret', () => {
     expect(redact('username admin password 5 $5$abc role network-admin').text).toBe('username admin password 5 <redacted> role network-admin')
     expect(redact('    key 1 -- text "BgpK3yPlain"').text).toBe('    key 1 -- text <redacted>')
