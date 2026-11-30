@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 · 2026-11-30
 
 - **A calmer, crisper window.** Dark surfaces are neutral greys instead of blue-tinted ones, and edges are single hairlines. Menus, popovers, toasts and dialogs each get their own soft shadow instead of a doubled border. [Design notes](docs/design/PREMIUM-POLISH.md)
 - **One menu everywhere.** Every menu now looks and moves the same way: the menu bar, every right-click menu, the Files, Backups and table menus, and the snippet bar. Menus grow from where they were opened and fade out when they close, and the highlight slides between rows. Rows are 28 px, shortcuts are right-aligned and submenus have a chevron. On/off entries are check items with one stable label: **Command block tools**, **Semantic colors**, **Wrap long lines** and **Favorite**.
