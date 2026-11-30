@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { askAbout } from '../ai/store'
 import { useDrafts } from '../ai/drafts'
+import { selectDeviceChat } from '../ai/workspace-chat'
 import { useUi } from '../../store'
 import { canShow, claim, dismiss, hintsEnabled, release, subscribeHints, used } from '../../lib/hints'
 import { visibleSelection } from '../../lib/selection-lines'
@@ -23,6 +24,7 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
   const [sel, setSel] = useState<{ key: number; endY: number; endX: number } | null>(null)
   const shown = useRef(false)
   const [ref, size] = useChipSize({ w: 104, h: 22 })
+  const agentBusy = useUi((s) => !!s.tabs.find((t) => t.tabId === tabId)?.agentBusy)
 
   const hide = (how: 'release' | 'dismiss' | 'used') => {
     if (!shown.current) return
@@ -93,7 +95,11 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
 
   useEffect(() => onShown(visible), [visible, onShown])
   useEffect(() => () => onShown(false), [onShown])
-  useEscape(term, visible, () => hide('dismiss'))
+  useEscape(term, visible && !agentBusy, () => hide('dismiss'))
+  // The end of the selection scrolled away (new output) or the tab was hidden: give the slot back.
+  useEffect(() => {
+    if (sel && !visible) hideRef.current('release')
+  }, [sel, visible])
 
   if (!sel || !at) return null
   const explain = () => {
@@ -104,6 +110,8 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
   const ask = () => {
     const selection = askable(visibleSelection(term))
     hide('used')
+    // The device chat is where a terminal's attachment lives (as "Explain this output" does).
+    selectDeviceChat()
     useDrafts.getState().edit(tabId, { attachment: { label: 'Selected terminal output', selection } })
     useUi.getState().activate(tabId)
     useUi.getState().set({ aiOpen: true })

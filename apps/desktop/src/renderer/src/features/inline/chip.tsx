@@ -1,7 +1,7 @@
 import type { Terminal } from '@xterm/xterm'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { cell } from '../blocks/BlockLayer'
-import { cn, Tooltip } from '../../design'
+import { Button, cn, Tooltip } from '../../design'
 import type { Grid } from './anchor'
 
 /**
@@ -65,15 +65,12 @@ export function useEscape(term: Terminal, on: boolean, onEscape: () => void): vo
   }, [term, on])
 }
 
-const chipBtn =
-  'flex h-[18px] items-center rounded px-1.5 text-fg outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover active:bg-active focus-visible:ring-1 focus-visible:ring-ring'
-
 export function ChipButton({ label, tip, onClick, children }: { label: string; tip: string; onClick: () => void; children: ReactNode }): React.JSX.Element {
   return (
     <Tooltip label={tip} side="top">
-      <button type="button" aria-label={label} className={chipBtn} onClick={onClick}>
+      <Button variant="ghost" size="sm" aria-label={label} className="h-[18px] rounded px-1.5 font-normal text-fg" onClick={onClick}>
         {children}
-      </button>
+      </Button>
     </Tooltip>
   )
 }

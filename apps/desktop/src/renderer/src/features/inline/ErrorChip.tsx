@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askAbout, type ExplainIntent } from '../ai/store'
+import { useUi } from '../../store'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import type { Block } from '../../lib/blocks'
 import { canShow, claim, dismiss, hintsEnabled, quietAt, release, subscribeHints, used } from '../../lib/hints'
@@ -30,6 +31,7 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
   const lastKeyAt = useRef(0)
   const offered = useRef(new Set<number>())
   const [ref, size] = useChipSize({ w: 112, h: 22 })
+  const agentBusy = useUi((s) => !!s.tabs.find((t) => t.tabId === tabId)?.agentBusy)
 
   const hide = (how: 'release' | 'dismiss' | 'used') => {
     if (shown.current === null) return
@@ -49,6 +51,8 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
     let retry: ReturnType<typeof setTimeout> | undefined
     const offer = (b: Block) => {
       if (latest(ctl) !== b || b.start.isDisposed) return
+      // The assistant is driving this tab: its own steps report errors, and Esc is its take-over key.
+      if (useUi.getState().tabs.find((t) => t.tabId === tabId)?.agentBusy) return
       const now = Date.now()
       if (canShow(tabId, 'error', lastKeyAt.current, now)) {
         if (!claim(tabId, 'error')) return
@@ -117,7 +121,7 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
     }
   }, [visible, blockId, tabId])
 
-  useEscape(term, visible && held, () => hide('dismiss'))
+  useEscape(term, visible && held && !agentBusy, () => hide('dismiss'))
 
   if (!block || !at || !held) return null
   const ask = (intent: ExplainIntent) => {
