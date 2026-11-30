@@ -89,12 +89,14 @@ export function MenuShortcut({ keys }: { keys?: string }): React.JSX.Element | n
 
 /**
  * The check column: a checkmark when on (checkbox and radio items, or a plain item standing in for
- * one). Always rendered, so the menu reserves the column even while nothing is checked.
+ * one). Nothing when off: checkbox and radio rows reserve the column by their role, and a plain row
+ * that shows a check reserves it through `data-menu-check` (styles.css), so plain menus stay tight.
  */
-export function MenuCheck({ on }: { on: boolean }): React.JSX.Element {
+export function MenuCheck({ on }: { on: boolean }): React.JSX.Element | null {
+  if (!on) return null
   return (
     <span aria-hidden data-menu-check="" className="absolute left-2 flex size-3.5 items-center justify-center">
-      {on && <Check className="size-3.5 text-fg" />}
+      <Check className="size-3.5 text-fg" />
     </span>
   )
 }
