@@ -7,7 +7,7 @@ import type { Owns } from './productivity'
 const tabId = z.string().min(1).max(64)
 const Tab = z.object({ tabId }).strict()
 /** Which checks to take (ids, not commands): main maps them to the platform's commands. */
-const Before = z.object({ tabId, checks: z.array(z.enum(['interfaces', 'bgp', 'ospf', 'routes'])).min(1).max(4).optional() }).strict()
+const Before = z.object({ tabId, checks: z.array(z.enum(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn'])).min(1).max(6).optional() }).strict()
 
 /**
  * Neighbours and change checks of the asking window's own tabs. The renderer names a tab, never a

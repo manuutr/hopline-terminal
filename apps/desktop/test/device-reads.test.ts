@@ -6,7 +6,7 @@ import { parseLinks, portKey, shortPort } from '../src/main/fleet/topology'
 import { parseSafe } from '../src/main/parse/safe'
 import { registerParser } from '../src/main/productivity/parsers'
 import { GuardedRunner } from '../src/main/productivity/runner'
-import { checkCommands, DeviceReads } from '../src/main/productivity/device-reads'
+import { builtinTable, checkCommands, DeviceReads } from '../src/main/productivity/device-reads'
 import { classify, isPlatform } from '@hopline/guard'
 import { SESSION_PLATFORMS } from '@hopline/guard'
 import { simHost, testSettings, type SimHost } from './fleet-helpers'
@@ -195,7 +195,7 @@ describe('live reads on a simulated switch', () => {
 })
 
 describe('live reads on every simulated platform with neighbor or check commands', () => {
-  const PLATFORMS = ['eos', 'nxos', 'junos', 'iosxr', 'panos'] as const
+  const PLATFORMS = ['eos', 'nxos', 'junos', 'iosxr', 'panos', 'fortios'] as const
   let host: SimHost
   beforeAll(async () => {
     registerParser((p, c, t, o) => parseSafe(p, c, t, o?.budgetMs, o?.budget))
@@ -226,4 +226,72 @@ describe('live reads on every simulated platform with neighbor or check commands
     expect(host.sent.filter((s) => s.device === `dev-${platform}`).every((s) => s.kind === 'read')).toBe(true)
     host.close(tabId)
   }, 30_000)
+})
+
+describe('FortiOS LLDP summary (verified samples, Fortinet community articles 240590 and 401594)', () => {
+  it('7.0.4 and later: local interface name, neighbour port and system', () => {
+    const text = [
+      "1 port 'wan1' 5 mac E0:23:FF:AE:66:5D chassis E0:23:FF:AE:66:4E port 'port15' system 'Example_Router'",
+      "2 port 'b' 14 mac 78:18:EC:B4:67:C9 chassis 78:18:EC:B4:67:C8 port 'port1' system 'Example_Switch'",
+      "3 port 'wan2' 6 mac 6C:41:6A:D8:CE:B0 chassis 6C:41:6A:D3:DE:80 port 'Te1/0/1' system 'Switch'"
+    ].join('\n')
+    expect(parseLinks('fortios', 'diagnose lldprx neighbor summary', text)).toEqual([
+      { name: 'example_router', shown: 'Example_Router', localPort: 'wan1', remotePort: 'port15' },
+      { name: 'example_switch', shown: 'Example_Switch', localPort: 'b', remotePort: 'port1' },
+      { name: 'switch', shown: 'Switch', localPort: 'wan2', remotePort: 'Te1/0/1' }
+    ])
+  })
+  it('before 7.0.4: only the local index; the domain is dropped from the name', () => {
+    const text = "3 port 23 mac C0:D6:82:ED:A9:B4  chassis C0:D6:82:ED:A9:84 port 'Ethernet48' system 'sw-p10-pfs001.example.com'"
+    expect(parseLinks('fortios', 'diagnose lldprx neighbor summary', text)).toEqual([{ name: 'sw-p10-pfs001', shown: 'sw-p10-pfs001.example.com', localPort: 'index 23', remotePort: 'Ethernet48' }])
+  })
+  it('no neighbours, an error, or a hostile line give nothing', () => {
+    expect(parseLinks('fortios', 'diagnose lldp rx neighbor summary', 'Unknown action 0\nCommand fail. Return code -1')).toEqual([])
+    expect(parseLinks('fortios', 'diagnose lldprx neighbor summary', "1 port 'x' 1 mac a chassis b port 'p' system ''")).toEqual([])
+  })
+})
+
+describe('FortiOS on the simulator: neighbours, HA and IPsec checks', () => {
+  let host: SimHost
+  beforeAll(async () => {
+    registerParser((p, c, t, o) => parseSafe(p, c, t, o?.budgetMs, o?.budget))
+    host = await simHost([{ name: 'dev-fgt', platform: 'fortios' }])
+  })
+  afterAll(async () => {
+    registerParser(null)
+    await host.stop()
+  })
+  it('lists LLDP links with both ports and plans the HA and VPN checks', async () => {
+    const audit = new AuditLog(openDb(':memory:'))
+    const reads = new DeviceReads({ runner: new GuardedRunner({ term: host, settings: testSettings(), audit }), repo: { listSessions: () => host.sessions } })
+    const { tabId } = await host.openBackground('sess-dev-fgt')
+    const v = await reads.neighbors(tabId)
+    expect(v.supported).toBe(true)
+    // The 7.6.3 spelling is not tried when the older one reads.
+    expect(v.steps).toEqual([{ command: 'diagnose lldprx neighbor summary', status: 'ok' }])
+    expect(checkCommands('fortios').map((c) => c.id)).toEqual(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn'])
+    const snap = await reads.before(tabId, ['ha', 'vpn', 'interfaces'])
+    // The simulated FortiGate has no IPsec tunnels: the VPN check reads an empty summary.
+    expect(snap.checks.map((c) => [c.id, c.status, (c.rows ?? 0) > 0])).toEqual([['interfaces', 'ok', true], ['ha', 'ok', true], ['vpn', 'ok', false]])
+  })
+})
+
+describe('FortiOS IPsec tunnel summary table', () => {
+  it('keys tunnels by name and leaves the packet counters out', () => {
+    const t = builtinTable('fortios', 'get vpn ipsec tunnel summary', [
+      "'HQ-VPN' 198.51.100.1:0  selectors(total,up): 2/2  rx(pkt,err): 1534/0  tx(pkt,err): 1502/1",
+      "'branch_7' 203.0.113.9:4500  selectors(total,up): 1/0  rx(pkt,err): 0/0  tx(pkt,err): 12/0"
+    ].join('\n'))
+    expect(t).toEqual({ headers: ['TUNNEL', 'PEER', 'SELECTORS_TOTAL', 'SELECTORS_UP'], rows: [['HQ-VPN', '198.51.100.1:0', '2', '2'], ['branch_7', '203.0.113.9:4500', '1', '0']] })
+    expect(builtinTable('fortios', 'get vpn ipsec tunnel summary', '')).toBeNull()
+    expect(builtinTable('ios', 'get vpn ipsec tunnel summary', "'x' 1.1.1.1:0 selectors(total,up): 1/1")).toBeNull()
+  })
+  it('a tunnel losing its selector is a change; counters moving are not', () => {
+    const read = (out: string): CheckRead => ({ id: 'vpn', label: 'IPsec tunnels', command: 'get vpn ipsec tunnel summary', status: 'ok', output: out, table: builtinTable('fortios', 'get vpn ipsec tunnel summary', out)! })
+    const a = read("'HQ-VPN' 198.51.100.1:0  selectors(total,up): 1/1  rx(pkt,err): 10/0  tx(pkt,err): 10/0")
+    const b = read("'HQ-VPN' 198.51.100.1:0  selectors(total,up): 1/1  rx(pkt,err): 99/0  tx(pkt,err): 98/0")
+    const c = read("'HQ-VPN' 198.51.100.1:0  selectors(total,up): 1/0  rx(pkt,err): 99/0  tx(pkt,err): 98/0")
+    expect(compareCheck(a, b).outcome).toBe('same')
+    expect(compareCheck(a, c).outcome).toBe('changed')
+  })
 })

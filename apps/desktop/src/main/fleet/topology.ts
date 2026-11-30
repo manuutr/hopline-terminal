@@ -20,8 +20,17 @@ export const TOPOLOGY_COMMANDS: Partial<Record<SessionPlatform, string[]>> = {
   iosxr: ['show cdp neighbors detail', 'show lldp neighbors detail'],
   eos: ['show lldp neighbors detail'],
   junos: ['show lldp neighbors'],
-  panos: ['show lldp neighbors all']
+  panos: ['show lldp neighbors all'],
+  // FortiOS 7.6.3 renamed the command (`lldp rx`); the older spelling is tried first, the other fails harmlessly.
+  fortios: ['diagnose lldprx neighbor summary', 'diagnose lldp rx neighbor summary']
 }
+
+/**
+ * Platforms whose topology commands are alternative spellings of one read (FortiOS before and after
+ * 7.6.3): the next one runs only when the previous one failed. Elsewhere every command runs (CDP and
+ * LLDP see different neighbours).
+ */
+export const TOPOLOGY_ALTERNATIVES: Partial<Record<SessionPlatform, true>> = { fortios: true }
 
 export interface Neighbor {
   /** Normalised (lowercase, no quotes, no domain, no NX-OS serial). */
@@ -86,11 +95,32 @@ function fromLabels(text: string): Neighbor[] {
   return out
 }
 
+/**
+ * FortiOS `diagnose lldprx neighbor summary`, one line per neighbour:
+ *   `1 port 'wan1' 5 mac E0:23:… chassis E0:23:… port 'port15' system 'Example_Router'` (7.0.4 and later)
+ *   `1 port 24 mac AC:8F:… chassis AC:8F:… port 'Ethernet48' system 'sw1.example.com'` (earlier: index only)
+ * The first `port` is this FortiGate's interface (name, then index), the second the neighbour's port.
+ * LLDP reception is off by default, so an empty answer is normal. No management address in this format.
+ */
+const FORTI_LLDP = /^\s*\d+\s+port\s+(?:'([^'\n]{0,64})'\s+)?(\d+)\s+mac\s+\S+\s+chassis\s+\S+\s+port\s+'([^'\n]{0,128})'\s+system\s+'([^'\n]{0,255})'/
+
+function fromFortiSummary(text: string): LinkEntry[] {
+  const out: LinkEntry[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const m = FORTI_LLDP.exec(line)
+    if (!m || !m[4]!.trim()) continue
+    const localPort = port(m[1] ?? `index ${m[2]}`)
+    const remotePort = port(m[3]!)
+    out.push({ name: normaliseName(m[4]!), shown: cleanShown(m[4]!), ...(localPort ? { localPort } : {}), ...(remotePort ? { remotePort } : {}) })
+  }
+  return out
+}
+
 /** Neighbours in one command's (redacted) output. Deduplicated by name. */
 export function parseNeighbors(platform: SessionPlatform, command: string, text: string): Neighbor[] {
   // The labelled detail formats keep a name whole (a template's \S+ would cut "a b" to "a");
   // the table formats (Junos) need the bundled template.
-  const labelled = fromLabels(text)
+  const labelled = platform === 'fortios' ? fromFortiSummary(text) : fromLabels(text)
   const list = labelled.length ? labelled : (fromTemplate(platform, command, text) ?? [])
   const seen = new Map<string, Neighbor>()
   for (const n of list) {
@@ -164,6 +194,7 @@ const firstCol = (headers: string[], names: string[]) => names.map((n) => header
  * two uplinks to the same switch are two links.
  */
 export function parseLinks(platform: SessionPlatform, command: string, text: string): LinkEntry[] {
+  if (platform === 'fortios') return fromFortiSummary(text)
   const p = parseSafe(platform, command, text)
   const iName = p ? firstCol(p.headers, ['NEIGHBOR_NAME', 'NEIGHBOR']) : -1
   if (!p?.rows.length || iName < 0) return fromLabels(text)

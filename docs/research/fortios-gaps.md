@@ -18,25 +18,25 @@ Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a r
 
 | | Item | Where |
 |---|---|---|
-| ⏳ | Neighbors view has no FortiOS commands (LLDP) | `apps/desktop/src/main/fleet/topology.ts` `TOPOLOGY_COMMANDS` |
-| ⏳ | Templates indexed upstream but not bundled: `diagnose lldprx port neighbor details`, `execute log display`, `execute ping`, `execute traceroute`, `execute date/time`, `diagnose sys top`, `fnsysctl ifconfig`, `get hardware nic` | `packages/parsers/scripts/fetch-templates.mjs` |
-| ⏳ | Equivalents: FortiOS `interface-status`, `lldp-neighbors`; new rows for ARP, HA, CPU/memory, sessions, firewall policy, DHCP leases | `packages/cli-model/src/equivalents.ts` |
-| ⏳ | Change check has no HA, VPN, SD-WAN or performance checks | `apps/desktop/src/shared/device-reads.ts`, `main/productivity/device-reads.ts` |
-| ⏳ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
-| ⬜ | Completion tree stops after the second word (25 read entries vs 134 on IOS) | `packages/cli-model/src/trees/fortios.ts` |
-| ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences | `apps/desktop/src/shared/config-text.ts` |
+| ✅ | Neighbors view has no FortiOS commands (LLDP) | `apps/desktop/src/main/fleet/topology.ts` `TOPOLOGY_COMMANDS` |
+| ✅ | Templates indexed upstream but not bundled: `diagnose lldprx port neighbor details`, `execute log display`, `execute ping`, `execute traceroute`, `execute date/time`, `get hardware nic <name>` (not `diagnose sys top` or `fnsysctl ifconfig`, which are refused) | `packages/parsers/scripts/fetch-templates.mjs` |
+| ✅ | Equivalents: FortiOS `interface-status`, `lldp-neighbors`; new rows for ARP, HA, CPU/memory, sessions, firewall policy, DHCP leases | `packages/cli-model/src/equivalents.ts` |
+| ✅ | Change check has no HA or VPN checks (added; SD-WAN health and performance move every read, so they are not change checks) | `apps/desktop/src/shared/device-reads.ts`, `main/productivity/device-reads.ts` |
+| ✅ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
+| ✅ | Completion tree stops after the second word: about 120 tables now complete under config, show, show full-configuration and get (695 commands); fields inside a table are not modelled | `packages/cli-model/src/trees/fortios.ts` |
+| ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences. Left as is: masking the line would also hide firmware changes between backups. | `apps/desktop/src/shared/config-text.ts` |
 | 🔬 | No templates exist for `get router info ospf neighbor`, `get system performance status`, `get vpn ipsec tunnel summary`, `diagnose vpn tunnel list`, `diagnose sys sdwan health-check/service/member`, `diagnose sys session stat`, `show firewall policy`, `diagnose lldprx neighbor summary`; they need real output | `packages/parsers` |
 
 ## 3. Read promotions (one test each, red-team corpus stays green)
 
 | | Item |
 |---|---|
-| ⏳ | `diagnose sys session filter …` (the filter-then-list workflow) |
-| ⏳ | `execute ping-options source X` |
-| ⏳ | `diagnose firewall iprope lookup …` (policy lookup) |
-| ⏳ | `diagnose hardware sysinfo {memory,conserve,shm}` |
-| ⏳ | `diagnose sys top <delay> <lines> <iterations>` with a bounded iteration count |
-| ⏳ | List-type diagnose reads: `diagnose sys ha dump-by`, `diagnose debug config-error-log read`, `diagnose vpn ssl list/stats`, `diagnose firewall auth list`, `diagnose ipv6 … list`, `diagnose sys session6 list`, `diagnose firewall {fqdn,ippool,vip realserver} list`, `diagnose autoupdate versions`, `execute sensor list` |
+| ✅ | `diagnose sys session filter …` (the filter-then-list workflow; `filter clear` stays an approval) |
+| ✅ | `execute ping-options source X` (also `interface`, `view-settings`, `reset`; count, size and timing stay approvals: a huge repeat-count turns the next ping into a flood) |
+| ✅ | `diagnose firewall iprope lookup …` (policy lookup) |
+| ✅ | `diagnose hardware sysinfo {memory,conserve,shm}` |
+| ✅ | `diagnose sys top <delay> <lines> <iterations>` with a bounded iteration count |
+| ✅ | List-type diagnose reads: `diagnose sys ha dump-by`, `diagnose debug config-error-log read`, `diagnose vpn ssl list/stats`, `diagnose firewall auth list`, `diagnose ipv6 … list`, `diagnose sys session6 list`, `diagnose firewall {fqdn,ippool,vip realserver} list`, `diagnose autoupdate versions`, `execute sensor list` |
 | ⬜ | `sudo <vdom\|global> {get,show,diagnose,execute}`: read only when the inner command is a read |
 | ⬜ | `diagnose debug flow` stays gated: it changes device state, and its output arrives after the prompt (needs a capture-style runner, like packet capture) |
 

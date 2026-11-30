@@ -119,6 +119,16 @@ describe('proposals', () => {
     expect(configHint('junos')).toMatch(/"configure private" … <your lines> … "commit and-quit"/)
   })
 
+  it('fortios: blocks, no commit, VDOM wrapping and list fields', () => {
+    const h = configHint('fortios')
+    expect(h).toMatch(/"config <path>" … "end" blocks/)
+    expect(h).toMatch(/no commit/)
+    expect(h).toMatch(/config vdom/)
+    expect(h).toMatch(/config global/)
+    expect(h).toMatch(/append/)
+    expect(configHint('iosxe')).not.toMatch(/VDOM/)
+  })
+
   it('device errors come from the profile', () => {
     expect(deviceError('iosxe', "core-sw1(config)#descr x\n          ^\n% Invalid input detected at '^' marker.")).toMatch(/Invalid input/)
     expect(deviceError('junos', 'error: syntax error: foo')).toBeTruthy()
@@ -426,4 +436,15 @@ describe('Linux pipe filters on the read path of the session host (review C1)', 
     expect(hostRefusal(c, 'eos', 'read', 'dist-eos1#')).toMatch(/refused by session host/)
   })
   it('IOS-XE to-file is refused too (M1)', () => expect(hostRefusal('show logging process iosrp to-file bootflash:x', 'iosxe', 'read', 'sw1#')).toMatch(/refused/))
+})
+
+describe('FortiOS read hint in the system prompt', () => {
+  it('names only commands the guard reads, and only for FortiOS', async () => {
+    const { readHint } = await import('../src/main/agent/system-prompt')
+    const { classify } = await import('@hopline/guard')
+    const cmds = [...readHint('fortios').matchAll(/"([a-z][^"]+)"/g)].map((m) => m[1]!).filter((c) => !/^(filter|\| )/.test(c))
+    expect(cmds.length).toBeGreaterThan(10)
+    expect(cmds.filter((c) => classify(c, 'fortios').kind !== 'read')).toEqual([])
+    expect(readHint('iosxe')).toBe('')
+  })
 })

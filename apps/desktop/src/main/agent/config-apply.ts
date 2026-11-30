@@ -76,11 +76,21 @@ function describeWrapper(plan: ConfigPlan): string {
   return parts.length ? `${parts.join(' and ')} are added automatically` : 'each line runs on its own from the exec prompt'
 }
 
+/**
+ * FortiOS specifics (docs/research/cli-fortinet-fortios.md): there is no commit, VDOM wrapping
+ * depends on the box, and `edit` on an unknown name creates an entry.
+ */
+const FORTIOS_HINT =
+  ' FortiOS has no commit: each "next" and "end" takes effect at once, so order the lines so every intermediate state is safe.' +
+  ' If "get system status" shows "Virtual domain configuration: multiple", wrap VDOM objects in "config vdom" / "edit <vdom>" … "end" and global objects (system interface, admin, HA, console) in "config global" … "end".' +
+  ' "edit <name>" creates the entry when it does not exist: read the current entry with "show <path>" first, and give rollback lines that undo exactly what you change ("unset <field>", the old "set" values, or "delete <name>" for an entry you created).' +
+  ' Prefer "append"/"unselect" for list fields such as member, srcaddr, dstaddr and allowaccess: "set" replaces the whole list.'
+
 /** One line for the system prompt: how proposals are written on this platform. */
 export function configHint(platform: AnyPlatform): string {
   if (!isModelled(platform)) return 'The platform of this device is not known yet: every command will be refused until the user sets it.'
   const s = CONFIG_SESSIONS[platform]
-  if (s.blocks) return 'Configuration changes on this platform are "config <path>" … "end" blocks: propose whole blocks (with edit/set/next), nothing outside them.'
+  if (s.blocks) return 'Configuration changes on this platform are "config <path>" … "end" blocks: propose whole blocks (with edit/set/next), nothing outside them.' + (platform === 'fortios' ? FORTIOS_HINT : '')
   if (!s.enter.length) return 'Configuration changes on this platform are single commands run from the exec prompt: propose them one per line.'
   const wrap = [`"${s.enter.join('", "')}"`, s.commit.length ? `"${s.commit.join('", "')}"` : '', s.exit.length ? `"${s.exit.join('", "')}"` : ''].filter(Boolean).join(' … ')
   return `Configuration changes on this platform are wrapped as ${wrap.replace(' … ', ' … <your lines> … ')}; propose only the lines in between.`

@@ -32,7 +32,8 @@ const EXTRA: Equivalent[] = [
       junos: 'show interfaces terse',
       iosxr: 'show interfaces brief',
       aoscx: 'show interface brief',
-      vrp: 'display interface brief'
+      vrp: 'display interface brief',
+      fortios: 'get system interface physical'
     }
   },
   {
@@ -46,13 +47,61 @@ const EXTRA: Equivalent[] = [
       junos: 'show lldp neighbors',
       iosxr: 'show lldp neighbors',
       aoscx: 'show lldp neighbor-info',
-      vrp: 'display lldp neighbor brief'
+      vrp: 'display lldp neighbor brief',
+      fortios: 'diagnose lldprx neighbor summary'
     }
   },
   {
     id: 'ipsec-tunnels',
     label: 'IPsec tunnel status',
     commands: { asa: 'show crypto ipsec sa', fortios: 'get vpn ipsec tunnel summary', panos: 'show vpn flow' }
+  },
+  {
+    id: 'ha-status',
+    label: 'High availability',
+    commands: { fortios: 'get system ha status', panos: 'show high-availability all', asa: 'show failover', junos: 'show chassis cluster status', ftd: 'show failover' }
+  },
+  {
+    id: 'arp',
+    label: 'ARP table',
+    commands: {
+      ios: 'show ip arp',
+      iosxe: 'show ip arp',
+      nxos: 'show ip arp',
+      eos: 'show ip arp',
+      junos: 'show arp no-resolve',
+      iosxr: 'show arp',
+      asa: 'show arp',
+      panos: 'show arp all',
+      fortios: 'get system arp',
+      aoscx: 'show arp all-vrfs',
+      vrp: 'display arp all'
+    }
+  },
+  {
+    id: 'system-resources',
+    label: 'CPU and memory',
+    commands: { ios: 'show processes cpu sorted', iosxe: 'show processes cpu sorted', eos: 'show processes top once', junos: 'show chassis routing-engine', panos: 'show system resources', fortios: 'get system performance status' }
+  },
+  {
+    id: 'sessions',
+    label: 'Firewall sessions',
+    commands: { asa: 'show conn count', panos: 'show session info', fortios: 'get system session status' }
+  },
+  {
+    id: 'security-policy',
+    label: 'Security policy',
+    commands: { asa: 'show access-list', panos: 'show running security-policy', fortios: 'show firewall policy' }
+  },
+  {
+    id: 'dhcp-leases',
+    label: 'DHCP leases',
+    commands: { ios: 'show ip dhcp binding', iosxe: 'show ip dhcp binding', junos: 'show dhcp server binding', fortios: 'execute dhcp lease-list' }
+  },
+  {
+    id: 'logs',
+    label: 'Recent log',
+    commands: { ios: 'show logging', iosxe: 'show logging', nxos: 'show logging logfile', eos: 'show logging', junos: 'show log messages', panos: 'show log system', fortios: 'execute log display' }
   },
   {
     id: 'routes',

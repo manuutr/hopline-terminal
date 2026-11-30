@@ -137,7 +137,8 @@ export function sysTop(d: Device): string {
 }
 
 export function haStatus(d: Device): string {
-  return `HA Health Status: OK\nModel: ${d.model}\nMode: standalone\nGroup: 0\nDebug: 0\nCluster Uptime: 0 days 0:0:0\nCluster state change time: ${ctime(d.bootedAt)}\nses_pickup: disable\noverride: disable`
+  // A standalone unit, as FortiOS prints it (ntc-templates fixture fortinet_get_system_ha_status_6.0_noha).
+  return `HA Health Status: OK\nModel: ${d.model}\nMode: Standalone\nGroup: 0\nDebug: 0\nCluster Uptime: 0 days 0:0:0\nCluster state change time: N/A\nses_pickup: disable, ses_pickup_delay=disable\noverride: disable\nSystem Usage stats:\nHBDEV stats:\nnumber of vcluster: 0`
 }
 
 // ------------------------------------------------------------------ interfaces

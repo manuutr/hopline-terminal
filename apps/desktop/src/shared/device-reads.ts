@@ -46,7 +46,7 @@ export interface NeighborView {
 
 // ------------------------------------------------------------------ change check
 
-export type CheckId = 'interfaces' | 'bgp' | 'ospf' | 'routes'
+export type CheckId = 'interfaces' | 'bgp' | 'ospf' | 'routes' | 'ha' | 'vpn'
 
 export interface CheckTable {
   headers: string[]
@@ -116,7 +116,7 @@ export interface ChangeReport {
 }
 
 /** Columns that change on every read (clocks, counters, queue depths), never compared. */
-const NOISE = /^(UP_?DOWN|UP_?TIME|UPTIME|AGE|DEAD_?TIME|HOLD.*|TIME.*|.*_TIME|LAST.*|MSG_.*|MESSAGES_.*|IN_?PKT|OUT_?PKT|TABLE_VERSION|TBL_?VER|BGP_VERSION|IN(PUT)?_?Q(UEUE)?|OUT(PUT)?_?Q(UEUE)?|OUT_Q|EXPIRE.*|TTL|.*COUNTERS?.*|.*PACKETS.*|.*BYTES.*)$/
+const NOISE = /^(UP_?DOWN|UP_?TIME|.*UPTIME|AGE|DEAD_?TIME|HOLD.*|TIME.*|.*_TIME|LAST.*|MSG_.*|MESSAGES_.*|IN_?PKT|OUT_?PKT|TABLE_VERSION|TBL_?VER|BGP_VERSION|IN(PUT)?_?Q(UEUE)?|OUT(PUT)?_?Q(UEUE)?|OUT_Q|EXPIRE.*|TTL|.*COUNTERS?.*|.*PACKETS.*|.*BYTES.*)$/
 /** Prefix counts: a number that moves on a healthy peer. A number turning into a state is a finding. */
 const COUNT = /^(STATE_OR_PREFIXES_RECEIVED|STATE_PFXRCD|RECEIVED|ACCEPTED|ACTIVE|DAMPED|PREFIXES?_?(RECEIVED|RCVD)?)$/
 
@@ -125,7 +125,10 @@ const KEYS: Record<CheckId, string[][]> = {
   interfaces: [['PORT', 'INTERFACE', 'INTF', 'NAME']],
   bgp: [['?VRF'], ['?ADDRESS_FAMILY'], ['BGP_NEIGHBOR', 'BGP_NEIGH', 'PEER_IP', 'NEIGHBOR', 'NEIGHBOR_IP', 'PEER']],
   ospf: [['NEIGHBOR_ID', 'NEIGHBOR', 'ROUTER_ID'], ['?INTERFACE']],
-  routes: [['?VRF'], ['NETWORK', 'DESTINATION', 'PREFIX', 'ROUTE'], ['?PREFIX_LENGTH', '?MASK']]
+  routes: [['?VRF'], ['NETWORK', 'DESTINATION', 'PREFIX', 'ROUTE'], ['?PREFIX_LENGTH', '?MASK']],
+  // One row per cluster: the group (or the model, when the template has no group) identifies it.
+  ha: [['HA_GROUP', 'GROUP', 'GROUP_ID', 'MODEL']],
+  vpn: [['TUNNEL', 'NAME', 'PEER']]
 }
 
 /** Key columns for a check's table, or null when none of its identifying columns is there. */
@@ -169,7 +172,9 @@ const noun: Record<CheckId, [string, string]> = {
   interfaces: ['interface', 'interfaces'],
   bgp: ['BGP peer', 'BGP peers'],
   ospf: ['OSPF neighbor', 'OSPF neighbors'],
-  routes: ['route', 'routes']
+  routes: ['route', 'routes'],
+  ha: ['HA cluster', 'HA clusters'],
+  vpn: ['IPsec tunnel', 'IPsec tunnels']
 }
 const n = (id: CheckId, count: number) => `${count} ${noun[id][count === 1 ? 0 : 1]}`
 
