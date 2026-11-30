@@ -29,6 +29,9 @@ export function blockAtPoint(ctl: BlockController, clientY: number): Block | und
   return row >= 0 && row < ctl.term.rows ? ctl.tracker.blockAt(ctl.term.buffer.active.viewportY + row) : undefined
 }
 
+/** Keyboard focus inside `el` (a click also focuses a button, but must not pin the toolbar). */
+const keyboardIn = (el: HTMLElement | null): boolean => !!el?.querySelector(':focus-visible')
+
 const toolBtn =
   'flex h-6 items-center gap-1 rounded-md px-1.5 text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
 
@@ -48,7 +51,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
   const active = ctl.byId(hoverId) ?? ctl.byId(selectedId)
   /** Drop the hovered block, unless the keyboard is in its toolbar (it stays while focused). */
   const release = () => {
-    if (!toolbarRef.current?.contains(document.activeElement)) setHoverId(null)
+    if (!keyboardIn(toolbarRef.current)) setHoverId(null)
   }
 
   const error = useBlockError(ctl, active)
@@ -65,7 +68,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
       const row = Math.floor((e.clientY - screen.getBoundingClientRect().top) / c.h)
       const b = row >= 0 && row < ctl.term.rows ? ctl.tracker.blockAt(ctl.term.buffer.active.viewportY + row) : undefined
       // Keyboard focus in the toolbar keeps it on its block (:focus-within) until the focus leaves.
-      if (toolbarRef.current?.contains(document.activeElement)) return
+      if (keyboardIn(toolbarRef.current)) return
       setHoverId(b?.id ?? null)
     }
     const onLeave = (event: MouseEvent) => {
@@ -164,7 +167,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
   )
 }
 
-const TOOLBAR_H = 30
+const TOOLBAR_H = 28
 
 function Toolbar({
   toolbarRef,
