@@ -11,6 +11,7 @@ import { sessionById, useUi } from '../../store'
 import { useLive } from '../liveness/store'
 import { useTabPlatform } from '../sessions/PlatformDetect'
 import { useLocks } from '../trust/store'
+import { glassClass } from '../ai/glass'
 import { LiveStatus, RunSummary } from '../ai/LiveStatus'
 import { Markdown } from '../ai/Markdown'
 import { StepRow } from '../ai/StepRow'
@@ -272,6 +273,7 @@ function SummonBar(): React.JSX.Element | null {
   }
 
   if (!rect) return null
+  const glass = glassClass(tabId ? terminals.get(tabId)?.term : undefined)
   const top = Math.round(rect.top + rect.height * 0.18)
   const cardMax = Math.max(120, Math.min(window.innerHeight * 0.5, window.innerHeight - top - 140))
   const place = { left: rect.left, width: rect.width, top }
@@ -279,7 +281,7 @@ function SummonBar(): React.JSX.Element | null {
   if (collapsed)
     return (
       <div className="summon-layer pointer-events-none fixed flex justify-center px-4" style={place}>
-        <section ref={root} aria-label="Ask Hopline" data-summon="collapsed" onKeyDown={onKeyDown} className="hop-pop pointer-events-auto flex h-8 min-w-0 max-w-[560px] items-center gap-1 rounded-xl bg-overlay pl-3 pr-1 shadow-dialog">
+        <section ref={root} aria-label="Ask Hopline" data-summon="collapsed" data-ai-busy={busy || undefined} onKeyDown={onKeyDown} className={cn(glass, 'ai-rim hop-pop pointer-events-auto relative flex h-8 min-w-0 max-w-[560px] items-center gap-1 rounded-xl pl-3 pr-1')}>
           {busy ? (
             <LiveStatus
               testId="summon-status"
@@ -311,8 +313,9 @@ function SummonBar(): React.JSX.Element | null {
         ref={root}
         aria-label="Ask Hopline"
         data-summon="open"
+        data-ai-busy={busy || undefined}
         onKeyDown={onKeyDown}
-        className="hop-pop pointer-events-auto flex w-full max-w-[560px] flex-col overflow-hidden rounded-xl bg-overlay shadow-dialog"
+        className={cn(glass, 'ai-rim hop-pop pointer-events-auto relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-xl')}
       >
         {!configured ? (
           <div className="flex h-11 items-center gap-2 px-3 text-sm text-fg-muted">

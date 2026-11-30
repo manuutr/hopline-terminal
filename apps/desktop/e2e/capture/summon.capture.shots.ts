@@ -1,6 +1,7 @@
 /**
  * Ask Hopline (docs/design/SUMMON.md): the summon bar with its context chips, and the answer in place
- * with the edge presence, dark and light, 1440×900.
+ * with the edge presence (listening, thinking mid-run, answered), dark and light, 1440×900; then high
+ * contrast, and the light app over a dark terminal theme (the glass goes solid there).
  *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts summon.capture
  */
 import type { Page } from '@playwright/test'
@@ -22,7 +23,9 @@ test('ask hopline surfaces', async ({ hop }) => {
   const { app, page } = hop
   await sizeTo(app, page, 1440, 900)
   hop.llm.ollama.script.push({
-    text: 'BGP to 10.0.0.2 is down because the uplink Gi1/0/2 is **administratively down**. Check it with:\n\n```cli\nshow interfaces GigabitEthernet1/0/2\nshow ip bgp summary\n```'
+    text: 'BGP to 10.0.0.2 is down because the uplink Gi1/0/2 is **administratively down**. Check it with:\n\n```cli\nshow interfaces GigabitEthernet1/0/2\nshow ip bgp summary\n```',
+    // Slow enough to screenshot the run in flight (snap() flips both themes).
+    delayMs: 9000
   })
   await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
   await page.reload()
@@ -37,6 +40,10 @@ test('ask hopline surfaces', async ({ hop }) => {
   await expect(page.getByPlaceholder(/Ask about core-sw1/)).toBeVisible()
   await page.keyboard.press(`${MOD}+I`)
   await page.locator('.xterm').first().click()
+  // Busy output under the bar: the glass has to stay readable over it.
+  await page.keyboard.type('show interfaces status\r')
+  await expect.poll(hop.termText).toContain('Gi1/0/2')
+  await page.keyboard.type('show ip interface brief\r')
   await page.keyboard.type('show ip bgp sumary\r')
   await expect.poll(hop.termText).toMatch(/Invalid input/)
 
@@ -46,6 +53,28 @@ test('ask hopline surfaces', async ({ hop }) => {
   await input.fill('why is bgp to 10.0.0.2 down?')
   await snap(page, '01-bar')
   await input.press('Enter')
+  await expect(page.locator('[data-summon-edge="thinking"]')).toHaveCount(1)
+  await page.waitForTimeout(600)
+  await snap(page, '02-thinking')
   await expect(page.getByRole('button', { name: /Insert/ }).first()).toBeVisible({ timeout: 20_000 })
-  await snap(page, '02-answer')
+  await snap(page, '03-answer')
+
+  // High contrast: one solid accent, no glass, no glow.
+  await page.evaluate(() => document.documentElement.classList.add('contrast'))
+  await page.waitForTimeout(220)
+  await page.screenshot({ path: join(OUT, 's-04-answer-contrast.png') })
+  await page.evaluate(() => document.documentElement.classList.remove('contrast'))
+
+  // A light app over a dark terminal theme: the glass goes solid rather than grey.
+  await page.evaluate(() => window.hopline.settings.update({ termTheme: 'midnight' }))
+  await page.reload()
+  await setTheme(page, 'light')
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ip interface brief\r')
+  await expect.poll(hop.termText).toContain('Loopback0')
+  await page.keyboard.press(`${MOD}+L`)
+  await page.getByPlaceholder(/Ask about core-sw1/).last().fill('which interfaces are down?')
+  await expect(page.locator('section[data-summon="open"].ai-glass-solid')).toHaveCount(1)
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: join(OUT, 's-05-light-over-dark-terminal.png') })
 })
