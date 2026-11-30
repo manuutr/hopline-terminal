@@ -5,7 +5,7 @@ import { toast } from '../../lib/notify'
 import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from '@shared/backups'
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
-import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, Segmented, SelectMenu, Toggle, Tooltip, useRovingList } from '../../design'
+import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
 import { fmtWhen } from '../../lib/when'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
@@ -14,7 +14,6 @@ import { backupNow, useBackups } from './store'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const menuItem = 'flex h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm text-fg-muted outline-none data-[highlighted]:bg-hover data-[highlighted]:text-fg [&_svg]:size-3.5'
 /** One wording for the noise filter everywhere (backups and the multi-device compare view). */
 const NOISE_HINT = 'Clocks, uptimes, counters and timestamps'
 
@@ -307,12 +306,12 @@ function HistoryView(): React.JSX.Element {
               </Button>
             </DM.Trigger>
             <DM.Portal>
-              <DM.Content align="end" sideOffset={4} className="z-50 min-w-60 rounded-md bg-overlay p-1 shadow-overlay animate-pop-in data-[state=closed]:animate-fade-out">
+              <DM.Content {...menuSurface} align="end" sideOffset={4} className={menuContent}>
                 <DM.Item className={menuItem} onSelect={() => void exportVersion(false)}>
-                  <ShieldCheck /> Export (secrets redacted)
+                  <MenuText label="Export (secrets redacted)" />
                 </DM.Item>
                 <DM.Item className={menuItem} onSelect={() => void exportVersion(true)}>
-                  <Download /> Export with secrets…
+                  <MenuText label="Export with secrets…" />
                 </DM.Item>
               </DM.Content>
             </DM.Portal>

@@ -1,11 +1,9 @@
 import { ContextMenu } from 'radix-ui'
-import { Pencil, Play, Plus, SlidersHorizontal, TextCursorInput, EyeOff } from 'lucide-react'
+import { Play, Plus, SlidersHorizontal, TextCursorInput } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, cn, Tooltip } from '../../design'
+import { Button, ContextItem, cn, menuContent, menuSurface, Tooltip } from '../../design'
 import { useUi } from '../../store'
 import { applySnippet, guardHint, sessionOfTab, snippetsFor, useSnippets, type GuardHint } from './store'
-
-const menuItem = 'flex h-7 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm text-fg-muted outline-none data-[highlighted]:bg-hover data-[highlighted]:text-fg [&_svg]:size-3.5'
 
 const HINT: Partial<Record<GuardHint, { dot: string; text: string }>> = {
   config: { dot: 'bg-warn', text: 'Configuration change: asks you first' },
@@ -89,7 +87,7 @@ export function ButtonBar(): React.JSX.Element | null {
                   onDragEnd={() => setDrag(null)}
                   onDrop={onDrop(s.id)}
                   className={cn(
-                    'relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:border-line-strong hover:bg-hover hover:text-fg active:translate-y-px aria-disabled:text-fg-subtle [&_svg]:size-3',
+                    'relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-fg-muted transition-[background-color,color,border-color,scale] duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:border-line-strong hover:bg-hover hover:text-fg active:scale-[0.97] active:bg-active active:duration-[var(--dur-press)] active:ease-[var(--ease-out-quint)] aria-disabled:active:scale-100 aria-disabled:text-fg-subtle [&_svg]:size-3',
                     drag?.id === s.id && 'opacity-50',
                     drag?.over === s.id && drag.id !== s.id && 'before:absolute before:-left-[3px] before:inset-y-0.5 before:w-0.5 before:rounded-full before:bg-accent'
                   )}
@@ -101,13 +99,9 @@ export function ButtonBar(): React.JSX.Element | null {
               </ContextMenu.Trigger>
             </Tooltip>
             <ContextMenu.Portal>
-              <ContextMenu.Content className="z-50 min-w-40 rounded-md bg-overlay p-1 shadow-overlay animate-fade-in">
-                <ContextMenu.Item className={menuItem} onSelect={() => useSnippets.setState({ editor: { open: true, id: s.id } })}>
-                  <Pencil /> Edit…
-                </ContextMenu.Item>
-                <ContextMenu.Item className={menuItem} onSelect={() => void useSnippets.getState().save({ id: s.id, name: s.name, body: s.body, mode: s.mode, scope: s.scope, platforms: s.platforms, onBar: false })}>
-                  <EyeOff /> Remove from bar
-                </ContextMenu.Item>
+              <ContextMenu.Content {...menuSurface} className={menuContent}>
+                <ContextItem label="Edit…" onSelect={() => useSnippets.setState({ editor: { open: true, id: s.id } })} />
+                <ContextItem label="Remove from bar" onSelect={() => void useSnippets.getState().save({ id: s.id, name: s.name, body: s.body, mode: s.mode, scope: s.scope, platforms: s.platforms, onBar: false })} />
               </ContextMenu.Content>
             </ContextMenu.Portal>
           </ContextMenu.Root>

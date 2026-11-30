@@ -2,7 +2,6 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
-  Check,
   ChevronRight,
   Download,
   Eye,
@@ -27,7 +26,7 @@ import { createPortal } from 'react-dom'
 import { toast } from '../../lib/notify'
 import type { FilesInfo, OverwritePolicy, RemoteEntry } from '@shared/files'
 import { remoteJoin, remoteParent } from '@shared/files'
-import { Badge, Button, cn, EmptyState, Input, SelectMenu, Tooltip } from '../../design'
+import { Badge, Button, cn, EmptyState, Input, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
 import { askConfirm } from '../../lib/confirm'
 import { askText } from '../../lib/prompt'
 import { sessionById, useUi } from '../../store'
@@ -37,10 +36,6 @@ import { FilePreviewDialog } from './FilePreviewDialog'
 import { ConflictHost } from './ConflictDialog'
 import { cleanError, closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
 import { TransferQueue, useQueueItems } from './TransferQueue'
-
-const menuItem =
-  'flex h-7 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm text-fg-muted outline-none data-[disabled]:text-fg-subtle data-[highlighted]:bg-hover data-[highlighted]:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0'
-const menuLabel = 'px-2 pb-1 pt-1.5 text-2xs font-medium text-fg-subtle'
 
 const POLICIES: { value: OverwritePolicy; label: string; short: string }[] = [
   { value: 'ask', label: 'If it exists: ask', short: 'Ask' },
@@ -522,44 +517,34 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
           </DM.Trigger>
         </Tooltip>
         <DM.Portal>
-          <DM.Content align="end" sideOffset={4} className="z-50 min-w-52 rounded-md bg-overlay p-1 shadow-overlay animate-pop-in">
-            <DM.CheckboxItem className={menuItem} checked={showHidden} onCheckedChange={(v) => useFiles.getState().set({ showHidden: v === true })}>
-              <span className="flex size-3.5 items-center justify-center">
-                <DM.ItemIndicator>
-                  <Check />
-                </DM.ItemIndicator>
-              </span>
-              Show hidden files{hiddenCount ? ` (${hiddenCount})` : ''}
-            </DM.CheckboxItem>
+          <DM.Content {...menuSurface} align="end" sideOffset={4} className={menuContent}>
+            <MenuCheckboxItem
+              as={DM.CheckboxItem}
+              checked={showHidden}
+              onCheckedChange={(v) => useFiles.getState().set({ showHidden: v })}
+              label={`Show hidden files${hiddenCount ? ` (${hiddenCount})` : ''}`}
+            />
             <DM.Item className={menuItem} onSelect={() => void load()}>
-              <RotateCw />
-              Refresh
+              <MenuText label="Refresh" />
             </DM.Item>
             <DM.Item className={menuItem} onSelect={() => void mkdir()}>
-              <FolderPlus />
-              New folder…
+              <MenuText label="New folder…" />
             </DM.Item>
             <DM.Item className={menuItem} disabled={!cur} onSelect={() => void rename()}>
-              <Pencil />
-              <span className="flex-1">Rename…</span>
-              <span className="text-2xs text-fg-subtle">F2</span>
+              <MenuText label="Rename…" />
+              <MenuShortcut keys="F2" />
             </DM.Item>
             <DM.Item className={menuItem} disabled={!cur} onSelect={() => void remove()}>
-              <Trash2 />
-              <span className="flex-1">Delete…</span>
-              <span className="text-2xs text-fg-subtle">Del</span>
+              <MenuText label="Delete…" />
+              <MenuShortcut keys="Delete" />
             </DM.Item>
-            <DM.Separator className="my-1 h-px bg-line" />
+            <DM.Separator className={menuSeparator} />
             <DM.Label className={menuLabel}>If a file exists</DM.Label>
             <DM.RadioGroup value={policy} onValueChange={(v) => useFiles.getState().set({ policy: v as OverwritePolicy })}>
               {POLICIES.map((p) => (
                 <DM.RadioItem key={p.value} value={p.value} className={menuItem}>
-                  <span className="flex size-3.5 items-center justify-center">
-                    <DM.ItemIndicator>
-                      <Check />
-                    </DM.ItemIndicator>
-                  </span>
-                  {p.short}
+                  <MenuCheck on={policy === p.value} />
+                  <MenuText label={p.short} />
                 </DM.RadioItem>
               ))}
             </DM.RadioGroup>
