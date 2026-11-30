@@ -1,10 +1,9 @@
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import { Dialog as D } from 'radix-ui'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { cn } from '../../design'
 import { restoreFocus } from '../../design/Dialog'
 import { useUi } from '../../store'
-import { Button } from '../../design'
+import { Button, cn } from '../../design'
 import { endTour, tourStep, tourStops, useTour } from './tour'
 
 type Bounds = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
@@ -40,6 +39,8 @@ function TourCard({ step, open }: { step: number; open: boolean }) {
       placed.current = false
       return
     }
+    // Reopened: forget where the last tour ended, so a missed first measure never shows it there.
+    if (!placed.current) setPosition(null)
     let frame = 0
     let last: { rect: Bounds; left: number; top: number } | null = null
     const measure = () => {

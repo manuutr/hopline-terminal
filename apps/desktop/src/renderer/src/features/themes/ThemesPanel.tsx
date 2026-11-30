@@ -156,7 +156,7 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
  */
 export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX.Element {
   const themes = useThemes((s) => s.list)
-  const [base, setBase] = useState('#131416')
+  const [base, setBase] = useState('#16202b')
   const [accent, setAccent] = useState('#5ec9b6')
   const [mode, setMode] = useState<'dark' | 'light'>('dark')
   const [name, setName] = useState('My theme')

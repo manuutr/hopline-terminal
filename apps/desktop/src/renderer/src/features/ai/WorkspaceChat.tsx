@@ -84,10 +84,10 @@ export function WorkspaceChat() {
         <h2 className="text-sm font-medium text-fg">What are you troubleshooting?</h2>
         <p className="text-xs leading-relaxed text-fg-muted">Describe a symptom, ask which device to check, or drop a packet capture here.</p>
         <div className="space-y-0.5">
-          <button type="button" className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device
           </button>
-          <button type="button" className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Log into ' + example.name + ' and check interfaces.' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Log into ' + example.name + ' and check interfaces.' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
             <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Check interfaces on ' + example.name : 'Investigate packet loss'}
           </button>
         </div>

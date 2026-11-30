@@ -90,7 +90,7 @@ export function QuickConnect(): React.JSX.Element {
                 <span className="flex-1 truncate">
                   {state === 'connected' ? 'Connected: ' : state === 'down' ? 'Connection failed: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
                 </span>
-                {state === 'connected' ? <Check className="animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
+                {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
               </button>
             ) : parsed && !parsed.ok ? (
               <p className="flex min-h-7 items-center gap-2.5 px-2 text-danger">
