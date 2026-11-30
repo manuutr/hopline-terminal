@@ -56,6 +56,9 @@ export function applyTheme(pref: ThemePref, animate = true): void {
   const theme = resolve(pref)
   const root = document.documentElement
   const paint = () => {
+    // No staged colour transitions while the theme class changes: off for one frame (styles.css).
+    root.classList.add('theme-swap')
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-swap')))
     root.classList.toggle('dark', theme !== 'light')
     root.classList.toggle('contrast', theme === 'contrast')
     root.dataset.theme = theme
