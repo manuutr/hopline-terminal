@@ -15,6 +15,7 @@ import {
   Keyboard,
   KeyRound,
   Maximize2,
+  MessageSquare,
   Moon,
   Network,
   PanelLeft,
@@ -46,6 +47,7 @@ import { openSettings } from '../../lib/settings-nav'
 import { useOnboarding } from '../onboarding/store'
 import { openLab } from '../onboarding/FirstRun'
 import { openOverrides } from '../overrides/OverridesDialog'
+import { toggleSummon } from '../summon/store'
 
 const ui = () => useUi.getState()
 
@@ -309,6 +311,18 @@ export const BUILTIN_ACTIONS: Action[] = [
     keys: ['Mod+I'],
     noRepeat: true,
     run: () => ui().set({ aiOpen: !ui().aiOpen })
+  },
+  {
+    // Ask Hopline (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
+    // keymap rules keep for the device (Ctrl+Space is NUL), and ⌘Space is Spotlight on macOS.
+    id: 'ai.summon',
+    title: 'Ask Hopline',
+    category: 'Assistant',
+    icon: MessageSquare,
+    keywords: 'ask assistant ai summon question quick inline siri',
+    keys: ['Mod+L'],
+    noRepeat: true,
+    run: toggleSummon
   },
   {
     id: 'ai.readOnly',

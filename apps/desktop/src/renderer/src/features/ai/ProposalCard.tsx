@@ -278,6 +278,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       role="group"
       aria-label={`Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
       data-proposal={d ? 'disruptive' : 'config'}
+      data-proposal-id={e.id}
       data-state={e.state}
       data-armed={armed}
       className={cn(

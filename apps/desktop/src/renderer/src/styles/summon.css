@@ -1,0 +1,48 @@
+/* summon: Ask Hopline (docs/design/SUMMON.md). Plain CSS on the design tokens. */
+
+/* Above the terminal and its hints, below the scrim and dialogs. */
+.summon-layer { z-index: 30; }
+
+.summon-input { max-height: calc(4 * 1.5rem + 0.25rem); }
+
+/* The answer card grows down from the bar: height (as grid rows) and opacity over --dur-base. */
+.summon-card { display: grid; animation: summon-grow var(--dur-base) var(--ease-out-quint) both; }
+@keyframes summon-grow {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+
+/*
+ * Edge presence: one accent colour, 1 px, drawn as SVG strokes on a rect the size of the pane
+ * (pathLength 100, so dash lengths are a share of the perimeter at any size). Only opacity and
+ * stroke-dashoffset animate, in CSS. No blur, no shadow, no gradient.
+ */
+.summon-edge rect {
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.summon-edge-base { opacity: 0.35; transition: opacity var(--dur-base) var(--ease-std); }
+.summon-edge[data-summon-edge=thinking] .summon-edge-base { opacity: 0.18; }
+/* A short bright head and a dimmer tail behind it: the opacity falloff along the segment. */
+.summon-edge-head { stroke-dasharray: 6 94; animation: summon-lap 2.4s linear infinite; }
+.summon-edge-tail { stroke-dasharray: 16 84; stroke-dashoffset: 10; opacity: 0.4; animation: summon-lap-tail 2.4s linear infinite; }
+@keyframes summon-lap { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+@keyframes summon-lap-tail { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -90; } }
+/* Answered: the ring completes, then fades out. */
+.summon-edge[data-summon-edge=answered] { animation: summon-answered var(--dur-slow) var(--ease-in) forwards; }
+.summon-edge[data-summon-edge=answered] .summon-edge-base { opacity: 1; }
+@keyframes summon-answered { from { opacity: 1; } to { opacity: 0; } }
+
+/* Reduced motion: a still ring only, never a frozen segment. */
+@media (prefers-reduced-motion: reduce) {
+  .summon-edge-head, .summon-edge-tail { display: none; }
+  .summon-edge[data-summon-edge=thinking] .summon-edge-base { opacity: 0.35; }
+  .summon-edge[data-summon-edge=answered] { display: none; }
+}
+[data-reduce-motion] .summon-edge-head, [data-reduce-motion] .summon-edge-tail { display: none; }
+[data-reduce-motion] .summon-edge[data-summon-edge=thinking] .summon-edge-base { opacity: 0.35; }
+[data-reduce-motion] .summon-edge[data-summon-edge=answered] { display: none; }

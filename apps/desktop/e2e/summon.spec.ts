@@ -1,0 +1,105 @@
+import { axeCheck } from './support/axe'
+import { expect, MOD, test, type Hopline } from './fixtures'
+
+/**
+ * Ask Hopline (docs/design/SUMMON.md): the summon bar over the focused pane, its context chips, the
+ * answer streaming in place (the panel stays closed), Insert typing a command at the prompt without
+ * running it, Esc, and the same thread in the panel afterwards.
+ */
+
+async function useModel(hop: Hopline): Promise<void> {
+  await hop.page.evaluate(
+    (url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: false }),
+    hop.llm.ollama.url
+  )
+  await hop.page.reload()
+}
+
+test('summon: shortcut, chips, answer in place, Insert without running, Esc, same thread', async ({ hop }) => {
+  const { page } = hop
+  await useModel(hop)
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ip bgp sumary\r')
+  await expect.poll(hop.termText).toMatch(/Invalid input/)
+
+  hop.llm.ollama.script.push({ text: 'The command has a typo: "sumary".\n\nUse this instead:\n\n```cli\nshow ip bgp summary\n```' })
+
+  // Opens with the shortcut, over the pane, with the input focused.
+  await page.keyboard.press(`${MOD}+L`)
+  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  await expect(bar).toBeVisible()
+  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
+  await expect(input).toBeFocused()
+  await expect(input).toHaveAttribute('placeholder', 'Ask about core-sw1…')
+  // The edge ring listens on the focused pane; it never takes a pointer event.
+  await expect(page.locator('[data-pane-id] [data-summon-edge="listening"]')).toHaveCount(1)
+
+  // Chips: the device (with mode and platform) and the last command, marked as an error.
+  const chips = bar.getByRole('list', { name: 'Context' })
+  await expect(chips.locator('[data-chip=device]')).toContainText('core-sw1')
+  await expect(chips.locator('[data-chip=last]')).toHaveText(/Last: show ip bgp sumary \(error\)/)
+  await axeCheck(page, 'summon bar')
+
+  // Ask: the answer streams in the card under the bar; the panel stays closed.
+  await input.fill('Why did that fail?')
+  await input.press('Enter')
+  const answer = bar.getByTestId('summon-answer')
+  await expect(answer).toContainText('The command has a typo')
+  await expect(page.getByRole('log', { name: 'Assistant conversation' })).toHaveCount(0)
+
+  // What main sent the model: the attached block, framed as untrusted output, and the summon rules.
+  const body = JSON.stringify(hop.llm.ollama.requests.filter((r) => r.path.includes('/api/chat')).at(-1)?.body ?? '')
+  expect(body).toContain('show ip bgp sumary')
+  expect(body).toContain('terminal_output')
+  expect(body).toContain('summon bar')
+
+  // The suggested command is a row: Insert, and Run (main's guard classified it as a read).
+  const rows = bar.getByRole('list', { name: 'Suggested commands' })
+  await expect(rows.getByRole('listitem')).toHaveCount(1)
+  await expect(rows.getByRole('button', { name: 'Insert show ip bgp summary' })).toBeEnabled()
+  await expect(rows.getByRole('button', { name: 'Run show ip bgp summary' })).toBeVisible()
+  // The fence became the row: the answer text does not repeat it.
+  await expect(answer).not.toContainText('show ip bgp summary')
+  await axeCheck(page, 'summon answer')
+
+  // Insert types it at the prompt without Enter: nothing runs.
+  await rows.getByRole('button', { name: 'Insert show ip bgp summary' }).click()
+  await expect(bar).toBeHidden()
+  await expect.poll(hop.termText).toMatch(/core-sw1#show ip bgp summary\s*$/)
+  await page.waitForTimeout(400)
+  expect(await hop.termText()).toMatch(/core-sw1#show ip bgp summary\s*$/)
+  // Clear the typed line for the next steps (Ctrl+U at the IOS prompt).
+  await page.keyboard.press('Control+U')
+
+  // Esc closes it and gives the keyboard back to the terminal.
+  await page.keyboard.press(`${MOD}+L`)
+  await expect(bar).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeHidden()
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+
+  // The same thread is in the panel.
+  await page.keyboard.press(`${MOD}+I`)
+  const log = page.getByRole('log', { name: 'Assistant conversation' })
+  await expect(log).toContainText('Why did that fail?')
+  await expect(log).toContainText('The command has a typo')
+})
+
+test('summon: without a model it offers to connect one; without a tab it still opens', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+L`)
+  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  await expect(bar).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Connect a model' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeHidden()
+
+  await useModel(hop)
+  await page.keyboard.press(`${MOD}+L`)
+  const input = page.getByRole('region', { name: 'Ask Hopline' }).getByRole('textbox', { name: 'Ask Hopline' })
+  await expect(input).toHaveAttribute('placeholder', 'Ask Hopline…')
+  await expect(page.getByRole('list', { name: 'Context' })).toHaveCount(0)
+  // A click elsewhere closes an idle bar.
+  await page.mouse.click(5, 300)
+  await expect(input).toBeHidden()
+})

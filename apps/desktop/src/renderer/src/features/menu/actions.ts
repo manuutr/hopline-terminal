@@ -400,6 +400,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'backups.takeActive': t('Back up &config now'),
   'backups.open': t('Compare bac&kups…'),
   'ai.readOnly': t('Read-on&ly mode', { kind: 'checkbox', checked: () => useTrust.getState().policy.locks.readOnly || settingOn('aiReadOnly')() }),
+  'ai.summon': t('Ask &Hopline'),
   'ai.focus': t('&Ask the assistant'),
   'ai.explainSelection': t('&Explain selection'),
   'fleet.investigate': t('&Investigate across devices…'),

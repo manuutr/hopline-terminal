@@ -6,6 +6,7 @@
 @import './styles/inline-ai.css';
 @import './styles/assistant.css';
 @import './styles/device.css';
+@import './styles/summon.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
