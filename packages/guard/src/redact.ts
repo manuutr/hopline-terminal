@@ -236,6 +236,11 @@ export const REDACT_RULES: readonly RedactRule[] = [
     { gate: /[:=]/ }
   ),
   {
+    id: 'fortios-snmp-community',
+    description: 'FortiOS `config system snmp community` › `edit N` › `set name X`: the name is the community string (not the names in its nested tables).',
+    apply: (t) => redactFortiosSnmp(t)
+  },
+  {
     id: 'routeros-snmp-community',
     description: 'RouterOS `/snmp community` section: `name=` is the community string.',
     apply: (t) => redactRouterosSnmp(t)
@@ -512,6 +517,38 @@ function redactHeadless(input: string): RedactResult {
     floor = i + 1
   }
   return { text: lines.join('\n'), count }
+}
+
+const FOS_SNMP = /^[ \t]*config[ \t]+system[ \t]+snmp[ \t]+community[ \t]*$/i
+const FOS_CONFIG = /^[ \t]*config[ \t]+\S/i
+const FOS_END = /^[ \t]*end[ \t]*$/i
+const FOS_NAME = /^([ \t]*set[ \t]+name[ \t]+)(?!["']?<redacted>)("[^"\n]{0,4096}"?|\S{1,4096})/i
+
+/**
+ * FortiOS: inside `config system snmp community`, each entry's `set name X` is the community
+ * string. Nested tables (`config hosts`) are counted so that only the entry's own `set name` line
+ * is masked and the section ends at its own `end`. Linear, one pass over lines.
+ */
+function redactFortiosSnmp(input: string): RedactResult {
+  if (!/snmp[ \t]+community/i.test(input)) return { text: input, count: 0 }
+  const lines = input.split('\n')
+  let count = 0
+  let depth = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (depth === 0) {
+      if (FOS_SNMP.test(line)) depth = 1
+      continue
+    }
+    if (FOS_CONFIG.test(line)) depth++
+    else if (FOS_END.test(line)) depth--
+    else if (depth === 1)
+      lines[i] = line.replace(FOS_NAME, (_m, k: string) => {
+        count++
+        return k + REDACTED
+      })
+  }
+  return { text: count ? lines.join('\n') : input, count }
 }
 
 const ROS_SECTION = /^[ \t]*\//
