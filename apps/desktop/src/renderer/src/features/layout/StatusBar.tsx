@@ -249,7 +249,7 @@ export function StatusBar(): React.JSX.Element {
       {settings && (
         <div className="flex items-center">
           <Tooltip label={readOnlyLocked ? 'Managed by policy' : 'Toggle read-only mode'} side="top">
-            <button aria-label="Toggle read-only mode" aria-pressed={settings.aiReadOnly} disabled={readOnlyLocked} onClick={() => void toggleReadOnly()} className={cn(item, 'w-5 justify-center px-0 text-fg-muted')}>
+            <button aria-label="Toggle read-only mode" aria-pressed={settings.aiReadOnly} disabled={readOnlyLocked} onClick={() => void toggleReadOnly()} className={cn(item, 'w-6 justify-center px-0 text-fg-muted')}>
               {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3 text-warn" />}
             </button>
           </Tooltip>

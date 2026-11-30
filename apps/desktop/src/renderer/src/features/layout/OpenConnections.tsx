@@ -51,6 +51,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       data-active={active || undefined}
       data-color={session?.color ?? undefined}
       data-quick={quick || undefined}
+      // The pointer hint is a Tooltip; screen readers still get it as the tab's description.
+      aria-description={hint}
       // Arrow keys walk the tabs: the hint is for the pointer, so focus never opens it.
       onFocus={(e) => e.preventDefault()}
       onPointerDown={(e) => onPointerDown(e, ws)}
