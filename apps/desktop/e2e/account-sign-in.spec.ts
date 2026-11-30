@@ -32,7 +32,12 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
           if (process.env.CODEX_HOME) {
             console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } }))
             console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 71, output_tokens: 6 } }))
-          } else console.log(text)
+          } else {
+            // Copilot CLI runs with --output-format json (JSONL events); the answer is the assistant.message.
+            if (!process.argv.includes('--output-format')) process.exit(3)
+            console.log(JSON.stringify({ type: 'session.start', data: {} }))
+            console.log(JSON.stringify({ type: 'assistant.message', data: { content: text } }))
+          }
         })
       }
     `)
