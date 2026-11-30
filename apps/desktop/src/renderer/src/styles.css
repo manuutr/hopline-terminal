@@ -2,6 +2,10 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 @import '@xterm/xterm/css/xterm.css';
+@import './styles/liveness.css';
+@import './styles/inline-ai.css';
+@import './styles/assistant.css';
+@import './styles/device.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
