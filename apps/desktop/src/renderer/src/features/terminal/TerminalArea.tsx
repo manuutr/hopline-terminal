@@ -6,6 +6,8 @@ import { Divider } from '../../design/Divider'
 import { cn, Kbd } from '../../design'
 import { findPane, panes, type LayoutNode, type PaneNode } from '../../lib/layout'
 import { openSession } from '../../lib/connect'
+import { closePaneAnimated, revealNewPane } from '../../lib/pane-motion'
+import { reducedMotion } from '../../design/theme'
 import { activeWorkspace, useUi, type Workspace } from '../../store'
 import { Launcher } from './Launcher'
 import { attachTerminal, TerminalHost } from './TerminalHost'
@@ -36,6 +38,10 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
   const zoomed = ws.zoomedPaneId === node.id
   // Assistant at the wheel: a 2 px accent rail down the pane's left edge while it drives this tab.
   const agentBusy = useUi((s) => !!node.tabId && !!s.tabs.find((t) => t.tabId === node.tabId)?.agentBusy)
+
+  // A pane the split just created wipes in from its divider (lib/pane-motion).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per pane mount
+  useLayoutEffect(() => revealNewPane(ws, node.id, root.current, reducedMotion()), [ws.id, node.id])
 
   // Move the (never remounted) terminal into this slot. See TerminalHost.
   useLayoutEffect(() => {
@@ -73,7 +79,7 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
             compact
             focused={focused}
             onPick={(s) => useUi.getState().openInPane(node.id, s)}
-            onDismiss={() => useUi.getState().closePane(node.id)}
+            onDismiss={() => closePaneAnimated(node.id)}
           />
         )}
       </div>
@@ -108,7 +114,7 @@ function SplitView({ ws, node, multi }: { ws: Workspace; node: Extract<LayoutNod
       id={node.id}
       orientation={horizontal ? 'horizontal' : 'vertical'}
       resizeTargetMinimumSize={{ fine: 8, coarse: 20 }}
-      className="h-full w-full animate-workspace-in"
+      className="h-full w-full"
       onLayoutChanged={(layout, meta) => {
         if (!meta.isUserInteraction) return
         if (node.children.length === 2) {

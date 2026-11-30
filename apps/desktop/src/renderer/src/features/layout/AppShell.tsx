@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { reducedMotion } from '../../design/theme'
+import { viewTransition } from '../../design/view-transition'
 import { AiPanel } from '../ai/AiPanel'
 import { CommandPalette } from '../palette/CommandPalette'
 import { QuickConnect } from '../palette/QuickConnect'
@@ -49,44 +50,40 @@ export function AppShell(): React.JSX.Element {
   const { sidebarOpen, aiOpen } = useUi()
   const left = useRef<PanelImperativeHandle | null>(null)
   const right = useRef<PanelImperativeHandle | null>(null)
-  const assistantWasOpen = useRef(false)
-  const sidebarWasOpen = useRef(false)
   const group = useRef<GroupImperativeHandle | null>(null)
   useScreenReaderOffer()
 
-  // Keep panels in sync with store toggles (keyboard / palette). Closing, the sidebar's contents
-  // fade and slide out first (like the assistant dock), then the panel collapses; the terminal
-  // stays mounted and resizes once.
+  // Keep panels in sync with store toggles (keyboard / palette / divider). Opening or closing is
+  // one View Transition: the panel and the terminal area take their final sizes in one step (the
+  // terminal refits once), the dock or sidebar slides in or out above, and the terminal's own image
+  // stays live. `shown*` lags the store until the transition's update so the old state is captured.
+  const [shownSidebar, setShownSidebar] = useState(sidebarOpen)
+  const [shownAi, setShownAi] = useState(aiOpen)
+  useLayoutEffect(() => {
+    if (sidebarOpen === shownSidebar) return
+    viewTransition('panels', () => {
+      const open = useUi.getState().sidebarOpen
+      setShownSidebar(open)
+      const p = left.current
+      if (open && p?.isCollapsed()) p.expand()
+      if (!open && p && !p.isCollapsed()) p.collapse()
+    })
+  }, [sidebarOpen, shownSidebar])
+  useLayoutEffect(() => {
+    if (aiOpen === shownAi) return
+    viewTransition('panels', () => {
+      const open = useUi.getState().aiOpen
+      setShownAi(open)
+      const p = right.current
+      if (open && p?.isCollapsed()) p.expand()
+      if (!open && p && !p.isCollapsed()) p.collapse()
+    })
+  }, [aiOpen, shownAi])
+  // The first frame: a panel stored closed starts collapsed (no transition).
   useEffect(() => {
-    const p = left.current
-    if (!p) return
-    if (sidebarOpen) {
-      sidebarWasOpen.current = true
-      if (p.isCollapsed()) p.expand()
-    }
-    if (!sidebarOpen && !p.isCollapsed()) {
-      if (!sidebarWasOpen.current || reducedMotion()) p.collapse()
-      else {
-        const timer = setTimeout(() => p.collapse(), 120)
-        return () => clearTimeout(timer)
-      }
-    }
-  }, [sidebarOpen])
-  useEffect(() => {
-    const p = right.current
-    if (!p) return
-    if (aiOpen) {
-      assistantWasOpen.current = true
-      if (p.isCollapsed()) p.expand()
-    }
-    if (!aiOpen && !p.isCollapsed()) {
-      if (!assistantWasOpen.current || reducedMotion()) p.collapse()
-      else {
-        const timer = setTimeout(() => p.collapse(), 120)
-        return () => clearTimeout(timer)
-      }
-    }
-  }, [aiOpen])
+    if (!useUi.getState().sidebarOpen) left.current?.collapse()
+    if (!useUi.getState().aiOpen) right.current?.collapse()
+  }, [])
   // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
   useEffect(
     () =>
@@ -96,6 +93,25 @@ export function AppShell(): React.JSX.Element {
       }),
     []
   )
+
+  // Launch: on the first paint after app start the chrome settles in, staggered (styles/motion.css).
+  // Once per launch: not on reload, never in e2e runs (specs expect everything visible at once),
+  // never under reduced motion. A timer ends it; nothing waits for animationend.
+  useLayoutEffect(() => {
+    let launched = true
+    try {
+      launched = !!sessionStorage.getItem('hopline.launched')
+      sessionStorage.setItem('hopline.launched', '1')
+    } catch { /* no storage: no choreography */ }
+    if (launched || window.hopline?.testMode || reducedMotion()) return
+    const root = document.documentElement
+    root.dataset.launch = ''
+    const timer = setTimeout(() => delete root.dataset.launch, 480)
+    return () => {
+      clearTimeout(timer)
+      delete root.dataset.launch
+    }
+  }, [])
 
   useEffect(() => {
     installBuiltinActions()
@@ -140,12 +156,10 @@ export function AppShell(): React.JSX.Element {
           <aside
             role="region"
             aria-label="Sessions"
-            data-open={sidebarOpen}
-            className={cn(
-              'flex h-full flex-col transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]',
-              'data-[open=false]:-translate-x-[18px] data-[open=false]:opacity-0 data-[open=false]:duration-[var(--dur-exit)] data-[open=false]:ease-[var(--ease-in)]'
-            )}
-            inert={!sidebarOpen}
+            data-open={sidebarOpen || shownSidebar}
+            data-shown={shownSidebar}
+            className="side-dock flex h-full flex-col"
+            inert={!(sidebarOpen || shownSidebar)}
           >
             <OpenConnections />
             <div data-saved-sessions className="min-h-0 flex-1"><SessionTree /></div>
@@ -154,7 +168,7 @@ export function AppShell(): React.JSX.Element {
         {/* A collapsed panel leaves no hairline at the window edge. */}
         <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} className={cn(handle, !sidebarOpen && 'bg-transparent')} />
         <Panel id="main" minSize={360} style={{ overflow: 'hidden' }}>
-          <section aria-label="Terminals" className="flex h-full flex-col">
+          <section aria-label="Terminals" data-vt-main="" className="flex h-full flex-col">
             <h1 className="sr-only">Hopline Terminal</h1>
             <LiveRegion />
             <ButtonBar />
@@ -183,12 +197,12 @@ export function AppShell(): React.JSX.Element {
             if (previous && (previous.inPixels === 0) === open && open !== useUi.getState().aiOpen) useUi.getState().set({ aiOpen: open })
           }}
         >
-          <aside role="region" aria-label="Assistant" data-open={aiOpen} className="assistant-dock h-full" inert={!aiOpen}>
+          <aside role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock h-full" inert={!(aiOpen || shownAi)}>
             <AiPanel />
           </aside>
         </Panel>
       </Group>
-      <footer className="shrink-0">
+      <footer data-statusbar="" className="shrink-0">
         <StatusBar />
       </footer>
       <CommandPalette />

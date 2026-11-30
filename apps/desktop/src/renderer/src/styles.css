@@ -7,6 +7,7 @@
 @import './styles/assistant.css';
 @import './styles/device.css';
 @import './styles/summon.css';
+@import './styles/motion.css';
 @import './styles/ai-glass.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -704,8 +705,7 @@
 .question-chip:hover { color: var(--c-fg); border-color: var(--c-line-strong); }
 .assistant-signal { animation: signal-in var(--dur-slow) var(--ease-out) both; }
 @keyframes signal-in { from { transform: translateY(3px); opacity: .35; } }
-.assistant-dock { transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-fast), visibility 0s; }
-.assistant-dock[data-open=false] { transform: translateX(18px); opacity: 0; pointer-events: none; visibility: hidden; transition-duration: var(--dur-exit), var(--dur-exit), 0s; transition-delay: 0s, 0s, var(--dur-exit); }
+.assistant-dock[data-open=false], .side-dock[data-open=false] { pointer-events: none; visibility: hidden; }
 .thinking-dots { display: inline-flex; gap: 3px; }
 .thinking-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: thinking-wave 1.2s ease-in-out infinite alternate; }
 .thinking-dots i:nth-child(2) { animation-delay: .18s; }

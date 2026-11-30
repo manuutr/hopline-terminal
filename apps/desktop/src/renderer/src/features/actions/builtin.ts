@@ -1,4 +1,5 @@
 import { useTrust } from '../trust/store'
+import { zoomPane } from '../../lib/pane-motion'
 import {
   ArrowDown,
   ArrowLeft,
@@ -154,7 +155,7 @@ export const BUILTIN_ACTIONS: Action[] = [
   // ------------------------------------------------------------ tabs and panes
   { id: 'pane.splitRight', title: 'Split right', category: 'Tabs and panes', icon: Columns2, keywords: 'split pane vertical', keys: ['Mod+D'], when: hasTabs, run: () => trySplit('row') },
   { id: 'pane.splitDown', title: 'Split down', category: 'Tabs and panes', icon: Rows2, keywords: 'split pane horizontal', keys: ['Mod+E'], when: hasTabs, run: () => trySplit('column') },
-  { id: 'pane.zoom', title: 'Zoom / unzoom pane', category: 'Tabs and panes', icon: Maximize2, keywords: 'maximize', keys: ['Mod+Enter'], when: hasTabs, run: () => ui().toggleZoom() },
+  { id: 'pane.zoom', title: 'Zoom / unzoom pane', category: 'Tabs and panes', icon: Maximize2, keywords: 'maximize', keys: ['Mod+Enter'], when: hasTabs, run: () => zoomPane() },
   {
     id: 'pane.close',
     title: 'Close pane',

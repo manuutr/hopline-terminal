@@ -13,7 +13,7 @@ import { ThemeOptions } from '../themes/ThemeOptions'
 import { TermPreview } from '../themes/TerminalPreview'
 import { openKnownHosts } from '../knownhosts/KnownHostsDialog'
 import { CredentialsPanel } from '../credentials/CredentialsPanel'
-import { applyMotion, applyTheme } from '../../design/theme'
+import { applyMotion, applyTheme, getThemePref } from '../../design/theme'
 import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { allActions, keysOf, titleOf, useKeymap } from '../../lib/actions'
@@ -154,6 +154,9 @@ export function SettingsDialog(): React.JSX.Element {
   if (!form) return <></>
   const close = () => {
     useUi.getState().set({ settingsOpen: false })
+    // The theme previews live as it is picked; closing without Save puts the saved one back.
+    const saved = useUi.getState().settings?.theme
+    if (saved && getThemePref() !== saved) applyTheme(saved)
     // Signing in or disconnecting takes effect immediately, including when edits are cancelled.
     if (isAccount(form.aiProvider) || (settings && isAccount(settings.aiProvider))) {
       void window.hopline.settings.get().then(next => useUi.getState().setSettings(next)).catch(() => {})
@@ -524,7 +527,11 @@ export function SettingsDialog(): React.JSX.Element {
                   <Segmented
                     label="Theme"
                     value={form.theme}
-                    onChange={(t) => up('theme', t)}
+                    onChange={(t) => {
+                      up('theme', t)
+                      // A live preview, revealed from the option just picked (design/theme.ts).
+                      applyTheme(t)
+                    }}
                     items={[
                       { value: 'dark', label: 'Dark' },
                       { value: 'light', label: 'Light' },
