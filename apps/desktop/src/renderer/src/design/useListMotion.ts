@@ -1,7 +1,17 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { layoutMotionOptions, reducedMotion } from './theme'
 
-/** Reconcile already-laid-out rows with compositor transforms. Exiting faces are inert. */
+const tokenMs = (el: HTMLElement, name: string) => {
+  const v = getComputedStyle(el).getPropertyValue(name).trim()
+  return parseFloat(v) * (v.endsWith('ms') ? 1 : 1000) || 160
+}
+
+/**
+ * Reconcile already-laid-out rows with compositor transforms (FLIP). Moved rows glide on the spring;
+ * a new row slides 4 px down into place and fades in (200 ms ease-out-quint); a removed row leaves an
+ * inert face that folds up and fades in 160 ms while the rows below glide up into its space, so the
+ * list closes the gap without animating any row's height.
+ */
 export function useListMotion(ref: RefObject<HTMLElement | null>, attribute: string, keys: string) {
   const last = useRef(new Map<string, { node: HTMLElement; left: number; top: number; width: number; height: number }>())
   useLayoutEffect(() => {
@@ -15,9 +25,10 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, attribute: str
     last.current = now
     if (!previous.size) return
     const options = layoutMotionOptions(container, '--ease-spring')
+    const enter = { ...layoutMotionOptions(container, '--ease-out-quint'), fill: 'backwards' as const }
+    const exit = { ...options, duration: tokenMs(container, '--dur-collapse-exit'), easing: getComputedStyle(container).getPropertyValue('--ease-in').trim() }
     const ghosts: HTMLElement[] = []
     const animations: Animation[] = []
-    const scale = 'scaleY(.05)'
     const bounds = container.closest('[data-tree-scroller]')?.getBoundingClientRect() ?? container.getBoundingClientRect()
     const origin = container.getBoundingClientRect().top - container.scrollTop
     const visible = (y: number, h: number) => origin + y < bounds.bottom && origin + y + h > bounds.top
@@ -25,8 +36,9 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, attribute: str
       if (!visible(box.top, box.height)) continue
       const old = previous.get(key)
       if (old && old.left === box.left && old.top === box.top && old.width === box.width) continue
-      const from = old ? `translate(${old.left - box.left}px,${old.top - box.top}px) scaleX(${old.width / (box.width || 1)})` : scale
-      animations.push(box.node.animate([{ transform: from, opacity: old ? 1 : 0 }, { transform: 'none', opacity: 1 }], options))
+      animations.push(old
+        ? box.node.animate([{ transform: `translate(${old.left - box.left}px,${old.top - box.top}px) scaleX(${old.width / (box.width || 1)})` }, { transform: 'none' }], options)
+        : box.node.animate([{ transform: 'translateY(-4px)', opacity: 0 }, { transform: 'none', opacity: 1 }], enter))
     }
     for (const [key, box] of previous) {
       if (now.has(key) || !visible(box.top, box.height) || !box.width) continue
@@ -38,7 +50,7 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, attribute: str
       Object.assign(ghost.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' })
       container.append(ghost)
       ghosts.push(ghost)
-      const animation = ghost.animate([{ opacity: .8, transform: 'none' }, { opacity: 0, transform: scale }], options)
+      const animation = ghost.animate([{ opacity: .8, transform: 'none' }, { opacity: 0, transform: 'scaleY(.4)' }], exit)
       animation.onfinish = () => ghost.remove()
       animations.push(animation)
     }
