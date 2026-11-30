@@ -6,7 +6,7 @@ import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
-import { CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, Button, EmptyState, Kbd } from '../../design'
+import { cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, Button, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { openSession, quickConnect } from '../../lib/connect'
 import { parseQuickConnect } from '../../lib/quickconnect'
@@ -160,7 +160,7 @@ export function CommandPalette(): React.JSX.Element | null {
             <button
               type="button"
               onClick={() => setPicked(null)}
-              className="flex h-5 shrink-0 items-center gap-1 rounded bg-active px-1.5 text-xs text-fg"
+              className="flex h-5 shrink-0 items-center gap-1 rounded-sm bg-active px-1.5 text-xs text-fg transition-colors duration-[var(--dur-fast)] hover:bg-hover"
               aria-label={`Leave ${picked.name}`}
             >
               <ArrowLeft className="size-3" /> {picked.name}
@@ -214,7 +214,7 @@ export function CommandPalette(): React.JSX.Element | null {
                       {saved && <span className="ml-2 text-2xs text-fg-subtle">· also saved as {saved.name}</span>}
                     </Item>
                   ) : (
-                    <Command.Item value={QUICK} disabled className="flex h-7 items-center gap-2.5 rounded px-2 text-sm text-danger [&_svg]:size-3.5">
+                    <Command.Item value={QUICK} disabled className={cn(commandRow, 'text-danger [&_svg]:text-danger')}>
                       <TriangleAlert />
                       <span className="truncate">{quick.error}</span>
                     </Command.Item>

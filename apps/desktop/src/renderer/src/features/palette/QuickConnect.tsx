@@ -1,7 +1,7 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@hopline/guard'
 import { Check, CornerDownLeft, Loader2, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput } from '../../design'
+import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
 import { recentEndpoints } from '../../lib/quick-history'
 import { quickConnect } from '../../lib/connect'
 import { parseQuickConnect, type QuickTarget } from '../../lib/quickconnect'
@@ -86,14 +86,14 @@ export function QuickConnect(): React.JSX.Element {
           </form>
           <div id="quick-connect-hint" className="px-4 py-3 text-sm" aria-live="polite">
             {parsed?.ok ? (
-              <button type="button" disabled={!!pending} onClick={() => void go()} className="flex w-full cursor-default items-center gap-2.5 rounded-md bg-hover px-2 py-1.5 text-left text-fg">
+              <button type="button" disabled={!!pending} onClick={() => void go()} className="flex h-7 w-full cursor-default items-center gap-2.5 rounded-md bg-active px-2 text-left text-fg">
                 <span className="flex-1 truncate">
                   {state === 'connected' ? 'Connected: ' : state === 'down' ? 'Connection failed: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
                 </span>
                 {state === 'connected' ? <Check className="animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
               </button>
             ) : parsed && !parsed.ok ? (
-              <p className="flex items-center gap-2 px-2 py-1.5 text-danger">
+              <p className="flex min-h-7 items-center gap-2.5 px-2 text-danger">
                 <TriangleAlert className="size-3.5 shrink-0" />
                 {parsed.error}
               </p>
@@ -102,14 +102,14 @@ export function QuickConnect(): React.JSX.Element {
                 <span>Not saved: use “Save as session” on the tab to keep it.</span>
                 <span className="flex flex-wrap gap-x-3 gap-y-1 font-mono">
                   {EXAMPLES.map((x) => (
-                    <button key={x} type="button" className="cursor-default hover:text-fg" onClick={() => setText(x)}>
+                    <button key={x} type="button" className="cursor-default transition-colors duration-[var(--dur-fast)] hover:text-fg" onClick={() => setText(x)}>
                       {x}
                     </button>
                   ))}
                 </span>
               </div>
             )}
-            {state === 'down' && <button className="rounded px-2 py-1 text-accent" onClick={close}>Show connection details</button>}
+            {state === 'down' && <button className="mt-1 flex h-7 items-center rounded-md px-2 text-accent transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active" onClick={close}>Show connection details</button>}
             {!pending && suggestions.length > 0 && <div id="quick-endpoints" role="group" aria-label="Recent endpoints" ref={history} onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               const button = (e.target as HTMLElement).closest('button')
@@ -119,8 +119,8 @@ export function QuickConnect(): React.JSX.Element {
               if (next instanceof HTMLButtonElement) next.focus()
               else input.current?.focus()
             }} className="mt-2 border-t border-line pt-2">
-              <p className="mb-1 px-2 text-2xs text-fg-subtle">Recent endpoints</p>
-              {suggestions.map((endpoint) => <button key={endpoint} type="button" className="block w-full truncate rounded px-2 py-1 text-left font-mono text-xs hover:bg-hover" onClick={() => acceptHistory(endpoint)}>{endpoint}</button>)}
+              <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Recent endpoints</p>
+              {suggestions.map((endpoint) => <button key={endpoint} type="button" className={cn(commandRow, 'w-full font-mono text-xs transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => acceptHistory(endpoint)}><span className="truncate">{endpoint}</span></button>)}
             </div>}
           </div>
           <CommandFooter hints={[['Enter', 'connect'], ['Esc', 'close']]} />
