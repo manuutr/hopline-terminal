@@ -5,6 +5,7 @@ import { useTrust } from '../trust/store'
 import { markChecklist } from '../../lib/checklist'
 import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
 import { explainDisplay } from './status'
+import { foldedSteps } from './fold'
 
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
@@ -276,10 +277,14 @@ export const useAi = create<AiState>((set, get) => {
           case 'done': {
             // Only a run that answered gets the quiet summary (an error or a cancel ends with an error).
             const from = t.run?.from ?? entries.length
+            // An answer is assistant text; a clicked suggestion or a rejected card alone is not one.
+            // Steps count as the thread shows them: not the lines folded into an approved card.
+            const answered = entries.slice(from).some((x) => x.kind === 'assistant' && x.text.trim())
+            const folded = foldedSteps(entries)
             const lastRun =
-              !e.error && t.run && entries.length > from
-                ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step').length, entryId: entries.at(-1)!.id }
-                : t.lastRun
+              !e.error && t.run && answered
+                ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id }
+                : undefined
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
             return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun }
           }

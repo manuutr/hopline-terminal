@@ -24,6 +24,8 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
       if (pinned.current) el.scrollTop = el.scrollHeight
     }
     el.addEventListener('scroll', onScroll, { passive: true })
+    // A row that opens with a height animation changes no DOM while it grows: follow when it ends.
+    el.addEventListener('animationend', follow)
     const mo = new MutationObserver(follow)
     mo.observe(el, { childList: true, subtree: true, characterData: true })
     // The log's own height changes too (the composer grows, the panel is resized).
@@ -32,6 +34,7 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
     follow()
     return () => {
       el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('animationend', follow)
       mo.disconnect()
       ro.disconnect()
     }

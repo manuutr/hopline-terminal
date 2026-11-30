@@ -450,6 +450,9 @@ function ReportView({ r }: { r: FleetReport }): React.JSX.Element {
 
 function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
   const active = ACTIVE.includes(lane.status)
+  // A lane's clock stops with the run, even if its own last event never came.
+  const runLive = useFleet((s) => isRunning(s))
+  const runEnded = useFleet((s) => s.endedAt)
   return (
     <section tabIndex={-1} data-lane={lane.name} data-status={lane.status} aria-label={`${lane.name}: ${STATUS_TEXT[lane.status]}`} style={{ width: LANE_W }} className="flex min-h-0 shrink-0 flex-col border-r border-line outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring">
       <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-2.5">
@@ -457,7 +460,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
         <span className="min-w-0 truncate text-sm text-fg">{lane.name}</span>
         <span className="shrink-0 font-mono text-2xs text-fg-subtle">{PLATFORM_SHORT[lane.platform] ?? ''}</span>
         <span className={cn('ml-auto shrink-0 text-2xs', STATUS_TONE[lane.status])}>{STATUS_TEXT[lane.status]}</span>
-        {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until} live={lane.until === undefined} className="shrink-0 text-2xs text-fg-subtle" />}
+        {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until ?? (runLive ? undefined : runEnded)} live={lane.until === undefined && runLive} className="shrink-0 text-2xs text-fg-subtle" />}
         {active && (
           <button aria-label={`Stop ${lane.name}`} title="Stop this device (Esc)" onClick={() => void confirmStopLane(lane.name)} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle outline-none hover:bg-hover hover:text-danger focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3">
             <Square />
