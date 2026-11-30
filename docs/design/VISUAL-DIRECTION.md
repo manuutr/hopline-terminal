@@ -68,7 +68,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 - Collapsibles (`.hop-collapsible`) animate height and opacity from `--radix-collapsible-content-height`.
 - Press: buttons `scale(0.97)` for 100 ms; rows and menu items change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
 - While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
-- Only panels, menus, the palette and dialogs animate. The terminal never animates. Hover colour changes may fade at 120 ms; nothing else moves.
+- Only chrome animates: panels, menus, the palette, dialogs, tab rows, status marks and the 1.4 View Transitions ([PREMIUM-POLISH.md, "Motion (1.4)"](PREMIUM-POLISH.md#motion-14)). The terminal text never animates: View Transitions hide its old image and show the live new one unscaled. Hover colour changes may fade at 120 ms.
 - `prefers-reduced-motion` turns every animation and transition off: `none`, not a very short duration, and the terminal cursor stops blinking (`styles.css`, `terminal/theme.ts`). `e2e/motion.spec.ts` checks that opening the palette, a dialog, a menu and a panel runs no transition or animation. The Approve arming delay is a timer, so it still holds; only its progress bar stops drawing.
 
 ## Do and don't
