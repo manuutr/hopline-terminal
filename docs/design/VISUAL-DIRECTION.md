@@ -20,16 +20,19 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 | Token | Dark | Light | Use |
 |---|---|---|---|
 | `canvas` / `term` | `#0d0e10` | `#fcfcfc` | Window, title bar, terminal, status bar |
-| `surface` | `#121316` | `#f4f4f5` | Side panels (sessions, assistant), one step off the terminal |
-| `raised` | `#1b1c20` | `#ffffff` | Inputs, code wells, hovered tabs |
-| `overlay` | `#1d1e22` | `#ffffff` | Menus, palette, dialogs |
+| `surface` | `#131416` | `#f4f4f5` | Side panels (sessions, assistant), one step off the terminal |
+| `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
+| `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
+| `float` | `#26272b` | `#f0f0f2` | A layer above an overlay |
 | `scrim` | black 50 % | ink 14 % | Behind modal dialogs and the palette |
 | `fg` | `#e6e7ea` | `#17181b` | Primary text |
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
-| `line` | white 7 % | black 8 % | Hairlines |
+| `line` / `line-strong` | white 7 % / 12 % | black 8 % / 14 % | Hairlines; `line-strong` is the 1 px ring on floating layers |
 | `accent` | `#5ec9b6` | `#0a6c60` | Focus, selection, active tab line, primary button |
 | `ok` / `warn` / `danger` | `#62cb8c` / `#e3ad57` / `#f17a78` | `#17733f` / `#875700` / `#b42d33` | State only |
+
+Dark neutrals are near-neutral greys with a faint cool cast (blue 2 to 4 steps above red), not blue-tinted slate. High contrast (`.dark.contrast`) uses the same greys, darker: `#08090b` / `#101113` / `#18191c` / `#212226` / `#2a2b2f`. There is no light high-contrast theme.
 
 Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in both themes. `apps/desktop/test/design-tokens.test.ts` enforces this.
 
@@ -44,12 +47,27 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 - Spacing uses a 4 px grid. Rows are 28 px dense or 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
 - The title bar is 36 px and the status bar 22 px. The terminal's inner padding is 8 px.
-- Radius is 4 px for controls, rows and menus (`rounded`, `rounded-md`) and 6 px for the palette and dialogs (`rounded-lg`). Nothing is larger: `rounded-xl` and `rounded-2xl` also resolve to 6 px.
-- Shadows appear only on floating layers (menus, palette, dialogs): one neutral black shadow with an offset and blur, plus a 1 px line. There are no coloured shadows or glows.
+- Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12.
+- Floating layers get their edge from the shadow ring, never from a `border` on top of it:
+
+| Token | Use | Dark | Light |
+|---|---|---|---|
+| `shadow-menu` | Menus, select, popovers, tooltips, hints | soft drop + `line-strong` ring + inset top highlight (white 5 %) | lighter drop + ring |
+| `shadow-dialog` | Dialogs, palette | deeper drop + ring + inset top highlight | lighter drop + ring |
+| `shadow-toast` | Toasts | drop + ring + inset top highlight | drop + ring |
+
+- No backdrop blur on menus, the palette or their scrim. No coloured shadows or glows.
+- Stacking: `--z-scrim` 40, `--z-dialog` 50, `--z-popover` 60 (menus, select, popovers and tooltips open above the dialog they came from).
 
 ### Motion
 
-- Everything that moves takes 120 to 180 ms: fast is 120 ms, base 160 ms, slow 180 ms, with `cubic-bezier(0.2, 0, 0, 1)`. Exits take 120 ms, the short end of the range (0.7; they were 100 ms).
+- Durations are tokens: `--dur-fast` 120, `--dur-base` 200, `--dur-slow` 320, `--dur-exit` 120. Overlays add `--dur-press` 100, `--dur-popover` 150 / `--dur-popover-exit` 100, `--dur-scrim` 150, `--dur-dialog` 200 / `--dur-dialog-exit` 120, `--dur-collapse` 200 / `--dur-collapse-exit` 160.
+- Easings: entrances `--ease-out-quint` (`cubic-bezier(0.22, 1, 0.36, 1)`), exits `--ease-in`, layout `--ease-spring`.
+- Popovers (menus, submenus, context menus, select, popovers, tooltips; `.hop-pop`): opacity 0 → 1, scale 0.97 → 1 and a 4 px slide from the side they open on, from the Radix transform origin. Exit: opacity → 0, scale → 0.98. Never from scale 0.
+- Dialogs scale 0.97 → 1 with a fade; the scrim fades in 150 ms. The palette is a 120 ms fade plus scale 0.98 → 1 and exits with the same fade.
+- Collapsibles (`.hop-collapsible`) animate height and opacity from `--radix-collapsible-content-height`.
+- Press: buttons `scale(0.97)` for 100 ms; rows and menu items change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
+- While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
 - Only panels, menus, the palette and dialogs animate. The terminal never animates. Hover colour changes may fade at 120 ms; nothing else moves.
 - `prefers-reduced-motion` turns every animation and transition off: `none`, not a very short duration, and the terminal cursor stops blinking (`styles.css`, `terminal/theme.ts`). `e2e/motion.spec.ts` checks that opening the palette, a dialog, a menu and a panel runs no transition or animation. The Approve arming delay is a timer, so it still holds; only its progress bar stops drawing.
 
@@ -74,7 +92,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 ## Terminal themes
 
-- **Hopline** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc`. Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
+- **Hopline** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc` (the canvas did not change in 1.4). Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
 - **Graphite** is a softer, low-glare dark theme.
 - The existing Midnight, Solarized Dark, Nord, Gruvbox Dark and Paper themes are kept. Their ids are stored in settings and must never be renamed.
 

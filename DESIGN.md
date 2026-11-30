@@ -20,3 +20,8 @@ Capture interactions against isolated development fixtures. The user guide keeps
 ## Microinteractions in 1.0
 
 A single teal indicator travels between device tabs, leaving a soft edge beneath the selected tab. Segmented choices use the same movement. Switch thumbs briefly compress on press, a narrow band crosses loading rows, and notification icons settle as the toast arrives. Swiping a notification dismisses it. The indicator moves with a 200 ms transform, and reduced motion shows the destination immediately. These are original Hopline controls informed by the motion study. [Guanmo’s UI Moments reference](https://x.com/guanmo_ai/status/2125922208421978615)
+
+## Premium polish in 1.4
+
+Dark surfaces are near-neutral greys with a faint cool cast; the terminal stays the canvas colour. Floating layers take their edge from a shadow ring (`shadow-menu`, `shadow-dialog`, `shadow-toast`), with a 1 px inset top highlight in dark only. Menus, select, popovers and tooltips grow from their Radix origin with a 4 px side slide over 150 ms and fade out in 100 ms; dialogs scale in over 200 ms; the palette fades in over 120 ms. Menus share one sliding `bg-active` highlight, buttons press to `scale(0.97)`, scrollbars are a quiet 6 px thumb, and theme switches never stage colour transitions. Reduced motion turns all of it off. Decisions: [PREMIUM-POLISH.md](docs/design/PREMIUM-POLISH.md) · tokens: [VISUAL-DIRECTION.md](docs/design/VISUAL-DIRECTION.md)
+
