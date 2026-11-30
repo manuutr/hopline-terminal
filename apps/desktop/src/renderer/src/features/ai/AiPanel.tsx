@@ -42,7 +42,7 @@ function StepRow({ e }: { e: Extract<Entry, { kind: 'step' }> }): React.JSX.Elem
       <button
         disabled={!expandable}
         onClick={() => setOpen(!open)}
-        className="flex h-7 w-full items-center gap-2 rounded px-1.5 text-left hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent"
+        className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active disabled:cursor-default disabled:hover:bg-transparent disabled:active:bg-transparent"
         title={e.reason}
       >
         {icon}
@@ -76,7 +76,7 @@ function Reasoning({ text, live }: { text: string; live: boolean }): React.JSX.E
   const [open, setOpen] = useState(false)
   return (
     <div>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-1 text-2xs font-medium text-fg-subtle hover:text-fg-muted">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-1 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:text-fg-muted">
         <ChevronRight className={cn('size-3 transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />
         <span className={cn(live && 'animate-pulse-dot')}>Reasoning</span>
       </button>
@@ -174,7 +174,7 @@ export function AiPanel(): React.JSX.Element {
             <button
               data-testid="ai-provider"
               onClick={() => openSettings('aiProvider')}
-              className="flex h-[22px] min-w-0 max-w-32 items-center rounded px-1.5 text-2xs font-medium text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
+              className="flex h-6 min-w-0 max-w-32 items-center rounded-md px-1.5 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active"
             >
               <span className="truncate">{who.text}</span>
             </button>
@@ -188,7 +188,7 @@ export function AiPanel(): React.JSX.Element {
               aria-disabled={locks.readOnly || undefined}
               onClick={() => void toggleReadOnly()}
               className={cn(
-                'flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 text-2xs font-medium transition-colors hover:bg-hover',
+                'flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-2xs font-medium transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active',
                 settings.aiReadOnly ? 'border-accent/35 text-accent' : 'border-warn/45 text-warn'
               )}
             >
@@ -281,7 +281,7 @@ export function AiPanel(): React.JSX.Element {
                       </div>
                     )
                   return (
-                    <div key={e.id} role="alert" className="flex items-start gap-2 rounded border border-danger/30 px-2.5 py-1.5 text-xs text-danger animate-fade-in">
+                    <div key={e.id} role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 px-2.5 py-1.5 text-xs text-danger animate-fade-in">
                       <CircleAlert className="mt-px size-3.5 shrink-0" /> {e.text}
                     </div>
                   )

@@ -149,7 +149,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the attachment to ask across devices.</p>
       )}
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      <button type="button" className="mt-1 flex h-6 items-center gap-1.5 rounded px-1.5 text-xs text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-ring" onClick={attach}>
+      <button type="button" className="mt-1 flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring" onClick={attach}>
         <Paperclip aria-hidden className="size-3.5" />{attachment ? 'Replace attached output' : 'Attach command output'}
       </button>
     </>

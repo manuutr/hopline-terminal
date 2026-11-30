@@ -332,7 +332,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
                   // A 24 px target (WCAG 2.5.8) around a 12 px box: the native input fills the target, invisible, over the drawn box.
                   <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
                     <input type="checkbox" aria-label={`Apply line ${i + 1}: ${c}`} checked={!!ticked[i]} onChange={() => toggle(i)} className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded focus-visible:outline-none" />
-                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-[3px] border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
+                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
                       {ticked[i] && <Check strokeWidth={3} />}
                     </span>
                   </label>
