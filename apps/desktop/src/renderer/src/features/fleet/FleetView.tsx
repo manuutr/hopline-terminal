@@ -1,7 +1,7 @@
-import { Check, CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, ShieldAlert, Square, Tag } from 'lucide-react'
+import { Check, CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
-import type { FleetReport, FleetStep, LaneStatus } from '@shared/fleet'
+import type { FleetReport, LaneStatus } from '@shared/fleet'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select } from '../../design'
 import { Divider } from '../../design/Divider'
@@ -11,6 +11,10 @@ import { isShortcut } from '../../lib/keys'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { Markdown } from '../ai/Markdown'
+import { Elapsed, LiveStatus } from '../ai/LiveStatus'
+import { StepRow } from '../ai/StepRow'
+import { StreamingAnswer } from '../ai/StreamingAnswer'
+import { useStickToBottom } from '../ai/useStickToBottom'
 import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope, startRun, stopLane, stopRun, subscribeFleet, toggleSelected, useFleet, type Lane, type Picked } from './store'
 import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
@@ -50,7 +54,7 @@ const DOT: Record<LaneStatus, string> = {
   idle: 'bg-fg-subtle/40',
   queued: 'bg-fg-subtle',
   connecting: 'bg-accent',
-  running: 'bg-accent animate-pulse',
+  running: 'bg-accent',
   found: 'bg-ok',
   not_found: 'bg-fg-muted',
   blocked: 'bg-danger',
@@ -402,41 +406,6 @@ function ScopeStep(): React.JSX.Element {
 
 // ------------------------------------------------------------------ run step
 
-function StepLine({ s }: { s: FleetStep }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  const mark =
-    s.status === 'running' ? (
-      <Loader2 className="size-3 animate-spin text-accent" />
-    ) : s.status === 'ok' ? (
-      <Check className="size-3 text-ok" />
-    ) : s.status === 'blocked' ? (
-      <ShieldAlert className="size-3 text-danger" />
-    ) : (
-      <CircleAlert className="size-3 text-warn" />
-    )
-  const more = !!s.preview || (!!s.reason && s.status !== 'ok' && s.status !== 'running')
-  return (
-    <li data-step-status={s.status} data-command={s.command}>
-      <button disabled={!more} onClick={() => setOpen(!open)} title={s.reason} className="flex h-6 w-full items-center gap-1.5 text-left disabled:cursor-default">
-        <span className="shrink-0">{mark}</span>
-        <span className={cn('min-w-0 flex-1 truncate font-mono text-xs', s.status === 'blocked' ? 'text-fg-subtle line-through' : 'text-fg')}>{s.command}</span>
-        {s.status !== 'ok' && s.status !== 'running' && <span className={cn('shrink-0 text-2xs', s.status === 'blocked' ? 'text-danger' : 'text-warn')}>{s.status}</span>}
-        {s.copiedFrom && (
-          <span className="shrink-0 text-2xs text-warn" title={`This command contains text from ${s.copiedFrom}'s output`}>
-            copied
-          </span>
-        )}
-      </button>
-      {open && (
-        <div className="mb-1 ml-4">
-          {s.reason && s.status !== 'ok' && <div className="py-0.5 text-2xs text-fg-muted">{s.reason}</div>}
-          {s.preview && <pre className="max-h-48 overflow-auto rounded bg-raised px-2 py-1 font-mono text-2xs leading-4 text-fg-muted">{s.preview}</pre>}
-        </div>
-      )}
-    </li>
-  )
-}
-
 function ReportView({ r }: { r: FleetReport }): React.JSX.Element {
   return (
     <div data-testid="lane-report" className="flex flex-col gap-1.5 border-t border-line pt-1.5 text-xs">
@@ -488,6 +457,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
         <span className="min-w-0 truncate text-sm text-fg">{lane.name}</span>
         <span className="shrink-0 font-mono text-2xs text-fg-subtle">{PLATFORM_SHORT[lane.platform] ?? ''}</span>
         <span className={cn('ml-auto shrink-0 text-2xs', STATUS_TONE[lane.status])}>{STATUS_TEXT[lane.status]}</span>
+        {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until} live={lane.until === undefined} className="shrink-0 text-2xs text-fg-subtle" />}
         {active && (
           <button aria-label={`Stop ${lane.name}`} title="Stop this device (Esc)" onClick={() => void confirmStopLane(lane.name)} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle outline-none hover:bg-hover hover:text-danger focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3">
             <Square />
@@ -500,7 +470,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
         {lane.steps.length > 0 && (
           <ul aria-label={`Commands on ${lane.name}`} className="flex flex-col">
             {lane.steps.map((s) => (
-              <StepLine key={s.stepId} s={s} />
+              <StepRow key={s.stepId} s={{ ...s, cmdKind: s.kind }} as="li" attrs={{ 'data-step-status': s.status, 'data-command': s.command }} />
             ))}
           </ul>
         )}
@@ -584,7 +554,11 @@ const answerHandle =
   'relative w-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-y-0 before:-left-1 before:-right-1 before:content-[""]'
 
 function RunStep(): React.JSX.Element {
-  const { lanes, answer, notes, status, error } = useFleet()
+  const { lanes, answer, notes, status, error, startedAt, runId } = useFleet()
+  const answerLog = useRef<HTMLDivElement>(null)
+  useStickToBottom(answerLog, runId)
+  const live = isRunning({ status })
+  const waitingOn = lanes.filter((l) => !l.excluded && ACTIVE.includes(l.status)).length
   const running = lanes.filter((l) => !l.excluded)
   const strip = useRef<HTMLDivElement>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
@@ -646,8 +620,15 @@ function RunStep(): React.JSX.Element {
         <Panel id="answer" panelRef={answerPanel} defaultSize={answerSize || '32%'} minSize={280} maxSize={640} style={{ overflow: 'hidden' }} onResize={(sz) => savePanelSize('fleetAnswer', sz.inPixels, 280)}>
         <aside aria-label="Answer" data-testid="fleet-answer-col" className="flex h-full min-h-0 flex-col">
           <div className="flex h-8 shrink-0 items-center border-b border-line px-3 text-xs font-medium text-fg-muted">Answer</div>
-          <div data-testid="fleet-answer" className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
-            {answer ? <Markdown text={answer} /> : <span className="text-fg-subtle">{isRunning({ status }) ? 'The coordinator is working…' : 'No answer.'}</span>}
+          <div ref={answerLog} data-testid="fleet-answer" className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
+            {answer ? live ? <StreamingAnswer text={answer} /> : <Markdown text={answer} /> : !live && <span className="text-fg-subtle">No answer.</span>}
+            {live && (
+              <LiveStatus
+                testId="fleet-status-line"
+                verb={waitingOn ? `Waiting for ${waitingOn} device${waitingOn === 1 ? '' : 's'}` : answer ? 'Writing' : 'Merging the reports'}
+                since={startedAt || Date.now()}
+              />
+            )}
             {notes.map((n, i) => (
               <div key={i} className="mt-2 text-xs text-warn">
                 {n}

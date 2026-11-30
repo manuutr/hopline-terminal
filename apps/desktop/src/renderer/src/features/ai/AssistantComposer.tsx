@@ -128,7 +128,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
               e.preventDefault()
               send()
             }
-            if (e.key === 'Escape') terminals.get(tabId)?.focus()
+            // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
+            if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
           placeholder={`Ask about ${sessionName}… @ adds devices`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"

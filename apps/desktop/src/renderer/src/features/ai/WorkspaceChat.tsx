@@ -5,6 +5,8 @@ import { Button } from '../../design'
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
+import { LiveStatus } from './LiveStatus'
+import { useStickToBottom } from './useStickToBottom'
 import { Markdown } from './Markdown'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
@@ -66,7 +68,10 @@ export function WorkspaceChat() {
   const setup = !configured && (modelSetup || waitingForModel)
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }, [turns, pendingId])
+  useStickToBottom(log, pendingId ?? turns.length)
+  // The status line's timer: when the pending question was sent (kept here; the store has no time).
+  const [since, setSince] = useState<{ id: string; at: number } | null>(null)
+  if (pendingId && since?.id !== pendingId) setSince({ id: pendingId, at: Date.now() })
   useEffect(() => {
     if (aiOpen && focusRequest && input.current) {
       input.current.focus()
@@ -101,7 +106,9 @@ export function WorkspaceChat() {
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
         {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => startWith(turn.question)}>Edit question</button></p>}
-        {turn.id === pendingId && <p role="status" className="flex items-center gap-2 text-xs text-fg-muted">{waitingForModel ? 'Waiting for a model connection.' : <><span className="thinking-dots" aria-hidden><i/><i/><i/></span> Thinking…</>}</p>}
+        {turn.id === pendingId && (waitingForModel
+          ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
+          : <LiveStatus verb="Thinking" since={since?.at ?? Date.now()} hint="Esc to stop" />)}
       </div>)}
     </div>
     <div className="max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line p-2">
@@ -118,6 +125,7 @@ export function WorkspaceChat() {
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); askWorkspace(draft) }
+              if (e.key === 'Escape' && pendingId && !waitingForModel) { e.preventDefault(); void stopWorkspaceQuestion() }
             }} />
           {pendingId ? <Button size="icon-sm" aria-label="Stop" onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
             <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}

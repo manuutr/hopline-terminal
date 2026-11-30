@@ -1,6 +1,6 @@
-import { Check, ChevronRight, CircleAlert, Clock, Loader2, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Button, cn, PanelHeader, RiskLabel, Segmented, Tooltip } from '../../design'
+import { ChevronRight, CircleAlert, Clock, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { activeTab, sessionById, useUi } from '../../store'
 import { PlatformNotice } from '../sessions/PlatformNotice'
@@ -18,67 +18,23 @@ import { TrustBar } from './TrustBar'
 import { PendingDeviceCheck, WorkspaceChat } from './WorkspaceChat'
 import { resetWorkspaceChat, selectDeviceChat, useWorkspaceChat } from './workspace-chat'
 import { DeviceFindings } from './DeviceFindings'
-import { foldedSteps, waitingForDecision } from './fold'
+import { foldedSteps } from './fold'
+import { LiveStatus, RunSummary } from './LiveStatus'
+import { StepRow } from './StepRow'
+import { liveVerb, runSummary } from './status'
+import { useStickToBottom } from './useStickToBottom'
+import { UserText } from './UserText'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { useLocks } from '../trust/store'
 
-function StepRow({ e }: { e: Extract<Entry, { kind: 'step' }> }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  const icon =
-    e.status === 'running' ? (
-      <Loader2 className="size-3.5 animate-spin text-accent" />
-    ) : e.status === 'ok' ? (
-      <Check className="size-3.5 text-ok" />
-    ) : e.status === 'blocked' ? (
-      <ShieldAlert className="size-3.5 text-danger" />
-    ) : (
-      <CircleAlert className="size-3.5 text-warn" />
-    )
-  const tone = e.status === 'blocked' ? 'danger' : 'warn'
-  const expandable = !!e.preview || !!e.filterNote || (!!e.reason && e.status !== 'running' && e.status !== 'ok')
-  return (
-    <div data-step={e.status} className="-mx-1.5">
-      <button
-        disabled={!expandable}
-        onClick={() => setOpen(!open)}
-        className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active disabled:cursor-default disabled:hover:bg-transparent disabled:active:bg-transparent"
-        title={e.reason}
-      >
-        {icon}
-        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <span className={cn('truncate font-mono text-xs', e.filter && 'max-w-[70%] shrink-0', e.status === 'blocked' ? 'text-fg-subtle line-through' : 'text-fg')}>{e.command}</span>
-          {e.filter && (
-            <span data-testid="step-filter" className="min-w-0 truncate text-2xs text-fg-subtle" title={e.filterNote ? `Filtered in Hopline Terminal: ${e.filterNote}` : 'Filtered in Hopline Terminal, not on the device'}>
-              · {e.filter}
-            </span>
-          )}
-        </span>
-        {e.status !== 'ok' && e.status !== 'running' && <RiskLabel tone={tone}>{e.status}</RiskLabel>}
-        {e.cmdKind === 'config' && e.status !== 'blocked' && <RiskLabel tone="warn">config</RiskLabel>}
-        {e.durationMs !== undefined && <span className="text-2xs tabular-nums text-fg-subtle">{(e.durationMs / 1000).toFixed(1)}s</span>}
-        {expandable && <ChevronRight className={cn('size-3.5 text-fg-subtle transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />}
-      </button>
-      {open && (
-        <div className="mb-1 ml-[22px] mr-1.5 animate-fade-in space-y-1">
-          {e.reason && e.status !== 'ok' && <div className="text-xs text-fg-muted">{e.reason}</div>}
-          {e.filterNote && <div className="text-2xs text-fg-subtle">Filtered in Hopline Terminal: {e.filterNote}</div>}
-          {e.preview && (
-            <pre tabIndex={0} aria-label="Preview" className="selectable max-h-64 overflow-auto rounded bg-term px-2.5 py-2 font-mono text-[11.5px] leading-[1.45] text-fg-muted">{e.preview}</pre>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Reasoning({ text, live }: { text: string; live: boolean }): React.JSX.Element {
+function Reasoning({ text }: { text: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   return (
     <div>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-1 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:text-fg-muted">
         <ChevronRight className={cn('size-3 transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />
-        <span className={cn(live && 'animate-pulse-dot')}>Reasoning</span>
+        <span>Reasoning</span>
       </button>
       {open && <div className="selectable mt-1 whitespace-pre-wrap border-l border-line pl-3 text-xs leading-relaxed text-fg-subtle animate-fade-in">{text}</div>}
     </div>
@@ -135,17 +91,22 @@ export function AiPanel(): React.JSX.Element {
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
   const locks = useLocks()
   const folded = foldedSteps(entries)
-  const deciding = waitingForDecision(entries)
-
-  // Keep the newest entry in view, after layout: an error row that arrived with the end of the run
-  // was left under the composer (review P2) when the scroll ran before the "Thinking" row went away.
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    el.scrollTop = el.scrollHeight
-    const f = requestAnimationFrame(() => (el.scrollTop = el.scrollHeight))
-    return () => cancelAnimationFrame(f)
-  }, [entries, running, waiting, conversation, aiOpen])
+  const lastRun = thread?.lastRun
+  // Follow the conversation while the reader is at the bottom; asking something (or coming back to
+  // this conversation) goes back to the bottom. A reply never moves a view scrolled up to read.
+  const lastUser = entries.findLast((e) => e.kind === 'user')?.id
+  useStickToBottom(scroller, `${conversation}:${tab?.tabId}:${aiOpen}:${lastUser}`)
+  // Esc stops the run from anywhere in the conversation (not from a card's own fields, and not
+  // while an approved change is being applied: that stops through its card).
+  const applying = entries.some((e) => e.kind === 'proposal' && e.change?.phase === 'applying')
+  const stopOnEsc = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !running || applying || !tab) return
+    const t = e.target as HTMLElement
+    if (t.closest('input, select, [contenteditable="true"]')) return
+    e.preventDefault()
+    e.stopPropagation()
+    useAi.getState().cancel(tab.tabId)
+  }
 
   const toggleReadOnly = async () => {
     if (!settings || locks.readOnly) return
@@ -236,7 +197,7 @@ export function AiPanel(): React.JSX.Element {
         <WorkspaceChat />
       ) : (
         <>
-          <div ref={scroller} role="log" aria-live="polite" aria-label="Assistant conversation" className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+          <div ref={scroller} role="log" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
                 {aiOpen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
@@ -250,7 +211,7 @@ export function AiPanel(): React.JSX.Element {
                   return (
                     <div key={e.id} data-entry="user" className="border-t border-line pt-3 text-sm text-fg animate-fade-in first:border-0 first:pt-0">
                       <div className="mb-0.5 text-2xs font-medium text-fg-subtle">You</div>
-                      <div className="selectable whitespace-pre-wrap">{e.text}</div>
+                      <UserText text={e.display ?? e.text} />
                       {e.selection && (
                         <div className="mt-1 flex items-center gap-1 text-2xs text-fg-subtle">
                           <Terminal className="size-3" /> with selected terminal output
@@ -262,13 +223,13 @@ export function AiPanel(): React.JSX.Element {
                   return (
                     <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-fade-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
                       {(i === 0 || entries[i - 1]?.kind === 'user') && <div className="-mb-1 text-2xs font-medium text-fg-subtle">Assistant</div>}
-                      {e.thinking && <Reasoning text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
+                      {e.thinking && <Reasoning text={e.thinking} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
                     </div>
                   )
                 case 'step':
                   // An approved card's own lines are shown in the card, not again as rows.
-                  return folded.has(e.id) ? null : <StepRow key={e.id} e={e} />
+                  return folded.has(e.id) ? null : <StepRow key={e.id} s={e} device={session.name} attrs={{ 'data-step': e.status }} />
                 case 'proposal':
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} />
                 case 'suggestions':
@@ -292,12 +253,16 @@ export function AiPanel(): React.JSX.Element {
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
               </div>
             )}
-            {running && !deciding && entries.at(-1)?.kind !== 'step' && !(entries.at(-1)?.kind === 'assistant') && (
-              <div className="flex items-center gap-2 text-xs text-fg-subtle">
-                <span className="thinking-dots" aria-hidden><i/><i/><i/></span> Thinking…
-              </div>
-            )}
+            {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps)} />}
           </div>
+          {running && (
+            <LiveStatus
+              className="border-t border-line px-4"
+              verb={liveVerb(entries.slice(thread?.run?.from ?? 0), session.name)}
+              since={thread?.run?.at ?? Date.now()}
+              hint={applying ? undefined : 'Esc to stop'}
+            />
+          )}
 
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />
@@ -306,7 +271,9 @@ export function AiPanel(): React.JSX.Element {
             {notConfigured ? (
               <AiSetup pendingQuestion={waiting} />
             ) : (
-              <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />
+              <div onKeyDown={stopOnEsc}>
+                <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />
+              </div>
             )}
           </div>
         </>

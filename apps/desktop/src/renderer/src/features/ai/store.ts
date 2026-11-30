@@ -4,9 +4,11 @@ import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { markChecklist } from '../../lib/checklist'
 import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
+import { explainDisplay } from './status'
 
 export type Entry =
-  | { kind: 'user'; id: string; text: string; selection?: boolean }
+  /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
+  | { kind: 'user'; id: string; text: string; display?: string; selection?: boolean }
   | { kind: 'assistant'; id: string; text: string; thinking: string }
   | { kind: 'step'; id: string; command: string; status: StepStatus; cmdKind?: string; reason?: string; durationMs?: number; bytes?: number; preview?: string; filter?: string; filterNote?: string }
   | {
@@ -55,11 +57,18 @@ interface Thread {
   runId?: string
   /** F2: asked before any provider was connected; sent as soon as one is. */
   waiting?: { prompt: string; selection?: string; entryId: string }
+  /** When the current run started (the status line's timer) and how many entries came before it. */
+  run?: { at: number; from: number }
+  /** Stop was asked before main returned the run id: cancel as soon as it does. */
+  stopAsked?: boolean
+  /** The last run that answered without an error: "Answered in 6.2s · 3 steps" after `entryId`. */
+  lastRun?: { ms: number; steps: number; entryId: string }
 }
 
 interface AiState {
   byTab: Record<string, Thread>
-  ask: (tabId: string, prompt: string, selection?: string) => Promise<void>
+  /** `display`: the line the thread shows instead of `prompt` (explain intents). */
+  ask: (tabId: string, prompt: string, selection?: string, display?: string) => Promise<void>
   /** Send every question that waited for a provider (called when one gets connected). */
   flushWaiting: () => void
   cancel: (tabId: string) => void
@@ -104,19 +113,28 @@ export const useAi = create<AiState>((set, get) => {
       const { runId } = await window.hopline.agent.run({ tabId, prompt, selection })
       // Events may already have arrived (or the run may already be done): only fill in a still-pending id.
       patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
+      settleStop(tabId, runId)
     } catch (e) {
       const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
       patch(tabId, (t) => ({ ...t, runId: undefined, entries: [...t.entries, { kind: 'error', id: uid(), text }] }))
     }
   }
 
+  /** A Stop pressed while the run id was still pending (Esc right after sending). */
+  const settleStop = (tabId: string, runId: string) => {
+    if (!get().byTab[tabId]?.stopAsked) return
+    patch(tabId, (t) => ({ ...t, stopAsked: false }))
+    void window.hopline.agent.cancel(runId)
+  }
+  const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length })
+
   return {
     byTab: {},
 
-    ask: async (tabId, prompt, selection) => {
+    ask: async (tabId, prompt, selection, display) => {
       const cur = get().byTab[tabId]
       if (cur?.runId) return
-      const user: Entry = { kind: 'user', id: uid(), text: prompt, selection: !!selection }
+      const user: Entry = { kind: 'user', id: uid(), text: prompt, display: display && display !== prompt ? display : undefined, selection: !!selection }
       if (!useUi.getState().settings?.aiConfigured) {
         // No dead end: open the panel on the connect card and keep the question for after.
         // Asking again before connecting replaces the waiting question (the last one wins).
@@ -128,7 +146,7 @@ export const useAi = create<AiState>((set, get) => {
         useUi.getState().set({ aiOpen: true })
         return
       }
-      patch(tabId, (t) => ({ ...t, runId: 'pending', entries: [...t.entries, user] }))
+      patch(tabId, (t) => ({ ...t, runId: 'pending', stopAsked: false, run: started(t), entries: [...t.entries, user] }))
       await run(tabId, prompt, selection)
     },
 
@@ -136,7 +154,8 @@ export const useAi = create<AiState>((set, get) => {
       for (const [tabId, t] of Object.entries(get().byTab)) {
         if (!t.waiting || t.runId) continue
         const { prompt, selection } = t.waiting
-        patch(tabId, (x) => ({ ...x, waiting: undefined, runId: 'pending' }))
+        // The waiting question is already the last entry: the run starts before it.
+        patch(tabId, (x) => ({ ...x, waiting: undefined, runId: 'pending', stopAsked: false, run: { at: Date.now(), from: Math.max(0, x.entries.length - 1) } }))
         void run(tabId, prompt, selection)
       }
     },
@@ -144,7 +163,8 @@ export const useAi = create<AiState>((set, get) => {
 
     cancel: (tabId) => {
       const runId = get().byTab[tabId]?.runId
-      if (runId && runId !== 'pending') void window.hopline.agent.cancel(runId)
+      if (runId === 'pending') patch(tabId, (t) => ({ ...t, stopAsked: true }))
+      else if (runId) void window.hopline.agent.cancel(runId)
     },
 
     reset: (tabId) => {
@@ -177,11 +197,14 @@ export const useAi = create<AiState>((set, get) => {
       patch(tabId, (t) => ({
         ...t,
         runId: 'pending',
+        stopAsked: false,
+        run: started(t),
         entries: t.entries.map((x) => (x.kind === 'suggestions' && x.id === entryId ? { ...x, ran: [...x.ran, suggestionId] } : x))
       }))
       try {
         const { runId } = await window.hopline.agent.runSuggestion(suggestionId)
         patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
+        settleStop(tabId, runId)
       } catch (e) {
         const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
         patch(tabId, (t) => ({ ...t, runId: undefined, entries: [...t.entries, { kind: 'error', id: uid(), text }] }))
@@ -208,7 +231,8 @@ export const useAi = create<AiState>((set, get) => {
         return
       }
       patch(tabId, (t0) => {
-        const t = e.type === 'done' ? t0 : { ...t0, runId: e.runId }
+        // A run main started on its own (no ask here): its timer starts with its first event.
+        const t = e.type === 'done' ? t0 : { ...t0, runId: e.runId, run: t0.run ?? started(t0) }
         const entries = [...t.entries]
         const last = entries.at(-1)
         switch (e.type) {
@@ -249,9 +273,16 @@ export const useAi = create<AiState>((set, get) => {
             // 'decided': the click that decided it updates the card (approved/rejected).
             if (e.reason === 'decided') return t
             return { ...t, entries: expire(entries, e.reason, e.proposalId) }
-          case 'done':
+          case 'done': {
+            // Only a run that answered gets the quiet summary (an error or a cancel ends with an error).
+            const from = t.run?.from ?? entries.length
+            const lastRun =
+              !e.error && t.run && entries.length > from
+                ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step').length, entryId: entries.at(-1)!.id }
+                : t.lastRun
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
-            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest }
+            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun }
+          }
           case 'usage':
             return { ...t, usage: { used: e.used, budget: e.budget, inputTokens: e.inputTokens, outputTokens: e.outputTokens, costUsd: e.costUsd, closing: e.closing } }
           case 'mode':
@@ -282,7 +313,7 @@ export function wireAgentEvents(): void {
     const { tabId, text, intent = 'explain', subject } = (ev as CustomEvent<ExplainDetail>).detail
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
-    void useAi.getState().ask(tabId, explainPrompt(intent, subject), text)
+    void useAi.getState().ask(tabId, explainPrompt(intent, subject), text, explainDisplay(intent, subject))
   })
   window.addEventListener('hopline:ask', (ev) => {
     const { tabId, text } = (ev as CustomEvent<{ tabId: string; text: string }>).detail
