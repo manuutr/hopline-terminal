@@ -23,3 +23,11 @@
 - **FortiOS.** The plan and status of the FortiOS work are in [research/fortios-gaps.md](research/fortios-gaps.md); items marked 🔬 need output from a real FortiGate.
 
 [Project direction](ROADMAP.md)
+- **Premium polish follow-ups (1.4).** These were deferred from [PREMIUM-POLISH.md](design/PREMIUM-POLISH.md):
+  - **Palette exit.** The command palette unmounts at once when a command runs, so a dialog the command opens keeps Escape. Fading it out needs a CommandSurface close that drops its focus trap and Escape layer during the exit.
+  - **Deferred spinner.** LoadState needs a deferred-spinner helper at 200 ms; callers use `.delayed-skeleton` for now.
+  - **Composer chip.** `.question-chip` survives only on the composer mention pill and could become a ghost style.
+  - **Close button colour.** There is no on-danger foreground token; the window Close button uses `text-canvas`.
+  - **Double hint.** `SessionSignal` in `ConnectionStrip.tsx` keeps a native `title` inside tab rows that now show a themed tooltip, so both can appear on hover.
+  - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
+  - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.
