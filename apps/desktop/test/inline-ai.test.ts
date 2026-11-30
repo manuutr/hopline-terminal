@@ -7,15 +7,21 @@ describe('hint governor', () => {
   beforeEach(() => resetHints())
   const T = 1_000_000
 
-  it('holds one hint per tab; another kind waits until it is released', () => {
+  it('holds one passive hint per tab; another kind waits until it is released', () => {
     expect(canShow('a', 'error', 0, T)).toBe(true)
     expect(claim('a', 'error')).toBe(true)
-    expect(canShow('a', 'selection', 0, T)).toBe(false)
-    expect(claim('a', 'selection')).toBe(false)
+    expect(canShow('a', 'catch-up', 0, T)).toBe(false)
+    expect(claim('a', 'catch-up')).toBe(false)
     // Another tab is independent; the same kind may re-claim its own slot.
-    expect(claim('b', 'selection')).toBe(true)
+    expect(claim('b', 'catch-up')).toBe(true)
     expect(claim('a', 'error')).toBe(true)
     release('a', 'error')
+    expect(claim('a', 'catch-up')).toBe(true)
+  })
+
+  it('never holds back the selection chip: it answers the user, not the output', () => {
+    expect(claim('a', 'error')).toBe(true)
+    expect(canShow('a', 'selection', 0, T)).toBe(true)
     expect(claim('a', 'selection')).toBe(true)
   })
 

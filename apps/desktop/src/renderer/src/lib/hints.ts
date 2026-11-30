@@ -1,7 +1,7 @@
 /**
  * The governor for proactive inline hints (docs/design/LIVENESS-AI.md): the catch-up row, the error
  * chip and the selection chip. Quiet by default:
- * - one proactive hint per tab at a time
+ * - one proactive hint per tab at a time (the selection chip, a reply to the user's own selection, is exempt)
  * - a kind is not offered again for 10 minutes after it is dismissed
  * - three dismissals switch that kind off (persisted)
  * - nothing appears while the user is typing at the prompt (callers pass `typingAt`)
@@ -69,12 +69,15 @@ export function canShow(tabId: string, kind: HintKind, typingAt = 0, now = Date.
   if ((state.dismissals[kind] ?? 0) >= OFF_AFTER) return false
   if ((cooldown.get(kind) ?? 0) > now) return false
   if (now - typingAt < TYPING_QUIET_MS) return false
+  // The selection chip answers something the user just did, so it never waits for a passive hint.
+  if (kind === 'selection') return true
   const current = showing.get(tabId)
   return !current || current === kind
 }
 
 /** Claim the tab's one hint slot. Returns false when another kind holds it. */
 export function claim(tabId: string, kind: HintKind): boolean {
+  if (kind === 'selection') return true
   const current = showing.get(tabId)
   if (current && current !== kind) return false
   showing.set(tabId, kind)
