@@ -25,7 +25,7 @@ import { deriveChips, removeLastChip, type Chip } from './chips'
 import { cardCommands, withoutCliFences } from './commands'
 import { TAP_IDLE, tapStep, type TapEvent, type TapKey } from './doubletap'
 import { doubleTapEnabled } from './prefs'
-import { closeSummon, markAsked, openSummon, useSummon } from './store'
+import { closeSummon, markAsked, openSummon, refreshLast, useSummon } from './store'
 
 /**
  * Ask Hopline (docs/design/SUMMON.md): a bar that floats over the focused pane, asks on the tab's
@@ -55,6 +55,16 @@ export function Summon(): React.JSX.Element | null {
   useEffect(() => {
     if (tabGone) closeSummon()
   }, [tabGone])
+
+  // Bound to the tab it opened over: when another tab or pane takes focus, a running answer
+  // shrinks to its status line and anything else closes (Insert and Esc never reach a hidden tab).
+  const activeTabId = useUi((s) => s.activeTabId)
+  useEffect(() => {
+    const s = useSummon.getState()
+    if (!s.open || activeTabId === s.tabId) return
+    if (busy) useSummon.setState({ collapsed: true })
+    else closeSummon()
+  }, [activeTabId, busy])
 
   return open ? <SummonBar /> : null
 }
@@ -116,8 +126,11 @@ function focusProposal(id: string, tries = 30): void {
   })
 }
 
-function openPanel(scope: 'device' | 'workspace'): void {
-  if (scope === 'workspace') showWorkspaceChat()
+function openPanel(scope: 'device' | 'workspace', setup = false): void {
+  if (scope === 'workspace') {
+    if (setup) useWorkspaceChat.setState({ setupRequest: true })
+    showWorkspaceChat()
+  }
   else {
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
@@ -166,9 +179,39 @@ function SummonBar(): React.JSX.Element | null {
   const canSend = configured && !!draft.trim() && (deviceScope ? !running : !wsPending)
 
   // Focus the input when the bar opens or comes back from its status line.
+  // At once, so an Esc pressed right after the shortcut reaches the bar, not the device; and again a
+  // frame later, in case the surface that opened it (the palette, a menu) handed focus back on close.
+  // The bar renders once the pane is measured (`placed`): focus then, not on the first, empty commit.
+  const placed = !!rect
+  useLayoutEffect(() => {
+    if (collapsed || !placed) return
+    input.current?.focus()
+    const id = requestAnimationFrame(() => {
+      if (!root.current?.contains(document.activeElement)) input.current?.focus()
+    })
+    // A terminal focus queued before the bar opened (a pane's own refocus frame) must not take the
+    // keyboard back in the first moments: an Esc or a question typed at once belongs to the bar.
+    const until = performance.now() + 500
+    const keep = (e: FocusEvent) => {
+      const s = useSummon.getState()
+      // Closing or collapsing hands the keyboard back on purpose (state changes before that focus).
+      if (!s.open || s.collapsed) return
+      if (performance.now() < until && (e.target as Element | null)?.closest?.('.xterm')) input.current?.focus()
+    }
+    window.addEventListener('focusin', keep, true)
+    return () => {
+      cancelAnimationFrame(id)
+      window.removeEventListener('focusin', keep, true)
+    }
+  }, [collapsed, placed])
+
+  // The last block can close a moment after the bar opened: keep the "Last:" chip current.
   useEffect(() => {
-    if (!collapsed) requestAnimationFrame(() => input.current?.focus())
-  }, [collapsed])
+    const ctl = tabId ? terminals.get(tabId)?.blocks : undefined
+    if (!ctl) return
+    refreshLast()
+    return ctl.onChange(refreshLast)
+  }, [tabId])
 
   // A click elsewhere: a running answer shrinks to its status line; anything else closes.
   useEffect(() => {
@@ -278,7 +321,7 @@ function SummonBar(): React.JSX.Element | null {
               size="sm"
               variant="primary"
               autoFocus
-              onClick={() => openPanel('device')}
+              onClick={() => openPanel(tab && session ? 'device' : 'workspace', true)}
             >
               Connect a model
             </Button>
@@ -362,7 +405,9 @@ function SummonBar(): React.JSX.Element | null {
             readOnly={readOnly}
             connected={connected}
             applying={applying}
+            pendingCard={pendingCard}
             maxHeight={cardMax}
+            refocus={() => requestAnimationFrame(() => input.current?.focus())}
           />
         )}
       </section>
@@ -380,7 +425,9 @@ function SummonCard({
   readOnly,
   connected,
   applying,
-  maxHeight
+  pendingCard,
+  maxHeight,
+  refocus
 }: {
   tabId: string | null
   sessionName?: string
@@ -391,7 +438,10 @@ function SummonCard({
   readOnly: boolean
   connected: boolean
   applying: boolean
+  pendingCard: boolean
   maxHeight: number
+  /** Keep the keyboard in the bar when a clicked button goes away (Run, Explain the output). */
+  refocus: () => void
 }): React.JSX.Element {
   const thread = useAi((s) => (tabId ? s.byTab[tabId] : undefined))
   const running = !!thread?.runId
@@ -420,7 +470,7 @@ function SummonCard({
   const insert = (command: string) => {
     const t = useUi.getState().tabs.find((x) => x.tabId === tabId)
     const h = tabId ? terminals.get(tabId) : undefined
-    if (!h || t?.state !== 'connected') return
+    if (!h || t?.state !== 'connected' || useUi.getState().activeTabId !== tabId) return
     // The terminal's own paste path: one line is typed at the prompt without Enter.
     if (h.paste) h.paste(command)
     else h.term.paste(command)
@@ -508,7 +558,7 @@ function SummonCard({
             className="border-t border-line px-3"
             verb={liveVerb(entries, sessionName)}
             since={thread?.run?.at ?? Date.now()}
-            hint={applying ? undefined : 'Esc to stop'}
+            hint={applying || pendingCard ? undefined : 'Esc to stop'}
           />
         )}
         {wsBusy && <LiveStatus testId="summon-status" className="border-t border-line px-3" verb="Thinking" since={wsAt} hint="Esc to stop" />}
@@ -536,7 +586,10 @@ function SummonCard({
                     ) : (
                       <Tooltip label="Run it on the device: read-only, checked by the guard, logged with your name">
                         <span>
-                          <Button size="sm" variant="secondary" disabled={running} aria-label={`Run ${r.command}`} onClick={() => tabId && sug && void useAi.getState().runSuggestion(tabId, sug.id, r.run!)}>
+                          <Button size="sm" variant="secondary" disabled={running} aria-label={`Run ${r.command}`} onClick={() => {
+                              if (tabId && sug) void useAi.getState().runSuggestion(tabId, sug.id, r.run!)
+                              refocus()
+                            }}>
                             <Play /> Run
                           </Button>
                         </span>
@@ -550,7 +603,11 @@ function SummonCard({
         {(deviceDone || (!wsBusy && wsAnswer)) && (
           <div className="flex flex-wrap items-center gap-1 border-t border-line px-1.5 py-1">
             {ranAny && !running && tabId && (
-              <Button size="sm" variant="ghost" onClick={() => (markAsked('device'), void useAi.getState().ask(tabId, 'Continue with the output above.', undefined, 'Explain the output.', { summon: true }))}>
+              <Button size="sm" variant="ghost" onClick={() => {
+                  markAsked('device')
+                  void useAi.getState().ask(tabId, 'Continue with the output above.', undefined, 'Explain the output.', { summon: true })
+                  refocus()
+                }}>
                 Explain the output
               </Button>
             )}

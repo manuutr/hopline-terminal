@@ -62,23 +62,35 @@ export const useSummon = create<SummonState>(() => ({
 /** Lines of the last block scanned for a device error (blocks are small; a huge one is not read whole). */
 const ERROR_SCAN_LINES = 400
 
+/** The last block with a command, scrubbed for the model, and whether the device rejected it. */
+function lastOf(tabId: string | null): SummonContext['last'] {
+  const ctl = tabId ? terminals.get(tabId)?.blocks : undefined
+  const b = ctl ? [...ctl.blocks].reverse().find((x) => !x.start.isDisposed && x.command.trim()) : undefined
+  if (!ctl || !b) return undefined
+  const out = ctl.output(b)
+  const error = out.split('\n').slice(0, ERROR_SCAN_LINES).some((l) => DEVICE_ERROR.test(l))
+  return { command: b.command.trim(), error, text: ctl.askText(b) }
+}
+
 function snapshot(tabId: string | null): SummonContext {
   const h = tabId ? terminals.get(tabId) : undefined
   if (!h) return EMPTY
   const raw = h.term.hasSelection() ? visibleSelection(h.term) : ''
   const selection = raw.trim() ? askable(raw) : ''
   const selectionLines = selection ? raw.replace(/\n+$/, '').split('\n').length : 0
-  const ctl = h.blocks
-  let last: SummonContext['last']
-  if (ctl) {
-    const b = [...ctl.blocks].reverse().find((x) => !x.start.isDisposed && x.command.trim())
-    if (b) {
-      const out = ctl.output(b)
-      const error = out.split('\n').slice(0, ERROR_SCAN_LINES).some((l) => DEVICE_ERROR.test(l))
-      last = { command: b.command.trim(), error, text: ctl.askText(b) }
-    }
-  }
+  const last = lastOf(tabId)
   return { selection, selectionLines, ...(last ? { last } : {}) }
+}
+
+/**
+ * A block that closes while the bar is up (the bar opened right after the output, before the next
+ * prompt closed the block): the "Last:" chip catches up, until the first question is sent.
+ */
+export function refreshLast(): void {
+  const s = useSummon.getState()
+  if (!s.open || s.from !== null || s.wsFrom !== null) return
+  const last = lastOf(s.tabId)
+  if (last && last.text !== s.ctx.last?.text) useSummon.setState({ ctx: { ...s.ctx, last } })
 }
 
 /** Open the bar over the focused pane (or bring a collapsed one back). */
@@ -100,7 +112,7 @@ export function openSummon(): void {
     paneId: ws?.focusedPaneId ?? null,
     from,
     wsFrom: null,
-    removed: s.tabId === tabId ? s.removed.filter((r) => r === 'device') : [],
+    removed: [],
     draft: s.tabId === tabId ? s.draft : '',
     ctx: snapshot(tabId),
     answered: false

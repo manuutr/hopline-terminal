@@ -60,12 +60,12 @@ export function PendingDeviceCheck({ tab, platformKnown, busy }: { tab: Tab; pla
 }
 
 export function WorkspaceChat() {
-  const { turns, draft, pendingId, waitingForModel, focusRequest, resetting } = useWorkspaceChat()
+  const { turns, draft, pendingId, waitingForModel, focusRequest, resetting, setupRequest } = useWorkspaceChat()
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   const sessions = useUi((s) => s.sessions)
   const aiOpen = useUi((s) => s.aiOpen)
   const [modelSetup, setModelSetup] = useState(false)
-  const setup = !configured && (modelSetup || waitingForModel)
+  const setup = !configured && (modelSetup || waitingForModel || setupRequest)
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
   useStickToBottom(log, pendingId ?? turns.length)

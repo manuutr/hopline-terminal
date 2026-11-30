@@ -85,21 +85,82 @@ test('summon: shortcut, chips, answer in place, Insert without running, Esc, sam
   await expect(log).toContainText('The command has a typo')
 })
 
-test('summon: without a model it offers to connect one; without a tab it still opens', async ({ hop }) => {
+test('summon: without a model, Connect a model opens the setup, with a tab and without', async ({ hop }) => {
   const { page } = hop
-  await page.keyboard.press(`${MOD}+L`)
   const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+
+  // No tab: the workspace chat's setup.
+  await page.keyboard.press(`${MOD}+L`)
   await expect(bar).toBeVisible()
-  await expect(bar.getByRole('button', { name: 'Connect a model' })).toBeVisible()
+  await bar.getByRole('button', { name: 'Connect a model' }).click()
+  await expect(bar).toBeHidden()
+  await expect(setup).toBeVisible()
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(setup).toBeHidden()
+
+  // A tab: the device chat's setup.
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+L`)
+  await expect(bar).toBeVisible()
+  await bar.getByRole('button', { name: 'Connect a model' }).focus()
   await page.keyboard.press('Escape')
   await expect(bar).toBeHidden()
+  await page.keyboard.press(`${MOD}+L`)
+  await bar.getByRole('button', { name: 'Connect a model' }).click()
+  await expect(setup).toBeVisible()
+})
 
+test('summon: without a tab it answers general questions; a click elsewhere closes an idle bar', async ({ hop }) => {
+  const { page } = hop
   await useModel(hop)
   await page.keyboard.press(`${MOD}+L`)
-  const input = page.getByRole('region', { name: 'Ask Hopline' }).getByRole('textbox', { name: 'Ask Hopline' })
+  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
   await expect(input).toHaveAttribute('placeholder', 'Ask Hopline…')
-  await expect(page.getByRole('list', { name: 'Context' })).toHaveCount(0)
-  // A click elsewhere closes an idle bar.
+  await expect(bar.getByRole('list', { name: 'Context' })).toHaveCount(0)
   await page.mouse.click(5, 300)
   await expect(input).toBeHidden()
+})
+
+test('summon: opens from the palette and the AI menu; Run keeps the keyboard in the bar', async ({ hop }) => {
+  const { page } = hop
+  await useModel(hop)
+  await hop.connect('core-sw1')
+  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
+
+  // The palette: the question goes to the bar, never to the device.
+  await page.keyboard.press(`${MOD}+K`)
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  await palette.fill('>Ask Hopline')
+  await expect(page.getByRole('option', { name: /^Ask Hopline/ }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(input).toBeFocused()
+
+  hop.llm.ollama.script.push({ text: 'Check the clock first.\n\n```cli\nshow clock\n```' })
+  await page.keyboard.type('What time does the device think it is?')
+  await page.keyboard.press('Enter')
+  await expect(bar.getByTestId('summon-answer')).toContainText('Check the clock first')
+  expect(await hop.termText()).not.toMatch(/What time/)
+
+  // Run: a read, by id through the guard; the keyboard stays in the bar, so Esc still works.
+  const run = bar.getByRole('button', { name: 'Run show clock' })
+  await run.click()
+  await expect.poll(hop.termText).toMatch(/core-sw1#show clock/)
+  await expect(input).toBeFocused()
+  // Esc stops the run if it is still going, otherwise closes; once it has ended, Esc closes.
+  await page.keyboard.press('Escape')
+  await expect(bar.getByTestId('summon-status')).toHaveCount(0)
+  if (await bar.isVisible()) await page.keyboard.press('Escape')
+  await expect(bar).toBeHidden()
+
+  // The AI menu (Windows and Linux draw it in the window).
+  if (process.platform !== 'darwin') {
+    await page.locator('[data-menubar]').getByRole('menuitem', { name: 'AI', exact: true }).click()
+    await page.locator('[data-menu-content] [data-command="ai.summon"]').click()
+    await expect(input).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(bar).toBeHidden()
+  }
 })

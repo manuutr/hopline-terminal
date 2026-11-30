@@ -34,9 +34,11 @@ The bar floats over the focused pane, centred on it and 18% from its top, 560 px
 
 It is not a modal. There is no scrim, the terminal stays visible, and the bar is a labelled region, not `role=dialog`. Other shortcuts keep working while it is open.
 
-The bar is bound to the tab and pane it opened over. It does not follow focus, and it closes when that tab closes.
+The bar is bound to the tab and pane it opened over. It does not follow focus. If another tab or pane takes focus, a running answer collapses to its status line, and any other bar closes. It also closes when its tab closes. Insert and Esc therefore never act on a terminal that is not on screen.
 
-The chips are derived by `chips.ts`, a pure function, from a snapshot taken when the bar opens. The terminal keeps its selection after focus moves to the bar.
+The input takes focus as soon as the bar is placed. For its first half second it also takes focus back from a terminal refocus that was queued before the bar opened, so an Esc or a question typed straight after the shortcut goes to the bar, never to the device.
+
+The chips are derived by `chips.ts`, a pure function, from a snapshot taken when the bar opens. The terminal keeps its selection after focus moves to the bar. The "Last:" chip stays current until the first question is sent, because a block closes only when the next prompt arrives, which can be a moment after the bar opened.
 
 | Chip | Example | Removable |
 |---|---|---|
@@ -54,7 +56,7 @@ A chip is removed with its ×, or with Backspace on an empty input.
 - **The selection and the last block** go in `ask`'s `selection` argument, never in the prompt. Main frames that argument as untrusted terminal output and redacts it. The text is scrubbed first, through the same `askable()` and `askText()` paths as every inline ask.
 - **Attachments are sent once.** A follow-up does not attach them again.
 
-Without a model, the bar shows one line, "Connect a model to ask Hopline.", and a button that opens the panel's setup.
+Without a model, the bar shows one line, "Connect a model to ask Hopline.", and a button that opens the panel's setup. With a tab, that is the device chat's setup; without one, it is the workspace chat's.
 
 ## The answer card
 
@@ -73,7 +75,7 @@ The card turns the fence into monospace rows. `commands.ts` gates each row:
 - **Insert** types the line at the prompt without Enter, through the terminal's own paste path, so paste classification applies. Insert is not offered for a line the guard blocks, a line that is not printable, or a tab that is not connected. In read-only mode it is offered only for lines the guard classified as a read.
 - **Run** is offered only for a line main classified as a read. It runs by id through `runSuggestion`, with the guard and the audit log applied. The renderer never sends command text to run. A configuration or disruptive line, or a line main did not classify, gets Insert only.
 - **Review change** appears on a proposal row as soon as the proposal arrives, even while the run is still waiting. It opens the panel and focuses the proposal card. The card never shows Approve.
-- **Continue in panel** and **Copy** are in the footer. After a Run, **Explain the output** asks a follow-up.
+- **Continue in panel** and **Copy** are in the footer. After a Run, **Explain the output** asks a follow-up. Both Run and Explain the output keep the keyboard in the bar, so Esc can still stop the run.
 
 A side effect: a summon answer's suggestions also show in the panel's thread, as suggest mode's list does. They run through the same path.
 
