@@ -123,7 +123,7 @@ export function EgressDialog(): React.JSX.Element {
   const searching = !!q.trim()
   const empty =
     load.state === 'loading' && !rows.length ? (
-      <span className="flex items-center gap-1.5" data-testid="egress-loading">
+      <span className="delayed-skeleton flex items-center gap-1.5" data-testid="egress-loading">
         <Loader2 className="size-3.5 animate-spin" /> Loading…
       </span>
     ) : load.state === 'error' ? null : !rows.length ? (
@@ -137,6 +137,7 @@ export function EgressDialog(): React.JSX.Element {
       title="What left this machine"
       description="Every request sent to a model, exactly as sent: the redacted prompt and tool results, and the connect checks. Headers and the API key are never recorded. Stored encrypted on this machine."
       className="h-[min(760px,86vh)] w-[min(1200px,96vw)]"
+      offset="tall"
       fill
       footer={
         <>

@@ -28,7 +28,7 @@ function Swatches({ ui }: { ui: Partial<Record<UiTokenKey, string>> }): React.JS
       {keys.map((k) =>
         ui[k] ? (
           <span key={k} className="flex items-center gap-1 text-2xs text-fg-subtle" title={`${k} ${ui[k]}`}>
-            <span className="size-3 rounded-[3px] border border-line-strong" style={{ background: ui[k] }} />
+            <span className="size-3 rounded-sm border border-line-strong" style={{ background: ui[k] }} />
             {k}
           </span>
         ) : null
@@ -156,7 +156,7 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
  */
 export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX.Element {
   const themes = useThemes((s) => s.list)
-  const [base, setBase] = useState('#16202b')
+  const [base, setBase] = useState('#131416')
   const [accent, setAccent] = useState('#5ec9b6')
   const [mode, setMode] = useState<'dark' | 'light'>('dark')
   const [name, setName] = useState('My theme')
@@ -253,7 +253,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
           <div className="divide-y divide-line" role="list" aria-label="Your themes">
             {themes.map((t) => (
               <div key={t.id} role="listitem" data-custom-theme={t.id} className="flex h-8 items-center gap-2">
-                <span className="flex h-3 w-10 shrink-0 overflow-hidden rounded-[3px] border border-line-strong">
+                <span className="flex h-3 w-10 shrink-0 overflow-hidden rounded-sm border border-line-strong">
                   {[t.term.background, t.term.red, t.term.green, t.term.blue, t.term.foreground].map((c, i) => (
                     <span key={i} className="flex-1" style={{ background: c }} />
                   ))}

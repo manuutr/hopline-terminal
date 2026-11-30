@@ -186,7 +186,7 @@ function RowView({ r, review }: { r: SessionImportRow; review: Review }): React.
     <div
       data-import-row={r.name}
       onClick={() => selectable && review.tick([r.index], !on)}
-      className={cn(rowGrid, 'rounded-md px-2 py-1.5 transition-colors', selectable ? 'cursor-default hover:bg-hover' : 'text-fg-subtle', selectable && !on && 'text-fg-subtle')}
+      className={cn(rowGrid, 'rounded-md px-2 py-1.5 transition-colors duration-[var(--dur-fast)]', selectable ? 'cursor-default hover:bg-hover' : 'text-fg-subtle', selectable && !on && 'text-fg-subtle')}
     >
       <div className="pt-0.5">{selectable && <Check checked={on} onChange={(v) => review.tick([r.index], v)} label={`Import ${r.name}`} />}</div>
       <div className="min-w-0">
@@ -268,7 +268,7 @@ function GroupView({ g, review, collapsed, onCollapse }: { g: (typeof GROUPS)[nu
             {count}
           </span>
           <span className="truncate text-2xs text-fg-subtle">· {g.hint}</span>
-          <ChevronRight className={cn('ml-auto size-3.5 shrink-0 text-fg-subtle transition-transform duration-150', !collapsed && 'rotate-90')} />
+          <ChevronRight className={cn('ml-auto size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-popover)] ease-[var(--ease-out-quint)]', !collapsed && 'rotate-90')} />
         </button>
       </div>
       {!collapsed && (
@@ -293,7 +293,7 @@ function CsvColumns({ review }: { review: Review }): React.JSX.Element | null {
   return (
     <div className={cn('rounded-md border', csv.needsMapping ? 'border-warn/40 bg-warn-soft/40' : 'border-line')}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs">
-        <ChevronRight className={cn('size-3.5 text-fg-subtle transition-transform duration-150', open && 'rotate-90')} />
+        <ChevronRight className={cn('size-3.5 text-fg-subtle transition-transform duration-[var(--dur-popover)] ease-[var(--ease-out-quint)]', open && 'rotate-90')} />
         <span className="font-medium text-fg">Columns</span>
         <span className="text-fg-subtle">{csv.needsMapping ? 'No host or IP column was recognised: choose one.' : `${csv.columns.length} columns, ${Object.keys(csv.mapping).length ? 'mapped by hand' : 'matched by header'}`}</span>
       </button>
@@ -324,7 +324,7 @@ function CsvColumns({ review }: { review: Review }): React.JSX.Element | null {
             ))}
           </div>
           <Button size="sm" variant="primary" disabled={review.busy === 'plan' || (!auto && mapping.host === undefined)} onClick={() => void review.replan({ csv: { mapping: Object.fromEntries(Object.entries(mapping).filter(([, v]) => v !== undefined)), hasHeader } })}>
-            {review.busy === 'plan' && <LoaderCircle className="animate-spin" />} Apply columns
+            {review.busy === 'plan' && <span className="delayed-skeleton inline-flex"><LoaderCircle className="animate-spin" /></span>} Apply columns
           </Button>
         </div>
       )}
@@ -342,7 +342,7 @@ function Warnings({ review }: { review: Review }): React.JSX.Element | null {
         <TriangleAlert className="size-3.5 text-warn" />
         <span className="font-medium text-fg">{plural(list.length, 'warning')}</span>
         <span className="truncate text-fg-subtle">Skipped records, settings Hopline Terminal can't use, and notes on what changed</span>
-        <ChevronRight className={cn('ml-auto size-3.5 shrink-0 text-fg-subtle transition-transform duration-150', open && 'rotate-90')} />
+        <ChevronRight className={cn('ml-auto size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-popover)] ease-[var(--ease-out-quint)]', open && 'rotate-90')} />
       </button>
       {open && (
         <ul className="max-h-48 space-y-1 overflow-auto border-t border-line px-3 py-2" aria-label="Import warnings">
@@ -399,7 +399,7 @@ export function ReviewBody({ review }: { review: Review }): React.JSX.Element {
           <Toggle label="Keep source folders" checked={plan.options.keepFolders} disabled={review.busy !== null} onChange={(v) => void review.replan({ keepFolders: v })} />
           Keep source folders
         </label>
-        {review.busy === 'plan' && <LoaderCircle className="size-3.5 animate-spin text-fg-subtle" aria-label="Updating preview" />}
+        {review.busy === 'plan' && <span className="delayed-skeleton inline-flex"><LoaderCircle className="size-3.5 animate-spin text-fg-subtle" aria-label="Updating preview" /></span>}
         <dl className="ml-auto flex items-center gap-3 text-2xs text-fg-subtle" aria-label="Import summary">
           {GROUPS.map((g) => {
             const n = g.id === 'gone' ? plan.gone.length : plan.rows.filter((r) => r.status === g.id).length
@@ -511,7 +511,7 @@ export function ReviewFooter({ review }: { review: Review }): React.JSX.Element 
         Back
       </Button>
       <Button variant={removes > 0 && adds + updates === 0 ? 'danger' : 'primary'} disabled={(!total && !saveOnly) || busy !== null} onClick={() => void review.apply()}>
-        {busy === 'apply' && <LoaderCircle className="animate-spin" />}
+        {busy === 'apply' && <span className="delayed-skeleton inline-flex"><LoaderCircle className="animate-spin" /></span>}
         {label}
       </Button>
     </>

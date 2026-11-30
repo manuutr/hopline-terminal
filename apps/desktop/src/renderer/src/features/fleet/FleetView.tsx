@@ -124,7 +124,7 @@ function ScopePicker(): React.JSX.Element {
           idle ? 'text-fg-subtle hover:bg-hover' : own ? 'bg-accent-soft text-fg' : by ? 'text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg'
         )}
       >
-        <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border', own && !idle ? 'border-accent bg-accent text-accent-fg' : on && !idle ? 'border-accent text-accent' : 'border-line-input')}>
+        <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-sm border', own && !idle ? 'border-accent bg-accent text-accent-fg' : on && !idle ? 'border-accent text-accent' : 'border-line-input')}>
           {on && <Check className="!size-2.5" strokeWidth={3} />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
@@ -286,7 +286,7 @@ function ScopeStep(): React.JSX.Element {
         </label>
         <div className="flex items-center gap-2">
           <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
-            {resolving && <Loader2 className="animate-spin" />}
+            {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
             {picked.seed ? 'Walk neighbours' : 'Resolve scope'}
           </Button>
           <span className="text-xs text-fg-subtle">Read-only. Workers run show commands through the guard; nothing is changed.</span>
@@ -314,7 +314,7 @@ function ScopeStep(): React.JSX.Element {
                             aria-checked={on}
                             aria-label={`Include ${d.name}`}
                             onClick={() => toggleSelected(d.sessionId)}
-                            className={cn('flex size-3.5 items-center justify-center rounded-[3px] border outline-none focus-visible:ring-1 focus-visible:ring-ring', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}
+                            className={cn('flex size-3.5 items-center justify-center rounded-sm border outline-none focus-visible:ring-1 focus-visible:ring-ring', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}
                           >
                             {on && <Check className="size-2.5" strokeWidth={3} />}
                           </button>
@@ -689,7 +689,7 @@ export function FleetView(): React.JSX.Element {
         e.preventDefault()
         void confirmStopLane(name)
       }}
-      title="Investigate across devices" description="One question, one read-only worker per device, one merged answer." fill className="h-[88vh] w-[min(1400px,96vw)] top-[6vh]">
+      title="Investigate across devices" description="One question, one read-only worker per device, one merged answer." fill offset="tall" className="h-[88vh] w-[min(1400px,96vw)]">
       {step === 'scope' ? <ScopeStep /> : <RunStep />}
     </Dialog>
   )
