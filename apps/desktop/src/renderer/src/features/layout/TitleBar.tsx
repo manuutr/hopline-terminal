@@ -15,7 +15,8 @@ export function TitleBar(): React.JSX.Element {
   const frame = useFrame()
   const mac = frame ? frame.platform === 'darwin' : isMac
   const wide = useWide(INLINE_MENUS_MIN_WIDTH)
-  const iconBtn = 'size-7 text-fg-subtle [-webkit-app-region:no-drag]'
+  // One 28 px square for every title-bar icon button (Button ghost: hover fill, press fill).
+  const iconBtn = 'size-7 rounded-md text-fg-subtle [-webkit-app-region:no-drag]'
   return (
     <header
       data-titlebar=""
@@ -77,7 +78,7 @@ export function TitleBar(): React.JSX.Element {
             aria-label="Toggle assistant"
             aria-controls="ai"
             aria-pressed={aiOpen}
-            className={cn('h-7 gap-1.5 px-2 [-webkit-app-region:no-drag]', aiOpen && 'bg-active text-fg')}
+            className={cn('h-7 gap-1.5 rounded-md px-2 [-webkit-app-region:no-drag]', aiOpen && 'bg-active text-fg')}
             onClick={() => useUi.getState().set({ aiOpen: !aiOpen })}
           >
             <PanelRight /> Assistant
@@ -117,7 +118,8 @@ function useFrame(): FrameState | null {
 /** Windows and Linux: minimal minimise / maximise / close at the right end of the title bar. */
 function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Element {
   const btn =
-    'relative flex h-full w-11 items-center justify-center text-fg-subtle transition-colors duration-[var(--dur-fast)] [-webkit-app-region:no-drag] hover:bg-hover hover:text-fg [&_svg]:size-3.5'
+    // Colour-only press feedback, like the native caption buttons (no scale).
+    'relative flex h-full w-11 items-center justify-center text-fg-subtle outline-none transition-colors duration-[var(--dur-fast)] [-webkit-app-region:no-drag] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5'
   return (
     <div className="flex shrink-0 items-stretch" role="group" aria-label="Window">
       <button type="button" tabIndex={-1} aria-label="Minimize" className={btn} onClick={() => void window.hopline.frame.minimize()}>
@@ -126,7 +128,14 @@ function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Elemen
       <button type="button" tabIndex={-1} aria-label={maximized ? 'Restore' : 'Maximize'} className={btn} onClick={() => void window.hopline.frame.toggleMaximize()}>
         {maximized ? <Copy className="-scale-x-100" /> : <Square className="size-3!" />}
       </button>
-      <button type="button" tabIndex={-1} aria-label="Close window" className={cn(btn, 'hover:bg-danger hover:text-white')} onClick={() => void window.hopline.frame.close()}>
+      {/* The canvas colour on the danger fill: light on dark red in light themes, dark on light red in dark ones. */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close window"
+        className={cn(btn, 'hover:bg-danger hover:text-canvas active:bg-danger/85 active:text-canvas')}
+        onClick={() => void window.hopline.frame.close()}
+      >
         <X />
       </button>
     </div>
