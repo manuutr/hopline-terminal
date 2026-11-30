@@ -1,6 +1,6 @@
 /**
  * Liveness and inline AI review (docs/design/LIVENESS-AI.md): the error chip, the selection chip,
- * the status bar vitals, and the assistant's step timeline and answer summary, dark and light, 1440×900.
+ * the status bar vitals, and the assistant's run in flight (orb, rail) and its answer summary, dark and light, 1440×900.
  *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts liveness.capture
  */
 import type { Page } from '@playwright/test'
@@ -23,7 +23,8 @@ test('liveness and inline AI surfaces', async ({ hop }) => {
   await sizeTo(app, page, 1440, 900)
   hop.llm.ollama.script.push(
     { tools: [{ name: 'run_show_command', arguments: { command: 'show ip interface brief', reason: 'check the uplink' } }] },
-    { text: 'Gi1/0/2, the uplink to isp-r2, is **administratively down**. The rest of the interfaces are up.' }
+    // Slow enough to see the run in flight: the step row, the live orb and the rail at the wheel.
+    { text: 'Gi1/0/2, the uplink to isp-r2, is **administratively down**. The rest of the interfaces are up.', delayMs: 7000 }
   )
   await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
   await page.reload()
@@ -60,6 +61,8 @@ test('liveness and inline AI surfaces', async ({ hop }) => {
   const composer = page.getByPlaceholder(/Ask about core-sw1/)
   await composer.fill('Is the uplink to isp-r2 up?')
   await composer.press('Enter')
+  await expect(page.locator('[data-agent-rail]')).toHaveCount(1, { timeout: 10_000 })
+  await snap(page, '03-assistant-running')
   await expect(page.getByTestId('ai-run-summary')).toBeVisible({ timeout: 20_000 })
-  await snap(page, '03-assistant-steps')
+  await snap(page, '04-assistant-steps')
 })

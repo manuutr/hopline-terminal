@@ -104,7 +104,7 @@
     var(--ai-gradient);
 }
 /* Running: it turns (rotate, a compositor property; the breathe keeps its own transform). */
-.ai-orb.ai-orb-live { animation: ai-spin 3.2s linear infinite, breathe 2.4s ease-in-out infinite; }
+.ai-orb.ai-orb-live { box-shadow: var(--ai-glow); animation: ai-spin 3.2s linear infinite, breathe 2.4s ease-in-out infinite; }
 .contrast .ai-orb { background: var(--c-accent); }
 
 /* ---------- Composer focus ---------- */

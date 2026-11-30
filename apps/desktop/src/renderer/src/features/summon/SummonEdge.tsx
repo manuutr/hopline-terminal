@@ -1,3 +1,4 @@
+import { useUi } from '../../store'
 import { useAi } from '../ai/store'
 import { useWorkspaceChat } from '../ai/workspace-chat'
 import { useSummon } from './store'
@@ -19,7 +20,9 @@ export function SummonEdge({ paneId }: { paneId: string }): React.JSX.Element | 
   const wsFrom = useSummon((s) => s.wsFrom)
   const running = useAi((s) => !!(tabId && s.byTab[tabId]?.runId))
   const wsPending = useWorkspaceChat((s) => !!s.pendingId)
-  if (!here) return null
+  // No model connected: the bar only offers to connect one, and AI colour means AI is here.
+  const configured = useUi((s) => !!s.settings?.aiConfigured)
+  if (!here || !configured) return null
   const phase: EdgePhase | null = running || (wsFrom !== null && wsPending) ? 'thinking' : answered ? 'answered' : collapsed ? null : 'listening'
   if (!phase) return null
   return (

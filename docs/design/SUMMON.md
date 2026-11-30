@@ -112,7 +112,8 @@ While the bar is up, the pane's border becomes the Siri edge: a thin ring in the
 
 - It is clipped to the pane (`overflow: hidden`, `contain: strict`), so it never bleeds into a split neighbour, and it is `pointer-events: none`.
 - Only opacity and `rotate` animate, in CSS, never JS frames. The flow is a compositor rotation, not a repaint. Turning the blurred glow too made the compositor re-blur a full-pane layer every frame, which halved the terminal's frame rate under an 8 MB flood. With only the rim turning, throughput and frame pacing match the edge being absent.
-- High contrast shows the rim alone, in the solid accent. Reduced transparency drops the glow.
+- High contrast and reduced transparency show the rim alone, in the solid accent.
+- With no model connected there is no edge, and the bar has no rim.
 
 Under reduced motion, from the media query or `[data-reduce-motion]`, nothing turns or breathes: thinking is a still ring and glow, and the answered beat is not drawn.
 

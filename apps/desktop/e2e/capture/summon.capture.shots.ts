@@ -25,7 +25,7 @@ test('ask hopline surfaces', async ({ hop }) => {
   hop.llm.ollama.script.push({
     text: 'BGP to 10.0.0.2 is down because the uplink Gi1/0/2 is **administratively down**. Check it with:\n\n```cli\nshow interfaces GigabitEthernet1/0/2\nshow ip bgp summary\n```',
     // Slow enough to screenshot the run in flight (snap() flips both themes).
-    delayMs: 9000
+    delayMs: 11000
   })
   await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
   await page.reload()
@@ -56,6 +56,16 @@ test('ask hopline surfaces', async ({ hop }) => {
   await expect(page.locator('[data-summon-edge="thinking"]')).toHaveCount(1)
   await page.waitForTimeout(600)
   await snap(page, '02-thinking')
+  // Mid-run under reduced motion (a still ring and orb) and reduced transparency (solid, one accent).
+  const cdp = await page.context().newCDPSession(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: join(OUT, 's-02b-thinking-reduced-motion.png') })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: join(OUT, 's-02c-thinking-reduced-transparency.png') })
+  await cdp.send('Emulation.setEmulatedMedia', { features: [] })
   await expect(page.getByRole('button', { name: /Insert/ }).first()).toBeVisible({ timeout: 20_000 })
   await snap(page, '03-answer')
 

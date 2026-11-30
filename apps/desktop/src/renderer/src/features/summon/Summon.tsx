@@ -315,7 +315,7 @@ function SummonBar(): React.JSX.Element | null {
         data-summon="open"
         data-ai-busy={busy || undefined}
         onKeyDown={onKeyDown}
-        className={cn(glass, 'ai-rim hop-pop pointer-events-auto relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-xl')}
+        className={cn(glass, configured && 'ai-rim', 'hop-pop pointer-events-auto relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-xl')}
       >
         {!configured ? (
           <div className="flex h-11 items-center gap-2 px-3 text-sm text-fg-muted">
