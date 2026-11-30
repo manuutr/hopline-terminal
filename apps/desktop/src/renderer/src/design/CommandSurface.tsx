@@ -45,7 +45,7 @@ export function CommandSurface({
           className={cn(
             'fixed left-1/2 top-[var(--overlay-top)] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-overlay shadow-dialog',
             // Opened by keyboard dozens of times a day: 120 ms fade + scale 0.98, the same fade out.
-            'animate-palette-in data-[state=closed]:animate-palette-out focus:outline-none',
+            'animate-palette-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-palette-out focus:outline-none',
             className
           )}
         >

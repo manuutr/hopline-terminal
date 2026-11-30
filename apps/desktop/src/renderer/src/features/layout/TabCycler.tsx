@@ -118,8 +118,8 @@ export function TabCycler(): React.JSX.Element | null {
         aria-label="Switch tab"
         aria-hidden={view.closing || undefined}
         data-state={view.closing ? 'closed' : 'open'}
-        // .hop-pop: the popover motion, growing from the top centre; data-state=closed plays its exit.
-        className="hop-pop h-fit w-[360px] max-w-[calc(100vw-32px)] rounded-lg bg-overlay p-1 shadow-menu"
+        // Palette motion (fast: Ctrl+Tab is pressed all day); data-state=closed plays the popover exit.
+        className="animate-palette-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-popover-out origin-top h-fit w-[360px] max-w-[calc(100vw-32px)] rounded-lg bg-overlay p-1 shadow-menu"
         data-tab-cycler=""
       >
         <div className="px-2 pb-1 pt-1.5 text-2xs font-medium text-fg-subtle">Recent tabs</div>

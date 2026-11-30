@@ -103,7 +103,7 @@ export function Dialog({
           onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
             // Grows from its centre (scale 0.97 + fade); the edge is the shadow ring.
-            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl bg-overlay shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:animate-dialog-out',
+            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl bg-overlay shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
             offset === 'tall' ? 'top-[var(--overlay-top-tall)]' : 'top-[var(--overlay-top)]',
             fill && variant === 'default' && 'flex max-h-[88vh] flex-col',
             className

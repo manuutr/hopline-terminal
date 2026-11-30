@@ -45,6 +45,8 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
   useUi((s) => s.workspaces)
   const [value, setValue] = useState('')
   const [mnemonics, setMnemonics] = useState(false)
+  /** Moving from one open menu to the next (pointer scrub, arrows): swap in place instead of replaying the entrance. */
+  const [switching, setSwitching] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const opener = useRef<Element | null>(null)
   const keepBar = useRef(false)
@@ -234,7 +236,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
   const trigger = 'flex h-7 cursor-default select-none items-center rounded-md px-2 text-sm text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg'
   const content = (m: UiMenu | null, items: UiNode[]) => (
     <MB.Portal>
-      <MB.Content {...menuSurface} data-menu-content="" data-menu={m?.id ?? 'app'} className={menuContent} align="start" sideOffset={2} onKeyDown={onContentKey} onCloseAutoFocus={closeFocus}>
+      <MB.Content {...menuSurface} data-instant={switching || undefined} data-menu-content="" data-menu={m?.id ?? 'app'} className={menuContent} align="start" sideOffset={2} onKeyDown={onContentKey} onCloseAutoFocus={closeFocus}>
         {body(items)}
       </MB.Content>
     </MB.Portal>
@@ -246,6 +248,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
       value={value}
       onValueChange={(v) => {
         if (v) capture()
+        setSwitching(!!v && !!valueRef.current && v !== valueRef.current)
         setValue(v)
       }}
       onKeyDown={onBarKey}

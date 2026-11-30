@@ -117,6 +117,8 @@ export function CommandPalette(): React.JSX.Element | null {
     useUi.getState().set({ paletteOpen: false })
   }
   const run = (f: () => void) => () => {
+    // Enter during the exit fade would re-fire the still-focused row.
+    if (!useUi.getState().paletteOpen) return
     close()
     f()
   }

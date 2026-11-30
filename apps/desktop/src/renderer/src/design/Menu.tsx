@@ -26,7 +26,10 @@ export const menuLabel = 'hop-menu-label truncate pl-2.5 pr-2 pb-0.5 pt-1.5 text
 function followHighlight(event: React.FocusEvent<HTMLElement>): void {
   const item = (event.target as HTMLElement).closest<HTMLElement>('[role^="menuitem"]')
   if (!item || item.closest('[role="menu"]') !== event.currentTarget) return
-  event.currentTarget.style.setProperty('--highlight-y', item.offsetTop + 'px')
+  const menu = event.currentTarget
+  const prev = parseFloat(menu.style.getPropertyValue('--highlight-y'))
+  menu.toggleAttribute('data-highlight-snap', !Number.isNaN(prev) && Math.abs(item.offsetTop - prev) > item.offsetHeight * 1.5)
+  menu.style.setProperty('--highlight-y', item.offsetTop + 'px')
   event.currentTarget.style.setProperty('--highlight-height', item.offsetHeight + 'px')
 }
 

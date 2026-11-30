@@ -578,7 +578,9 @@
 .hop-pop[data-side=top] { --pop-y: 4px; }
 .hop-pop[data-side=right] { --pop-x: -4px; }
 .hop-pop[data-side=left] { --pop-x: 4px; }
-.hop-pop[data-state=closed] { animation: popover-out var(--dur-popover-exit) var(--ease-in) forwards; }
+.hop-pop[data-state=closed] { animation: popover-out var(--dur-popover-exit) var(--ease-in) forwards; pointer-events: none; }
+/* a tooltip within the skip delay, or the next menu while scrubbing the menu bar, appears in place */
+.hop-pop[data-state=instant-open], .hop-pop[data-instant] { animation: none; }
 @keyframes popover-in {
   from { opacity: 0; transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97); }
   to { opacity: 1; transform: none; }
@@ -635,6 +637,8 @@
   pointer-events: none;
 }
 [data-menu-surface]:has([data-highlighted]) [data-highlighted] { background: transparent; }
+/* jumps (Home/End, typeahead, mnemonic wrap) move the bar without sweeping across the rows between */
+[data-menu-surface][data-highlight-snap]::before { transition: none; }
 
 /* Theme swap: no staged colour transitions while the theme class changes (design/theme.ts). */
 .theme-swap, .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition: none !important; }
