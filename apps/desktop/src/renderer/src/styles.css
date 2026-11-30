@@ -7,6 +7,7 @@
 @import './styles/assistant.css';
 @import './styles/device.css';
 @import './styles/summon.css';
+@import './styles/ai-glass.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -177,6 +178,44 @@
   --term-bg: #08090b;
   --term-fg: #ffffff;
   --term-cursor: #ffda70;
+}
+
+/*
+ * AI presence (VISUAL-DIRECTION.md, "AI colour and glass (1.4)"): the one exception to the single
+ * accent. Only surfaces that mean "AI is here / AI is working" read these (styles/ai-glass.css);
+ * never a safety control, never while AI is idle and absent. Text never sits on the gradient.
+ * --ai-stops is the wrap-around hue set; consumers that rotate write their own
+ * conic-gradient(from var(--ai-angle), var(--ai-stops)).
+ */
+:root {
+  /* light: deep enough that every hue is >= 3:1 on white (the composer's focus ring) */
+  --ai-1: #2f6df6;
+  --ai-2: #8b4cf0;
+  --ai-3: #e5336f;
+  --ai-4: #c96800;
+  --ai-stops: var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-1);
+  --ai-gradient: conic-gradient(from 200deg, var(--ai-stops));
+  --ai-gradient-linear: linear-gradient(90deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4));
+  --ai-glow: 0 0 18px -6px color-mix(in srgb, var(--ai-2) 40%, transparent), 0 0 28px -10px color-mix(in srgb, var(--ai-1) 35%, transparent);
+  --ai-glow-opacity: 0.5;
+}
+.dark {
+  --ai-1: #4ea8ff;
+  --ai-2: #a879ff;
+  --ai-3: #ff5288;
+  --ai-4: #ffa53d;
+  --ai-glow: 0 0 22px -6px color-mix(in srgb, var(--ai-2) 55%, transparent), 0 0 36px -10px color-mix(in srgb, var(--ai-1) 45%, transparent);
+  --ai-glow-opacity: 0.8;
+}
+/* High contrast: one solid accent, no glow (and no glass: styles/ai-glass.css). */
+.contrast {
+  --ai-1: var(--c-accent);
+  --ai-2: var(--c-accent);
+  --ai-3: var(--c-accent);
+  --ai-4: var(--c-accent);
+  --ai-gradient-linear: linear-gradient(var(--c-accent), var(--c-accent));
+  --ai-glow: 0 0 0 0 transparent;
+  --ai-glow-opacity: 0;
 }
 
 ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) {
