@@ -198,7 +198,8 @@ export function SettingsDialog(): React.JSX.Element {
       onOpenChange={(o) => !o && close()}
       title="Settings"
       fill
-      className="top-[7vh] h-[min(720px,86vh)] w-[min(960px,96vw)]"
+      offset="tall"
+      className="h-[min(720px,86vh)] w-[min(960px,96vw)]"
       bodyClassName="flex-row"
       // Open on the dialog itself: no stray ring on the close button, no field grabbing keys.
       onOpenAutoFocus={(e) => {
@@ -213,16 +214,22 @@ export function SettingsDialog(): React.JSX.Element {
           search.current?.focus()
         }
       }}
+      // The version stays put and the buttons share one right-aligned slot, so switching between
+      // Save/Cancel and Close never moves the footer.
       footer={
-        (Object.keys(edits).length > 0 || key.trim() || (FORM_TABS.includes(tab) && !searching)) ? (
-          <>
-            <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Hopline Terminal {__APP_VERSION__}</span>
-            <Button variant="ghost" onClick={close}>Cancel</Button>
-            <Button variant="primary" onClick={() => void save()}>Save</Button>
-          </>
-        ) : (
-          <Button onClick={close}>Close</Button>
-        )
+        <>
+          <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Hopline Terminal {__APP_VERSION__}</span>
+          <div className="flex gap-2">
+            {(Object.keys(edits).length > 0 || key.trim() || (FORM_TABS.includes(tab) && !searching)) ? (
+              <>
+                <Button variant="ghost" onClick={close}>Cancel</Button>
+                <Button variant="primary" onClick={() => void save()}>Save</Button>
+              </>
+            ) : (
+              <Button onClick={close}>Close</Button>
+            )}
+          </div>
+        </>
       }
     >
       <div className="flex w-44 shrink-0 flex-col border-r border-line bg-surface md:w-48">
@@ -259,7 +266,7 @@ export function SettingsDialog(): React.JSX.Element {
               }}
             />
             {q && (
-              <button type="button" aria-label="Clear search" className="text-fg-subtle hover:text-fg" onClick={() => (setQ(''), search.current?.focus())}>
+              <button type="button" aria-label="Clear search" className="text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:text-fg" onClick={() => (setQ(''), search.current?.focus())}>
                 <X className="size-3.5" />
               </button>
             )}
@@ -295,7 +302,7 @@ export function SettingsDialog(): React.JSX.Element {
               aria-selected={!searching && tab === id}
               tabIndex={tab === id ? 0 : -1}
               onClick={() => (setQ(''), setTab(id))}
-              className={cn('flex min-h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)]', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
+              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
             >
               <Icon aria-hidden className={cn('size-4 shrink-0', !searching && tab === id && 'text-accent')} />{label}
             </button>
@@ -324,7 +331,7 @@ export function SettingsDialog(): React.JSX.Element {
                     data-hit={h.kind === 'setting' ? h.def.key : h.id}
                     onMouseMove={() => setSel(i)}
                     onClick={() => pick(h)}
-                    className={cn('flex h-8 cursor-default items-center gap-3 rounded-md px-2 text-sm', i === sel ? 'bg-hover text-fg' : 'text-fg-muted')}
+                    className={cn('flex h-7 cursor-default items-center gap-3 rounded-md px-2 text-sm', i === sel ? 'bg-active text-fg' : 'text-fg-muted')}
                   >
                     <span className="truncate text-fg">{label}</span>
                     <span className="truncate text-2xs text-fg-subtle">{where}</span>
@@ -336,7 +343,7 @@ export function SettingsDialog(): React.JSX.Element {
           )}
         </div>
       ) : (
-        <div key={tab} ref={body} role="tabpanel" data-settings-page={tab} data-setting-tips={tips ? 'shown' : 'hidden'} aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]} className="min-w-0 flex-1 overflow-auto px-6 py-4">
+        <div key={tab} ref={body} role="tabpanel" data-settings-page={tab} data-setting-tips={tips ? 'shown' : 'hidden'} aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]} className="min-w-0 flex-1 overflow-auto px-6 py-4 animate-evidence-in">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 tabIndex={-1} data-settings-heading className="text-lg font-semibold tracking-tight">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
             {tab !== 'credentials' && tab !== 'keyboard' && <Button size="sm" variant="ghost" aria-pressed={tips} onClick={() => setTips(!tips)}><CircleHelp aria-hidden />{tips ? 'Hide tips' : 'Show tips'}</Button>}
