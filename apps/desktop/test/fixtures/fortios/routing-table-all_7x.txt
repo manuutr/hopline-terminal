@@ -1,0 +1,16 @@
+Codes: K - kernel, C - connected, S - static, R - RIP, B - BGP
+       O - OSPF, IA - OSPF inter area
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, L1 - IS-IS level-1, L2 - IS-IS level-2, ia - IS-IS inter area
+       V - BGP VPNv4
+       * - candidate default
+
+Routing table for VRF=0
+S*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]
+S       10.0.0.0/8 [10/0] via 10.1.1.1, mgmt1, [1/0]
+C       10.1.1.0/24 is directly connected, mgmt1
+C       10.2.2.0/24 is directly connected, port7
+S       10.3.3.3/32 [10/0] via 10.2.2.1, port7, [1/0]
+C       203.0.113.40/29 is directly connected, port1
+

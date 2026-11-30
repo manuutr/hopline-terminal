@@ -46,7 +46,7 @@ export interface NeighborView {
 
 // ------------------------------------------------------------------ change check
 
-export type CheckId = 'interfaces' | 'bgp' | 'ospf' | 'routes' | 'ha' | 'vpn'
+export type CheckId = 'interfaces' | 'bgp' | 'ospf' | 'routes' | 'ha' | 'vpn' | 'sdwan'
 
 export interface CheckTable {
   headers: string[]
@@ -128,7 +128,8 @@ const KEYS: Record<CheckId, string[][]> = {
   routes: [['?VRF'], ['NETWORK', 'DESTINATION', 'PREFIX', 'ROUTE'], ['?PREFIX_LENGTH', '?MASK']],
   // One row per cluster: the group (or the model, when the template has no group) identifies it.
   ha: [['HA_GROUP', 'GROUP', 'GROUP_ID', 'MODEL']],
-  vpn: [['TUNNEL', 'NAME', 'PEER']]
+  vpn: [['TUNNEL', 'NAME', 'PEER']],
+  sdwan: [['HEALTH_CHECK'], ['MEMBER']]
 }
 
 /** Key columns for a check's table, or null when none of its identifying columns is there. */
@@ -174,7 +175,8 @@ const noun: Record<CheckId, [string, string]> = {
   ospf: ['OSPF neighbor', 'OSPF neighbors'],
   routes: ['route', 'routes'],
   ha: ['HA cluster', 'HA clusters'],
-  vpn: ['IPsec tunnel', 'IPsec tunnels']
+  vpn: ['IPsec tunnel', 'IPsec tunnels'],
+  sdwan: ['SD-WAN member', 'SD-WAN members']
 }
 const n = (id: CheckId, count: number) => `${count} ${noun[id][count === 1 ? 0 : 1]}`
 
