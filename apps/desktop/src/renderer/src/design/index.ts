@@ -4,6 +4,21 @@ export { Input, Label, PasswordInput, Select } from './Input'
 export { Badge, RiskLabel, StatusDot, type ConnState } from './Badge'
 export { Kbd } from './Kbd'
 export { Tooltip, TooltipProvider } from './Tooltip'
+export { Popover, PopoverAnchor, PopoverClose, PopoverContent, PopoverTrigger, popoverContent } from './Popover'
+export {
+  ContextItem,
+  MenuCheck,
+  MenuCheckboxItem,
+  MenuChevron,
+  MenuShortcut,
+  MenuText,
+  menuContent,
+  menuDanger,
+  menuItem,
+  menuLabel,
+  menuSeparator,
+  menuSurface
+} from './Menu'
 export { EmptyState } from './EmptyState'
 export { PanelHeader, Separator } from './Panel'
 export { Dialog } from './Dialog'

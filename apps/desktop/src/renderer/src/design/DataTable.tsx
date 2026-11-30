@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, Columns3, Copy, MoreHorizontal, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Columns3, Copy, MoreHorizontal, Search, X } from 'lucide-react'
 import { DropdownMenu as DM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../lib/notify'
@@ -9,10 +9,11 @@ import { Button } from './Button'
 import { cn } from './cn'
 import { Input } from './Input'
 import { Kbd } from './Kbd'
+import { MenuCheckboxItem, MenuChevron, MenuShortcut, menuContent, menuItem, menuSeparator, menuSurface } from './Menu'
 import { Tooltip } from './Tooltip'
 
-const menuItem = 'flex h-7 cursor-default select-none items-center gap-2 rounded-sm px-2 text-sm text-fg-muted outline-none data-[highlighted]:bg-hover data-[highlighted]:text-fg [&_svg]:size-3.5'
-const menuContent = 'z-50 max-h-[50vh] min-w-48 overflow-auto rounded-md bg-overlay p-1 shadow-overlay animate-pop-in'
+/** The table's menus: the shared menu surface, a little narrower and capped at half the window. */
+const tableMenu = cn(menuContent, 'min-w-48 max-h-[50vh]')
 
 /** Words that stay upper case in a humanized header. */
 const KEEP = new Set(['ip', 'mac', 'vlan', 'vrf', 'id', 'mtu', 'bgp', 'ospf', 'as', 'cpu', 'ipv4', 'ipv6', 'lldp', 'cdp', 'nat', 'acl', 'sn', 'pid', 'vid', 'stp', 'ntp', 'os', 'ios', 'rx', 'tx', 'crc', 'poe', 'uptime_s'])
@@ -103,16 +104,9 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
     else if (cols.length > 1) next.add(i)
     setHidden(next)
   }
-  const columnItems = (Item: typeof DM.CheckboxItem) =>
+  const columnItems = () =>
     headers.map((h, i) => (
-      <Item key={`${h}-${i}`} checked={!hidden.has(i)} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => toggleCol(i, on === true)} className={menuItem}>
-        <span className="flex size-3.5 items-center justify-center">
-          <DM.ItemIndicator>
-            <Check className="size-3.5 text-accent" />
-          </DM.ItemIndicator>
-        </span>
-        {humanizeHeader(h)}
-      </Item>
+      <MenuCheckboxItem key={`${h}-${i}`} as={DM.CheckboxItem} checked={!hidden.has(i)} keepOpen onCheckedChange={(on) => toggleCol(i, on)} label={humanizeHeader(h)} />
     ))
   const count = view.length === rows.length ? `${rows.length} row${rows.length === 1 ? '' : 's'}` : `${view.length} of ${rows.length}`
 
@@ -151,7 +145,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                 </Button>
               </DM.Trigger>
               <DM.Portal>
-                <DM.Content align="end" sideOffset={4} className={menuContent}>
+                <DM.Content {...menuSurface} align="end" sideOffset={4} className={tableMenu}>
                   <DM.Item className={menuItem} onSelect={() => void copy(',')}>
                     <Copy /> Copy as CSV
                   </DM.Item>
@@ -161,18 +155,19 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                   <DM.Sub>
                     <DM.SubTrigger className={menuItem}>
                       <Columns3 /> Columns
+                      <MenuChevron />
                     </DM.SubTrigger>
                     <DM.Portal>
-                      <DM.SubContent sideOffset={4} className={menuContent}>
-                        {columnItems(DM.CheckboxItem)}
+                      <DM.SubContent {...menuSurface} sideOffset={4} className={tableMenu}>
+                        {columnItems()}
                       </DM.SubContent>
                     </DM.Portal>
                   </DM.Sub>
                   {onClose && (
                     <>
-                      <DM.Separator className="my-1 h-px bg-line" />
+                      <DM.Separator className={menuSeparator} />
                       <DM.Item className={menuItem} onSelect={onClose}>
-                        <X /> Close table <Kbd keys="Esc" className="ml-auto" />
+                        <X /> Close table <MenuShortcut keys="Esc" />
                       </DM.Item>
                     </>
                   )}
@@ -196,8 +191,8 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                 </DM.Trigger>
               </Tooltip>
               <DM.Portal>
-                <DM.Content align="end" sideOffset={4} className={menuContent}>
-                  {columnItems(DM.CheckboxItem)}
+                <DM.Content {...menuSurface} align="end" sideOffset={4} className={tableMenu}>
+                  {columnItems()}
                 </DM.Content>
               </DM.Portal>
             </DM.Root>
