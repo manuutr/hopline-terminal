@@ -34,7 +34,7 @@ export function Toggle({
     >
       <span
         className={cn(
-          'switch-thumb absolute left-0 top-0.5 rounded-full bg-white shadow transition-transform duration-[var(--dur-fast)]',
+          'switch-thumb absolute left-0 top-0.5 rounded-full bg-white shadow',
           inline ? 'size-3' : 'size-4',
           checked ? (inline ? 'translate-x-[14px]' : 'translate-x-[18px]') : 'translate-x-0.5'
         )}
