@@ -31,3 +31,10 @@
   - **Double hint.** `SessionSignal` in `ConnectionStrip.tsx` keeps a native `title` inside tab rows that now show a themed tooltip, so both can appear on hover.
   - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
   - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.
+- **Liveness and inline AI follow-ups (1.4).** These were deferred from [LIVENESS-AI.md](design/LIVENESS-AI.md):
+  - Citations from answers back to terminal lines.
+  - The inline `@ai` command card, next-check ghost text, a countdown to verify after a change, and proposals that stream in.
+  - Esc in the terminal should stop an assistant run. It only cancels an `@ai` capture today, so the pane says "Assistant running …" without "Esc to take over".
+  - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
+  - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
+  - `.thinking-dots` in `styles.css` is unused and can go.
