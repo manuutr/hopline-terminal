@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { access, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import type { SettingsService } from '../settings'
@@ -62,6 +62,8 @@ const execute: Execute = (bin, args, { cwd, env, signal, input, onOutput }) => n
 export function clientCandidates(id: AccountProvider, platform: NodeJS.Platform, arch: string, env: NodeJS.ProcessEnv, home: string): string[] {
   const command = ACCOUNTS[id].command
   const win = platform === 'win32'
+  // Paths for the platform asked about (the same as the host's in the app; tests ask for others).
+  const { join, delimiter, isAbsolute } = win ? win32 : posix
   const dirs = [...(env.PATH ?? '').split(delimiter), join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
   const out: string[] = []
   for (const dir of dirs.filter(isAbsolute)) {

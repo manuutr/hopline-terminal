@@ -120,6 +120,9 @@ it('finds the Copilot CLI that `gh copilot` downloaded into GitHub CLI’s data 
   const xdg = clientCandidates('copilot', 'linux', 'x64', { PATH: '', XDG_DATA_HOME: '/data' }, '/home/eng')
   expect(xdg.slice(-2)).toEqual(['/data/gh/copilot/copilot', '/home/eng/.local/share/gh/copilot/copilot'])
   expect(clientCandidates('chatgpt', 'darwin', 'arm64', { PATH: '' }, '/Users/eng').some(p => p.includes('/gh/'))).toBe(false)
+  const win = clientCandidates('copilot', 'win32', 'x64', { PATH: 'C:\\Tools', LOCALAPPDATA: 'C:\\Users\\eng\\AppData\\Local' }, 'C:\\Users\\eng')
+  expect(win[0]).toBe('C:\\Tools\\copilot.exe')
+  expect(win.at(-1)).toBe('C:\\Users\\eng\\AppData\\Local\\GitHub CLI\\copilot\\copilot.exe')
   // A relative XDG_DATA_HOME is ignored, like a relative PATH entry.
   expect(clientCandidates('copilot', 'linux', 'x64', { PATH: 'bin', XDG_DATA_HOME: 'data' }, '/h').some(p => !p.startsWith('/'))).toBe(false)
 })
