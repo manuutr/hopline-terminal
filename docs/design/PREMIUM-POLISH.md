@@ -1,6 +1,6 @@
 # Premium polish (1.4)
 
-The owner asked for Hopline to feel as premium as Orca: calmer surfaces, crisper overlays, consistent menus and real microinteractions. Orca is a source of craft values (alpha hairlines, neutral greys, scale-from-origin popovers, hover-revealed row actions). It is not a palette or layout to copy. The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold: the terminal is the hero, there is one teal accent, safety surfaces are the loudest thing on screen, and there are no gradients, glows or sparkles.
+The owner asked for Hopline to feel as premium as Orca: calmer surfaces, crisper overlays, consistent menus and real microinteractions. Orca is a source of craft values (alpha hairlines, neutral greys, scale-from-origin popovers, hover-revealed row actions). It is not a palette or layout to copy. The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold: the terminal is the hero, there is one teal accent, safety surfaces are the loudest thing on screen, and there are no gradients, glows or sparkles. The one exception is AI presence surfaces, which since 1.4 may use the AI hues and liquid glass ([VISUAL-DIRECTION.md, "AI colour and glass (1.4)"](VISUAL-DIRECTION.md#ai-colour-and-glass-14)). Menus, the palette and dialogs stay solid.
 
 ## Decisions
 

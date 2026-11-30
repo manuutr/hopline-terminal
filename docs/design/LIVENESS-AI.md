@@ -1,6 +1,6 @@
 # Liveness and inline AI (1.4)
 
-The owner wants Hopline to feel like 2027 software: alive, and with AI close to the work. This builds on [PREMIUM-POLISH.md](PREMIUM-POLISH.md). The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold. There is one teal accent. Nothing uses glows, gradients, sparkles or emoji. Safety surfaces are the loudest thing on screen. The terminal text never moves; chips and bars are chrome laid over it.
+The owner wants Hopline to feel like 2027 software: alive, and with AI close to the work. This builds on [PREMIUM-POLISH.md](PREMIUM-POLISH.md). The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold. There is one teal accent. Nothing uses sparkles or emoji. Since 1.4 the AI presence surfaces here (the live orb, the inline chips, the composer focus ring and the "assistant at the wheel" rail) use the AI hues and liquid glass under the limits in [VISUAL-DIRECTION.md, "AI colour and glass (1.4)"](VISUAL-DIRECTION.md#ai-colour-and-glass-14). Safety surfaces are the loudest thing on screen. The terminal text never moves; chips and bars are chrome laid over it.
 
 ## What "alive" means here
 
@@ -19,7 +19,7 @@ The owner wants Hopline to feel like 2027 software: alive, and with AI close to 
 | 3 | **RTT sparkline.** The last 60 echo samples form a 48×12 px line in the status bar and the connection details. The line is muted and only the newest point is teal. | Liveness |
 | 4 | **Focused-tab vitals in the status bar.** The CLI mode (exec, privileged, config), uptime, an activity blip, and the syslog alert count with its jump. These exist today, but only in the hidden sidebar. | Liveness |
 | 5 | **Catch-up row.** Returning to a tab after 2 minutes away with new output shows `Since 14:02 · 412 lines · 3 syslog (1 sev-3)` above the terminal, with **Summarize** and dismiss. | Liveness |
-| 6 | **Assistant at the wheel.** While the assistant drives a tab, a 2 px teal rail runs down the pane edge, with `Assistant running show … · Esc to take over` in the strip. | Liveness |
+| 6 | **Assistant at the wheel.** While the assistant drives a tab, a 2 px rail in the AI hues (teal before 1.4) runs down the pane edge, with `Assistant running show … · Esc to take over` in the strip. | Liveness |
 | 7 | **Error chip.** A block whose output has a CLI error gets an always-visible `Explain · Fix` chip at the error line (not only on hover). Explain asks why. Fix asks for a correction, which arrives as a normal proposal. | Inline AI |
 | 8 | **Selection chip.** Selecting one or more full lines and holding still for 300 ms shows `Ask · Explain` at the end of the selection, with the popover motion. | Inline AI |
 | 9 | **Suggestion governor and setting.** The rules above, shared by chips 5, 7 and 8. | Inline AI |

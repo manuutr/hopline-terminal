@@ -100,24 +100,25 @@ Typing again after an answer asks a follow-up on the same thread.
 
 ## Edge presence
 
-While the bar is up, a 1 px accent line traces the pane's border. It is drawn as SVG strokes on a `<rect>` the size of the pane (`SummonEdge.tsx`, mounted in `PaneSlot`). The rect uses `pathLength="100"`, so dash lengths are a share of the perimeter at any pane size.
+While the bar is up, the pane's border becomes the Siri edge: a thin ring in the AI hues with a soft glow falling inward (`SummonEdge.tsx`, mounted in `PaneSlot`; styles in `styles/summon.css`). This is one of the AI presence surfaces allowed by [VISUAL-DIRECTION.md, "AI colour and glass (1.4)"](VISUAL-DIRECTION.md#ai-colour-and-glass-14). Two masked rings, a 1.5 px rim and a 12 px band under `blur(14px)`, each show a conic gradient layer as large as the pane's diagonal.
 
 | Phase | What shows |
 |---|---|
-| Listening | A still ring at 35% opacity |
-| Thinking | The ring at 18%, with a 6% bright head and a 16% tail at 40% opacity. The tail is the opacity falloff along the segment. They travel together once around the perimeter every 2.4 s, linear. |
-| Answered | The ring goes to full opacity, then fades out over `--dur-slow` |
+| Listening | A faint rim (55%), still colours. The glow breathes gently every 3.6 s. |
+| Thinking | The rim brightens, and its gradient layer turns once every 4 s with `rotate`, so the colours flow around the edge. The glow stays still and pulses every 2 s. |
+| Answered | One bright beat, then the edge fades out over `--dur-fast` + `--dur-slow` |
 
-**How this follows the no-glow rule:**
+**Limits:**
 
-- One colour (`--c-accent`) and one 1 px width.
-- No blur, `box-shadow`, gradient or second colour.
-- Only `stroke-dashoffset` and opacity animate, in CSS, never JS frames.
-- The SVG is `pointer-events: none`, so it never covers the terminal.
+- It is clipped to the pane (`overflow: hidden`, `contain: strict`), so it never bleeds into a split neighbour, and it is `pointer-events: none`.
+- Only opacity and `rotate` animate, in CSS, never JS frames. The flow is a compositor rotation, not a repaint. Turning the blurred glow too made the compositor re-blur a full-pane layer every frame, which halved the terminal's frame rate under an 8 MB flood. With only the rim turning, throughput and frame pacing match the edge being absent.
+- High contrast shows the rim alone, in the solid accent. Reduced transparency drops the glow.
 
-Under reduced motion, from the media query or `[data-reduce-motion]`, the segment is hidden rather than frozen. Thinking shows the still ring, and the answered fade is skipped.
+Under reduced motion, from the media query or `[data-reduce-motion]`, nothing turns or breathes: thinking is a still ring and glow, and the answered beat is not drawn.
 
-The "assistant at the wheel" rail is unchanged. It still shows on the left edge while the assistant drives the tab, and the travelling segment is only for the summon.
+The bar and its answer card are liquid glass (`.ai-glass`) with a 1 px gradient rim (`.ai-rim`). The rim is faint while idle, and it brightens and turns once every 4 s while the run lasts (`data-ai-busy`). The glass goes solid over a terminal theme of the opposite brightness, in high contrast and under reduced transparency.
+
+The "assistant at the wheel" rail is unchanged in placement. It still shows on the left edge while the assistant drives the tab, and now uses the AI gradient instead of teal.
 
 ## Safety
 
