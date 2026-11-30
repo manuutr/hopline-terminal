@@ -34,19 +34,62 @@ export const CHECKS: readonly Check[] = [
 ]
 
 /**
- * Tables for check outputs no bundled template parses. FortiOS `get vpn ipsec tunnel summary`:
- *   `'HQ-VPN' 198.51.100.1:0  selectors(total,up): 2/2  rx(pkt,err): 1534/0  tx(pkt,err): 1502/1`
- * keyed by tunnel, comparing the peer and the selectors up; the packet counters are left out.
+ * Tables for check outputs no bundled template parses (or whose upstream template stops at a line
+ * newer firmware prints). Column names follow the ntc templates, so KEYS and NOISE apply unchanged.
  */
 const FORTI_TUNNEL = /^\s*'([^'\n]{1,64})'\s+(\S+)\s+selectors\(total,up\):\s*(\d+)\/(\d+)/
-export function builtinTable(platform: string, command: string, output: string): CheckTable | null {
-  if (platform !== 'fortios' || !/^get vpn ipsec tunnel summary$/.test(command)) return null
+/** `S*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]`, `C       10.2.2.0/24 is directly connected, port7`, and ECMP continuation lines `                [10/0] via 10.0.0.2, port2, [1/0]`. */
+const FORTI_ROUTE = /^([A-Za-z][A-Za-z0-9]*\*?|\*)?\s+(?:(\d+\.\d+\.\d+\.\d+\/\d+|[0-9a-fA-F:]+\/\d+)\s+)?(?:\[(\d+)\/(\d+)\]\s+via\s+(\S+?)|(is directly connected)),\s*([^,\s]+)/
+/** `Primary     : FGT-A          , FG5H0E1234567890, HA cluster index = 0` (also Master/Slave/Secondary). */
+const FORTI_HA_UNIT = /^(Master|Primary|Slave|Secondary)\s*:\s+(\S+)\s*,\s+(\S+),\s+(?:HA\s+)?cluster\s+index\s*=\s*\d+/
+
+function fortiTunnels(output: string): CheckTable | null {
   const rows: string[][] = []
   for (const line of output.split(/\r?\n/)) {
     const m = FORTI_TUNNEL.exec(line)
     if (m) rows.push([m[1]!, m[2]!, m[3]!, m[4]!])
   }
   return rows.length ? { headers: ['TUNNEL', 'PEER', 'SELECTORS_TOTAL', 'SELECTORS_UP'], rows } : null
+}
+
+function fortiRoutes(output: string): CheckTable | null {
+  const rows: string[][] = []
+  let type = ''
+  let dest = ''
+  for (const line of output.split(/\r?\n/)) {
+    const m = FORTI_ROUTE.exec(line)
+    if (!m) continue
+    // A line without a prefix is another next hop of the route above it.
+    if (m[2]) {
+      dest = m[2]
+      type = (m[1] ?? '').trim()
+    } else if (!dest || m[1]) continue
+    rows.push([type, dest, m[3] ?? '', m[4] ?? '', m[5] ?? 'is directly connected', m[7]!])
+  }
+  return rows.length ? { headers: ['TYPE', 'DESTINATION', 'DISTANCE', 'METRIC', 'GATEWAY', 'INTERFACE'], rows } : null
+}
+
+function fortiHa(output: string): CheckTable | null {
+  const field = (re: RegExp) => re.exec(output)?.[1]?.trim() ?? ''
+  const mode = field(/^Mode:[ \t]*(.*)$/m)
+  if (!mode) return null
+  const primary: string[] = []
+  const secondary: string[] = []
+  for (const line of output.split(/\r?\n/)) {
+    const m = FORTI_HA_UNIT.exec(line)
+    if (m) (/^(Master|Primary)$/.test(m[1]!) ? primary : secondary).push(`${m[2]} (${m[3]})`)
+  }
+  const group = field(/^Group(?: Name)?:[ \t]*(.*)$/m) || field(/^Group ID:[ \t]*(.*)$/m) || '-'
+  const row = [group, field(/^Model:[ \t]*(.*)$/m), mode, field(/^HA Health Status:[ \t]*(.*)$/m), primary.join(', '), secondary.join(', '), field(/^override:[ \t]*(\S+)/m)]
+  return { headers: ['HA_GROUP', 'MODEL', 'HA_MODE', 'HA_HEALTH', 'PRIMARY', 'SECONDARY', 'OVERRIDE'], rows: [row] }
+}
+
+export function builtinTable(platform: string, command: string, output: string): CheckTable | null {
+  if (platform !== 'fortios') return null
+  if (command === 'get vpn ipsec tunnel summary') return fortiTunnels(output)
+  if (command === 'get router info routing-table all') return fortiRoutes(output)
+  if (command === 'get system ha status') return fortiHa(output)
+  return null
 }
 
 /** The change-check commands for a platform (none for an unknown one). */

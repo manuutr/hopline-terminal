@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { compareCheck, compareSnapshots, durationSeconds, keyColumns, type CheckRead } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
@@ -293,5 +295,58 @@ describe('FortiOS IPsec tunnel summary table', () => {
     const c = read("'HQ-VPN' 198.51.100.1:0  selectors(total,up): 1/0  rx(pkt,err): 99/0  tx(pkt,err): 98/0")
     expect(compareCheck(a, b).outcome).toBe('same')
     expect(compareCheck(a, c).outcome).toBe('changed')
+  })
+})
+
+describe('FortiOS output from a real FortiGate-2500E (7.x) that the upstream templates stop on', () => {
+  const fx = (f: string) => readFileSync(join(__dirname, 'fixtures', 'fortios', f), 'utf8')
+  const parse = (cmd: string, out: string) => parseSafe('fortios', cmd, out)
+
+  it('the bundled templates error on these lines (V - BGP VPNv4, Group Name/ID, ses_pickup without delay)', () => {
+    expect(parse('get router info routing-table all', fx('routing-table-all_7x.txt'))?.rows.length ?? 0).toBe(0)
+    expect(parse('get system ha status', fx('ha-status_standalone_7x.txt'))?.rows.length ?? 0).toBe(0)
+  })
+
+  it('routing table: one row per route and next hop, keyed by destination', () => {
+    const t = builtinTable('fortios', 'get router info routing-table all', fx('routing-table-all_7x.txt'))!
+    expect(t.rows).toEqual([
+      ['S*', '0.0.0.0/0', '10', '0', '203.0.113.41', 'port1'],
+      ['S', '10.0.0.0/8', '10', '0', '10.1.1.1', 'mgmt1'],
+      ['C', '10.1.1.0/24', '', '', 'is directly connected', 'mgmt1'],
+      ['C', '10.2.2.0/24', '', '', 'is directly connected', 'port7'],
+      ['S', '10.3.3.3/32', '10', '0', '10.2.2.1', 'port7'],
+      ['C', '203.0.113.40/29', '', '', 'is directly connected', 'port1']
+    ])
+    expect(keyColumns('routes', t.headers)).toEqual([1])
+  })
+
+  it('routing table: ECMP continuation lines inherit the route, so a lost path is a change', () => {
+    const before = 'Routing table for VRF=0\nS*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]\n                  [10/0] via 198.51.100.1, port2, [1/0]\n'
+    const after = 'Routing table for VRF=0\nS*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]\n'
+    const tb = builtinTable('fortios', 'get router info routing-table all', before)!
+    expect(tb.rows).toHaveLength(2)
+    expect(tb.rows[1]!.slice(0, 2)).toEqual(['S*', '0.0.0.0/0'])
+    const read = (output: string): CheckRead => ({ id: 'routes', label: 'Routing table', command: 'get router info routing-table all', status: 'ok', output, table: builtinTable('fortios', 'get router info routing-table all', output)! })
+    expect(compareCheck(read(before), read(after)).outcome).toBe('changed')
+    expect(compareCheck(read(before), read(before)).outcome).toBe('same')
+  })
+
+  it('HA standalone: one row, keyed by group; a cluster failover is a change', () => {
+    const t = builtinTable('fortios', 'get system ha status', fx('ha-status_standalone_7x.txt'))!
+    expect(t.rows).toEqual([['0', 'FortiGate-2500E', 'Standalone', 'OK', '', '', 'disable']])
+    const cluster = readFileSync(join(__dirname, '../../../packages/parsers/test/fixtures/fortinet/get_system_ha_status/fortinet_get_system_ha_status_7.0_mondev.raw'), 'utf8')
+    const c = builtinTable('fortios', 'get system ha status', cluster)!
+    expect(c.rows[0]!.slice(0, 3)).toEqual(['172', 'FortiGate-40F', 'HA A-P'])
+    expect(c.rows[0]![4]).toBe('FGT-fw-a (FGT40FXXXXXXXXXX)')
+    expect(c.rows[0]![5]).toBe('FGT-fw-b (FGT40FYYYYYYYYYY)')
+    const failed = cluster.replace('Primary : FGT-fw-a, FGT40FXXXXXXXXXX', 'Primary : FGT-fw-b, FGT40FYYYYYYYYYY').replace('Secondary : FGT-fw-b, FGT40FYYYYYYYYYY', 'Secondary : FGT-fw-a, FGT40FXXXXXXXXXX')
+    const read = (output: string): CheckRead => ({ id: 'ha', label: 'High availability', command: 'get system ha status', status: 'ok', output, table: builtinTable('fortios', 'get system ha status', output)! })
+    expect(compareCheck(read(cluster), read(failed)).outcome).toBe('changed')
+    expect(compareCheck(read(cluster), read(cluster)).outcome).toBe('same')
+  })
+
+  it('interfaces parse with the bundled template', () => {
+    const out = '== [onboard]\n        ==[port1]\n                mode: static\n                ip: 203.0.113.42 255.255.255.248\n                ipv6: ::/0\n                status: up\n                speed: 100Mbps (Duplex: full)\n                FEC: none\n                FEC_cap: none\n'
+    expect(parse('get system interface physical', out)?.rows[0]?.slice(0, 1)).toEqual(['port1'])
   })
 })

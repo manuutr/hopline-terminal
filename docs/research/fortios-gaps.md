@@ -25,7 +25,8 @@ Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a r
 | ✅ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
 | ✅ | Completion tree stops after the second word: about 120 tables now complete under config, show, show full-configuration and get (695 commands); fields inside a table are not modelled | `packages/cli-model/src/trees/fortios.ts` |
 | ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences. Left as is: masking the line would also hide firmware changes between backups. | `apps/desktop/src/shared/config-text.ts` |
-| 🔬 | No templates exist for `get router info ospf neighbor`, `get system performance status`, `get vpn ipsec tunnel summary`, `diagnose vpn tunnel list`, `diagnose sys sdwan health-check/service/member`, `diagnose sys session stat`, `show firewall policy`, `diagnose lldprx neighbor summary`; they need real output | `packages/parsers` |
+| ✅ | Checked against a real FortiGate-2500E (7.x, single VDOM, standalone): interfaces parse with the bundled template; the upstream routing-table and HA templates stop on `V - BGP VPNv4`, `Group Name:`/`Group ID:`, `ses_pickup: disable` (no delay) and `number of member:`, so both have built-in parsers. Empty BGP, OSPF, tunnel and LLDP output compares as "no change". |
+| 🔬 | No templates exist for `get router info ospf neighbor`, `get system performance status`, `get vpn ipsec tunnel summary`, `diagnose vpn tunnel list`, `diagnose sys sdwan health-check/service/member`, `diagnose sys session stat`, `show firewall policy`, `diagnose lldprx neighbor summary`; they need real output with content (the lab box has no BGP, OSPF, tunnels, SD-WAN or LLDP neighbors) | `packages/parsers` |
 
 ## 3. Read promotions (one test each, red-team corpus stays green)
 
