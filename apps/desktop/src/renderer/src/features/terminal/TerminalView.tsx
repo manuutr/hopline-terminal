@@ -42,6 +42,8 @@ import { useBlocks } from '../blocks/store'
 import type { Block } from '../../lib/blocks'
 import { BlockController } from '../blocks/controller'
 import { TableView } from '../blocks/TableView'
+import { ErrorChip } from '../inline/ErrorChip'
+import { SelectionChip } from '../inline/SelectionChip'
 import { BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
 import { useShortcutMap } from '../../lib/actions'
 import { visibleSelection } from '../../lib/selection-lines'
@@ -107,6 +109,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   const [results, setResults] = useState<{ index: number; count: number } | null>(null)
   const [attachmentAt, setAttachmentAt] = useState<{ top: number; left: number } | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
+  /** The inline selection chip is up: it stands in for the Attach pill (its Ask attaches too). */
+  const [selectionChip, setSelectionChip] = useState(false)
   // The command block under the right-click, for the context menu's block actions.
   const [menuBlock, setMenuBlock] = useState<Block | null>(null)
   // Command blocks (features/blocks): created once xterm is open.
@@ -843,7 +847,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         </CM.Portal>
       </CM.Root>
 
-      {hasSelection && attachmentAt && <button className="terminal-pill absolute z-10" style={attachmentAt}
+      {hasSelection && attachmentAt && !selectionChip && <button className="terminal-pill absolute z-10" style={attachmentAt}
         onPointerDown={(e) => e.preventDefault()} onClick={() => {
           const term = termRef.current
           if (!term?.hasSelection()) return
@@ -865,6 +869,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}
       </button>}
       {blockTools && blocks && <BlockLayer ctl={blocks} />}
+      {blocks && <ErrorChip ctl={blocks} />}
+      {blocks && <SelectionChip ctl={blocks} onShown={setSelectionChip} />}
       {blocks && <TableView ctl={blocks} />}
 
       <ConnectionStrip tab={tab} focused={focused} visible={active} />

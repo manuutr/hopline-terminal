@@ -12,7 +12,8 @@ export type HintKind = 'catch-up' | 'error' | 'selection'
 
 const COOLDOWN_MS = 10 * 60_000
 const OFF_AFTER = 3
-const TYPING_QUIET_MS = 1500
+/** How long after the last keystroke at the prompt a hint may appear. */
+export const TYPING_QUIET_MS = 1500
 const KEY = 'hopline.hints'
 
 interface Persisted {
@@ -49,7 +50,17 @@ export function hintsEnabled(): boolean {
 
 export function setHintsEnabled(on: boolean): void {
   state = { ...state, enabled: on, dismissals: on ? {} : state.dismissals }
+  // Turning hints back on is a fresh start: the cooldowns go with the dismissal counts.
+  if (on) cooldown.clear()
   save()
+}
+
+/**
+ * When a hint held back by typing may be checked again: a hint that was due while the user typed
+ * (an error arrives milliseconds after Enter) re-checks once the quiet window has passed.
+ */
+export function quietAt(typingAt: number): number {
+  return typingAt + TYPING_QUIET_MS
 }
 
 /** Whether `kind` may appear in `tabId` now. `typingAt` is the last keystroke time at the prompt. */

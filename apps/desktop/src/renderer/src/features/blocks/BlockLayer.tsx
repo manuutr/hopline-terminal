@@ -12,7 +12,7 @@ import type { BlockController } from './controller'
 import { useBlocks } from './store'
 
 /** xterm's rendered cell size (private API, with a fallback), as the autocomplete overlay does. */
-function cell(term: BlockController['term']): { w: number; h: number } | null {
+export function cell(term: BlockController['term']): { w: number; h: number } | null {
   const d = (term as unknown as { _core?: { _renderService?: { dimensions?: { css?: { cell?: { width: number; height: number } } } } } })._core?._renderService?.dimensions?.css?.cell
   if (d?.width && d.height) return { w: d.width, h: d.height }
   const screen = term.element?.querySelector<HTMLElement>('.xterm-screen')

@@ -15,6 +15,16 @@ import { useBlocks } from './store'
 /** Under the IPC limit (200k): main redacts the whole text first, then keeps the first line and the tail for the model. */
 const ASK_MAX_CHARS = 190_000
 
+/**
+ * Terminal text for a question to the assistant: scrubbed, then cut to its last ASK_MAX_CHARS.
+ * Main redacts the whole text before it cuts it to what the model sees (never cut a key here).
+ * Every inline ask (block toolbar, error chip, selection chip) goes through this.
+ */
+export function askable(text: string): string {
+  const out = scrubTerminalText(text)
+  return out.length > ASK_MAX_CHARS ? `[… first ${(out.length - ASK_MAX_CHARS).toLocaleString('en-US')} characters of output omitted]\n` + out.slice(-ASK_MAX_CHARS) : out
+}
+
 /** History key: the command in its canonical form where cli-model resolves it (sh ip int br = show ip interface brief). */
 function canonical(platform: AnyPlatform, command: string): string {
   if (platform === 'auto' || !(platform in PROFILES)) return command
@@ -173,11 +183,13 @@ export class BlockController {
 
   /** Send the block to the assistant as context (redacted in main before any provider sees it). */
   ask(b: Block): void {
-    // Main redacts the whole selection before it cuts it to what the model sees (never cut a key here).
-    let out = scrubTerminalText(this.output(b))
-    if (out.length > ASK_MAX_CHARS) out = `[… first ${(out.length - ASK_MAX_CHARS).toLocaleString('en-US')} characters of output omitted]\n` + out.slice(-ASK_MAX_CHARS)
     useUi.getState().set({ aiOpen: true })
-    window.dispatchEvent(new CustomEvent('hopline:explain', { detail: { tabId: this.tabId, text: `${scrubTerminalText(b.prompt) + scrubTerminalText(b.command)}\n${out}` } }))
+    window.dispatchEvent(new CustomEvent('hopline:explain', { detail: { tabId: this.tabId, text: this.askText(b) } }))
+  }
+
+  /** What an ask about the block sends: the prompt line and its output, scrubbed and capped. */
+  askText(b: Block): string {
+    return `${scrubTerminalText(b.prompt) + scrubTerminalText(b.command)}\n${askable(this.output(b))}`
   }
 
   openTable(b: Block): void {
