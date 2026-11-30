@@ -110,3 +110,16 @@ it('blocks sign-in under team policy and cancels pending consent without retaini
     expect(await readdir(root)).toEqual(['unrelated'])
   } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
 })
+
+it('finds the Copilot CLI that `gh copilot` downloaded into GitHub CLI’s data folder', async () => {
+  const { clientCandidates } = await import('../src/main/llm/account-clients')
+  const mac = clientCandidates('copilot', 'darwin', 'arm64', { PATH: '/usr/bin:/bin' }, '/Users/eng')
+  expect(mac.slice(0, 2)).toEqual(['/usr/bin/copilot', '/bin/copilot'])
+  expect(mac).toContain('/opt/homebrew/bin/copilot')
+  expect(mac.at(-1)).toBe('/Users/eng/.local/share/gh/copilot/copilot')
+  const xdg = clientCandidates('copilot', 'linux', 'x64', { PATH: '', XDG_DATA_HOME: '/data' }, '/home/eng')
+  expect(xdg.slice(-2)).toEqual(['/data/gh/copilot/copilot', '/home/eng/.local/share/gh/copilot/copilot'])
+  expect(clientCandidates('chatgpt', 'darwin', 'arm64', { PATH: '' }, '/Users/eng').some(p => p.includes('/gh/'))).toBe(false)
+  // A relative XDG_DATA_HOME is ignored, like a relative PATH entry.
+  expect(clientCandidates('copilot', 'linux', 'x64', { PATH: 'bin', XDG_DATA_HOME: 'data' }, '/h').some(p => !p.startsWith('/'))).toBe(false)
+})
