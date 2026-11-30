@@ -2,6 +2,7 @@ import type { Terminal } from '@xterm/xterm'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { cell } from '../blocks/BlockLayer'
 import { Button, cn, Tooltip } from '../../design'
+import { glassClass } from '../ai/glass'
 import type { Grid } from './anchor'
 
 /**
@@ -78,10 +79,13 @@ export function ChipButton({ label, tip, onClick, children }: { label: string; t
 export const ChipDot = (): React.JSX.Element => <span aria-hidden className="mx-0.5 text-fg-subtle">·</span>
 
 /**
- * The chip surface: a quiet 22 px pill in the overlay surface over the grid. Pointer-down never
+ * The chip surface: a quiet 22 px pill of AI glass over the grid, with a hairline AI rim
+ * (styles/ai-glass.css; solid in high contrast, reduced transparency, or over a terminal theme of
+ * the opposite brightness). Pointer-down never
  * reaches xterm (no selection change) and never moves focus off the terminal.
  */
 export function ChipSurface({
+  term,
   surfaceRef,
   label,
   className,
@@ -90,6 +94,8 @@ export function ChipSurface({
   children,
   ...rest
 }: {
+  /** The terminal under the chip: the glass goes solid over a terminal theme of the opposite brightness. */
+  term?: Terminal
   surfaceRef: React.RefObject<HTMLDivElement | null>
   label: string
   className?: string
@@ -114,7 +120,7 @@ export function ChipSurface({
           onEscape()
         }
       }}
-      className={cn('inline-chip absolute flex h-[22px] items-center gap-0.5 whitespace-nowrap rounded-md bg-overlay px-1 text-xs text-fg-muted shadow-menu', className)}
+      className={cn(glassClass(term, 'ai-glass-chip ai-rim'), 'inline-chip absolute flex h-[22px] items-center gap-0.5 whitespace-nowrap rounded-md px-1 text-xs text-fg-muted', className)}
       style={style}
     >
       {children}

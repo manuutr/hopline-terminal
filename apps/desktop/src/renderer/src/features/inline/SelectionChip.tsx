@@ -123,6 +123,7 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
   }
   return (
     <ChipSurface
+      term={term}
       key={sel.key}
       surfaceRef={ref}
       label="Selected output"

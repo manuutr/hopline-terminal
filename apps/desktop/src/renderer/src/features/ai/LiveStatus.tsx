@@ -13,9 +13,12 @@ export function Elapsed({ since, until, live = true, className }: { since: numbe
   return <span className={cn('tabular-nums', className)}>{fmtElapsed((until ?? (live ? now : Date.now())) - since)}</span>
 }
 
-/** The still accent dot of a live run. It breathes like the connected dot; reduced motion keeps it still. */
+/**
+ * The orb of a live run: a small sphere in the AI hues (styles/ai-glass.css) that turns and breathes
+ * while the run lasts. Reduced motion keeps it still; high contrast makes it a solid accent dot.
+ */
 export function LiveDot({ className }: { className?: string }): React.JSX.Element {
-  return <span aria-hidden className={cn('live-dot size-1.5 shrink-0 rounded-full bg-accent', className)} />
+  return <span aria-hidden data-ai-orb="" className={cn('ai-orb ai-orb-live size-2 shrink-0', className)} />
 }
 
 /**

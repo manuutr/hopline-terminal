@@ -134,6 +134,7 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
   }
   return (
     <ChipSurface
+      term={term}
       surfaceRef={ref}
       label={`Error in ${block.command}`}
       data-testid="error-chip"

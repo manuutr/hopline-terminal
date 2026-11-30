@@ -1,8 +1,6 @@
 /* assistant: owned by the assistant pass (docs/design/LIVENESS-AI.md). Plain CSS on the design tokens; reduced motion is handled globally. */
 
-/* The live dot (status line, running step, Fleet lane): the connected dot's gentle breathe.
-   Reduced motion turns it off globally (styles.css), which leaves it still. */
-.live-dot { animation: breathe 2.4s ease-in-out infinite; }
+/* The live dot is the AI orb now (styles/ai-glass.css, .ai-orb-live): it turns and breathes. */
 
 /* A step row opening: height and opacity together (feature 12). */
 .step-detail {

@@ -95,7 +95,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
           }}><X /></Button>
         </div>
       )}
-      <div className="relative flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent">
+      <div className="ai-focus relative flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent">
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}
