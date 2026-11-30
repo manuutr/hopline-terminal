@@ -349,6 +349,7 @@ export class FortiosPersonality implements Personality {
       'config system snmp': 'Configure SNMP.',
       'show system snmp': 'Configure SNMP.',
       'diagnose sys session': 'Session table.',
+      'diagnose sys sdwan': 'SD-WAN diagnostics.',
       'diagnose ip': 'IP diagnostics.',
       'diagnose ip arp': 'ARP table.',
       'diagnose lldprx': 'LLDP reception.',
@@ -384,6 +385,8 @@ export class FortiosPersonality implements Personality {
       children: [fparam('src', '<IP address>', 'ipv4'), fparam('dst', '<IP address>', 'ipv4'), fparam('sport', '<port>', 'int'), fparam('dport', '<port>', 'int'), fparam('proto', '<protocol>', 'int'), fparam('policy', '<policy id>', 'int'), kw('clear', 'Clear session filter.', { run: () => ((this.filter = {}), '') })]
     })
     A('diagnose sys top', 'Show top processes.', () => R.sysTop(d))
+    // No SD-WAN zone configured: what FortiOS 7.x prints then (captured from a FortiGate-2500E).
+    A('diagnose sys sdwan health-check', 'SD-WAN health checks.', () => 'SD-WAN daemon is not running.')
     A('diagnose sys session list', 'List sessions.', () => R.sessionList(d, this.filter))
     A('diagnose sys session stat', 'Show session statistics.', () => R.sessionStat(d))
     A('diagnose sys session clear', 'Clear sessions.', () => this.clearSessions())

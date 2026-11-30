@@ -271,10 +271,10 @@ describe('FortiOS on the simulator: neighbours, HA and IPsec checks', () => {
     expect(v.supported).toBe(true)
     // The 7.6.3 spelling is not tried when the older one reads.
     expect(v.steps).toEqual([{ command: 'diagnose lldprx neighbor summary', status: 'ok' }])
-    expect(checkCommands('fortios').map((c) => c.id)).toEqual(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn'])
-    const snap = await reads.before(tabId, ['ha', 'vpn', 'interfaces'])
-    // The simulated FortiGate has no IPsec tunnels: the VPN check reads an empty summary.
-    expect(snap.checks.map((c) => [c.id, c.status, (c.rows ?? 0) > 0])).toEqual([['interfaces', 'ok', true], ['ha', 'ok', true], ['vpn', 'ok', false]])
+    expect(checkCommands('fortios').map((c) => c.id)).toEqual(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn', 'sdwan'])
+    const snap = await reads.before(tabId, ['ha', 'vpn', 'interfaces', 'sdwan', 'routes'])
+    // The simulated FortiGate has no IPsec tunnels or SD-WAN: those checks read but find no rows.
+    expect(snap.checks.map((c) => [c.id, c.status, (c.rows ?? 0) > 0])).toEqual([['interfaces', 'ok', true], ['routes', 'ok', true], ['ha', 'ok', true], ['vpn', 'ok', false], ['sdwan', 'ok', false]])
   })
 })
 
@@ -310,14 +310,14 @@ describe('FortiOS output from a real FortiGate-2500E (7.x) that the upstream tem
   it('routing table: one row per route and next hop, keyed by destination', () => {
     const t = builtinTable('fortios', 'get router info routing-table all', fx('routing-table-all_7x.txt'))!
     expect(t.rows).toEqual([
-      ['S*', '0.0.0.0/0', '10', '0', '203.0.113.41', 'port1'],
-      ['S', '10.0.0.0/8', '10', '0', '10.1.1.1', 'mgmt1'],
-      ['C', '10.1.1.0/24', '', '', 'is directly connected', 'mgmt1'],
-      ['C', '10.2.2.0/24', '', '', 'is directly connected', 'port7'],
-      ['S', '10.3.3.3/32', '10', '0', '10.2.2.1', 'port7'],
-      ['C', '203.0.113.40/29', '', '', 'is directly connected', 'port1']
+      ['0', 'S*', '0.0.0.0/0', '10', '0', '203.0.113.41', 'port1'],
+      ['0', 'S', '10.0.0.0/8', '10', '0', '10.1.1.1', 'mgmt1'],
+      ['0', 'C', '10.1.1.0/24', '', '', 'is directly connected', 'mgmt1'],
+      ['0', 'C', '10.2.2.0/24', '', '', 'is directly connected', 'port7'],
+      ['0', 'S', '10.3.3.3/32', '10', '0', '10.2.2.1', 'port7'],
+      ['0', 'C', '203.0.113.40/29', '', '', 'is directly connected', 'port1']
     ])
-    expect(keyColumns('routes', t.headers)).toEqual([1])
+    expect(keyColumns('routes', t.headers)).toEqual([0, 2])
   })
 
   it('routing table: ECMP continuation lines inherit the route, so a lost path is a change', () => {
@@ -325,7 +325,7 @@ describe('FortiOS output from a real FortiGate-2500E (7.x) that the upstream tem
     const after = 'Routing table for VRF=0\nS*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]\n'
     const tb = builtinTable('fortios', 'get router info routing-table all', before)!
     expect(tb.rows).toHaveLength(2)
-    expect(tb.rows[1]!.slice(0, 2)).toEqual(['S*', '0.0.0.0/0'])
+    expect(tb.rows[1]!.slice(0, 3)).toEqual(['0', 'S*', '0.0.0.0/0'])
     const read = (output: string): CheckRead => ({ id: 'routes', label: 'Routing table', command: 'get router info routing-table all', status: 'ok', output, table: builtinTable('fortios', 'get router info routing-table all', output)! })
     expect(compareCheck(read(before), read(after)).outcome).toBe('changed')
     expect(compareCheck(read(before), read(before)).outcome).toBe('same')
@@ -348,5 +348,94 @@ describe('FortiOS output from a real FortiGate-2500E (7.x) that the upstream tem
   it('interfaces parse with the bundled template', () => {
     const out = '== [onboard]\n        ==[port1]\n                mode: static\n                ip: 203.0.113.42 255.255.255.248\n                ipv6: ::/0\n                status: up\n                speed: 100Mbps (Duplex: full)\n                FEC: none\n                FEC_cap: none\n'
     expect(parse('get system interface physical', out)?.rows[0]?.slice(0, 1)).toEqual(['port1'])
+  })
+})
+
+/**
+ * Output published by Fortinet, verbatim: OSPF and routing table from the FortiOS 7.2.6 "Basic OSPF example"
+ * (docs.fortinet.com/document/fortigate/7.2.6/administration-guide/358640), BGP summary from the FortiSASE spoke
+ * verification guide (…/848181), SD-WAN from "SD-WAN related diagnose commands" 7.6.5 (…/818746), tunnel summary
+ * from the community tip "Troubleshooting Tip: IPsec VPN tunnels" (ta-p/195955).
+ */
+describe('FortiOS output as Fortinet documents it', () => {
+  const t = (cmd: string, out: string) => builtinTable('fortios', cmd, out)!
+  const read = (id: CheckRead['id'], command: string, output: string): CheckRead => ({ id, label: id, command, status: 'ok', output, table: t(command, output) })
+  const cmp = (id: CheckRead['id'], command: string, a: string, b: string) => compareCheck(read(id, command, a), read(id, command, b)).outcome
+
+  const BGP = `
+VRF 0 BGP router identifier 10.20.1.2, local AS number 65400
+BGP table version is 5
+1 BGP AS-PATH entries
+0 BGP community entries
+
+Neighbor     V         AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+10.10.10.253 4      65400      41      37        4    0    0 00:23:39        8
+10.10.11.253 4      65400      38      34        4    0    0 00:23:33        8
+
+Total number of neighbors 2
+`
+  it('BGP summary (7.x, "VRF 0 BGP router identifier"): the bundled template does not parse it; peers are rows', () => {
+    expect(parseSafe('fortios', 'get router info bgp summary', BGP)?.rows.length ?? 0).toBe(0)
+    expect(t('get router info bgp summary', BGP).rows).toEqual([
+      ['0', '10.10.10.253', '65400', '00:23:39', '8'],
+      ['0', '10.10.11.253', '65400', '00:23:33', '8']
+    ])
+    const later = BGP.replace('00:23:39        8', '00:24:39        9').replace('00:23:33        8', '00:24:33        8')
+    expect(cmp('bgp', 'get router info bgp summary', BGP, later)).toBe('same')
+    const idle = BGP.replace('0    0 00:23:33        8', '0    0 00:00:12 Active')
+    expect(cmp('bgp', 'get router info bgp summary', BGP, idle)).toBe('changed')
+  })
+
+  const OSPF = `OSPF process 0, VRF 0:
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.11.101.1     255   Full/DR         00:00:35    10.11.101.1     port1
+10.11.103.3       1   Full/DR         00:00:38    10.11.103.3     port3
+`
+  it('OSPF neighbors: keyed by router ID and interface, dead time ignored', () => {
+    expect(t('get router info ospf neighbor', OSPF).rows[0]).toEqual(['10.11.101.1', '255', 'Full/DR', '00:00:35', '10.11.101.1', 'port1'])
+    expect(cmp('ospf', 'get router info ospf neighbor', OSPF, OSPF.replace('00:00:35', '00:00:31'))).toBe('same')
+    expect(cmp('ospf', 'get router info ospf neighbor', OSPF, OSPF.split('\n').filter((l) => !l.includes('port3')).join('\n'))).toBe('changed')
+  })
+
+  const RT = `Routing table for VRF=0
+O*E2    0.0.0.0/0 [110/10] via 10.11.103.3, port2, 01:03:58
+C       10.11.101.0/24 is directly connected, port1
+O       10.11.102.0/24 [110/2] via 10.11.103.3, port2, 00:49:01
+                       [110/2] via 10.11.101.1, port1, 00:49:01
+O E2    192.168.160.0/24 [110/10] via 10.11.103.3, port2, 01:39:31
+`
+  it('routing table: two-word codes (O E2, O*E2) and ECMP next hops', () => {
+    expect(t('get router info routing-table all', RT).rows).toEqual([
+      ['0', 'O*E2', '0.0.0.0/0', '110', '10', '10.11.103.3', 'port2'],
+      ['0', 'C', '10.11.101.0/24', '', '', 'is directly connected', 'port1'],
+      ['0', 'O', '10.11.102.0/24', '110', '2', '10.11.103.3', 'port2'],
+      ['0', 'O', '10.11.102.0/24', '110', '2', '10.11.101.1', 'port1'],
+      ['0', 'O E2', '192.168.160.0/24', '110', '10', '10.11.103.3', 'port2']
+    ])
+    expect(cmp('routes', 'get router info routing-table all', RT, RT.replace(/01:03:58|00:49:01|01:39:31/g, '02:00:00'))).toBe('same')
+  })
+
+  const SLA = `Health Check(ping):
+Seq(1 R150): state(alive), packet-loss(0.000%) latency(0.100), jitter(0.017) sla_map=0x0
+Seq(2 R160): state(dead), packet-loss(100.000%) sla_map=0x0
+`
+  it('SD-WAN health: a member going dead is a change, latency and jitter are not', () => {
+    expect(t('diagnose sys sdwan health-check', SLA).rows).toEqual([
+      ['ping', '1 R150', 'alive', '0x0'],
+      ['ping', '2 R160', 'dead', '0x0']
+    ])
+    const alive = SLA.replace('Seq(2 R160): state(dead), packet-loss(100.000%) sla_map=0x0', 'Seq(2 R160): state(alive), packet-loss(0.000%) latency(0.068), jitter(0.009) sla_map=0x0')
+    expect(cmp('sdwan', 'diagnose sys sdwan health-check', alive, SLA)).toBe('changed')
+    expect(cmp('sdwan', 'diagnose sys sdwan health-check', alive, alive.replace('latency(0.100), jitter(0.017)', 'latency(9.900), jitter(3.017)'))).toBe('same')
+    expect(t('diagnose sys sdwan health-check', 'Health Check(ping):\nSeq(1): state(alive), packet-loss(0.000%) latency(0.683), jitter(0.082) sla_map=0x0').rows[0]).toEqual(['ping', '1', 'alive', '0x0'])
+    expect(builtinTable('fortios', 'diagnose sys sdwan health-check', 'SD-WAN daemon is not running.')).toBeNull()
+  })
+
+  it('tunnel summary: a selector going down is a change', () => {
+    const TUN = "'to10.174.0.182' 10.174.0.182:0  selectors(total,up): 1/1  rx(pkt,err): 1921/0  tx(pkt,err): 69/2\n'to10.189.0.182' 10.189.0.182:0  selectors(total,up): 1/0  rx(pkt,err): 0/0  tx(pkt,err): 0/0\n"
+    expect(t('get vpn ipsec tunnel summary', TUN).rows).toEqual([
+      ['to10.174.0.182', '10.174.0.182:0', '1', '1'],
+      ['to10.189.0.182', '10.189.0.182:0', '1', '0']
+    ])
   })
 })

@@ -22,6 +22,8 @@ interface Check {
   label: string
   /** Rows of the equivalents table, first one the platform has wins. */
   from: string[]
+  /** Commands for checks only one vendor has (no equivalents row). */
+  own?: Partial<Record<PlatformId, string>>
 }
 
 export const CHECKS: readonly Check[] = [
@@ -30,7 +32,8 @@ export const CHECKS: readonly Check[] = [
   { id: 'ospf', label: 'OSPF neighbors', from: ['ospf-neighbors'] },
   { id: 'routes', label: 'Routing table', from: ['routes'] },
   { id: 'ha', label: 'High availability', from: ['ha-status'] },
-  { id: 'vpn', label: 'IPsec tunnels', from: ['ipsec-tunnels'] }
+  { id: 'vpn', label: 'IPsec tunnels', from: ['ipsec-tunnels'] },
+  { id: 'sdwan', label: 'SD-WAN health', from: [], own: { fortios: 'diagnose sys sdwan health-check' } }
 ]
 
 /**
@@ -38,8 +41,18 @@ export const CHECKS: readonly Check[] = [
  * newer firmware prints). Column names follow the ntc templates, so KEYS and NOISE apply unchanged.
  */
 const FORTI_TUNNEL = /^\s*'([^'\n]{1,64})'\s+(\S+)\s+selectors\(total,up\):\s*(\d+)\/(\d+)/
-/** `S*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]`, `C       10.2.2.0/24 is directly connected, port7`, and ECMP continuation lines `                [10/0] via 10.0.0.2, port2, [1/0]`. */
-const FORTI_ROUTE = /^([A-Za-z][A-Za-z0-9]*\*?|\*)?\s+(?:(\d+\.\d+\.\d+\.\d+\/\d+|[0-9a-fA-F:]+\/\d+)\s+)?(?:\[(\d+)\/(\d+)\]\s+via\s+(\S+?)|(is directly connected)),\s*([^,\s]+)/
+/**
+ * `S*      0.0.0.0/0 [10/0] via 203.0.113.41, port1, [1/0]`, `O E2    192.0.2.0/24 [110/10] via 10.1.1.3, port2, 01:39:31`,
+ * `C       10.2.2.0/24 is directly connected, port7`, and ECMP continuation lines `                [110/2] via 10.1.1.1, port1, 00:49:01`.
+ * The code is one or more words (`O*E2`, `O IA`, `B*`) before the prefix.
+ */
+const FORTI_ROUTE = /^\s*(?:([A-Za-z*][A-Za-z0-9* ]*?)\s+)?(?:(\d+\.\d+\.\d+\.\d+\/\d+|[0-9a-fA-F]*:[0-9a-fA-F:]*\/\d+)\s+)?(?:\[(\d+)\/(\d+)\]\s+via\s+([^,\s]+)(?:\s+tunnel\s+\S+)?|(is directly connected)),\s*([^,\s]+)/
+/** `10.10.10.253 4      65400      41      37        4    0    0 00:23:39        8` (BGP summary neighbor row). */
+const FORTI_BGP = /^(\d+\.\d+\.\d+\.\d+|[0-9a-fA-F]*:[0-9a-fA-F:]+)\s+[46]\s+(\d+(?:\.\d+)?)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\S+)\s+(\S+(?:\s+\(\S+\))?)\s*$/
+/** `10.11.101.1     255   Full/DR         00:00:35    10.11.101.1     port1` (OSPF neighbor row). */
+const FORTI_OSPF = /^(\d+\.\d+\.\d+\.\d+)\s+(\d+)\s+(\S+)\s+(\d+:\d+:\d+|-)\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)\s*$/
+/** `Seq(1 R150): state(alive), packet-loss(0.000%) latency(0.110), jitter(0.024) sla_map=0x0` (6.2 prints `Seq(1):`). */
+const FORTI_SLA = /^\s*Seq\((\d+)(?:\s+([^)]+))?\):\s*state\s*\((\w+)\)(?:.*?\bsla_map=(\S+))?/
 /** `Primary     : FGT-A          , FG5H0E1234567890, HA cluster index = 0` (also Master/Slave/Secondary). */
 const FORTI_HA_UNIT = /^(Master|Primary|Slave|Secondary)\s*:\s+(\S+)\s*,\s+(\S+),\s+(?:HA\s+)?cluster\s+index\s*=\s*\d+/
 
@@ -54,9 +67,16 @@ function fortiTunnels(output: string): CheckTable | null {
 
 function fortiRoutes(output: string): CheckTable | null {
   const rows: string[][] = []
+  let vrf = '0'
   let type = ''
   let dest = ''
   for (const line of output.split(/\r?\n/)) {
+    const v = /^Routing table for VRF=(\S+)/.exec(line)
+    if (v) {
+      vrf = v[1]!
+      dest = ''
+      continue
+    }
     const m = FORTI_ROUTE.exec(line)
     if (!m) continue
     // A line without a prefix is another next hop of the route above it.
@@ -64,9 +84,43 @@ function fortiRoutes(output: string): CheckTable | null {
       dest = m[2]
       type = (m[1] ?? '').trim()
     } else if (!dest || m[1]) continue
-    rows.push([type, dest, m[3] ?? '', m[4] ?? '', m[5] ?? 'is directly connected', m[7]!])
+    rows.push([vrf, type, dest, m[3] ?? '', m[4] ?? '', m[5] ?? 'is directly connected', m[7]!])
   }
-  return rows.length ? { headers: ['TYPE', 'DESTINATION', 'DISTANCE', 'METRIC', 'GATEWAY', 'INTERFACE'], rows } : null
+  return rows.length ? { headers: ['VRF', 'TYPE', 'DESTINATION', 'DISTANCE', 'METRIC', 'GATEWAY', 'INTERFACE'], rows } : null
+}
+
+function fortiBgp(output: string): CheckTable | null {
+  const rows: string[][] = []
+  let vrf = '0'
+  for (const line of output.split(/\r?\n/)) {
+    const v = /^VRF (\S+) BGP router identifier/.exec(line)
+    if (v) vrf = v[1]!
+    const m = FORTI_BGP.exec(line)
+    if (m) rows.push([vrf, m[1]!, m[2]!, m[3]!, m[4]!])
+  }
+  return rows.length ? { headers: ['VRF', 'BGP_NEIGH', 'NEIGH_AS', 'UP_DOWN', 'STATE_PFXRCD'], rows } : null
+}
+
+function fortiOspf(output: string): CheckTable | null {
+  const rows: string[][] = []
+  for (const line of output.split(/\r?\n/)) {
+    const m = FORTI_OSPF.exec(line)
+    if (m) rows.push([m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!])
+  }
+  return rows.length ? { headers: ['NEIGHBOR_ID', 'PRIORITY', 'STATE', 'DEAD_TIME', 'ADDRESS', 'INTERFACE'], rows } : null
+}
+
+/** Health check and member state; latency, jitter and loss move every read and are left out. */
+function fortiSdwan(output: string): CheckTable | null {
+  const rows: string[][] = []
+  let check = ''
+  for (const line of output.split(/\r?\n/)) {
+    const h = /^Health Check\(([^)]+)\):/.exec(line)
+    if (h) check = h[1]!
+    const m = FORTI_SLA.exec(line)
+    if (m && check) rows.push([check, m[2] ? `${m[1]} ${m[2]}` : m[1]!, m[3]!, m[4] ?? ''])
+  }
+  return rows.length ? { headers: ['HEALTH_CHECK', 'MEMBER', 'STATE', 'SLA_MAP'], rows } : null
 }
 
 function fortiHa(output: string): CheckTable | null {
@@ -89,6 +143,9 @@ export function builtinTable(platform: string, command: string, output: string):
   if (command === 'get vpn ipsec tunnel summary') return fortiTunnels(output)
   if (command === 'get router info routing-table all') return fortiRoutes(output)
   if (command === 'get system ha status') return fortiHa(output)
+  if (command === 'get router info bgp summary') return fortiBgp(output)
+  if (command === 'get router info ospf neighbor') return fortiOspf(output)
+  if (command === 'diagnose sys sdwan health-check') return fortiSdwan(output)
   return null
 }
 
@@ -96,7 +153,7 @@ export function builtinTable(platform: string, command: string, output: string):
 export function checkCommands(platform: string): { id: CheckId; label: string; command: string }[] {
   const out: { id: CheckId; label: string; command: string }[] = []
   for (const c of CHECKS) {
-    const command = c.from.map((id) => EQUIVALENTS.find((e) => e.id === id)?.commands[platform as PlatformId]).find(Boolean)
+    const command = c.from.map((id) => EQUIVALENTS.find((e) => e.id === id)?.commands[platform as PlatformId]).find(Boolean) ?? c.own?.[platform as PlatformId]
     if (command) out.push({ id: c.id, label: c.label, command })
   }
   return out
