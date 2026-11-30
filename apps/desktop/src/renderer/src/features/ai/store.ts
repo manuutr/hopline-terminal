@@ -279,14 +279,46 @@ export function wireAgentEvents(): void {
   })
   // "@ai" from the terminal and "Explain this output". Wired here, not in the panel, so they work while it is collapsed.
   window.addEventListener('hopline:explain', (ev) => {
-    const { tabId, text } = (ev as CustomEvent<{ tabId: string; text: string }>).detail
+    const { tabId, text, intent = 'explain', subject } = (ev as CustomEvent<ExplainDetail>).detail
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
-    void useAi.getState().ask(tabId, 'Explain this output. Point out anything abnormal.', text)
+    void useAi.getState().ask(tabId, explainPrompt(intent, subject), text)
   })
   window.addEventListener('hopline:ask', (ev) => {
     const { tabId, text } = (ev as CustomEvent<{ tabId: string; text: string }>).detail
     selectDeviceChat()
     void useAi.getState().ask(tabId, text)
   })
+}
+
+/**
+ * `hopline:explain` (docs/design/LIVENESS-AI.md): the inline chips, the block toolbar, the selection
+ * menu and the catch-up row all ask through this one event. `text` is the attached device output
+ * (scrubbed by the caller); `subject` names what it is ("show ip bgp summary", "the last 12 minutes").
+ */
+export type ExplainIntent = 'explain' | 'why-error' | 'fix' | 'summarize'
+export interface ExplainDetail {
+  tabId: string
+  text: string
+  intent?: ExplainIntent
+  subject?: string
+}
+
+export function explainPrompt(intent: ExplainIntent, subject?: string): string {
+  const of = subject ? ` of ${subject}` : ''
+  switch (intent) {
+    case 'why-error':
+      return `Why did the device reject this${subject ? ` (${subject})` : ''}? Name the cause in one or two sentences.`
+    case 'fix':
+      return `The device rejected this${subject ? ` (${subject})` : ''}. Propose the corrected command for this platform. Do not run anything that changes configuration without a proposal.`
+    case 'summarize':
+      return `Summarize what happened in this output${of}. Lead with anything that needs attention: state changes, errors and syslog alerts.`
+    default:
+      return 'Explain this output. Point out anything abnormal.'
+  }
+}
+
+/** Dispatch helper for callers: `askAbout({ tabId, text, intent: 'fix', subject: 'show run int Gi0/1' })`. */
+export function askAbout(detail: ExplainDetail): void {
+  window.dispatchEvent(new CustomEvent<ExplainDetail>('hopline:explain', { detail }))
 }
