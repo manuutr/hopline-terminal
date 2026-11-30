@@ -23,7 +23,7 @@ Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a r
 | ✅ | Equivalents: FortiOS `interface-status`, `lldp-neighbors`; new rows for ARP, HA, CPU/memory, sessions, firewall policy, DHCP leases | `packages/cli-model/src/equivalents.ts` |
 | ✅ | Change check has no HA or VPN checks (added; SD-WAN health and performance move every read, so they are not change checks) | `apps/desktop/src/shared/device-reads.ts`, `main/productivity/device-reads.ts` |
 | ✅ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
-| ⬜ | Completion tree stops after the second word (25 read entries vs 134 on IOS) | `packages/cli-model/src/trees/fortios.ts` |
+| ✅ | Completion tree stops after the second word: about 120 tables now complete under config, show, show full-configuration and get (695 commands); fields inside a table are not modelled | `packages/cli-model/src/trees/fortios.ts` |
 | ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences. Left as is: masking the line would also hide firmware changes between backups. | `apps/desktop/src/shared/config-text.ts` |
 | 🔬 | No templates exist for `get router info ospf neighbor`, `get system performance status`, `get vpn ipsec tunnel summary`, `diagnose vpn tunnel list`, `diagnose sys sdwan health-check/service/member`, `diagnose sys session stat`, `show firewall policy`, `diagnose lldprx neighbor summary`; they need real output | `packages/parsers` |
 

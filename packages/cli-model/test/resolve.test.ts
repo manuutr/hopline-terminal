@@ -127,11 +127,11 @@ describe('profiles and trees', () => {
 
   it('command counts per platform (exec tree)', () => {
     const counts = Object.fromEntries(PLATFORM_IDS.map((p) => [p, countCommands(getPlatform(p).tree('exec')!)]))
-    // Full depth for the four main platforms, read-only depth for PAN-OS and FortiOS.
+    // Full depth for the four main platforms, read-only depth for PAN-OS; FortiOS adds its configuration tables.
     for (const p of ['ios', 'iosxe', 'nxos', 'eos'] as const) expect(counts[p]).toBeGreaterThan(400)
     expect(counts.junos).toBeGreaterThan(250)
     expect(counts.panos).toBeGreaterThan(100)
-    expect(counts.fortios).toBeGreaterThan(100)
+    expect(counts.fortios).toBeGreaterThan(500)
   })
 
   it('every runnable node has one-line help', () => {
