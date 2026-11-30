@@ -11,7 +11,7 @@ import { clearCatchUp, dropLive, FINISH_DOT_MS, patchLive, useLive, type LiveTab
  * running command and prompt mode, the finish dot, and the away/return bookkeeping of the catch-up
  * row. Everything here runs on state changes (a prompt, a focus change), never per output chunk.
  */
-export function watchLiveness(tabId: string, h: TermHandle): () => void {
+export function watchLiveness(tabId: string, h: TermHandle, visible: () => boolean): () => void {
   const subs: (() => void)[] = []
   const focusedTab = () => useUi.getState().activeTabId === tabId
 
@@ -37,8 +37,10 @@ export function watchLiveness(tabId: string, h: TermHandle): () => void {
   }
 
   // ---- away and back: the catch-up row --------------------------------------------------------
+  // Away = not on screen (another tab, another workspace) or the window in the background. A split
+  // pane the engineer could watch is not away, even when another pane has focus.
   let away: { since: number; snap: OutputCounters; marker?: IMarker } | null = null
-  const present = () => focusedTab() && document.hasFocus()
+  const present = () => visible() && document.hasFocus()
   const leave = () => {
     release(tabId, 'catch-up')
     clearCatchUp(tabId)
@@ -70,7 +72,7 @@ export function watchLiveness(tabId: string, h: TermHandle): () => void {
   }
   subs.push(
     useUi.subscribe((s, p) => {
-      if (s.activeTabId === p.activeTabId) return
+      if (s.activeTabId === p.activeTabId && s.activeWsId === p.activeWsId && s.workspaces === p.workspaces) return
       // Focusing the tab clears its finish dot.
       if (s.activeTabId === tabId && useLive.getState()[tabId]?.finished) patchLive(tabId, { finished: undefined })
       update()

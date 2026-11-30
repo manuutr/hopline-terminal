@@ -117,7 +117,7 @@ function Watch({ tabId }: { tabId: string }): null {
           if (s.activeTabId !== tabId) s.updateTab({ tabId, bell: true })
         }),
         // Running command, prompt mode, finish dot and catch-up (features/liveness).
-        { dispose: watchLiveness(tabId, h) }
+        { dispose: watchLiveness(tabId, h, () => isVisible(tabId)) }
       )
     }
     attach()
