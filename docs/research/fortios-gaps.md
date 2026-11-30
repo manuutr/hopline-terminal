@@ -31,12 +31,12 @@ Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a r
 
 | | Item |
 |---|---|
-| ⏳ | `diagnose sys session filter …` (the filter-then-list workflow) |
-| ⏳ | `execute ping-options source X` |
-| ⏳ | `diagnose firewall iprope lookup …` (policy lookup) |
-| ⏳ | `diagnose hardware sysinfo {memory,conserve,shm}` |
-| ⏳ | `diagnose sys top <delay> <lines> <iterations>` with a bounded iteration count |
-| ⏳ | List-type diagnose reads: `diagnose sys ha dump-by`, `diagnose debug config-error-log read`, `diagnose vpn ssl list/stats`, `diagnose firewall auth list`, `diagnose ipv6 … list`, `diagnose sys session6 list`, `diagnose firewall {fqdn,ippool,vip realserver} list`, `diagnose autoupdate versions`, `execute sensor list` |
+| ✅ | `diagnose sys session filter …` (the filter-then-list workflow; `filter clear` stays an approval) |
+| ✅ | `execute ping-options source X` (also `interface`, `view-settings`, `reset`; count, size and timing stay approvals: a huge repeat-count turns the next ping into a flood) |
+| ✅ | `diagnose firewall iprope lookup …` (policy lookup) |
+| ✅ | `diagnose hardware sysinfo {memory,conserve,shm}` |
+| ✅ | `diagnose sys top <delay> <lines> <iterations>` with a bounded iteration count |
+| ✅ | List-type diagnose reads: `diagnose sys ha dump-by`, `diagnose debug config-error-log read`, `diagnose vpn ssl list/stats`, `diagnose firewall auth list`, `diagnose ipv6 … list`, `diagnose sys session6 list`, `diagnose firewall {fqdn,ippool,vip realserver} list`, `diagnose autoupdate versions`, `execute sensor list` |
 | ⬜ | `sudo <vdom\|global> {get,show,diagnose,execute}`: read only when the inner command is a read |
 | ⬜ | `diagnose debug flow` stays gated: it changes device state, and its output arrives after the prompt (needs a capture-style runner, like packet capture) |
 

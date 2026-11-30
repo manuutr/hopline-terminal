@@ -11,6 +11,13 @@ const snifferCount: ArgRule = (args) =>
   // diagnose sniffer packet <if> '<filter>' <verbose> <count> [a|l]: without a count it never ends.
   args.length >= 4 && /^[1-9]\d*$/.test(args[3]!) ? undefined : { risk: 'blocked', reason: 'a packet sniffer without a count never terminates' }
 
+const topIterations: ArgRule = (args) =>
+  // diagnose sys top <delay> <max-lines> <iterations>: a few refreshes end by themselves; without
+  // an iteration count (or with a large one) it runs until "q".
+  args.length >= 3 && args.slice(0, 3).every((a) => /^[1-9]\d{0,2}$/.test(a)) && Number(args[2]) <= 10
+    ? undefined
+    : { risk: 'blocked', reason: 'diagnose sys top runs until "q" unless it is given an iteration count of at most 10 (diagnose sys top <delay> <lines> <iterations>)' }
+
 const EXEC: Entry[] = [
   R('get ...', 'Get dynamic and system information'),
   R('get system {status|performance status|interface [physical]|arp|ha status|session status|global|admin ...|dns|ntp ...} ...'),
@@ -33,10 +40,14 @@ const EXEC: Entry[] = [
   N('execute', 'Execute static commands', { container: true }),
   C('execute ...', 'Execute static commands'),
   R('execute {ping|ping6|traceroute|tracert6} <host> ...', 'Reachability test'),
-  C('execute {ping-options|ping6-options|traceroute-options} ...'),
+  // Session-local ping and traceroute settings. Choosing the source or showing them is a read; the
+  // count, size and timing stay approvals (a huge repeat-count or data-size turns the next ping into a flood).
+  C('execute {ping-options|ping6-options|traceroute-options} ...', 'Ping and traceroute options for this session'),
+  R('execute {ping-options|ping6-options|traceroute-options} {source|interface|view-settings|reset} ...'),
   R('execute log {display|filter ...} ...'),
   R('execute {time|date}', 'Show the system time or date'),
   R('execute dhcp lease-list ...'),
+  R('execute sensor list', 'Hardware sensors'),
   B(
     'execute {reboot|shutdown|factoryreset|factoryreset2|factoryreset-shutdown|factoryreset-for-central-management|formatlogdisk|erase-disk|disk|restore|cfg|batch|config-transaction|revision|backup|usb-disk|tac|ssh|telnet|set-next-reboot|central-mgmt|update-now|upd-vd-license|wireless-controller|fortiguard-log ...|vpn certificate ...|ha manage ...} ...',
     undefined,
@@ -54,20 +65,27 @@ const EXEC: Entry[] = [
   N('diagnose', 'Diagnose facility', { container: true }),
   C('diagnose ...', 'Diagnose facility'),
   R('diagnose sys session {list|stat|full-stat|list-expectation} ...'),
-  C('diagnose sys session filter ...', 'Set the session list filter'),
-  R('diagnose sys {vd list|ha {checksum ...|status|history read}|sdwan ...|virtual-wan-link ...|link-monitor ...|top-summary ...|ntp status|cmdb info|flash list|device list} ...'),
-  B('diagnose sys {top|mpstat|top-mem|top-summary} ...', undefined, { reason: 'interactive display that runs until "q"' }),
+  // The filter only narrows what "list" (and "clear") cover in this CLI session; resetting it does not.
+  R('diagnose sys session filter ...', 'Set the session list filter'),
+  C('diagnose sys session filter clear', undefined, { reason: 'resets the session filter: a later "clear" would cover every session' }),
+  R('diagnose sys session6 {list|stat|full-stat} ...'),
+  R('diagnose sys {vd list|ha {checksum ...|status|history read|dump-by ...}|sdwan ...|virtual-wan-link ...|link-monitor ...|top-summary ...|ntp status|cmdb info|flash list|device list} ...'),
+  R('diagnose sys top ...', 'Top processes (with an iteration count)', { rule: topIterations }),
+  B('diagnose sys {mpstat|top-mem|top-summary} ...', undefined, { reason: 'interactive display that runs until "q"' }),
   C('diagnose sys ha checksum {recalculate|recalc} ...', undefined, { reason: 'recalculates the HA configuration checksums' }),
   R('diagnose ip {arp list|route list|address list|rtcache list|proute list} ...'),
+  R('diagnose ipv6 {route list|address list|neighbor-cache list} ...'),
   R('diagnose netlink {interface list|brctl ...|aggregate ...|device list} ...'),
   R('diagnose lldprx {neighbor ...|port ...} ...'),
   // FortiOS 7.6.3 and later spell it with a space.
   R('diagnose lldp rx {neighbor ...|port ...|stats} ...'),
   R('diagnose lldprx stats ...'),
-  R('diagnose vpn {ike gateway list|tunnel list|ike stats ...} ...'),
-  R('diagnose firewall {iprope list ...|ipmac list|proute list} ...'),
+  R('diagnose vpn {ike gateway list|tunnel list|ike stats ...|ssl {list|stats} ...} ...'),
+  R('diagnose firewall {iprope {list ...|lookup ...}|ipmac list|proute list|auth list|fqdn list|ippool list|vip realserver list} ...'),
   R('diagnose hardware deviceinfo {nic|disk} ...'),
-  R('diagnose debug {crashlog read|info|report} ...'),
+  R('diagnose hardware sysinfo {memory|conserve|shm|slab} ...'),
+  R('diagnose debug {crashlog read|info|report|config-error-log read} ...'),
+  R('diagnose autoupdate versions', 'Signature and engine versions'),
   R('diagnose switch-controller switch-info ...'),
   // Phase 8 A-L7: it sends the typed user name and password to the server; whatever the model puts there leaves.
   C('diagnose test authserver ...', undefined, { reason: 'sends a typed credential to an authentication server' }),
