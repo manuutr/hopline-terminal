@@ -1057,7 +1057,7 @@ export function SessionTree(): React.JSX.Element {
         <div
           aria-hidden
           className={cn(
-            'pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-xs text-fg shadow-overlay',
+            'pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-md bg-overlay px-2 py-1 text-xs text-fg shadow-menu',
             drop && !drop.valid && 'text-fg-subtle'
           )}
           style={{ left: 0, top: 0, transform: `translate(${ghost.x + 12}px,${ghost.y + 8}px)`, transition: 'transform var(--dur-fast) var(--ease-spring)' }}

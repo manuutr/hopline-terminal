@@ -8,10 +8,10 @@ import { StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 /** The overlay only appears if Ctrl is held this long; a quick tap just flips to the previous tab. */
 const SHOW_AFTER_MS = 150
 
-/** The exit fade's length (--dur-exit), so the overlay unmounts once it has played. Minified CSS may say ".12s". */
+/** The exit's length (--dur-popover-exit), so the overlay unmounts once it has played. Minified CSS may say ".1s". */
 const exitMs = (): number => {
-  const d = getComputedStyle(document.documentElement).getPropertyValue('--dur-exit').trim()
-  return parseFloat(d) * (d.endsWith('ms') ? 1 : 1000) || 120
+  const d = getComputedStyle(document.documentElement).getPropertyValue('--dur-popover-exit').trim()
+  return parseFloat(d) * (d.endsWith('ms') ? 1 : 1000) || 100
 }
 
 function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.Element {
@@ -118,7 +118,8 @@ export function TabCycler(): React.JSX.Element | null {
         aria-label="Switch tab"
         aria-hidden={view.closing || undefined}
         data-state={view.closing ? 'closed' : 'open'}
-        className="h-fit w-[360px] max-w-[calc(100vw-32px)] animate-pop-in data-[state=closed]:animate-fade-out rounded-lg bg-overlay p-1 shadow-overlay"
+        // .hop-pop: the popover motion, growing from the top centre; data-state=closed plays its exit.
+        className="hop-pop h-fit w-[360px] max-w-[calc(100vw-32px)] rounded-lg bg-overlay p-1 shadow-menu"
         data-tab-cycler=""
       >
         <div className="px-2 pb-1 pt-1.5 text-2xs font-medium text-fg-subtle">Recent tabs</div>
