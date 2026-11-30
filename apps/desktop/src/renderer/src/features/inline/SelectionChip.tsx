@@ -3,6 +3,7 @@ import { askAbout } from '../ai/store'
 import { useDrafts } from '../ai/drafts'
 import { selectDeviceChat } from '../ai/workspace-chat'
 import { useUi } from '../../store'
+import { useSummon } from '../summon/store'
 import { canShow, claim, dismiss, hintsEnabled, release, subscribeHints, used } from '../../lib/hints'
 import { visibleSelection } from '../../lib/selection-lines'
 import { askable, type BlockController } from '../blocks/controller'
@@ -101,7 +102,9 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
     if (sel && !visible) hideRef.current('release')
   }, [sel, visible])
 
-  if (!sel || !at) return null
+  // Ask Hopline is open over this pane: its chips already carry the error and the selection.
+  const summoned = useSummon((st) => st.open && st.tabId === tabId)
+  if (!sel || !at || summoned) return null
   const explain = () => {
     const text = askable(visibleSelection(term))
     hide('used')

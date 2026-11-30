@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { askAbout, type ExplainIntent } from '../ai/store'
 import { useUi } from '../../store'
+import { useSummon } from '../summon/store'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import type { Block } from '../../lib/blocks'
 import { canShow, claim, dismiss, hintsEnabled, quietAt, release, subscribeHints, used } from '../../lib/hints'
@@ -122,7 +123,9 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
 
   useEscape(term, visible && held && !agentBusy, () => hide('dismiss'))
 
-  if (!block || !at || !held) return null
+  // Ask Hopline is open over this pane: its chips already carry the error and the selection.
+  const summoned = useSummon((st) => st.open && st.tabId === tabId)
+  if (!block || !at || !held || summoned) return null
   const ask = (intent: ExplainIntent) => {
     const text = ctl.askText(block)
     const subject = scrubTerminalText(block.command)
