@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **FortiOS: safer by default.** The SNMP community (`config system snmp community` › `set name`) is masked before anything reaches a model. Bringing an IPsec tunnel up or down, renewing a DHCP lease, clearing the ARP table or DHCP leases, and config lines that can lock you out (`set allowaccess`, `unset allowaccess`, `set trusthost…`, management ports, `set vdom-mode`, `set status disable`) now ask for the typed hostname like other disruptive changes. `get system performance top`, which never returns, is refused like `diagnose sys top`.
 - **GitHub Copilot runs commands.** With a Copilot subscription the assistant now investigates on its own instead of listing commands for you to run: it calls Hopline Terminal's device tools through the Copilot client, and every call goes through the same guard, audit log and approval cards as an API model. Each step is one Copilot request. ChatGPT stays in suggest mode for now; fleet runs still need an API key or Ollama.
 - GitHub Copilot: Hopline Terminal now finds the Copilot CLI that `gh copilot` downloads (`~/.local/share/gh/copilot`), so `gh copilot` users no longer see "Install Copilot CLI".
 - ChatGPT and Copilot clients receive the proxy and CA settings (`HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`) Hopline Terminal was started with, for networks with a TLS-inspecting proxy.
