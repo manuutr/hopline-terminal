@@ -198,7 +198,7 @@
   --ai-gradient-linear: linear-gradient(90deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4));
   /* the soft halo of a small AI element (the live orb); the pane edge draws its own blurred band */
   --ai-glow: 0 0 6px 0 color-mix(in srgb, var(--ai-2) 35%, transparent);
-  --ai-glow-opacity: 0.5;
+  --ai-glow-opacity: 0.7;
 }
 .dark {
   --ai-1: #4ea8ff;
@@ -206,7 +206,7 @@
   --ai-3: #ff5288;
   --ai-4: #ffa53d;
   --ai-glow: 0 0 7px 0 color-mix(in srgb, var(--ai-2) 55%, transparent);
-  --ai-glow-opacity: 0.8;
+  --ai-glow-opacity: 0.9;
 }
 /* High contrast: one solid accent, no glow (and no glass: styles/ai-glass.css). */
 .contrast {

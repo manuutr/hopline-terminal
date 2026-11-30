@@ -49,8 +49,8 @@
   translate: -50% -50%;
   background: var(--ai-gradient);
 }
-.summon-edge-rim { padding: 1.5px; opacity: 0.55; transition: opacity var(--dur-base) var(--ease-std); }
-.summon-edge-band { padding: 12px; }
+.summon-edge-rim { padding: 2px; opacity: 0.7; transition: opacity var(--dur-base) var(--ease-std); }
+.summon-edge-band { padding: 18px; }
 .summon-edge-glow {
   position: absolute;
   inset: 0;
@@ -62,7 +62,7 @@
 @keyframes summon-breathe { 50% { opacity: calc(var(--ai-glow-opacity) * 0.8); } }
 
 .summon-edge[data-summon-edge=thinking] .summon-edge-rim::before { animation: ai-spin 4s linear infinite; }
-.summon-edge[data-summon-edge=thinking] .summon-edge-rim { opacity: 0.95; }
+.summon-edge[data-summon-edge=thinking] .summon-edge-rim { opacity: 1; }
 .summon-edge[data-summon-edge=thinking] .summon-edge-glow { opacity: var(--ai-glow-opacity); animation: summon-pulse 2s ease-in-out infinite; }
 @keyframes summon-pulse { 50% { opacity: calc(var(--ai-glow-opacity) * 0.6); } }
 
