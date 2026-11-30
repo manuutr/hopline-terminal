@@ -83,13 +83,12 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
       clearTimeout(retry)
     }
   }, [ctl, tabId])
-
-  // The next keystroke at the prompt dismisses it (Esc is caught before it reaches the device).
+  // The next keystroke at the prompt hides it; Esc (caught before it reaches the device) dismisses it.
   useEffect(() => {
     const d = term.onData(() => {
       lastKeyAt.current = Date.now()
-      // Policy point: a keystroke counts as a dismissal (LIVENESS-AI.md). Change to 'release' to make it neutral.
-      hideRef.current('dismiss')
+      // Typing past the chip hides it without counting against it: only Esc is a dismissal (LIVENESS-AI.md).
+      hideRef.current('release')
     })
     return () => d.dispose()
   }, [term])
