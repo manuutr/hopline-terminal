@@ -43,6 +43,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`hopline://settings/assistant/ollamaEndpoint` |
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`hopline://settings/assistant/aiConnection` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`hopline://settings/assistant/aiReadOnly` |
+| **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`hopline://settings/assistant/inlineHints` |
 | **Run budget** | Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum. | 200,000 tokens | `aiRunTokenBudget`<br>`hopline://settings/assistant/aiRunTokenBudget` |
 | **Log what leaves** | Keep every request sent to a model, exactly as sent (redacted), encrypted on this machine. The oldest are removed past 64 MB. | On | `egressLog`<br>`hopline://settings/assistant/egressLog` |
 | **Command timeout** | Per agent command. Ctrl-C is sent when exceeded. | 30 s | `commandTimeoutMs`<br>`hopline://settings/assistant/commandTimeoutMs` |
@@ -136,6 +137,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-56 settings in 13 sections.
+57 settings in 13 sections.
 
 <!-- /generated:settings -->

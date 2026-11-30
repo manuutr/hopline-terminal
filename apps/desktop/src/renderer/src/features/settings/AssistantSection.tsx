@@ -207,7 +207,7 @@ export function AssistantSection({
 function InlineHintsRow(): React.JSX.Element {
   const on = useSyncExternalStore(subscribeHints, hintsEnabled)
   return (
-    <Row label="Inline hints" hint="Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click.">
+    <Row k="inlineHints" label="Inline hints" hint="Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click.">
       <Toggle label="Inline hints" checked={on} onChange={setHintsEnabled} />
     </Row>
   )
