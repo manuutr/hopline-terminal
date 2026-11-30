@@ -18,13 +18,13 @@ Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a r
 
 | | Item | Where |
 |---|---|---|
-| ⏳ | Neighbors view has no FortiOS commands (LLDP) | `apps/desktop/src/main/fleet/topology.ts` `TOPOLOGY_COMMANDS` |
-| ⏳ | Templates indexed upstream but not bundled: `diagnose lldprx port neighbor details`, `execute log display`, `execute ping`, `execute traceroute`, `execute date/time`, `diagnose sys top`, `fnsysctl ifconfig`, `get hardware nic` | `packages/parsers/scripts/fetch-templates.mjs` |
-| ⏳ | Equivalents: FortiOS `interface-status`, `lldp-neighbors`; new rows for ARP, HA, CPU/memory, sessions, firewall policy, DHCP leases | `packages/cli-model/src/equivalents.ts` |
-| ⏳ | Change check has no HA, VPN, SD-WAN or performance checks | `apps/desktop/src/shared/device-reads.ts`, `main/productivity/device-reads.ts` |
-| ⏳ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
+| ✅ | Neighbors view has no FortiOS commands (LLDP) | `apps/desktop/src/main/fleet/topology.ts` `TOPOLOGY_COMMANDS` |
+| ✅ | Templates indexed upstream but not bundled: `diagnose lldprx port neighbor details`, `execute log display`, `execute ping`, `execute traceroute`, `execute date/time`, `get hardware nic <name>` (not `diagnose sys top` or `fnsysctl ifconfig`, which are refused) | `packages/parsers/scripts/fetch-templates.mjs` |
+| ✅ | Equivalents: FortiOS `interface-status`, `lldp-neighbors`; new rows for ARP, HA, CPU/memory, sessions, firewall policy, DHCP leases | `packages/cli-model/src/equivalents.ts` |
+| ✅ | Change check has no HA or VPN checks (added; SD-WAN health and performance move every read, so they are not change checks) | `apps/desktop/src/shared/device-reads.ts`, `main/productivity/device-reads.ts` |
+| ✅ | `configHint` says nothing about FortiOS blocks, VDOM wrapping or `config global` | `apps/desktop/src/main/agent/config-apply.ts` |
 | ⬜ | Completion tree stops after the second word (25 read entries vs 134 on IOS) | `packages/cli-model/src/trees/fortios.ts` |
-| ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences | `apps/desktop/src/shared/config-text.ts` |
+| ⬜ | Backup diff shows `#config-version=…:user=<admin>` header changes as differences. Left as is: masking the line would also hide firmware changes between backups. | `apps/desktop/src/shared/config-text.ts` |
 | 🔬 | No templates exist for `get router info ospf neighbor`, `get system performance status`, `get vpn ipsec tunnel summary`, `diagnose vpn tunnel list`, `diagnose sys sdwan health-check/service/member`, `diagnose sys session stat`, `show firewall policy`, `diagnose lldprx neighbor summary`; they need real output | `packages/parsers` |
 
 ## 3. Read promotions (one test each, red-team corpus stays green)

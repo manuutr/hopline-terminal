@@ -61,6 +61,9 @@ const EXEC: Entry[] = [
   R('diagnose ip {arp list|route list|address list|rtcache list|proute list} ...'),
   R('diagnose netlink {interface list|brctl ...|aggregate ...|device list} ...'),
   R('diagnose lldprx {neighbor ...|port ...} ...'),
+  // FortiOS 7.6.3 and later spell it with a space.
+  R('diagnose lldp rx {neighbor ...|port ...|stats} ...'),
+  R('diagnose lldprx stats ...'),
   R('diagnose vpn {ike gateway list|tunnel list|ike stats ...} ...'),
   R('diagnose firewall {iprope list ...|ipmac list|proute list} ...'),
   R('diagnose hardware deviceinfo {nic|disk} ...'),

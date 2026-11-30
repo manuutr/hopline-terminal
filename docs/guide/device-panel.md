@@ -35,6 +35,9 @@ Neighbor names come from the device and are shown as plain text, cut to 64 chara
 | EOS | `show lldp neighbors detail` |
 | Junos | `show lldp neighbors` |
 | PAN-OS | `show lldp neighbors all` |
+| FortiOS | `diagnose lldprx neighbor summary`, or `diagnose lldp rx neighbor summary` (7.6.3 and later) when the first fails |
+
+FortiGates receive LLDP only on interfaces with `set lldp-reception enable` (or the global default), so an empty list is normal until it is on. The FortiOS summary has no management address, and before 7.0.4 it gives the local interface index (`index 23`) instead of its name.
 
 Other platforms show "Hopline Terminal has no neighbor commands for this platform".
 
@@ -42,7 +45,7 @@ Other platforms show "Hopline Terminal has no neighbor commands for this platfor
 
 ![A change check after shutting Gi1/0/3: Interfaces changed, the other checks unchanged](img/change-check.png)
 
-1. Open **Check**, untick any check you do not need, and choose **Take before snapshot**. Hopline Terminal reads interfaces, BGP peers, OSPF neighbors and the routing table, using each platform's own commands. Your choice of checks is remembered on this computer. **Stop** ends a read: the command running on the device is interrupted, the rest are not sent, and no snapshot is kept.
+1. Open **Check**, untick any check you do not need, and choose **Take before snapshot**. Hopline Terminal reads interfaces, BGP peers, OSPF neighbors and the routing table, plus high availability and IPsec tunnels where the platform has them (FortiOS `get system ha status` and `get vpn ipsec tunnel summary`; PAN-OS, ASA and Junos clusters too), using each platform's own commands. Your choice of checks is remembered on this computer. **Stop** ends a read: the command running on the device is interrupted, the rest are not sent, and no snapshot is kept.
 2. Make your change in the terminal. Leave configuration mode when you are done (`end`): show commands only run at the exec prompt, and the panel says so if you compare too early.
 3. Choose **Compare now**. The findings at the top list what is gone, what changed and what is new, most important first. Each check below says **no change**, **changed**, **could not compare** or **not available**.
 
@@ -50,7 +53,7 @@ You can compare as often as you like; the before snapshot stays until you choose
 
 How rows are compared:
 
-- Rows are matched by what identifies them: the port, the BGP peer, the OSPF neighbor and interface, or the prefix and length. Routes with several next hops are compared as a group.
+- Rows are matched by what identifies them: the port, the BGP peer, the OSPF neighbor and interface, the prefix and length, the HA group, or the IPsec tunnel name. A failover shows as the primary and secondary units changing; a FortiOS tunnel whose selectors go down shows as changed, while its packet counters are ignored. Routes with several next hops are compared as a group.
 - Timers, message counters and queue depths are ignored. A BGP prefix count that moves while the peer stays up is noted but not counted as a change. A count that turns into `Idle` or `Active` is, and so is a peer whose uptime went down (it reset and came back) or whose flap count went up.
 - For a prefix with several next hops, the finding names the paths that went and came.
 - When no bundled template parses the output, the check compares the text with clocks and counters masked, and says **compared as text**.

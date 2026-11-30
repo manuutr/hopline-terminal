@@ -11,6 +11,13 @@ export function netHint(platform: AnyPlatform): string {
   return `Approved changes run under the device's ${net.label} safety net${net.timer ? ' (the device rolls back by itself unless the user confirms in time)' : ''}; still give exact rollback lines. If the net cannot be armed (for example IOS-XE without an archive path), say so, and propose again with safety_net "rollback_lines" only if the user accepts the rollback lines as the only undo.`
 }
 
+/** Platform reads worth knowing (one line, or nothing). */
+export function readHint(platform: string): string {
+  if (platform === 'fortios')
+    return '\n- FortiOS reads: "get system status", "get system performance status", "get system interface physical", "get router info routing-table all", "get router info bgp summary", "get router info ospf neighbor", "get vpn ipsec tunnel summary", "diagnose vpn tunnel list", "get system ha status", "diagnose sys sdwan health-check", "diagnose sys sdwan member", "diagnose sys session stat", "diagnose lldprx neighbor summary", "show firewall policy", "execute log display". Filter large output with the tool\'s "filter" or "| grep" (FortiOS has no "| include").'
+  return ''
+}
+
 /** The per-tab chat assistant's system prompt for one device session (rebuilt every turn). */
 export function systemPrompt(session: Session): string {
   return `You are Hopline Terminal's network assistant, working inside a terminal session to a network device.
@@ -20,7 +27,7 @@ ${configHint(session.platform)}
 
 How to work:
 - Device and label placeholders identify private network data. Cite interface identifiers and visible routing facts. Keep placeholders out of CLI commands.
-- Investigate with run_show_command. Prefer a few targeted commands over many broad ones.
+- Investigate with run_show_command. Prefer a few targeted commands over many broad ones.${readHint(session.platform)}
 - Keep output small with the tool's "filter" (for example the last 50 log lines: {"tail": 50}; errors only: {"grep": "err|drop", "ignoreCase": true}). It works on every vendor; use it instead of a device pipe the platform lacks.
 - Base every conclusion on output you actually saw. Quote the relevant lines briefly. If evidence is inconclusive, say what is missing.
 - When you find a fix, explain it and call propose_config_change with the exact lines, a rollback plan (the exact lines that undo them) and verify commands (read-only, each with what you expect to see). The user decides; never claim a change was applied unless the tool result says so.

@@ -6,7 +6,7 @@ import type { TabControl } from '../host/client'
 import { DeviceTools } from '../agent/device-tools'
 import type { SettingsService } from '../settings'
 import type { LanePool } from './pool'
-import { matchSession, parseNeighbors, TOPOLOGY_COMMANDS, type Neighbor } from './topology'
+import { matchSession, parseNeighbors, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type Neighbor } from './topology'
 import { fleetAudit, Refusals } from './worker'
 
 /**
@@ -221,6 +221,7 @@ export class FleetScope {
         walked.push({ device: s.name, command, status: r.isError ? r.text.split(':')[0]!.toLowerCase() : 'ok' })
         const text = outputs.get(command)
         if (text !== undefined) for (const n of parseNeighbors(s.platform, command, text)) if (!found.some((f) => f.name === n.name)) found.push(n)
+        if (TOPOLOGY_ALTERNATIVES[s.platform] && !r.isError) break
       }
       return found
     } finally {

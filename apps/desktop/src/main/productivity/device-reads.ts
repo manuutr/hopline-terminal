@@ -1,7 +1,7 @@
 import { EQUIVALENTS, type PlatformId } from '@hopline/cli-model'
-import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type NeighborLink, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
+import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type NeighborLink, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
-import { matchSession, parseLinks, portKey, TOPOLOGY_COMMANDS } from '../fleet/topology'
+import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS } from '../fleet/topology'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
 
@@ -28,8 +28,26 @@ export const CHECKS: readonly Check[] = [
   { id: 'interfaces', label: 'Interfaces', from: ['interface-status', 'ip-interfaces'] },
   { id: 'bgp', label: 'BGP peers', from: ['bgp-summary'] },
   { id: 'ospf', label: 'OSPF neighbors', from: ['ospf-neighbors'] },
-  { id: 'routes', label: 'Routing table', from: ['routes'] }
+  { id: 'routes', label: 'Routing table', from: ['routes'] },
+  { id: 'ha', label: 'High availability', from: ['ha-status'] },
+  { id: 'vpn', label: 'IPsec tunnels', from: ['ipsec-tunnels'] }
 ]
+
+/**
+ * Tables for check outputs no bundled template parses. FortiOS `get vpn ipsec tunnel summary`:
+ *   `'HQ-VPN' 198.51.100.1:0  selectors(total,up): 2/2  rx(pkt,err): 1534/0  tx(pkt,err): 1502/1`
+ * keyed by tunnel, comparing the peer and the selectors up; the packet counters are left out.
+ */
+const FORTI_TUNNEL = /^\s*'([^'\n]{1,64})'\s+(\S+)\s+selectors\(total,up\):\s*(\d+)\/(\d+)/
+export function builtinTable(platform: string, command: string, output: string): CheckTable | null {
+  if (platform !== 'fortios' || !/^get vpn ipsec tunnel summary$/.test(command)) return null
+  const rows: string[][] = []
+  for (const line of output.split(/\r?\n/)) {
+    const m = FORTI_TUNNEL.exec(line)
+    if (m) rows.push([m[1]!, m[2]!, m[3]!, m[4]!])
+  }
+  return rows.length ? { headers: ['TUNNEL', 'PEER', 'SELECTORS_TOTAL', 'SELECTORS_UP'], rows } : null
+}
 
 /** The change-check commands for a platform (none for an unknown one). */
 export function checkCommands(platform: string): { id: CheckId; label: string; command: string }[] {
@@ -71,7 +89,7 @@ export class DeviceReads {
       const commands = TOPOLOGY_COMMANDS[platform as SessionPlatform] ?? []
       const view: NeighborView = { tabId, sessionId: tab.session.id, device: '', platform, supported: commands.length > 0, at: Date.now(), links: [], steps: [] }
       if (!commands.length) return view
-      const { hostname, results } = await this.read(tabId, commands, 'neighbors', 'neighbors')
+      const { hostname, results } = await this.read(tabId, commands, 'neighbors', 'neighbors', TOPOLOGY_ALTERNATIVES[platform as SessionPlatform])
       view.device = hostname
       const links = new Map<string, NeighborLink>()
       const sessions = this.d.repo.listSessions().filter((s) => s.id !== tab.session.id)
@@ -171,6 +189,9 @@ export class DeviceReads {
         if (t?.rows.length) {
           read.table = { headers: t.headers, rows: t.rows.map((row) => row.map((x) => (Array.isArray(x) ? x.join(', ') : x))) }
           if (t.totalRows) read.truncated = true
+        } else {
+          const own = builtinTable(platform, c.command, r.output)
+          if (own) read.table = own
         }
       }
       reads.push(read)
@@ -186,7 +207,8 @@ export class DeviceReads {
   }
 
   /** Run read-only commands one by one on the open tab, through the guard. */
-  private async read(tabId: string, commands: string[], source: Source, note: string): Promise<{ hostname: string; results: (ReadStep & { output: string })[] }> {
+  /** `untilOk`: the commands are alternatives; stop at the first one that reads. */
+  private async read(tabId: string, commands: string[], source: Source, note: string, untilOk?: boolean): Promise<{ hostname: string; results: (ReadStep & { output: string })[] }> {
     const tab = this.tab(tabId)
     const p = await this.d.runner.term.prompt(tab)
     if (p.mode === 'config') throw new Error(NOT_EXEC)
@@ -199,6 +221,7 @@ export class DeviceReads {
       const r = await this.d.runner.run(tabId, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note, session: tab.session, ...(signal ? { signal } : {}) })
       if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
       results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
+      if (untilOk && r.status === 'ok') break
     }
     return { hostname: p.hostname, results }
   }
