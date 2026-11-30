@@ -67,7 +67,7 @@ const INDENT = 14
 const sep = menuSeparator
 
 /** Folder and section chevrons: a quarter turn over 150 ms (PREMIUM-POLISH: collapsibles). */
-const chevronMotion = 'transition-transform duration-[var(--dur-popover)] ease-[var(--ease-out-quint)]'
+const chevronMotion = 'transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out-quint)]'
 /** A hover-revealed row action (connect in split, more): a 20 px square on the row's patch. */
 const rowAction =
   'relative flex size-5 items-center justify-center rounded-sm text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5'
