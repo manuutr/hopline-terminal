@@ -41,7 +41,8 @@ export function Dialog({
   onEscapeKeyDown,
   variant = 'default',
   fill = false,
-  bodyClassName
+  bodyClassName,
+  offset = 'default'
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -71,6 +72,11 @@ export function Dialog({
   fill?: boolean
   /** Replaces the body's padding (a dialog with its own layout, e.g. Settings' left nav). */
   bodyClassName?: string
+  /**
+   * Where the dialog sits: `default` is --overlay-top (12vh), `tall` is --overlay-top-tall (6vh) for
+   * dialogs near 88vh high. A `top-[…]` in `className` still wins.
+   */
+  offset?: 'default' | 'tall'
 }): React.JSX.Element {
   const content = useRef<HTMLDivElement>(null)
   // Where the keyboard was when the dialog opened (Radix calls onOpenAutoFocus before moving focus).
@@ -89,14 +95,16 @@ export function Dialog({
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] bg-scrim animate-fade-in data-[state=closed]:animate-fade-out" />
+        <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
           ref={content}
           onOpenAutoFocus={autoFocus}
           onCloseAutoFocus={closeAutoFocus}
           onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
-            'fixed left-1/2 top-[12vh] z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden rounded-lg bg-overlay shadow-overlay animate-pop-in focus:outline-none data-[state=closed]:animate-pop-out',
+            // Grows from its centre (scale 0.97 + fade); the edge is the shadow ring.
+            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl bg-overlay shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
+            offset === 'tall' ? 'top-[var(--overlay-top-tall)]' : 'top-[var(--overlay-top)]',
             fill && variant === 'default' && 'flex max-h-[88vh] flex-col',
             className
           )}
@@ -125,7 +133,7 @@ export function Dialog({
               {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-4 py-2.5">{footer}</div>}
               {/* Last in tab order (Esc closes too); drawn in the header's corner. */}
               <D.Close
-                className="absolute right-3 top-2.5 rounded p-1 text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg"
+                className="absolute right-3 top-2.5 rounded-md p-1 text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active"
                 aria-label="Close"
               >
                 <X className="size-4" />

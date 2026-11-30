@@ -3,7 +3,7 @@ import { Dialog as D } from 'radix-ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { restoreFocus } from '../../design/Dialog'
 import { useUi } from '../../store'
-import { Button } from '../../design'
+import { Button, cn } from '../../design'
 import { endTour, tourStep, tourStops, useTour } from './tour'
 
 type Bounds = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>
@@ -21,13 +21,26 @@ function placement(rect: Bounds, width: number, height: number) {
   return { left: clamp(x, innerWidth - width), top: clamp(y, innerHeight - height) }
 }
 
-function TourCard({ step }: { step: number }) {
+/**
+ * The spotlight and card. Overlay and Content are the Portal's direct children, so Radix keeps them
+ * mounted for their exit animation after the tour ends (`open` false, `step` the last one shown).
+ */
+function TourCard({ step, open }: { step: number; open: boolean }) {
   const stop = tourStops[step]!
   const card = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ rect: Bounds; left: number; top: number } | null>(null)
+  // `glide`: false for the first placement (no slide in from the fallback corner), true after it,
+  // so the spotlight and card move between steps instead of jumping.
+  const [position, setPosition] = useState<{ rect: Bounds; left: number; top: number; glide: boolean } | null>(null)
+  const placed = useRef(false)
   useLayoutEffect(() => {
     // Opening a panel moves the target during its slide animation without resizing it.
-    // Track its actual bounds only while the tour is on screen.
+    // Track its actual bounds only while the tour is on screen; while it animates out it holds still.
+    if (!open) {
+      placed.current = false
+      return
+    }
+    // Reopened: forget where the last tour ended, so a missed first measure never shows it there.
+    if (!placed.current) setPosition(null)
     let frame = 0
     let last: { rect: Bounds; left: number; top: number } | null = null
     const measure = () => {
@@ -38,20 +51,22 @@ function TourCard({ step }: { step: number }) {
         if (rect.width > 1 && rect.height > 1 && (!last || rect.x !== last.rect.left || rect.y !== last.rect.top ||
           rect.width !== last.rect.width || rect.height !== last.rect.height || left !== last.left || top !== last.top)) {
           last = { rect, left, top }
-          setPosition(last)
+          setPosition({ ...last, glide: placed.current })
+          placed.current = true
         }
       }
       frame = requestAnimationFrame(measure)
     }
     measure()
     return () => cancelAnimationFrame(frame)
-  }, [stop])
+  }, [stop, open])
 
   const last = step === tourStops.length - 1
-  return <>
-    <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] overflow-hidden" data-tour-spotlight={step}>
-      {position && <div aria-hidden className="pointer-events-none absolute rounded-md border-2 border-accent shadow-[0_0_0_200vmax_var(--c-scrim)]" style={{
-        left: position.rect.left - 2, top: position.rect.top - 2, width: position.rect.width + 4, height: position.rect.height + 4
+  return <D.Portal>
+    <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] overflow-hidden animate-scrim-in data-[state=closed]:animate-scrim-out" data-tour-spotlight={step}>
+      {position && <div aria-hidden className={cn('pointer-events-none absolute left-0 top-0 rounded-md border-2 border-accent shadow-[0_0_0_200vmax_var(--c-scrim)]',
+        position.glide && 'transition-[translate,width,height] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]')} style={{
+        translate: `${position.rect.left - 2}px ${position.rect.top - 2}px`, width: position.rect.width + 4, height: position.rect.height + 4
       }} />}
     </D.Overlay>
     <D.Content ref={card} aria-label="Workspace tour" onCloseAutoFocus={e => {
@@ -61,8 +76,11 @@ function TourCard({ step }: { step: number }) {
       } else restoreFocus(e, useTour.getState().opener)
       if (useTour.getState().step === null) useTour.setState({ opener: null })
     }} onOpenAutoFocus={e => { e.preventDefault(); card.current?.focus() }}
-      className="fixed z-[var(--z-dialog)] w-[min(330px,90vw)] rounded-lg border border-line-strong bg-overlay p-4 shadow-overlay focus:outline-none"
-      style={{ left: position?.left ?? 16, top: position?.top ?? 72 }}>
+      // Positioned with `translate` (not `transform`), so it glides between steps while the
+      // dialog keyframes scale it in and out; the edge is the shadow ring.
+      className={cn('fixed left-0 top-0 z-[var(--z-dialog)] w-[min(330px,90vw)] rounded-lg bg-overlay p-4 shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:animate-dialog-out',
+        position?.glide && 'transition-[translate] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]')}
+      style={{ translate: `${position?.left ?? 16}px ${position?.top ?? 72}px` }}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1 text-xs font-medium text-fg-muted"><D.Title className="text-xs">Workspace tour</D.Title><span className="ml-1 tabular-nums">{step + 1} of {tourStops.length}</span></div>
         <D.Close asChild><Button variant="ghost" size="icon-sm" aria-label="Skip tour"><X aria-hidden /></Button></D.Close>
@@ -76,12 +94,15 @@ function TourCard({ step }: { step: number }) {
         <Button variant="primary" onClick={() => last ? endTour() : tourStep(step + 1)}>{last ? 'Finish' : 'Next'}{last ? <Check /> : <ArrowRight />}</Button>
       </div>
     </D.Content>
-  </>
+  </D.Portal>
 }
 
 export function WorkspaceTour() {
   const step = useTour(s => s.step)
+  // The last step stays on the card while it animates out after the tour ends.
+  const [shown, setShown] = useState(step)
+  if (step !== null && step !== shown) setShown(step)
   return <D.Root open={step !== null} onOpenChange={open => { if (!open) endTour() }}>
-    {step !== null && <D.Portal><TourCard step={step} /></D.Portal>}
+    {shown !== null && <TourCard step={step ?? shown} open={step !== null} />}
   </D.Root>
 }

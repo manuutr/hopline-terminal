@@ -144,7 +144,7 @@ function SourceStep(): React.JSX.Element {
             aria-checked={source === s.id}
             onClick={() => useImport.setState({ source: s.id })}
             className={cn(
-              'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors [&_svg]:size-4 [&_svg]:shrink-0',
+              'group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-[var(--dur-fast)] [&_svg]:size-4 [&_svg]:shrink-0',
               source === s.id ? 'bg-accent-soft text-fg [&_svg]:text-accent' : 'text-fg-muted hover:bg-hover hover:text-fg [&_svg]:text-fg-subtle'
             )}
           >

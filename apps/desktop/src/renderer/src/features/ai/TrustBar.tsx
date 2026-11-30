@@ -70,7 +70,7 @@ export function TrustBar({ settings, usage, suggest }: { settings: Settings; usa
   return (
     <div data-testid="ai-trust" className="@container flex h-7 items-center gap-2 border-b border-line px-3 text-2xs text-fg-muted">
       <Tooltip label={`Prompts go to ${dest.detail}. ${dest.local ? 'They stay on this machine.' : 'Hopline Terminal masks recognized device names, interface descriptions and secrets before sending. Route addresses and free text can still be visible.'}${fresh ? ` ${fresh.message}.` : ''} Click to check again.`}>
-        <button data-testid="ai-destination" data-local={dest.local} onClick={() => void checkHealth()} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded px-1 hover:bg-hover hover:text-fg">
+        <button data-testid="ai-destination" data-local={dest.local} onClick={() => void checkHealth()} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1 transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active">
           <StatusDot state={state} />
           <span className="shrink-0">{dest.icon}</span>
           {/* Review P1-7: at 900-1100 px the label was cut to "Olla…". Narrow: "local", the host, or "cloud". */}

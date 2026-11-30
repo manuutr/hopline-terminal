@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
 import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
 import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
+import { scrubTerminalText } from '../../lib/command-evidence'
 import { changeReportTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
 import { toast } from '../../lib/notify'
 import { activeTab, sessionById, useUi } from '../../store'
+import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
+import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 
 const VIEWS = [
@@ -29,6 +32,35 @@ function CopyTicket({ text, what }: { text: () => string; what: string }) {
 }
 
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+/** The clock, re-read every `ms` (0: not ticking). Real time only: nothing here animates on its own. */
+function useNow(ms: number): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!ms) return
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(id)
+  }, [ms])
+  return now
+}
+
+/** "just now", "2m ago", "1h 5m ago". */
+function ago(at: number, now: number): string {
+  const m = Math.floor((now - at) / 60_000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m ago`
+  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''} ago`
+}
+
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+
+/** Hand device output to the assistant (masked again here; nothing leaves until the user clicked). */
+const MAX_ASK = 8000
+const askText = (text: string) => {
+  const t = scrubTerminalText(text)
+  return t.length > MAX_ASK ? `${t.slice(0, MAX_ASK)}\n…` : t
+}
 
 /**
  * Live reads of the focused tab's device, docked beside the terminal: its CDP/LLDP links, and a
@@ -94,12 +126,16 @@ function Status({ tabId }: { tabId: string }) {
 function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   const v = useDevice((s) => s.neighbors[tabId])
   const busy = useDevice((s) => !!s.busy)
+  // The age of the read, every 30 s. Reading again stays a click: neighbors are never polled.
+  const now = useNow(v ? 30_000 : 0)
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle">{v ? `Read at ${time(v.at)} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
         {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
-        <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
+        <Tooltip label={v ? 'Read the neighbors again' : 'Read the neighbors'}>
+          <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
+        </Tooltip>
       </div>
       <Status tabId={tabId} />
       {v && <NeighborList v={v} />}
@@ -224,7 +260,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
         )}
       </div>
       <Status tabId={tabId} />
-      {report && <Report r={report} session={session} />}
+      {report && <Report r={report} session={session} tabId={tabId} />}
     </div>
   )
 }
@@ -236,12 +272,15 @@ const OUTCOME: Record<CheckDiff['outcome'], { text: string; tone: 'ok' | 'warn' 
   unavailable: { text: 'not available', tone: 'neutral' }
 }
 
-function Report({ r, session }: { r: ChangeReport; session: string }) {
+function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId: string }) {
   const differs = r.checks.some((c) => c.outcome === 'changed' || c.outcome === 'unreadable')
   return (
     <section aria-label="Change check result" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
+        <Tooltip label="Ask the assistant to summarize this report (masked; nothing is sent until you click)">
+          <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
+        </Tooltip>
         <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
       </div>
       {differs ? (
@@ -338,16 +377,34 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
   const lastOk = [...w.reads].reverse().find((r) => r.status === 'ok')
   const changes = w.reads.filter((r) => r.changedCount || r.status !== 'ok').reverse()
   const added = new Set(lastOk === last ? (lastOk?.addedLines ?? []) : [])
+  const rows = useMemo(() => trends(w.reads.flatMap((r) => (r.status === 'ok' && r.output !== undefined ? [r.output] : []))), [w.reads])
+  // A read that lands while the panel is open is marked once; the reads it opened with are not.
+  const openedAt = useRef(last?.run)
+  const landed = !!last && last.run !== openedAt.current
+  const interval = w.info.intervalSec * 1000
+  // Main reads again one interval after the last read finished.
+  const now = useNow(w.ended ? 0 : 1000)
+  const left = last ? Math.min(w.info.intervalSec, Math.ceil((last.at + interval - Math.max(now, last.at)) / 1000)) : 0
+  const explain = () => askAbout({ tabId, text: askText(watchChangesText(w, changes, rows)), intent: 'summarize', subject: `watch of ${w.info.command}` })
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg" title={w.info.command}>{w.info.command}</span>
-        <CopyTicket what="watch" text={() => watchTicket(w, session)} />
-        {w.ended ? <Button size="sm" onClick={() => clearWatch(tabId)}>New watch</Button> : <Button size="sm" onClick={() => stopWatch(tabId)}>Stop</Button>}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg" title={w.info.command}>{w.info.command}</span>
+          <CopyTicket what="watch" text={() => watchTicket(w, session)} />
+          {w.ended ? <Button size="sm" onClick={() => clearWatch(tabId)}>New watch</Button> : <Button size="sm" onClick={() => stopWatch(tabId)}>Stop</Button>}
+        </div>
+        {!w.ended && last && <WatchProgress key={last.run ?? last.at} at={last.at} interval={interval} />}
       </div>
-      <div role="status" className="text-xs text-fg-subtle">
-        {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}. `}
-        {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
+      <div className="flex items-baseline gap-2 text-xs text-fg-subtle">
+        <div role="status" className="min-w-0 flex-1">
+          {/* Keyed by the read, so the settle plays once per read that lands. */}
+          <span key={landed ? `r${last.run ?? last.at}` : 'opened'} className={cn(landed && 'watch-landed')}>
+            {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}. `}
+            {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
+          </span>
+        </div>
+        {!w.ended && <span className="shrink-0 tabular-nums">{left > 0 ? `next in ${mmss(left)}` : 'reading…'}</span>}
       </div>
       {last && last.status !== 'ok' && <p className="text-xs text-warn">{last.status}: {last.reason}</p>}
       {lastOk?.output !== undefined && (
@@ -357,14 +414,29 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
           ))}
         </pre>
       )}
+      {rows.length > 0 && <Trends rows={rows} />}
       <section aria-label="Changes between reads" className="space-y-1.5">
-        <div className="text-xs font-medium text-fg-muted">Changes</div>
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 text-xs font-medium text-fg-muted">Changes</span>
+          {(changes.length > 0 || rows.length > 0) && (
+            <Tooltip label="Ask the assistant to summarize what changed (masked; nothing is sent until you click)">
+              <Button size="sm" variant="ghost" className="-my-1" onClick={explain}>Explain changes</Button>
+            </Tooltip>
+          )}
+        </div>
         {!changes.length ? (
           <p className="text-xs text-fg-subtle">{w.info.runs > 1 ? 'No change between reads.' : 'Waiting for a second read.'}</p>
         ) : (
           changes.slice(0, 20).map((r) => (
             <div key={`${r.run}-${r.at}`} className="text-xs">
-              <div className="text-fg-subtle">{time(r.at)} · {r.status === 'ok' ? `${r.changedCount} line${r.changedCount === 1 ? '' : 's'} changed` : `${r.status}: ${r.reason ?? ''}`}</div>
+              <div className="text-fg-subtle">
+                {time(r.at)} ·{' '}
+                {r.status === 'ok' ? (
+                  <span className={cn(landed && r === last && 'watch-changed')}>{`${r.changedCount} line${r.changedCount === 1 ? '' : 's'} changed`}</span>
+                ) : (
+                  `${r.status}: ${r.reason ?? ''}`
+                )}
+              </div>
               {(r.changed ?? []).slice(0, 8).map((c, i) => (
                 <div key={i} className="truncate font-mono" title={c.text}><span className={c.op === 'add' ? 'text-ok' : 'text-danger'}>{c.op === 'add' ? '+ ' : '− '}</span><span className="text-fg-muted">{c.text}</span></div>
               ))}
@@ -374,6 +446,52 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
       </section>
     </div>
   )
+}
+
+/** 1 px line under the watch header that fills over one interval; restarted by its key on each read. */
+function WatchProgress({ at, interval }: { at: number; interval: number }) {
+  // Joining mid-interval (panel opened, view switched): start the fill where the interval already is.
+  const [delay] = useState(() => Math.min(interval, Math.max(0, Date.now() - at)))
+  return (
+    <div className="watch-progress" aria-hidden>
+      <span style={{ animationDuration: `${interval}ms`, animationDelay: `-${delay}ms` }} />
+    </div>
+  )
+}
+
+/** Numbers that moved between reads: value, change since the read before, the last 20 reads. Static. */
+function Trends({ rows }: { rows: TrendRow[] }) {
+  return (
+    <section aria-label="Numbers that changed" className="watch-trends space-y-0.5">
+      <div className="text-xs font-medium text-fg-muted">Numbers</div>
+      <ul className="space-y-0.5">
+        {rows.map((r) => (
+          <li key={r.key} title={r.line} aria-label={`${r.label}: ${fmtValue(r.value)}, ${fmtDelta(r.delta)}`} className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate font-mono text-fg-muted">{r.label}</span>
+            <span className="shrink-0 font-mono text-fg">{fmtValue(r.value)}</span>
+            <span className={cn('w-14 shrink-0 text-right font-mono', r.warn ? 'text-warn' : 'text-fg-subtle')}>{fmtDelta(r.delta)}</span>
+            <svg width="40" height="12" viewBox="0 0 40 12" aria-hidden className={cn('shrink-0', r.warn ? 'text-warn' : 'text-fg-subtle')}>
+              <polyline points={sparkPoints(r.series)} fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
+            </svg>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** What "Explain changes" hands over: the recent changes, oldest first, and the numbers that moved. */
+function watchChangesText(w: WatchState, changes: WatchState['reads'], rows: TrendRow[]): string {
+  const out = [`Watched command: ${w.info.command}, every ${w.info.intervalSec} s, ${w.info.runs} reads.`]
+  for (const r of changes.slice(0, 10).reverse()) {
+    out.push('', `${time(r.at)}: ${r.status === 'ok' ? `${r.changedCount} line${r.changedCount === 1 ? '' : 's'} changed` : `${r.status}: ${r.reason ?? ''}`}`)
+    for (const c of (r.changed ?? []).slice(0, 20)) out.push(`${c.op === 'add' ? '+' : '-'} ${c.text}`)
+  }
+  if (rows.length) {
+    out.push('', 'Numbers that moved (latest value, change since the read before):')
+    for (const r of rows) out.push(`${r.line}  [${r.label}: ${fmtValue(r.value)}, ${fmtDelta(r.delta)}]`)
+  }
+  return out.join('\n')
 }
 
 // ------------------------------------------------------------------ notes

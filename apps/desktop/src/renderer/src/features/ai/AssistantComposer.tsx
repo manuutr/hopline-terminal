@@ -95,7 +95,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
           }}><X /></Button>
         </div>
       )}
-      <div className="relative flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent">
+      <div className="ai-focus relative flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent">
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}
@@ -128,7 +128,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
               e.preventDefault()
               send()
             }
-            if (e.key === 'Escape') terminals.get(tabId)?.focus()
+            // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
+            if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
           placeholder={`Ask about ${sessionName}… @ adds devices`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
@@ -149,7 +150,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the attachment to ask across devices.</p>
       )}
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      <button type="button" className="mt-1 flex h-6 items-center gap-1.5 rounded px-1.5 text-xs text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-ring" onClick={attach}>
+      <button type="button" className="mt-1 flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring" onClick={attach}>
         <Paperclip aria-hidden className="size-3.5" />{attachment ? 'Replace attached output' : 'Attach command output'}
       </button>
     </>

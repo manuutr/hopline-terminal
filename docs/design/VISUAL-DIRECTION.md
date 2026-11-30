@@ -8,7 +8,7 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 
 1. **The terminal is the hero.** It runs edge to edge under the title bar, with no card, border or rounded corner around it. The only inset is 8 px of inner padding. Chrome is the same colour as the terminal, so the window reads as one surface.
 2. **Chrome recedes.** The title bar holds the tabs. The sidebar is hidden while a tab is open and comes back with a shortcut. The status bar is 22 px of quiet text. Panels are separated by 1 px low-contrast lines or a single background step, never both.
-3. **Colour means something.** There is one accent, a calm teal, for focus, selection and the active tab line. Red, amber and green mean danger, caution and healthy, and they are never used for decoration.
+3. **Colour means something.** There is one accent, a calm teal, for focus, selection and the active tab line. Red, amber and green mean danger, caution and healthy, and they are never used for decoration. The one exception is AI presence (see "AI colour and glass (1.4)").
 4. **Dense and aligned.** Rows are 28 to 32 px, labels align on one column, and every control has the same height (28 px). Information sits in rows, not in cards inside cards.
 5. **Terse copy.** Copy is sentence case, says what happens, and has no marketing voice. For example: "No sessions. Press Ctrl+Shift+P to connect."
 6. **Safety is never quiet.** Approve and reject, the typed hostname, risk labels, read-only state and "Platform unknown — AI commands blocked" stay the most prominent things on their surfaces. Restraint everywhere else is what makes them stand out.
@@ -20,16 +20,19 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 | Token | Dark | Light | Use |
 |---|---|---|---|
 | `canvas` / `term` | `#0d0e10` | `#fcfcfc` | Window, title bar, terminal, status bar |
-| `surface` | `#121316` | `#f4f4f5` | Side panels (sessions, assistant), one step off the terminal |
-| `raised` | `#1b1c20` | `#ffffff` | Inputs, code wells, hovered tabs |
-| `overlay` | `#1d1e22` | `#ffffff` | Menus, palette, dialogs |
+| `surface` | `#131416` | `#f4f4f5` | Side panels (sessions, assistant), one step off the terminal |
+| `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
+| `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
+| `float` | `#26272b` | `#f0f0f2` | A layer above an overlay |
 | `scrim` | black 50 % | ink 14 % | Behind modal dialogs and the palette |
 | `fg` | `#e6e7ea` | `#17181b` | Primary text |
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
-| `line` | white 7 % | black 8 % | Hairlines |
+| `line` / `line-strong` | white 7 % / 12 % | black 8 % / 14 % | Hairlines; `line-strong` is the 1 px ring on floating layers |
 | `accent` | `#5ec9b6` | `#0a6c60` | Focus, selection, active tab line, primary button |
 | `ok` / `warn` / `danger` | `#62cb8c` / `#e3ad57` / `#f17a78` | `#17733f` / `#875700` / `#b42d33` | State only |
+
+Dark neutrals are near-neutral greys with a faint cool cast (blue 2 to 4 steps above red), not blue-tinted slate. High contrast (`.dark.contrast`) uses the same greys, darker: `#08090b` / `#101113` / `#18191c` / `#212226` / `#2a2b2f`. There is no light high-contrast theme.
 
 Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in both themes. `apps/desktop/test/design-tokens.test.ts` enforces this.
 
@@ -44,12 +47,27 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 - Spacing uses a 4 px grid. Rows are 28 px dense or 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
 - The title bar is 36 px and the status bar 22 px. The terminal's inner padding is 8 px.
-- Radius is 4 px for controls, rows and menus (`rounded`, `rounded-md`) and 6 px for the palette and dialogs (`rounded-lg`). Nothing is larger: `rounded-xl` and `rounded-2xl` also resolve to 6 px.
-- Shadows appear only on floating layers (menus, palette, dialogs): one neutral black shadow with an offset and blur, plus a 1 px line. There are no coloured shadows or glows.
+- Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12.
+- Floating layers get their edge from the shadow ring, never from a `border` on top of it:
+
+| Token | Use | Dark | Light |
+|---|---|---|---|
+| `shadow-menu` | Menus, select, popovers, tooltips, hints | soft drop + `line-strong` ring + inset top highlight (white 5 %) | lighter drop + ring |
+| `shadow-dialog` | Dialogs, palette | deeper drop + ring + inset top highlight | lighter drop + ring |
+| `shadow-toast` | Toasts | drop + ring + inset top highlight | drop + ring |
+
+- No backdrop blur on menus, the palette or their scrim. No coloured shadows or glows, except on AI presence surfaces (see "AI colour and glass (1.4)").
+- Stacking: `--z-scrim` 40, `--z-dialog` 50, `--z-popover` 60 (menus, select, popovers and tooltips open above the dialog they came from).
 
 ### Motion
 
-- Everything that moves takes 120 to 180 ms: fast is 120 ms, base 160 ms, slow 180 ms, with `cubic-bezier(0.2, 0, 0, 1)`. Exits take 120 ms, the short end of the range (0.7; they were 100 ms).
+- Durations are tokens: `--dur-fast` 120, `--dur-base` 200, `--dur-slow` 320, `--dur-exit` 120. Overlays add `--dur-press` 100, `--dur-popover` 150 / `--dur-popover-exit` 100, `--dur-scrim` 150, `--dur-dialog` 200 / `--dur-dialog-exit` 120, `--dur-collapse` 200 / `--dur-collapse-exit` 160.
+- Easings: entrances `--ease-out-quint` (`cubic-bezier(0.22, 1, 0.36, 1)`), exits `--ease-in`, layout `--ease-spring`.
+- Popovers (menus, submenus, context menus, select, popovers, tooltips; `.hop-pop`): opacity 0 → 1, scale 0.97 → 1 and a 4 px slide from the side they open on, from the Radix transform origin. Exit: opacity → 0, scale → 0.98. Never from scale 0.
+- Dialogs scale 0.97 → 1 with a fade; the scrim fades in 150 ms. The palette is a 120 ms fade plus scale 0.98 → 1 and exits with the same fade.
+- Collapsibles (`.hop-collapsible`) animate height and opacity from `--radix-collapsible-content-height`.
+- Press: buttons `scale(0.97)` for 100 ms; rows and menu items change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
+- While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
 - Only panels, menus, the palette and dialogs animate. The terminal never animates. Hover colour changes may fade at 120 ms; nothing else moves.
 - `prefers-reduced-motion` turns every animation and transition off: `none`, not a very short duration, and the terminal cursor stops blinking (`styles.css`, `terminal/theme.ts`). `e2e/motion.spec.ts` checks that opening the palette, a dialog, a menu and a panel runs no transition or animation. The Approve arming delay is a timer, so it still holds; only its progress bar stops drawing.
 
@@ -67,14 +85,27 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Use one line icon set (lucide), 1.75 stroke, 14 px, only where it adds meaning | Use oversized icons, emoji, or icons in empty states |
 | Write empty states as one line of text plus the shortcut | Use hero empty states with illustrations or centred marketing copy |
 | Use settings with a left nav and aligned label/control rows | Use top tabs over a long scrolling form |
-| Use 1 px hairlines or a background step | Use gradients, glassmorphism, neon or double borders |
+| Use 1 px hairlines or a background step | Use gradients, glassmorphism, neon or double borders (AI presence surfaces excepted; see below) |
 | Put lists inside a dialog directly on the dialog, with hairline or row-hover rows. Only editors, terminals and output wells get a frame | Use boxed lists or a card per item inside a dialog |
 | Size titled tabs to their label (min 96 px, max the plan's width) | Stretch a short tab to the maximum width |
 | Use the `scrim` token behind modals (faint in light, deeper in dark) | Use a fixed black scrim, which turns the light theme grey |
 
+## AI colour and glass (1.4)
+
+The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is the one exception to "one teal accent, no gradients or glows", and it has hard limits.
+
+- **Only AI presence surfaces.** The Ask Hopline bar and answer card, its pane edge, the live orb in the status line, the inline AI chips (Explain · Fix, Ask · Explain), the assistant composer's focus ring and the "assistant at the wheel" rail. Nothing else: the terminal and its text, the sidebar, menus, the palette and dialogs stay solid and single-accent. The assistant panel stays calm, with only the composer's focus ring.
+- **Colour means "AI is here" or "AI is working".** It never shows while AI is idle and absent: with no model connected, the bar that offers to connect one has no rim and the pane gets no edge. Brighter and moving means working. Faint and still means present.
+- **Safety stays the loudest thing on screen.** The gradient never goes on Approve or Reject, the typed hostname, risk labels, Read-only or "Platform unknown — AI commands blocked", and never on any button. Text never sits on the gradient. The error chip keeps its danger dot.
+- **Tokens** (`styles.css`): `--ai-1`…`--ai-4` are blue, violet, pink and amber, tuned per theme (light hues stay at or above 3:1 on white, for the focus ring). There are also `--ai-stops`, `--ai-gradient` (conic), `--ai-gradient-linear`, `--ai-glow` (the live orb's halo) and `--ai-glow-opacity` (the pane edge's blurred band). In high contrast and under `prefers-reduced-transparency`, all four hues become `--c-accent` and the glow is off.
+- **Glass** (`.ai-glass`, `styles/ai-glass.css`) is a translucent fill (dark `rgb(28 28 32 / .62)`, light `rgb(250 250 252 / .62)`, chips `.78`) over `backdrop-filter: blur(24px) saturate(180%)`. It has a 1 px specular rim, brighter at the top with a faint shade at the bottom, and a soft drop. It goes solid (`--c-overlay` and the usual shadow) when `backdrop-filter` is unsupported, under `prefers-reduced-transparency`, in high contrast, and over a terminal theme of the opposite brightness to the app (`features/ai/glass.ts`), where the glass would turn grey under the text.
+- **Rim** (`.ai-rim`) is a 1 px conic ring drawn by a masked pseudo-element. It is faint at rest and turns once every 4 s while `data-ai-busy` is set.
+- **Motion.** Only opacity, `rotate` and the registered `--ai-angle` animate, never JS frames. Reduced motion stops every turn and breath, which leaves a still gradient.
+- **No refraction.** An SVG `feTurbulence` + `feDisplacementMap` filter in `backdrop-filter: url(#…)` renders in Electron 45. At a 24 px blur the distortion cannot be seen, and at low blur it makes the terminal look broken, so it is not used.
+
 ## Terminal themes
 
-- **Hopline** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc`. Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
+- **Hopline** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc` (the canvas did not change in 1.4). Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
 - **Graphite** is a softer, low-glare dark theme.
 - The existing Midnight, Solarized Dark, Nord, Gruvbox Dark and Paper themes are kept. Their ids are stored in settings and must never be renamed.
 

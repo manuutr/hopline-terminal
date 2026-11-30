@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, Input } from '../../design'
 import { openSettings } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { Markdown } from '../ai/Markdown'
 import { WorkspaceFollowUp } from '../ai/WorkspaceFollowUp'
+import { LiveStatus } from '../ai/LiveStatus'
+import { useStickToBottom } from '../ai/useStickToBottom'
 import { detachCapture, packetTask, showPackets, usePackets } from './store'
 
 /** The capture conversation is window-scoped and also works without an open terminal. */
@@ -13,7 +15,11 @@ export function CaptureChat() {
   const [draft, setDraft] = useState('')
   const latest = chatTurns.at(-1)
   const log = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }, [chatTurns, busy, error])
+  useStickToBottom(log, chatTurns.length)
+  // The status line's timer starts when this surface sees the task start (packets/store keeps no time).
+  const [since, setSince] = useState<number | null>(null)
+  if (busy && since === null) setSince(Date.now())
+  if (!busy && since !== null) setSince(null)
   const ask = () => {
     if (!view || busy || !configured) return
     const question = draft.trim() || 'What stands out in this capture? Cite the frames that support your findings.'
@@ -23,7 +29,12 @@ export function CaptureChat() {
       setDraft('')
     })
   }
-  return <section aria-label="Capture conversation" className="flex min-h-0 flex-1 flex-col">
+  // Esc anywhere in the capture conversation stops the analysis (the field is disabled while it runs).
+  return <section aria-label="Capture conversation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => {
+    if (e.key !== 'Escape' || !busy || e.defaultPrevented) return
+    e.preventDefault()
+    void window.hopline.packets.cancel()
+  }}>
     <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
       {view && <><div className="min-w-0 flex-1"><strong className="block truncate text-sm" title={view.name}>{view.name}</strong>
         <span className="text-xs text-fg-muted">{view.inspected.toLocaleString()} {view.inspected === 1 ? 'frame' : 'frames'}</span></div>
@@ -36,7 +47,7 @@ export function CaptureChat() {
         : 'Capture ready. Ask about a protocol, conversation or failure.'}</p>}
       {chatTurns.map((turn) => <div key={turn.id} className="space-y-2"><div className="whitespace-pre-wrap font-medium">{turn.question}</div><Markdown text={turn.answer} /></div>)}
       {error && <p role="alert" className="whitespace-pre-wrap text-danger">{error}</p>}
-      {busy && <p role="status" className="text-fg-muted">{stage}</p>}
+      {busy && <LiveStatus verb={stage.replace(/…$/, '') || 'Working'} since={since ?? Date.now()} />}
     </div>
     {latest && view && !busy && <WorkspaceFollowUp
       question="Given this capture finding, which saved device should I check next, and what should I look for?"

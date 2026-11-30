@@ -34,7 +34,7 @@ export function Kbd({ keys, className }: { keys: string; className?: string }): 
   return (
     <kbd
       className={cn(
-        'inline-flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-[3px] bg-active px-1 font-sans text-2xs leading-none tabular-nums text-fg-muted',
+        'inline-flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-sm bg-active px-1 font-sans text-2xs leading-none tabular-nums text-fg-muted',
         className
       )}
     >

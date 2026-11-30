@@ -62,6 +62,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
 | Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
+| Ask Hopline | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
 
 ### View
 
@@ -83,7 +84,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Settings… | `Ctrl+Shift+,` | `⌘,` | Yes | `app.settings` |
 | Keyboard shortcuts | `Ctrl+Shift+/` | `⌘/` | Yes | `app.shortcuts` |
 
-37 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
+38 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
 
 <!-- /generated:shortcuts -->
 

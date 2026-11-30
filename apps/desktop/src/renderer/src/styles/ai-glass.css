@@ -1,0 +1,131 @@
+/*
+ * AI colour and glass (docs/design/VISUAL-DIRECTION.md, "AI colour and glass (1.4)").
+ * Only AI presence surfaces use this file: the Ask Hopline bar and card, its pane edge, the live
+ * orb, the inline AI chips, the composer's focus ring and the "assistant at the wheel" rail.
+ * The terminal, sidebar, menus, dialogs and every safety control stay solid and single-accent.
+ *
+ * Cost: only opacity, transform/rotate and the registered --ai-angle animate; no JS frames.
+ * Reduced motion (media query and [data-reduce-motion]) stops every animation globally, which
+ * leaves each gradient at rest. Reduced transparency and high contrast fall back to solid.
+ */
+
+/* The rotation of every conic AI gradient. Registered so it interpolates (one turn = +360deg). */
+@property --ai-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 200deg;
+}
+@keyframes ai-turn { to { --ai-angle: 560deg; } }
+@keyframes ai-spin { to { rotate: 1turn; } }
+
+/* ---------- Liquid glass ---------- */
+
+/*
+ * A translucent fill over a blurred, saturated backdrop, a specular rim (bright at the top, a faint
+ * shade at the bottom) and a soft drop. No `position` here: callers set relative/absolute, and the
+ * fallbacks below restore the solid overlay explicitly (this file is unlayered, so it beats the
+ * Tailwind utilities either way).
+ */
+.ai-glass {
+  --glass-alpha: 0.62;
+  --glass-solid-shadow: var(--shadow-dialog);
+  background-color: rgb(250 250 252 / var(--glass-alpha));
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 36px);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 rgb(20 22 26 / 0.05),
+    0 0 0 1px rgb(20 22 26 / 0.09),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 18px 44px -14px rgb(0 0 0 / 0.24);
+}
+.dark .ai-glass {
+  background-color: rgb(28 28 32 / var(--glass-alpha));
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 36px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.11),
+    inset 0 -1px 0 rgb(0 0 0 / 0.35),
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 4px 12px rgb(0 0 0 / 0.25),
+    0 24px 60px -16px rgb(0 0 0 / 0.6);
+}
+/* Chips sit right on terminal text: a denser fill so their 12 px labels stay crisp. */
+.ai-glass.ai-glass-chip { --glass-alpha: 0.78; --glass-solid-shadow: var(--shadow-menu); }
+
+/*
+ * Solid: no backdrop-filter, the user asked for less transparency, high contrast, or the terminal
+ * underneath is the opposite brightness of the app theme (a light app over a dark terminal theme
+ * would put grey glass under dark text; features/ai/glass.ts sets .ai-glass-solid).
+ */
+@supports not (backdrop-filter: blur(1px)) {
+  .ai-glass { background: var(--c-overlay); box-shadow: var(--glass-solid-shadow); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ai-glass, .dark .ai-glass { background: var(--c-overlay); backdrop-filter: none; box-shadow: var(--glass-solid-shadow); }
+}
+.ai-glass.ai-glass-solid, .dark .ai-glass.ai-glass-solid, .contrast .ai-glass {
+  background: var(--c-overlay);
+  backdrop-filter: none;
+  box-shadow: var(--glass-solid-shadow);
+}
+
+/* ---------- Gradient rim ---------- */
+
+/*
+ * A 1 px ring in the AI hues, drawn by a masked pseudo-element over the edge (the caller is
+ * positioned). Faint at rest; while the AI works (data-ai-busy) it brightens and turns once every
+ * 4 s; when it stops it settles back.
+ */
+.ai-rim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--ai-angle), var(--ai-stops));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.42;
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-std);
+}
+.dark .ai-rim::before { opacity: 0.5; }
+.ai-rim[data-ai-busy]::before { opacity: 0.95; animation: ai-turn 4s linear infinite; }
+.contrast .ai-rim::before { opacity: 1; }
+
+/* ---------- Orb ---------- */
+
+/* A small sphere in the AI hues: a conic body under a soft top-left highlight. */
+.ai-orb {
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%),
+    var(--ai-gradient);
+}
+/* Running: it turns (rotate, a compositor property; the breathe keeps its own transform). */
+.ai-orb.ai-orb-live { box-shadow: var(--ai-glow); animation: ai-spin 3.2s linear infinite, breathe 2.4s ease-in-out infinite; }
+.contrast .ai-orb { background: var(--c-accent); }
+
+/* ---------- Composer focus ---------- */
+
+/* The assistant composer: a faint gradient ring while it has focus (over the accent border). */
+.ai-focus::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--ai-gradient-linear);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-std);
+}
+.ai-focus:focus-within::after { opacity: 0.85; }
+.contrast .ai-focus:focus-within::after { opacity: 1; }
+
+/* ---------- Assistant at the wheel ---------- */
+
+.ai-rail { background: linear-gradient(180deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4)); }

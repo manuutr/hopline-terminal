@@ -3,7 +3,7 @@ import { ConnectionDetails } from './ConnectionDetails'
 import { providerLabel } from '../ai/setup-parts'
 import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
-import { EchoLatency } from '../terminal/ConnectionStrip'
+import { FocusedVitals } from '../liveness/StatusVitals'
 import { ArrowUpCircle, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { showOverview } from '../workspace/store'
@@ -25,6 +25,13 @@ import { toggleLine, useSerialLines } from '../terminal/serial-lines'
 import { cn } from '../../design'
 
 /**
+ * Every clickable status-bar item: quiet text, a hover and press fill; focus shows the global
+ * :focus-visible ring. Colour only (no scale): the bar is chrome, not a toolbar.
+ */
+const item =
+  'flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none'
+
+/**
  * A downloaded update (quiet: it installs when Hopline quits, never with sessions open), or a new
  * version this install cannot apply itself (deb/rpm, unsigned macOS): Settings has the Update
  * button where a matching installer exists, the release page otherwise.
@@ -34,7 +41,7 @@ function UpdateItem(): React.JSX.Element | null {
   if (u?.kind === 'ready')
     return (
       <Tooltip label={`Hopline Terminal ${u.version} installs when you quit. It never restarts while sessions are open.`} side="top">
-        <button data-testid="update-ready" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
+        <button data-testid="update-ready" className={item} onClick={() => openSettings('privacy')}>
           <ArrowUpCircle className="size-3" /> {UPDATE_READY_TEXT}
         </button>
       </Tooltip>
@@ -42,7 +49,7 @@ function UpdateItem(): React.JSX.Element | null {
   if (u?.kind === 'fetched')
     return (
       <Tooltip label="Downloaded and matching the release checksum. Open Settings to install it." side="top">
-        <button data-testid="update-fetched" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
+        <button data-testid="update-fetched" className={item} onClick={() => openSettings('privacy')}>
           <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} downloaded
         </button>
       </Tooltip>
@@ -50,7 +57,7 @@ function UpdateItem(): React.JSX.Element | null {
   if (u?.kind === 'available' && u.installer)
     return (
       <Tooltip label="Open Settings to download and install it." side="top">
-        <button data-testid="update-available" className="flex items-center gap-1 hover:text-fg" onClick={() => openSettings('privacy')}>
+        <button data-testid="update-available" className={item} onClick={() => openSettings('privacy')}>
           <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} available
         </button>
       </Tooltip>
@@ -58,7 +65,7 @@ function UpdateItem(): React.JSX.Element | null {
   if (u?.kind === 'available')
     return (
       <Tooltip label="Install it the way you installed Hopline Terminal (package manager or download)." side="top">
-        <button data-testid="update-available" className="flex items-center gap-1 hover:text-fg" onClick={() => (u.url ? void window.hopline.links.open(u.url) : openSettings('privacy'))}>
+        <button data-testid="update-available" className={item} onClick={() => (u.url ? void window.hopline.links.open(u.url) : openSettings('privacy'))}>
           <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} available
         </button>
       </Tooltip>
@@ -80,7 +87,7 @@ function SerialLinesItem({ tab }: { tab: Tab }): React.JSX.Element | null {
         aria-pressed={lines[id]}
         aria-label={name}
         disabled={lines.brk}
-        className={cn('flex items-center gap-1 font-mono hover:text-fg', lines[id] ? 'text-fg-muted' : 'text-fg-subtle')}
+        className={cn(item, 'font-mono', lines[id] ? 'text-fg-muted' : 'text-fg-subtle')}
         onClick={() => toggleLine(tab.tabId, id)}
       >
         <span aria-hidden className={cn('size-1.5 rounded-full border', lines[id] ? 'border-accent bg-accent' : 'border-fg-subtle')} />
@@ -113,16 +120,19 @@ function TabPlatformChip({ tab }: { tab: Tab }): React.JSX.Element | null {
     )
   if (p.state === 'unknown')
     return (
-      <button className="flex items-center gap-1 text-warn hover:underline" onClick={() => openSetPlatform(tab.sessionId)}>
+      <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSetPlatform(tab.sessionId)}>
         <ShieldOff className="size-3" /> Platform unknown — AI commands blocked · Set platform
       </button>
     )
   return (
-    <Tooltip label="Change platform" side="top">
-      <button className="hover:text-fg" onClick={() => openSetPlatform(tab.sessionId)}>
-        · {detectedText(p.platform, p.version)}
-      </button>
-    </Tooltip>
+    <span className="flex items-center gap-0.5">
+      ·
+      <Tooltip label="Change platform" side="top">
+        <button className={item} onClick={() => openSetPlatform(tab.sessionId)}>
+          {detectedText(p.platform, p.version)}
+        </button>
+      </Tooltip>
+    </span>
   )
 }
 
@@ -157,13 +167,19 @@ export function StatusBar(): React.JSX.Element {
   }
   const model = settings?.aiConfigured ? providerLabel(settings) : null
   return (
-    <div className="status-bar flex h-6 shrink-0 items-center gap-4 border-t border-line bg-canvas px-3 text-2xs text-fg-subtle">
+    <div className="status-bar flex h-6 shrink-0 items-center gap-3 border-t border-line bg-canvas px-2 text-2xs text-fg-subtle">
       {tab && session ? (
         <span className="flex items-center gap-1.5">
           <ConnectionDetails tab={tab} name={session.name} />
           {fallback && <span>(other pane)</span>}
-          <button className="truncate font-mono hover:text-fg" title={'Copy ' + address} aria-label={'Copy connection address ' + address} onClick={() => void copyAddress()}>{address}</button>
-          {tab.logPath && <span title={tab.logPath}>· logging</span>}
+          <Tooltip label="Copy address" side="top">
+            <button className={cn(item, 'min-w-0 shrink font-mono')} aria-label={'Copy connection address ' + address} onClick={() => void copyAddress()}><span className="min-w-0 truncate">{address}</span></button>
+          </Tooltip>
+          {tab.logPath && (
+            <Tooltip label={'Logging to ' + tab.logPath} side="top">
+              <span>· logging</span>
+            </Tooltip>
+          )}
           <SerialLinesItem tab={tab} />
           <TabPlatformChip tab={tab} />
         </span>
@@ -173,24 +189,27 @@ export function StatusBar(): React.JSX.Element {
         </span>
       )}
       <span className="flex-1" />
-      {focusedTab && <EchoLatency id={focusedTab.tabId} />}
-      {focusedTab && <span title="Terminal text encoding" className="font-mono">UTF-8</span>}
-      {model && <button className="max-w-28 truncate hover:text-fg" title={model.title} aria-label={'AI model ' + model.text} onClick={() => openSettings('aiProvider')}>{model.text}</button>}
+      {focusedTab && <FocusedVitals tab={focusedTab} />}
+      {model && (
+        <Tooltip label={model.title} side="top">
+          <button className={cn(item, 'max-w-28')} aria-label={'AI model ' + model.text} onClick={() => openSettings('aiProvider')}><span className="min-w-0 truncate">{model.text}</span></button>
+        </Tooltip>
+      )}
       <Tooltip label="Session overview" side="top">
-        <button onClick={showOverview} aria-label="Open session overview" className="flex items-center gap-1 hover:text-fg">
+        <button onClick={showOverview} aria-label="Open session overview" className={item}>
           <PanelsTopLeft className="size-3" /><span className="hidden sm:inline">Overview</span>
         </button>
       </Tooltip>
       {focusedTab?.state === 'connected' && session?.protocol === 'ssh' && (
         <Tooltip label="Browse remote files" shortcut={sc('files.toggle')} side="top">
-          <button aria-label="Browse remote files" aria-pressed={filesOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => filesOpen ? closeFiles() : openFiles(focusedTab.tabId)}>
+          <button aria-label="Browse remote files" aria-pressed={filesOpen} className={cn(item, 'aria-pressed:text-accent')} onClick={() => filesOpen ? closeFiles() : openFiles(focusedTab.tabId)}>
             <FolderOpen className="size-3" /> Files
           </button>
         </Tooltip>
       )}
       {focusedTab?.state === 'connected' && (
         <Tooltip label="Device panel: neighbors, change check, watch, notes" side="top">
-          <button aria-label="Show the device panel" aria-pressed={deviceOpen} className="flex items-center gap-1 hover:text-fg aria-pressed:text-accent" onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
+          <button aria-label="Show the device panel" aria-pressed={deviceOpen} className={cn(item, 'aria-pressed:text-accent')} onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
             <Network className="size-3" /> Device
           </button>
         </Tooltip>
@@ -198,14 +217,14 @@ export function StatusBar(): React.JSX.Element {
       <UpdateItem />
       {fleetAway && (
         <Tooltip label="A fleet investigation is still running and using tokens. Click to show it." side="top">
-          <button data-testid="fleet-status-item" className="flex items-center gap-1 text-accent hover:underline" onClick={() => useFleet.getState().show()}>
+          <button data-testid="fleet-status-item" className={cn(item, 'text-accent hover:text-accent')} onClick={() => useFleet.getState().show()}>
             <Network className="size-3" /> Fleet · running
           </button>
         </Tooltip>
       )}
       {vault?.mode === 'session' && (
         <Tooltip label="Session-only vault: saved passwords and keys are forgotten when Hopline Terminal quits. Set a master password in Settings → Security." side="top">
-          <button className="flex items-center gap-1 text-warn hover:underline" onClick={() => openSettings('vaultMode')}>
+          <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSettings('vaultMode')}>
             <TriangleAlert className="size-3" /> secrets not saved
           </button>
         </Tooltip>
@@ -214,7 +233,7 @@ export function StatusBar(): React.JSX.Element {
         <Tooltip label={vault.locked ? 'Vault locked: stored passwords and keys need your master password' : 'Lock the vault now'} side="top">
           <button
             aria-label={vault.locked ? 'Unlock vault' : 'Lock vault'}
-            className={`flex items-center gap-1 hover:text-fg ${vault.locked ? 'text-warn' : ''}`}
+            className={cn(item, vault.locked && 'text-warn hover:text-warn')}
             onClick={() => (vault.locked ? openUnlock() : void window.hopline.vault.lock())}
           >
             {vault.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
@@ -224,14 +243,16 @@ export function StatusBar(): React.JSX.Element {
       )}
       {settings && (
         <div className="flex items-center">
-          <button aria-label="Toggle read-only mode" aria-pressed={settings.aiReadOnly} disabled={readOnlyLocked} title={readOnlyLocked ? 'Managed by policy' : 'Toggle read-only mode'} onClick={() => void toggleReadOnly()} className="inline-flex size-6 items-center justify-center text-fg-muted">
-            {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3 text-warn" />}
-          </button>
-        <Tooltip label={`${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF}${readOnlyLocked ? ' Managed by policy.' : ''}`}>
+          <Tooltip label={readOnlyLocked ? 'Managed by policy' : 'Toggle read-only mode'} side="top">
+            <button aria-label="Toggle read-only mode" aria-pressed={settings.aiReadOnly} disabled={readOnlyLocked} onClick={() => void toggleReadOnly()} className={cn(item, 'w-6 justify-center px-0 text-fg-muted')}>
+              {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3 text-warn" />}
+            </button>
+          </Tooltip>
+        <Tooltip label={`${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF}${readOnlyLocked ? ' Managed by policy.' : ''}`} side="top">
           <button
             data-testid="read-only-status"
             data-managed={readOnlyLocked || undefined}
-            className={`flex items-center gap-1 hover:underline ${settings.aiReadOnly ? 'text-accent' : 'text-warn'}`}
+            className={cn(item, settings.aiReadOnly ? 'text-accent hover:text-accent' : 'text-warn hover:text-warn')}
             onClick={() => openSettings('aiReadOnly')}
           >
             {settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}

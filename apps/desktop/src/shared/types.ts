@@ -554,6 +554,11 @@ export interface AgentRequest {
   prompt: string
   /** Optional selected terminal text for "Explain this output". */
   selection?: string
+  /**
+   * Asked from the summon bar (docs/design/SUMMON.md): the model is asked to put commands for the
+   * user in ```cli fences, and main classifies them as clickable suggestions (Run for reads only).
+   */
+  summon?: boolean
 }
 
 export interface AuditRow {

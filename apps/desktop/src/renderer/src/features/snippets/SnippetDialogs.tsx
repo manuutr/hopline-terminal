@@ -70,7 +70,7 @@ function VarField({ v, tabId, value, onChange, autoFocus, onSubmit }: { v: Snipp
                   onChange(m)
                   setOpen(false)
                 }}
-                className={cn('flex h-7 cursor-default items-center rounded-sm px-2 font-mono text-xs text-fg-muted', i === hi && 'bg-hover text-fg')}
+                className={cn('flex h-7 cursor-default items-center rounded-md px-2 font-mono text-xs text-fg-muted', i === hi && 'bg-active text-fg')}
               >
                 {m}
               </li>

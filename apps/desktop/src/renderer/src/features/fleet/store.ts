@@ -17,6 +17,9 @@ export interface Lane {
   reason?: string
   steps: FleetStep[]
   report?: FleetReport
+  /** When the lane went active (connecting or running) and when it finished: the lane's timer. */
+  since?: number
+  until?: number
 }
 
 export interface Picked {
@@ -165,6 +168,16 @@ function patchLane(name: string, f: (l: Lane) => Lane): void {
   useFleet.setState({ lanes: next })
 }
 
+const LIVE: LaneStatus[] = ['connecting', 'running']
+const WAITING: LaneStatus[] = ['idle', 'queued', ...LIVE]
+/** The lane's timer starts when it goes live and stops when it leaves the queued/live states; a new round restarts it. */
+function laneClock(l: Lane, next: LaneStatus): Pick<Lane, 'since' | 'until'> {
+  if (next === 'queued') return { since: undefined, until: undefined }
+  if (LIVE.includes(next)) return l.since === undefined || l.until !== undefined ? { since: Date.now(), until: undefined } : {}
+  if (!WAITING.includes(next) && l.since !== undefined && l.until === undefined) return { until: Date.now() }
+  return {}
+}
+
 export function applyFleetEvent(e: FleetEvent): void {
   switch (e.type) {
     case 'run':
@@ -189,6 +202,7 @@ export function applyFleetEvent(e: FleetEvent): void {
       return patchLane(e.lane, (l) => ({
         ...l,
         status: e.status,
+        ...laneClock(l, e.status),
         ...(e.task !== undefined ? { task: e.task } : {}),
         // A new round on the lane starts with fresh steps.
         ...(e.status === 'queued' ? { steps: [], report: undefined, reason: undefined } : {}),

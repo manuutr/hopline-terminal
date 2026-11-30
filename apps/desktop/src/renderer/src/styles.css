@@ -2,6 +2,12 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 @import '@xterm/xterm/css/xterm.css';
+@import './styles/liveness.css';
+@import './styles/inline-ai.css';
+@import './styles/assistant.css';
+@import './styles/device.css';
+@import './styles/summon.css';
+@import './styles/ai-glass.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -17,6 +23,8 @@
   --z-hints: 6;
   --z-scrim: 40;
   --z-dialog: 50;
+  /* menus, selects, popovers and tooltips: above dialogs they open from */
+  --z-popover: 60;
   --spring-stiffness: 420;
   --spring-damping: 38;
   /* Sampled critically damped spring for compositor-driven movement. */
@@ -27,10 +35,26 @@
   --dur-slow: 320ms;
   /* exits are the short end of the 120-180 ms range (VISUAL-DIRECTION.md, Motion) */
   --dur-exit: 120ms;
+  /* overlays (PREMIUM-POLISH.md): popovers 150 in / 100 out, dialogs 200 / 120, the scrim 150,
+     collapsibles 200 / 160, button press 100 */
+  --dur-press: 100ms;
+  --dur-popover: 150ms;
+  --dur-chevron: 150ms;
+  --dur-popover-exit: 100ms;
+  --dur-scrim: 150ms;
+  --dur-dialog: 200ms;
+  --dur-dialog-exit: 120ms;
+  --dur-collapse: 200ms;
+  --dur-collapse-exit: 160ms;
   --ease-std: var(--ease-in-out);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* overlay entrances: a fast start that settles softly */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* where dialogs and command surfaces sit; tall dialogs (88vh) use the tall offset */
+  --overlay-top: 12vh;
+  --overlay-top-tall: 6vh;
 
   /*
    * Surfaces (docs/design/VISUAL-DIRECTION.md). The window, title bar, status bar and terminal
@@ -40,8 +64,8 @@
   --c-canvas: #fcfcfc;
   --c-surface: #f4f4f5;
   --c-raised: #ffffff;
-  --c-overlay: #fcfdff;
-  --c-float: #eff2f6;
+  --c-overlay: #ffffff;
+  --c-float: #f0f0f2;
   --c-info: #245a96;
   --c-hover: rgb(20 22 26 / 0.045);
   --c-active: rgb(20 22 26 / 0.08);
@@ -74,6 +98,10 @@
   /* modal scrim: a light veil in light (a heavy one turned the light theme grey), deeper in dark */
   --c-scrim: rgb(20 22 26 / 0.14);
   --shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.16), 0 0 0 1px var(--c-line-strong);
+  /* floating layers: a soft drop shadow plus the 1 px ring (the edge; never a border on top) */
+  --shadow-menu: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px -4px rgb(0 0 0 / 0.12), 0 0 0 1px var(--c-line-strong);
+  --shadow-dialog: 0 4px 12px rgb(0 0 0 / 0.06), 0 16px 40px -8px rgb(0 0 0 / 0.18), 0 0 0 1px var(--c-line-strong);
+  --shadow-toast: 0 2px 6px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.14), 0 0 0 1px var(--c-line-strong);
 
   /* terminal (light) */
   --term-bg: #fcfcfc;
@@ -86,11 +114,12 @@
 }
 
 .dark {
+  /* near-neutral greys with a faint cool cast (blue +2-4), not blue-tinted slate */
   --c-canvas: #0d0e10;
-  --c-surface: #13171c;
-  --c-raised: #191e25;
-  --c-overlay: #1c2129;
-  --c-float: #252c36;
+  --c-surface: #131416;
+  --c-raised: #1a1b1e;
+  --c-overlay: #1d1e21;
+  --c-float: #26272b;
   --c-info: #91bff9;
   --c-hover: rgb(255 255 255 / 0.045);
   --c-active: rgb(255 255 255 / 0.08);
@@ -117,6 +146,10 @@
   --c-ring: rgb(94 201 182 / 0.6);
   --c-scrim: rgb(0 0 0 / 0.5);
   --shadow-overlay: 0 3px 8px rgb(0 0 0 / 0.16), 0 14px 36px -10px rgb(0 0 0 / 0.28), 0 0 0 1px var(--c-line-strong);
+  /* dark adds a 1 px inset top highlight: an edge, not a glow */
+  --shadow-menu: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 28px -8px rgb(0 0 0 / 0.36), 0 0 0 1px var(--c-line-strong);
+  --shadow-dialog: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.22), 0 20px 48px -12px rgb(0 0 0 / 0.45), 0 0 0 1px var(--c-line-strong);
+  --shadow-toast: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 8px rgb(0 0 0 / 0.2), 0 12px 32px -8px rgb(0 0 0 / 0.38), 0 0 0 1px var(--c-line-strong);
 
   --term-bg: #0d0e10;
   --term-fg: #dcdee2;
@@ -125,11 +158,11 @@
 }
 
 .dark.contrast {
-  --c-canvas: #080a0d;
-  --c-surface: #101419;
-  --c-raised: #181e25;
-  --c-overlay: #222831;
-  --c-float: #2b323b;
+  --c-canvas: #08090b;
+  --c-surface: #101113;
+  --c-raised: #18191c;
+  --c-overlay: #212226;
+  --c-float: #2a2b2f;
   --c-line: #89949e;
   --c-line-strong: #b6c0cb;
   --c-line-input: #cbd3db;
@@ -142,9 +175,60 @@
   --c-warn: #ffda70;
   --c-danger: #ffa6aa;
   --c-info: #b3d5ff;
-  --term-bg: #080a0d;
+  --term-bg: #08090b;
   --term-fg: #ffffff;
   --term-cursor: #ffda70;
+}
+
+/*
+ * AI presence (VISUAL-DIRECTION.md, "AI colour and glass (1.4)"): the one exception to the single
+ * accent. Only surfaces that mean "AI is here / AI is working" read these (styles/ai-glass.css);
+ * never a safety control, never while AI is idle and absent. Text never sits on the gradient.
+ * --ai-stops is the wrap-around hue set; consumers that rotate write their own
+ * conic-gradient(from var(--ai-angle), var(--ai-stops)).
+ */
+:root {
+  /* light: deep enough that every hue is >= 3:1 on white (the composer's focus ring) */
+  --ai-1: #2f6df6;
+  --ai-2: #8b4cf0;
+  --ai-3: #e5336f;
+  --ai-4: #c96800;
+  --ai-stops: var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-1);
+  --ai-gradient: conic-gradient(from 200deg, var(--ai-stops));
+  --ai-gradient-linear: linear-gradient(90deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4));
+  /* the soft halo of a small AI element (the live orb); the pane edge draws its own blurred band */
+  --ai-glow: 0 0 6px 0 color-mix(in srgb, var(--ai-2) 35%, transparent);
+  --ai-glow-opacity: 0.7;
+}
+.dark {
+  --ai-1: #4ea8ff;
+  --ai-2: #a879ff;
+  --ai-3: #ff5288;
+  --ai-4: #ffa53d;
+  --ai-glow: 0 0 7px 0 color-mix(in srgb, var(--ai-2) 55%, transparent);
+  --ai-glow-opacity: 0.9;
+}
+/* High contrast: one solid accent, no glow (and no glass: styles/ai-glass.css). */
+.contrast {
+  --ai-1: var(--c-accent);
+  --ai-2: var(--c-accent);
+  --ai-3: var(--c-accent);
+  --ai-4: var(--c-accent);
+  --ai-gradient-linear: linear-gradient(var(--c-accent), var(--c-accent));
+  --ai-glow: 0 0 0 0 transparent;
+  --ai-glow-opacity: 0;
+}
+/* Reduced transparency: the same collapse (solid surfaces, one accent). After .dark so it wins. */
+@media (prefers-reduced-transparency: reduce) {
+  :root, .dark {
+    --ai-1: var(--c-accent);
+    --ai-2: var(--c-accent);
+    --ai-3: var(--c-accent);
+    --ai-4: var(--c-accent);
+    --ai-gradient-linear: linear-gradient(var(--c-accent), var(--c-accent));
+    --ai-glow: 0 0 0 0 transparent;
+    --ai-glow-opacity: 0;
+  }
 }
 
 ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) {
@@ -210,8 +294,11 @@
   --radius-2xl: 12px;
 
   --shadow-overlay: var(--shadow-overlay);
+  --shadow-menu: var(--shadow-menu);
+  --shadow-dialog: var(--shadow-dialog);
+  --shadow-toast: var(--shadow-toast);
 
-  --ease-out-quint: var(--ease-out);
+  --ease-out-quint: var(--ease-out-quint);
   --animate-menu-in: menu-in var(--dur-fast) var(--ease-out-quint);
   --animate-evidence-in: evidence-in var(--dur-base) var(--ease-out-quint);
   @keyframes menu-in {
@@ -223,6 +310,12 @@
     from { opacity: .6; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
   }
+  /* a settings section arriving: a short rise, only for whole-view changes */
+  --animate-section-in: section-in 180ms var(--ease-out-quint);
+  @keyframes section-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
   @keyframes evidence-in {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: none; }
@@ -233,6 +326,17 @@
   --animate-fade-out: fade-out var(--dur-exit) var(--ease-in) forwards;
   --animate-pop-out: pop-out var(--dur-exit) var(--ease-in) forwards;
   --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+  /* overlays (keyframes below, outside @theme, so plain CSS can use them too) */
+  --animate-popover-in: popover-in var(--dur-popover) var(--ease-out-quint);
+  --animate-popover-out: popover-out var(--dur-popover-exit) var(--ease-in) forwards;
+  --animate-dialog-in: dialog-in var(--dur-dialog) var(--ease-out-quint);
+  --animate-dialog-out: dialog-out var(--dur-dialog-exit) var(--ease-in) forwards;
+  --animate-palette-in: palette-in var(--dur-fast) var(--ease-out-quint);
+  --animate-palette-out: fade-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-scrim-in: fade-in var(--dur-scrim) var(--ease-out-quint);
+  --animate-scrim-out: fade-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-collapsible-open: collapsible-open var(--dur-collapse) var(--ease-out-quint);
+  --animate-collapsible-close: collapsible-close var(--dur-collapse-exit) var(--ease-in) forwards;
   /* "needs approval": pulse twice, then hold still */
   --animate-attention: attention 320ms var(--ease-out-quint) 2;
   /* the arming delay of Approve / Confirm, shown (the element sets animation-duration to ARM_MS) */
@@ -305,15 +409,23 @@
     outline: 2px solid var(--c-ring);
     outline-offset: 1px;
   }
+  /* a 6 px thumb (10 px gutter, 2 px clear on each side), quiet until hovered */
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--c-line-strong);
-    border: 3px solid transparent;
+    background: color-mix(in srgb, var(--c-fg-subtle) 28%, transparent);
+    border: 2px solid transparent;
     background-clip: content-box;
     border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--c-fg-subtle) 48%, transparent);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -350,9 +462,9 @@
   min-width: 12rem;
   max-width: 32rem;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background: var(--c-overlay);
-  box-shadow: var(--shadow-overlay);
+  box-shadow: var(--shadow-menu);
   font-size: var(--text-2xs);
   line-height: 18px;
   animation: fade-in var(--dur-fast) var(--ease-out);
@@ -509,20 +621,84 @@
 }
 [data-split-target=column]::after { inset: 50% 0 0; }
 
-[data-menu-content] { position: relative; isolation: isolate; }
-[data-menu-content]:focus-within::before {
+/*
+ * Overlay motion (PREMIUM-POLISH.md): popovers (menus, submenus, context menus, select, popovers,
+ * tooltips) grow from the Radix transform origin with a 4 px slide from the side they open on;
+ * exits are shorter and accelerate away. Reduced motion: the global rules turn it all off.
+ */
+.hop-pop {
+  /* non-Radix surfaces (find bar, mention list) fall back to the edge facing their anchor */
+  transform-origin: var(--radix-popper-transform-origin, top center);
+  animation: popover-in var(--dur-popover) var(--ease-out-quint);
+}
+.hop-pop[data-side=bottom] { --pop-y: -4px; }
+.hop-pop[data-side=top] { --pop-y: 4px; }
+.hop-pop[data-side=right] { --pop-x: -4px; }
+.hop-pop[data-side=left] { --pop-x: 4px; }
+.hop-pop[data-state=closed] { animation: popover-out var(--dur-popover-exit) var(--ease-in) forwards; pointer-events: none; }
+/* a tooltip within the skip delay, or the next menu while scrubbing the menu bar, appears in place */
+.hop-pop[data-state=instant-open], .hop-pop[data-instant] { animation: none; }
+@keyframes popover-in {
+  from { opacity: 0; transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes popover-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.98); }
+}
+/* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day). */
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.98); }
+}
+@keyframes palette-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+/* Radix Collapsible: height + opacity (put .hop-collapsible on Collapsible.Content). */
+.hop-collapsible { overflow: hidden; }
+.hop-collapsible[data-state=open] { animation: collapsible-open var(--dur-collapse) var(--ease-out-quint); }
+.hop-collapsible[data-state=closed] { animation: collapsible-close var(--dur-collapse-exit) var(--ease-in) forwards; }
+@keyframes collapsible-open {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes collapsible-close {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+
+/*
+ * Menus (design/Menu.tsx). The check column only takes space when the menu has a checkbox or radio
+ * item or a MenuCheck, or opts in with data-inset. The sliding highlight: one bg-active bar that follows the
+ * highlighted row (menuSurface sets --highlight-y/-height); it shows only while a row is highlighted.
+ */
+[data-menu-surface] { position: relative; isolation: isolate; }
+:is([data-radix-menu-content], [data-menu-surface]):is([data-inset], :has([role=menuitemcheckbox], [role=menuitemradio], [data-menu-check])) :is(.hop-menu-row, .hop-menu-label) {
+  padding-left: 28px;
+}
+[data-menu-surface]:has([data-highlighted])::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0 4px auto;
   height: var(--highlight-height, 0);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--c-active);
   transform: translateY(var(--highlight-y, 0));
-  transition: transform var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out-quint);
   pointer-events: none;
 }
-[data-menu-content]:focus-within [data-highlighted] { background: transparent; }
+[data-menu-surface]:has([data-highlighted]) [data-highlighted] { background: transparent; }
+/* jumps (Home/End, typeahead, mnemonic wrap) move the bar without sweeping across the rows between */
+[data-menu-surface][data-highlight-snap]::before { transition: none; }
+
+/* Theme swap: no staged colour transitions while the theme class changes (design/theme.ts). */
+.theme-swap, .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition: none !important; }
 
 .question-chip { border: 1px solid var(--c-line); border-radius: var(--radius-md); padding: 4px 8px; background: var(--c-raised); color: var(--c-fg-muted); text-align: left; font-size: var(--text-xs); }
 .question-chip:hover { color: var(--c-fg); border-color: var(--c-line-strong); }
@@ -559,6 +735,22 @@
 [data-sonner-toast][data-mounted=true]:is([data-type=success], [data-type=error], [data-type=info], [data-type=warning]) [data-icon] {
   animation: toast-ack var(--dur-base) var(--ease-out);
 }
+/*
+ * Toasts: a floating card on the overlay surface, 8 px radius, the shadow ring as the only edge,
+ * Hopline durations instead of Sonner's 400 ms. Higher specificity than Sonner's injected sheet.
+ */
+[data-sonner-toaster] [data-sonner-toast][data-styled=true] {
+  border: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-overlay);
+  color: var(--c-fg);
+  box-shadow: var(--shadow-toast);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled=true]:focus-visible { box-shadow: var(--shadow-toast), 0 0 0 2px var(--c-ring); }
+[data-sonner-toaster] [data-sonner-toast] { transition-duration: var(--dur-base); transition-timing-function: var(--ease-out-quint); }
+[data-sonner-toaster] [data-sonner-toast][data-removed=true] { transition-duration: var(--dur-exit); transition-timing-function: var(--ease-in); }
+[data-sonner-toaster] [data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false] { transition-duration: var(--dur-exit); }
 @keyframes toast-ack {
   from { transform: scale(.72); opacity: .4; }
   65% { transform: scale(1.08); }
@@ -570,12 +762,6 @@
 [data-sonner-toast][data-expanded=true] [data-content]::after { animation-play-state: paused; }
 @keyframes toast-clock { to { transform: scaleX(0); } }
 @media (max-width: 1050px) { .status-bar { gap: 8px; } }
-
-/* Blurring a changing terminal forces pixel readback on software compositors. */
-body:has([data-pane-id] .terminal-grid:is([data-renderer=dom], [data-deep-history])) [data-command-backdrop] {
-  backdrop-filter: none;
-  background: color-mix(in srgb, var(--c-canvas) 55%, transparent);
-}
 
 .table-drawer { height: clamp(min(140px, 96%), var(--table-height, 58%), 96%); }
 .table-resize-grip, .results-resize-grip {

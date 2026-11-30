@@ -1,11 +1,42 @@
 import { create } from 'zustand'
 import type { SessionVitals } from '@shared/types'
 import type { IMarker, Terminal } from '@xterm/xterm'
+import { countChunk, newCounters, type OutputCounters } from '../../lib/catchup'
+import { pushSample } from '../../lib/rtt-history'
 
-interface SessionSignal { vitals?: SessionVitals; alert?: { count: number; marker: IMarker; label: string } }
+interface SessionSignal {
+  vitals?: SessionVitals
+  alert?: { count: number; marker: IMarker; label: string }
+  /** The last 60 device echo round trips (ms), oldest first. */
+  rtt?: number[]
+}
 export const useSignals = create<Record<string, SessionSignal>>(() => ({}))
+
+/** Lines and syslog by severity received per tab (catch-up row). Plain counters: no store writes per chunk. */
+export const outputCounters = new Map<string, OutputCounters>()
+
+/** Vitals arrive with every rx/tx stamp: apply the newest per tab once per frame, never per chunk. */
+const pendingVitals = new Map<string, SessionVitals>()
+let vitalsFrame = 0
+function flushVitals() {
+  vitalsFrame = 0
+  const batch = [...pendingVitals]
+  pendingVitals.clear()
+  useSignals.setState((s) => {
+    const next: Record<string, SessionSignal> = {}
+    for (const [id, vitals] of batch) {
+      const prev = s[id]
+      const sampled = vitals.echoRtt !== undefined && vitals.sampledAt !== undefined && vitals.sampledAt !== prev?.vitals?.sampledAt
+      next[id] = { ...prev, vitals, ...(sampled ? { rtt: pushSample(prev?.rtt, vitals.echoRtt!) } : {}) }
+    }
+    return next
+  })
+}
 export function wireVitals() {
-  return window.hopline.term.onVitals((id, vitals) => useSignals.setState((s) => ({ [id]: { ...s[id], vitals } })))
+  return window.hopline.term.onVitals((id, vitals) => {
+    pendingVitals.set(id, vitals)
+    if (!vitalsFrame) vitalsFrame = requestAnimationFrame(flushVitals)
+  })
 }
 
 export function dropSignals(id: string) {
@@ -14,12 +45,17 @@ export function dropSignals(id: string) {
     closed?.alert?.marker.dispose()
     return remaining
   }, true)
+  pendingVitals.delete(id)
+  outputCounters.delete(id)
 }
 
 const urgent = /%[A-Z][A-Z0-9_]*(?:-[A-Z][A-Z0-9_]*)?-[0-3]-[A-Z0-9_]+/
 
 /** Write through xterm so the marker follows scrollback trimming, wraps and reflow. */
 export function writeWithAlerts(term: Terminal, id: string, data: string) {
+  let counters = outputCounters.get(id)
+  if (!counters) outputCounters.set(id, (counters = newCounters()))
+  countChunk(counters, data)
   if (!urgent.test(data)) return term.write(data)
   let start = 0
   for (const match of data.matchAll(new RegExp(urgent.source, 'g'))) {

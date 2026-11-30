@@ -3,20 +3,13 @@ import { Menubar as MB } from 'radix-ui'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mnemonicOf } from '@shared/menu'
 import { cn } from '../../design'
-import { MenuCheck, MenuChevron, MenuShortcut, MenuText, menuContent, menuItem, menuSeparator } from '../../design/Menu'
+import { MenuCheck, MenuChevron, MenuShortcut, MenuText, menuContent, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { runAction, useActionsVersion } from '../../lib/actions'
 import { modalOpen } from '../../lib/keys'
 import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
 import { holdEditTarget } from './actions'
 import { itemState, resolveMenu, type UiMenu, type UiNode } from './model'
-
-function followHighlight(event: React.FocusEvent<HTMLElement>) {
-  const item = event.target.closest<HTMLElement>('[role^="menuitem"]')
-  if (!item || item.closest('[role="menu"]') !== event.currentTarget) return
-  event.currentTarget.style.setProperty('--highlight-y', item.offsetTop + 'px')
-  event.currentTarget.style.setProperty('--highlight-height', item.offsetHeight + 'px')
-}
 
 /** At this window width and up the menus are inline (File Edit View …); below, one ≡ button. */
 export const INLINE_MENUS_MIN_WIDTH = 1280
@@ -52,6 +45,8 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
   useUi((s) => s.workspaces)
   const [value, setValue] = useState('')
   const [mnemonics, setMnemonics] = useState(false)
+  /** Moving from one open menu to the next (pointer scrub, arrows): swap in place instead of replaying the entrance. */
+  const [switching, setSwitching] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const opener = useRef<Element | null>(null)
   const keepBar = useRef(false)
@@ -183,7 +178,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
             <MenuChevron />
           </MB.SubTrigger>
           <MB.Portal>
-            <MB.SubContent onFocusCapture={followHighlight} data-menu-content="" className={menuContent} sideOffset={2} alignOffset={-4} onKeyDown={onContentKey}>
+            <MB.SubContent {...menuSurface} data-menu-content="" className={menuContent} sideOffset={2} alignOffset={-4} onKeyDown={onContentKey}>
               {body(n.items)}
             </MB.SubContent>
           </MB.Portal>
@@ -238,10 +233,10 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
       )
     )
 
-  const trigger = 'flex h-7 cursor-default select-none items-center rounded px-2 text-sm text-fg-muted outline-none hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg data-[state=open]:bg-hover data-[state=open]:text-fg'
+  const trigger = 'flex h-7 cursor-default select-none items-center rounded-md px-2 text-sm text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg'
   const content = (m: UiMenu | null, items: UiNode[]) => (
     <MB.Portal>
-      <MB.Content onFocusCapture={followHighlight} data-menu-content="" data-menu={m?.id ?? 'app'} className={menuContent} align="start" sideOffset={2} onKeyDown={onContentKey} onCloseAutoFocus={closeFocus}>
+      <MB.Content {...menuSurface} data-instant={switching || undefined} data-menu-content="" data-menu={m?.id ?? 'app'} className={menuContent} align="start" sideOffset={2} onKeyDown={onContentKey} onCloseAutoFocus={closeFocus}>
         {body(items)}
       </MB.Content>
     </MB.Portal>
@@ -253,6 +248,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
       value={value}
       onValueChange={(v) => {
         if (v) capture()
+        setSwitching(!!v && !!valueRef.current && v !== valueRef.current)
         setValue(v)
       }}
       onKeyDown={onBarKey}

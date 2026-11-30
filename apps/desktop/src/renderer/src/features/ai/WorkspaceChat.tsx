@@ -5,6 +5,8 @@ import { Button } from '../../design'
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
+import { LiveStatus } from './LiveStatus'
+import { useStickToBottom } from './useStickToBottom'
 import { Markdown } from './Markdown'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
@@ -58,15 +60,18 @@ export function PendingDeviceCheck({ tab, platformKnown, busy }: { tab: Tab; pla
 }
 
 export function WorkspaceChat() {
-  const { turns, draft, pendingId, waitingForModel, focusRequest, resetting } = useWorkspaceChat()
+  const { turns, draft, pendingId, waitingForModel, focusRequest, resetting, setupRequest } = useWorkspaceChat()
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   const sessions = useUi((s) => s.sessions)
   const aiOpen = useUi((s) => s.aiOpen)
   const [modelSetup, setModelSetup] = useState(false)
-  const setup = !configured && (modelSetup || waitingForModel)
+  const setup = !configured && (modelSetup || waitingForModel || setupRequest)
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }, [turns, pendingId])
+  useStickToBottom(log, pendingId ?? turns.length)
+  // The status line's timer: when the pending question was sent (kept here; the store has no time).
+  const [since, setSince] = useState<{ id: string; at: number } | null>(null)
+  if (pendingId && since?.id !== pendingId) setSince({ id: pendingId, at: Date.now() })
   useEffect(() => {
     if (aiOpen && focusRequest && input.current) {
       input.current.focus()
@@ -84,10 +89,10 @@ export function WorkspaceChat() {
         <h2 className="text-sm font-medium text-fg">What are you troubleshooting?</h2>
         <p className="text-xs leading-relaxed text-fg-muted">Describe a symptom, ask which device to check, or drop a packet capture here.</p>
         <div className="space-y-0.5">
-          <button type="button" className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs text-fg-muted hover:bg-hover hover:text-fg" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device
           </button>
-          <button type="button" className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs text-fg-muted hover:bg-hover hover:text-fg" onClick={() => startWith(example ? 'Log into ' + example.name + ' and check interfaces.' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Log into ' + example.name + ' and check interfaces.' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
             <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Check interfaces on ' + example.name : 'Investigate packet loss'}
           </button>
         </div>
@@ -101,7 +106,9 @@ export function WorkspaceChat() {
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
         {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => startWith(turn.question)}>Edit question</button></p>}
-        {turn.id === pendingId && <p role="status" className="flex items-center gap-2 text-xs text-fg-muted">{waitingForModel ? 'Waiting for a model connection.' : <><span className="thinking-dots" aria-hidden><i/><i/><i/></span> Thinking…</>}</p>}
+        {turn.id === pendingId && (waitingForModel
+          ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
+          : <LiveStatus verb="Thinking" since={since?.at ?? Date.now()} hint="Esc to stop" />)}
       </div>)}
     </div>
     <div className="max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line p-2">
@@ -118,6 +125,7 @@ export function WorkspaceChat() {
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); askWorkspace(draft) }
+              if (e.key === 'Escape' && pendingId && !waitingForModel) { e.preventDefault(); void stopWorkspaceQuestion() }
             }} />
           {pendingId ? <Button size="icon-sm" aria-label="Stop" onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
             <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}

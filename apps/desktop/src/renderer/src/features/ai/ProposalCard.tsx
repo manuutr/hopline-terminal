@@ -278,12 +278,13 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       role="group"
       aria-label={`Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
       data-proposal={d ? 'disruptive' : 'config'}
+      data-proposal-id={e.id}
       data-state={e.state}
       data-armed={armed}
       className={cn(
         // Review P1-3: the teal ring covered the amber or red frame. The ring is drawn outside it,
         // offset, in the card's own risk colour.
-        'overflow-hidden rounded-md border bg-raised outline-none animate-pop-in focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+        'overflow-hidden rounded-md border bg-raised outline-none hop-pop focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger' : 'border-warn/50 focus-visible:ring-warn'
       )}
     >
@@ -332,7 +333,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
                   // A 24 px target (WCAG 2.5.8) around a 12 px box: the native input fills the target, invisible, over the drawn box.
                   <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
                     <input type="checkbox" aria-label={`Apply line ${i + 1}: ${c}`} checked={!!ticked[i]} onChange={() => toggle(i)} className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded focus-visible:outline-none" />
-                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-[3px] border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
+                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
                       {ticked[i] && <Check strokeWidth={3} />}
                     </span>
                   </label>

@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { Select as S } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { cn } from './cn'
+import { menuSeparator } from './Menu'
 
 export interface SelectOption<V extends string> {
   value: V
@@ -80,15 +81,16 @@ export function SelectMenu<V extends string>({
           position="popper"
           sideOffset={4}
           className={cn(
-            'z-[60] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md bg-overlay text-fg-muted shadow-overlay',
-            'animate-pop-in data-[state=closed]:animate-fade-out'
+            // The menu surface and motion (grows from the trigger, side-aware). Above dialogs: a
+            // select inside Settings must not open under it.
+            'hop-pop z-[var(--z-popover)] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-overlay text-fg-muted shadow-menu'
           )}
         >
           <S.Viewport className="p-1">
             {all.map((g, gi) => (
               <S.Group key={g.label ?? gi}>
-                {gi > 0 && <S.Separator className="my-1 h-px bg-line" />}
-                {g.label && <S.Label className="px-2 pb-1 pt-1.5 text-2xs font-medium text-fg-subtle">{g.label}</S.Label>}
+                {gi > 0 && <S.Separator className={menuSeparator} />}
+                {g.label && <S.Label className="truncate px-2.5 pb-0.5 pt-1.5 text-xs text-fg-subtle">{g.label}</S.Label>}
                 {g.options.map((o) => (
                   <S.Item
                     key={o.value}
@@ -96,15 +98,16 @@ export function SelectMenu<V extends string>({
                     disabled={o.disabled}
                     textValue={o.text ?? (typeof o.label === 'string' ? o.label : undefined)}
                     className={cn(
-                      'relative flex h-7 cursor-default select-none items-center gap-2 rounded-sm pl-2 pr-7 text-sm outline-none',
-                      'data-[highlighted]:bg-hover data-[highlighted]:text-fg data-[state=checked]:text-fg data-[disabled]:text-fg-subtle'
+                      'relative flex h-7 cursor-default select-none items-center gap-2 rounded-md pl-2.5 pr-7 text-sm outline-none',
+                      'data-[highlighted]:bg-active data-[highlighted]:text-fg active:bg-active data-[state=checked]:text-fg data-[disabled]:pointer-events-none data-[disabled]:text-fg-subtle'
                     )}
                   >
                     {o.icon !== undefined && <span className="flex size-4 shrink-0 items-center justify-center">{o.icon}</span>}
                     <S.ItemText>{o.label}</S.ItemText>
                     {o.hint && <span className="truncate text-2xs text-fg-subtle">{o.hint}</span>}
+                    {/* The same checkmark as menus (MenuCheck), on the right where a select puts it. */}
                     <S.ItemIndicator className="absolute right-2 flex items-center">
-                      <Check className="size-3.5 text-accent" />
+                      <Check className="size-3.5 text-fg" />
                     </S.ItemIndicator>
                   </S.Item>
                 ))}
@@ -120,7 +123,7 @@ export function SelectMenu<V extends string>({
 /** A small vendor mark for platform lists: a one-letter monogram, never a vendor logo. */
 export function PlatformMark({ code }: { code: string }): React.JSX.Element {
   return (
-    <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-[3px] bg-active text-[10px] font-semibold leading-none text-fg-muted">
+    <span aria-hidden className="flex h-4 w-4 items-center justify-center rounded-sm bg-active text-2xs font-semibold leading-none text-fg-muted">
       {code}
     </span>
   )

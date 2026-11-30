@@ -6,7 +6,7 @@ import { Kbd } from './Kbd'
 
 /**
  * The one shell for keyboard-first overlays: command palette, session switcher, quick connect and
- * find in all tabs. Same width, same top offset, a 40 px input row with a 14 px leading icon,
+ * find in all tabs. Same width, the same top offset as dialogs (--overlay-top), a 40 px input row with a 14 px leading icon,
  * dense 28 px rows, sentence-case section labels and a 28 px hint footer.
  */
 export function CommandSurface({
@@ -34,7 +34,8 @@ export function CommandSurface({
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] bg-scrim backdrop-blur-[2px] animate-fade-in data-[state=closed]:animate-fade-out" />
+        {/* No blur: it muddies rows over busy terminal output. 120 ms, with the palette. */}
+        <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
         <D.Content
           onOpenAutoFocus={() => {
             opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
@@ -42,8 +43,9 @@ export function CommandSurface({
           onCloseAutoFocus={onCloseAutoFocus ?? ((e) => restoreFocus(e, opener.current))}
           aria-describedby={rest['aria-describedby']}
           className={cn(
-            'fixed left-1/2 top-[14vh] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-lg bg-overlay shadow-overlay',
-            'animate-pop-in data-[state=closed]:animate-pop-out focus:outline-none',
+            'fixed left-1/2 top-[var(--overlay-top)] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-overlay shadow-dialog',
+            // Opened by keyboard dozens of times a day: 120 ms fade + scale 0.98, the same fade out.
+            'animate-palette-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-palette-out focus:outline-none',
             className
           )}
         >
@@ -74,11 +76,11 @@ export const commandInput = 'h-full w-full min-w-0 bg-transparent text-sm text-f
 export const commandGroup =
   'px-1 py-0.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-0.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-subtle'
 
-/** A 32 px row; selected via cmdk's data-selected or aria-selected. */
+/** A 28 px row; selected (bg-active) via cmdk's data-selected or aria-selected. */
 export const commandRow =
-  'flex h-7 cursor-default items-center gap-2.5 rounded px-2 text-sm text-fg-muted data-[selected=true]:bg-active data-[selected=true]:text-fg aria-selected:bg-active aria-selected:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-subtle'
+  'flex h-7 cursor-default items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted data-[selected=true]:bg-active data-[selected=true]:text-fg aria-selected:bg-active aria-selected:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-subtle'
 
-/** The 32 px footer: key + label pairs. */
+/** The 28 px footer: key + label pairs. */
 export function CommandFooter({ hints }: { hints: [keys: string, label: string][] }): React.JSX.Element {
   return (
     <div className="flex h-7 shrink-0 items-center gap-4 border-t border-line px-3.5 text-2xs text-fg-subtle">

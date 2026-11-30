@@ -32,6 +32,7 @@ import { FirstRunPrivacy } from './features/privacy/PrivacyScreen'
 import { wirePrivacy } from './features/privacy/store'
 import { wireMenu } from './features/menu/model'
 import { AboutDialog } from './features/menu/AboutDialog'
+import { Summon } from './features/summon/Summon'
 
 import { usePackets } from './features/packets/store'
 
@@ -121,6 +122,7 @@ export function App(): React.JSX.Element {
       <AboutDialog />
       <WorkspaceTools />
       <WorkspaceTour />
+      <Summon />
       {packetsOpen && <Suspense fallback={null}><PacketsDialog /></Suspense>}
     </>
   )

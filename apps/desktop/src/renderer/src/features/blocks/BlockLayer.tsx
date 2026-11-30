@@ -12,7 +12,7 @@ import type { BlockController } from './controller'
 import { useBlocks } from './store'
 
 /** xterm's rendered cell size (private API, with a fallback), as the autocomplete overlay does. */
-function cell(term: BlockController['term']): { w: number; h: number } | null {
+export function cell(term: BlockController['term']): { w: number; h: number } | null {
   const d = (term as unknown as { _core?: { _renderService?: { dimensions?: { css?: { cell?: { width: number; height: number } } } } } })._core?._renderService?.dimensions?.css?.cell
   if (d?.width && d.height) return { w: d.width, h: d.height }
   const screen = term.element?.querySelector<HTMLElement>('.xterm-screen')
@@ -29,8 +29,11 @@ export function blockAtPoint(ctl: BlockController, clientY: number): Block | und
   return row >= 0 && row < ctl.term.rows ? ctl.tracker.blockAt(ctl.term.buffer.active.viewportY + row) : undefined
 }
 
+/** Keyboard focus inside `el` (a click also focuses a button, but must not pin the toolbar). */
+const keyboardIn = (el: HTMLElement | null): boolean => !!el?.querySelector(':focus-visible')
+
 const toolBtn =
-  'flex h-6 items-center gap-1 rounded-[5px] px-1.5 text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
+  'flex h-6 items-center gap-1 rounded-md px-1.5 text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
 
 /**
  * The one overlay for command blocks: an accent rail beside the active block (hovered, or picked
@@ -46,6 +49,10 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
   const toolbarRef = useRef<HTMLDivElement>(null)
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const active = ctl.byId(hoverId) ?? ctl.byId(selectedId)
+  /** Drop the hovered block, unless the keyboard is in its toolbar (it stays while focused). */
+  const release = () => {
+    if (!keyboardIn(toolbarRef.current)) setHoverId(null)
+  }
 
   const error = useBlockError(ctl, active)
 
@@ -60,6 +67,8 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
       if (!c || !screen) return
       const row = Math.floor((e.clientY - screen.getBoundingClientRect().top) / c.h)
       const b = row >= 0 && row < ctl.term.rows ? ctl.tracker.blockAt(ctl.term.buffer.active.viewportY + row) : undefined
+      // Keyboard focus in the toolbar keeps it on its block (:focus-within) until the focus leaves.
+      if (keyboardIn(toolbarRef.current)) return
       setHoverId(b?.id ?? null)
     }
     const onLeave = (event: MouseEvent) => {
@@ -67,7 +76,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
       // The toolbar is a sibling of xterm. Its React mouse-enter can run before
       // xterm's native mouse-leave for the very same pointer movement.
       if (event.relatedTarget instanceof Node && toolbarRef.current?.contains(event.relatedTarget)) return
-      leaveTimer.current = setTimeout(() => setHoverId(null), 250)
+      leaveTimer.current = setTimeout(release, 250)
     }
     // A stationary pointer over an older block must yield to keyboard navigation.
     const offSelection = useBlocks.subscribe((state, previous) => {
@@ -151,14 +160,14 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
         onEnter={() => clearTimeout(leaveTimer.current)}
         onLeave={() => {
           clearTimeout(leaveTimer.current)
-          leaveTimer.current = setTimeout(() => setHoverId(null), 250)
+          leaveTimer.current = setTimeout(release, 250)
         }}
       />
     </>
   )
 }
 
-const TOOLBAR_H = 30
+const TOOLBAR_H = 28
 
 function Toolbar({
   toolbarRef,
@@ -228,9 +237,14 @@ function Toolbar({
       data-block-id={block.id}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
+      onBlur={(e) => {
+        // Focus left the toolbar while the pointer is elsewhere: hide it like a pointer leave.
+        if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover')) onLeave()
+      }}
       // Clicks here must not reach xterm (selection, focus).
       onMouseDown={(e) => e.stopPropagation()}
-      className="absolute z-[7] flex max-w-[calc(100%-8px)] items-center gap-px overflow-hidden rounded-md border border-line bg-overlay p-0.5 text-xs shadow-overlay animate-fade-in"
+      // Fades in over --dur-fast (reduced motion: instant); the edge is the shadow ring, no border.
+      className="absolute z-[7] flex max-w-[calc(100%-8px)] items-center gap-px overflow-hidden rounded-lg bg-overlay p-0.5 text-xs shadow-menu animate-fade-in"
       style={{ top, right }}
     >
       {hostWidth > 680 && <time title={new Date(block.closedAt).toLocaleString()} className="px-1 text-2xs text-fg-subtle">{fmtTime(block.closedAt)}</time>}

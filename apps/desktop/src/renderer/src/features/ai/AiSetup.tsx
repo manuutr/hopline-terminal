@@ -98,7 +98,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
         label="Model provider"
         value={provider}
         onChange={pick}
-        className="grid h-auto w-full grid-cols-2 [&>button]:h-7"
+        className="grid h-auto w-full grid-cols-2 gap-0.5 [&>button]:h-7 [&>button]:justify-start [&>button]:px-2.5"
         items={PROVIDERS.map(value => ({
           value, label: providerName(value),
           icon: value === 'ollama' ? <HardDrive /> : <Cloud />, disabled: busy || !allowed(value)

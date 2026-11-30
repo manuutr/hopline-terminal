@@ -44,6 +44,6 @@ export function ScreenQuestions({ tabId, name }: { tabId: string; name: string }
   return <section className="space-y-3" aria-label="Suggested questions">
     <Activity aria-hidden className="assistant-signal size-5 text-accent" />
     <p className="text-sm text-fg">Ask about <strong className="font-medium">{name}</strong>.</p>
-    <div className="flex flex-wrap gap-1.5">{items.map((q) => <button className="question-chip" key={q} onClick={() => void useAi.getState().ask(tabId, q)}>{q}</button>)}</div>
+    <div className="flex flex-wrap gap-1.5">{items.map((q) => <button className="rounded-md px-2 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" key={q} onClick={() => void useAi.getState().ask(tabId, q)}>{q}</button>)}</div>
   </section>
 }

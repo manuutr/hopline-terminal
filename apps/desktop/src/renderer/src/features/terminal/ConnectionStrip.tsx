@@ -6,6 +6,7 @@ import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { elapsed, useSignals } from './liveness'
+import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
@@ -16,7 +17,7 @@ export function EchoLatency({ id }: { id: string }) {
 }
 
 export function SessionSignal({ tab }: { tab?: Tab }) {
-  const signal = useSignals((s) => tab && s[tab.tabId])
+  const v = useSignals((s) => (tab ? s[tab.tabId]?.vitals : undefined))
   const [inspect, setInspect] = useState(false)
   const [, tick] = useState(0)
   useEffect(() => {
@@ -24,22 +25,27 @@ export function SessionSignal({ tab }: { tab?: Tab }) {
     const timer = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(timer)
   }, [inspect])
-  const v = signal?.vitals
   const activity = Math.max(v?.rxAt ?? 0, v?.txAt ?? 0)
   const now = Date.now()
   const label = [tab?.state ?? 'Idle', v?.connectedAt && 'Uptime ' + elapsed(now - v.connectedAt), v?.echoRtt && v.echoRtt + ' ms echo RTT', activity && 'Last activity ' + elapsed(now - activity) + ' ago'].filter(Boolean).join(' · ')
-  const alert = signal?.alert
   return <span title={label} onMouseEnter={() => setInspect(true)} onMouseLeave={() => setInspect(false)} className="inline-flex shrink-0 items-center gap-1">
     <span className="relative inline-flex size-3 items-center justify-center" data-glyph={tab?.state ?? 'idle'}>
       <StatusDot state={tab?.state ?? 'idle'} />
       {activity > 0 && <span key={activity} aria-hidden className="activity-blip" />}
     </span>
-    {alert && tab && !alert.marker.isDisposed && <button type="button" aria-label={alert.label + ' · Jump to line'} title={alert.label + ' · Jump to line'} className="rounded bg-danger-soft px-1 text-2xs font-medium text-danger" onClick={(e) => {
-      e.stopPropagation()
-      useUi.getState().activate(tab.tabId)
-      requestAnimationFrame(() => terminals.get(tab.tabId)?.term.scrollToLine(alert.marker.line))
-    }}>{alert.count}</button>}
+    {tab && <AlertJump tab={tab} />}
   </span>
+}
+
+/** The severe-syslog count (severity 0 to 3) with a jump to the newest one. */
+export function AlertJump({ tab }: { tab: Tab }) {
+  const alert = useSignals((s) => s[tab.tabId]?.alert)
+  if (!alert || alert.marker.isDisposed) return null
+  return <button type="button" aria-label={alert.label + ' · Jump to line'} title={alert.label + ' · Jump to line'} className="rounded bg-danger-soft px-1 text-2xs font-medium tabular-nums text-danger" onClick={(e) => {
+    e.stopPropagation()
+    useUi.getState().activate(tab.tabId)
+    requestAnimationFrame(() => terminals.get(tab.tabId)?.term.scrollToLine(alert.marker.line))
+  }}>{alert.count}</button>
 }
 
 export function reconnectTab(tab: Tab) {
@@ -76,7 +82,10 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
     </> : <>
       <span className="shrink-0 font-mono uppercase text-fg-subtle">{session?.protocol}</span>
       <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>
-      <span className="ml-auto shrink-0 font-mono" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>
+      <span className="ml-auto flex min-w-0 items-center gap-3">
+        {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
+        <span className="shrink-0 font-mono tabular-nums" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>
+      </span>
     </>}
     {connecting && <span aria-hidden className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}
   </div>

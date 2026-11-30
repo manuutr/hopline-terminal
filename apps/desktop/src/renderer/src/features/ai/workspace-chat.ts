@@ -35,10 +35,12 @@ interface WorkspaceChatState {
   pendingId: string | null
   waitingForModel: boolean
   resetting: boolean
+  /** Show the model setup in the workspace chat (Ask Hopline's "Connect a model" without a tab). */
+  setupRequest: boolean
 }
 
 export const useWorkspaceChat = create<WorkspaceChatState>(() => ({
-  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, waitingForModel: false, resetting: false
+  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, waitingForModel: false, resetting: false, setupRequest: false
 }))
 
 export function showWorkspaceChat() {

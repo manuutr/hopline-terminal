@@ -1,0 +1,43 @@
+/* device: owned by the device pass (docs/design/LIVENESS-AI.md). Plain CSS on the design tokens; reduced motion is handled globally. */
+
+/*
+ * Watch (feature 13). The progress line fills over one interval and restarts on each read (keyed by
+ * the run); with reduced motion it is not drawn and the "next in 0:12" text carries the countdown.
+ * A read landing settles the status text once; a read that changed something holds the change
+ * count in warn for 1.2 s, then it is muted again. Nothing loops.
+ */
+.watch-progress {
+  height: 1px;
+  background: var(--c-line);
+  overflow: hidden;
+}
+.watch-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation-name: watch-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes watch-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-progress { display: none; }
+}
+[data-reduce-motion] .watch-progress { display: none; }
+
+.watch-landed { animation: watch-settle var(--dur-base) var(--ease-out); }
+@keyframes watch-settle { from { opacity: 0.45; } }
+
+.watch-changed { --dur-watch-hold: 1200ms; animation: watch-hold var(--dur-watch-hold) var(--ease-in) forwards; }
+@keyframes watch-hold {
+  from, 80% { color: var(--c-warn); }
+  to { color: var(--c-fg-subtle); }
+}
+
+.watch-trends { font-variant-numeric: tabular-nums; }

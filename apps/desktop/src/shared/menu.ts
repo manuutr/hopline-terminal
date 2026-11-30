@@ -175,7 +175,7 @@ export const MENU: readonly MenuTop[] = [
   {
     id: 'ai',
     label: '&AI',
-    items: [cmd('ai.focus'), cmd('ai.explainSelection'), cmd('fleet.investigate'), sep(), cmd('egress.open'), cmd('ai.settings')]
+    items: [cmd('ai.summon'), cmd('ai.focus'), cmd('ai.explainSelection'), cmd('fleet.investigate'), sep(), cmd('egress.open'), cmd('ai.settings')]
   },
   {
     id: 'window',

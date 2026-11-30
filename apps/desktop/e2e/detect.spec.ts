@@ -58,7 +58,7 @@ test('auto-detect: a quick connect to IOS-XE is identified with one audited prob
   await page.getByRole('option', { name: /Cisco IOS\b(?!-)/ }).first().click()
   await dlg.getByRole('button', { name: 'Save' }).click()
   await expect(dlg).toBeHidden()
-  await expect(page.getByRole('button', { name: /^· Cisco IOS$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Cisco IOS$/ })).toBeVisible()
 })
 
 test('auto-detect: Junos over its own SSH identification and version command', async ({ hop }) => {

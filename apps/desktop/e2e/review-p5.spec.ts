@@ -166,9 +166,9 @@ test('P1-2..6: the proposal card at 900 px, keyboard to Confirm, and the arming 
   await expect(confirm).toBeEnabled()
   expect(await childrenInside(card.getByTestId('change-actions'))).toEqual([])
   await oneLine(panel.getByTestId('decision-hint'), 34)
-  // P2: the applied lines are not repeated as rows under the card; no "Thinking…" while it waits.
+  // P2: the applied lines are not repeated as rows under the card; the status line does not say "Thinking" while it waits.
   await expect(page.locator('[data-step]').filter({ hasText: 'description P5-KEYS' })).toHaveCount(0)
-  await expect(page.getByText('Thinking…')).toHaveCount(0)
+  await expect(page.getByTestId('ai-status').filter({ hasText: 'Thinking' })).toHaveCount(0)
   await snap(page, 'proposal-awaiting')
   await page.keyboard.press('Enter')
   await expect(panel).toHaveAttribute('data-phase', 'confirmed')

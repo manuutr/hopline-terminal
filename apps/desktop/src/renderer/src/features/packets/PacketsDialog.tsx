@@ -14,7 +14,7 @@ export function PacketsDialog() {
   const close = () => usePackets.setState({ open: false })
   if (!open) return null
   const trace = acquire ? null : view
-  return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" className="top-[5vh] w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3"
+  return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" offset="tall" className="w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3"
     footer={<>
       <div role="status" className="mr-auto self-center text-xs text-fg-muted">{busy ? stage : trace ? 'Decoded locally' : ''}</div>
       {busy && canFinish && <Button variant="primary" onClick={() => void window.hopline.packets.finish()}>Stop and analyze</Button>}

@@ -166,6 +166,8 @@ test('menus pass axe (menubar, menu, menuitem roles), in both themes', async ({ 
   await axeCheck(page, 'menu bar (View › Theme)')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
+  // Menus fade out (100 ms) before they unmount; the next menu is a fresh one.
+  await expect(page.locator('[data-menu-content]')).toHaveCount(0)
   await page.locator('[data-terminal-area] .xterm').first().click({ button: 'right', position: { x: 200, y: 60 } })
   await expect(page.getByRole('menu')).toBeVisible()
   await axeCheck(page, 'terminal context menu')

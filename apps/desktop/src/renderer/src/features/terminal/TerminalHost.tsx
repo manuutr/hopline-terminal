@@ -4,6 +4,7 @@ import { detectConfigMode, findPane, panes } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
 import { activeWorkspace, useUi } from '../../store'
 import { TerminalView } from './TerminalView'
+import { watchLiveness } from '../liveness/watch'
 
 /*
  * Why this exists: a TerminalView owns a live xterm *and* the SSH session behind it, so it must
@@ -114,7 +115,9 @@ function Watch({ tabId }: { tabId: string }): null {
         term.onBell(() => {
           const s = useUi.getState()
           if (s.activeTabId !== tabId) s.updateTab({ tabId, bell: true })
-        })
+        }),
+        // Running command, prompt mode, finish dot and catch-up (features/liveness).
+        { dispose: watchLiveness(tabId, h, () => isVisible(tabId)) }
       )
     }
     attach()

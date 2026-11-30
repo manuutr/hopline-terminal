@@ -1,7 +1,7 @@
-import { Popover } from 'radix-ui'
-import { StatusDot } from '../../design'
+import { Popover, PopoverContent, PopoverTrigger, StatusDot } from '../../design'
 import type { Tab } from '../../store'
 import { elapsed, useSignals } from '../terminal/liveness'
+import { RttSparkline } from '../liveness/Sparkline'
 
 function Details({ tab }: { tab: Tab }) {
   const vitals = useSignals((s) => s[tab.tabId]?.vitals)
@@ -9,14 +9,19 @@ function Details({ tab }: { tab: Tab }) {
     <dt>State</dt><dd>{tab.state}</dd>
     {vitals?.steps.map((step, i) => <div key={step + i} className="contents"><dt>Step {i + 1}</dt><dd>{step}</dd></div>)}
     {vitals?.connectedAt && <><dt>Connected</dt><dd>{new Date(vitals.connectedAt).toLocaleTimeString()}</dd></>}
-    {vitals?.sampledAt && <><dt>Device echo</dt><dd>{vitals.echoRtt} ms · {elapsed(Date.now() - vitals.sampledAt)} ago</dd></>}
+    {vitals?.sampledAt && <><dt>Device echo</dt><dd className="flex items-center gap-2 tabular-nums">{vitals.echoRtt} ms · {elapsed(Date.now() - vitals.sampledAt)} ago<RttSparkline id={tab.tabId} className="shrink-0" /></dd></>}
     <dt>Encoding</dt><dd>UTF-8</dd>
   </dl>
 }
 export function ConnectionDetails({ tab, name }: { tab: Tab; name: string }) {
-  return <Popover.Root>
-    <Popover.Trigger className="inline-flex shrink-0 items-center gap-1.5 text-fg-muted hover:text-fg" aria-label={'Connection details for ' + name}><StatusDot state={tab.state} />{name}</Popover.Trigger>
-    <Popover.Portal><Popover.Content side="top" align="start" sideOffset={8} aria-label={'Connection details for ' + name}
+  return <Popover>
+    <PopoverTrigger
+      className="-mx-1 inline-flex shrink-0 items-center gap-1.5 rounded-sm px-1 text-fg-muted transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg"
+      aria-label={'Connection details for ' + name}
+    >
+      <StatusDot state={tab.state} />{name}
+    </PopoverTrigger>
+    <PopoverContent side="top" align="start" sideOffset={8} aria-label={'Connection details for ' + name}
       onCloseAutoFocus={(event) => {
         // A keyboard shortcut can open another dialog while this popover is unmounting.
         const active = document.activeElement
@@ -24,8 +29,8 @@ export function ConnectionDetails({ tab, name }: { tab: Tab; name: string }) {
           event.preventDefault()
         }
       }}
-      className="z-50 max-w-sm rounded-md border border-line bg-overlay p-3 text-fg-muted shadow-overlay">
+      className="max-w-sm text-fg-muted">
       <p className="mb-2 font-medium text-fg">{name}</p><Details tab={tab} />
-    </Popover.Content></Popover.Portal>
-  </Popover.Root>
+    </PopoverContent>
+  </Popover>
 }

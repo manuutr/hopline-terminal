@@ -51,7 +51,7 @@ function SessionOverview(): React.JSX.Element {
         const current = !!tab && tab.tabId === activeId
         const folder = folderPath(folders, session.folderId)
         return <li key={tab?.tabId ?? session.id} className="border-b border-line last:border-0">
-          <button aria-current={current ? 'true' : undefined} className={cn('group relative flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left transition-colors hover:bg-hover focus-visible:bg-hover', current && 'bg-accent-soft before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r before:bg-accent')} onClick={() => {
+          <button aria-current={current ? 'true' : undefined} className={cn('group relative flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left transition-colors duration-[var(--dur-fast)] hover:bg-hover focus-visible:bg-active', current && 'bg-accent-soft before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r before:bg-accent')} onClick={() => {
             close()
             if (tab) useUi.getState().activate(tab.tabId)
             else focusOrOpen(session)

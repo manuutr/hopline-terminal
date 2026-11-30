@@ -50,15 +50,27 @@ export function AppShell(): React.JSX.Element {
   const left = useRef<PanelImperativeHandle | null>(null)
   const right = useRef<PanelImperativeHandle | null>(null)
   const assistantWasOpen = useRef(false)
+  const sidebarWasOpen = useRef(false)
   const group = useRef<GroupImperativeHandle | null>(null)
   useScreenReaderOffer()
 
-  // Keep panels in sync with store toggles (keyboard / palette).
+  // Keep panels in sync with store toggles (keyboard / palette). Closing, the sidebar's contents
+  // fade and slide out first (like the assistant dock), then the panel collapses; the terminal
+  // stays mounted and resizes once.
   useEffect(() => {
     const p = left.current
     if (!p) return
-    if (sidebarOpen && p.isCollapsed()) p.expand()
-    if (!sidebarOpen && !p.isCollapsed()) p.collapse()
+    if (sidebarOpen) {
+      sidebarWasOpen.current = true
+      if (p.isCollapsed()) p.expand()
+    }
+    if (!sidebarOpen && !p.isCollapsed()) {
+      if (!sidebarWasOpen.current || reducedMotion()) p.collapse()
+      else {
+        const timer = setTimeout(() => p.collapse(), 120)
+        return () => clearTimeout(timer)
+      }
+    }
   }, [sidebarOpen])
   useEffect(() => {
     const p = right.current
@@ -116,14 +128,25 @@ export function AppShell(): React.JSX.Element {
           collapsedSize={0}
           // The panel clips; its own contents scroll (a scrollable wrapper with nothing to focus fails axe).
           style={{ overflow: 'hidden' }}
-          onResize={(size) => {
+          onResize={(size, _id, previous) => {
             savePanelSize('sidebar', size.inPixels, 180)
             const open = size.inPixels > 0
-            if (open !== useUi.getState().sidebarOpen) useUi.getState().set({ sidebarOpen: open })
+            // Only a real collapse or expand (a divider drag) updates the store: a resize while the
+            // close fade plays must not reopen it.
+            if (previous && (previous.inPixels === 0) === open && open !== useUi.getState().sidebarOpen) useUi.getState().set({ sidebarOpen: open })
           }}
         >
           {/* Collapsed to zero width, its contents stay mounted: inert keeps Tab and screen readers out. */}
-          <aside role="region" aria-label="Sessions" className="flex h-full flex-col" inert={!sidebarOpen}>
+          <aside
+            role="region"
+            aria-label="Sessions"
+            data-open={sidebarOpen}
+            className={cn(
+              'flex h-full flex-col transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]',
+              'data-[open=false]:-translate-x-[18px] data-[open=false]:opacity-0 data-[open=false]:duration-[var(--dur-exit)] data-[open=false]:ease-[var(--ease-in)]'
+            )}
+            inert={!sidebarOpen}
+          >
             <OpenConnections />
             <div data-saved-sessions className="min-h-0 flex-1"><SessionTree /></div>
           </aside>

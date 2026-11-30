@@ -23,3 +23,19 @@
 - **FortiOS.** The plan and status of the FortiOS work are in [research/fortios-gaps.md](research/fortios-gaps.md); items marked 🔬 need output from a real FortiGate.
 
 [Project direction](ROADMAP.md)
+- **Premium polish follow-ups (1.4).** These were deferred from [PREMIUM-POLISH.md](design/PREMIUM-POLISH.md):
+  - **Palette exit.** The command palette unmounts at once when a command runs, so a dialog the command opens keeps Escape. Fading it out needs a CommandSurface close that drops its focus trap and Escape layer during the exit.
+  - **Deferred spinner.** LoadState needs a deferred-spinner helper at 200 ms; callers use `.delayed-skeleton` for now.
+  - **Composer chip.** `.question-chip` survives only on the composer mention pill and could become a ghost style.
+  - **Close button colour.** There is no on-danger foreground token; the window Close button uses `text-canvas`.
+  - **Double hint.** `SessionSignal` in `ConnectionStrip.tsx` keeps a native `title` inside tab rows that now show a themed tooltip, so both can appear on hover.
+  - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
+  - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.
+- **Liveness and inline AI follow-ups (1.4).** These were deferred from [LIVENESS-AI.md](design/LIVENESS-AI.md):
+  - Citations from answers back to terminal lines.
+  - The inline `@ai` command card, next-check ghost text, a countdown to verify after a change, and proposals that stream in.
+  - Esc in the terminal should stop an assistant run. It only cancels an `@ai` capture today, so the pane says "Assistant running …" without "Esc to take over".
+  - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
+  - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
+  - `.thinking-dots` in `styles.css` is unused and can go.
+- **Ask Hopline voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.

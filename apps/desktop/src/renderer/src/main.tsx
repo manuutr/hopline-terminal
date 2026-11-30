@@ -20,7 +20,9 @@ createRoot(document.getElementById('root')!).render(
       <ErrorBoundary>
         <App />
       </ErrorBoundary>
-      {/* Themed in one place: sonner's own description and icon colours ignore the app theme. The offset clears the status bar and the AI composer. */}
+      {/* Themed in one place: sonner's own description and icon colours ignore the app theme. The surface,
+          ring, radius, padding and motion durations live in styles.css (Sonner's injected sheet needs the
+          higher specificity). The offset clears the status bar and the AI composer. */}
       <Toaster
         position="bottom-right"
         swipeDirections={['right', 'left', 'bottom']}
@@ -29,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
         offset={{ bottom: 84, right: 16 }}
         toastOptions={{
           classNames: {
-            toast: '!bg-overlay !text-fg !border-line-strong !shadow-overlay !rounded-lg !font-sans !text-sm',
+            toast: '!font-sans !text-sm',
             title: '!font-medium',
             description: '!text-fg-muted !text-xs',
             actionButton: '!bg-accent !text-accent-fg',

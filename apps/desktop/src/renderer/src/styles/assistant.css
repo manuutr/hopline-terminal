@@ -1,0 +1,15 @@
+/* assistant: owned by the assistant pass (docs/design/LIVENESS-AI.md). Plain CSS on the design tokens; reduced motion is handled globally. */
+
+/* The live dot is the AI orb now (styles/ai-glass.css, .ai-orb-live): it turns and breathes. */
+
+/* A step row opening: height and opacity together (feature 12). */
+.step-detail {
+  --dur-step-open: 180ms;
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: step-open var(--dur-step-open) var(--ease-out-quint) both;
+}
+@keyframes step-open {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}

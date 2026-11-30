@@ -18,6 +18,7 @@
  * a line ending checks the line it enters, so a prompt that was never quiet still starts a block.
  */
 import { pagerPattern, promptState, type AnyPlatform } from '@shared/cli'
+import type { PromptMode } from '@shared/host-protocol'
 
 export const QUIET_MS = 60
 export const MAX_BLOCKS = 1000
@@ -103,8 +104,26 @@ export function blockOutput(buf: BufferLike, b: Pick<Block, 'start' | 'end'>, pl
   return lines.join('\n')
 }
 
+/** A command entered at a prompt whose next prompt has not appeared yet (the strip's timer). */
+export interface RunState {
+  command: string
+  /** Wall-clock start (Date.now, or the test clock). */
+  startedAt: number
+}
+export interface RunFinished extends RunState {
+  ms: number
+  finishedAt: number
+}
+
 export class BlockTracker {
   readonly blocks: Block[] = []
+  /** The command running now (entered at a prompt, no prompt since), or null. */
+  running: RunState | null = null
+  /** The last command that finished (a new prompt appeared after it). */
+  lastRun: RunFinished | null = null
+  /** The mode of the last prompt seen (`user` = `>`, `exec` = `#`, `config`). */
+  mode: Exclude<PromptMode, 'unknown'> | undefined
+  private stateListeners = new Set<() => void>()
   private current: Current | null = null
   /** Line endings sent to the device from this terminal (see sent()). */
   private linesSent = 0
@@ -133,6 +152,42 @@ export class BlockTracker {
     return this.opts.now?.() ?? performance.now()
   }
 
+  private wall(): number {
+    return this.opts.now?.() ?? Date.now()
+  }
+
+  /** Running command, last finished command or prompt mode changed. */
+  onState(fn: () => void): () => void {
+    this.stateListeners.add(fn)
+    return () => this.stateListeners.delete(fn)
+  }
+
+  private emitState(): void {
+    for (const f of this.stateListeners) f()
+  }
+
+  /** Forget the running command without finishing it (the session dropped). */
+  abandonRun(): void {
+    if (!this.running) return
+    this.running = null
+    this.emitState()
+  }
+
+  /**
+   * A line ending was sent at the cursor line: when that line is a known prompt with a command on
+   * it (or the sent data carries one, as a paste does before its echo), the command starts running.
+   */
+  private startRun(data: string): void {
+    if (this.running) return
+    const buf = this.term.buffer.active
+    const here = promptState(logicalLine(buf, groupStart(buf, buf.baseY + buf.cursorY)).text, this.opts.platform())
+    if (here.mode === 'unknown') return
+    const command = here.pending.trim() || (data.split(/[\r\n]/)[0] ?? '').trim()
+    if (!command) return
+    this.running = { command, startedAt: this.wall() }
+    this.emitState()
+  }
+
   /** Call on every parsed write: O(1), the real work waits for the output to go quiet. */
   written(): void {
     this.lastWrite = this.now()
@@ -154,7 +209,9 @@ export class BlockTracker {
       // If the keys kept coming faster than the quiet window (a busy renderer, a fast typist), the
       // quiet check never saw this prompt, and the block before it would swallow this command.
       this.opts.afterParsed(() => {
-        if (!this.disposed) this.check({ sent: at, freshOnly: !enter })
+        if (this.disposed) return
+        this.check({ sent: at, freshOnly: !enter })
+        if (enter) this.startRun(data)
       })
     }
     if (enter) this.linesSent++
@@ -182,6 +239,10 @@ export class BlockTracker {
     const platform = this.opts.platform()
     const here = promptState(logicalLine(buf, y).text, platform)
     if (here.mode === 'unknown') return
+    if (here.mode !== this.mode) {
+      this.mode = here.mode
+      this.emitState()
+    }
     const prev = this.current
     const cur = prev?.marker
     const sent = o.sent ?? this.linesSent
@@ -206,6 +267,13 @@ export class BlockTracker {
       else if (!this.blocks.some((b) => b.end === cur)) cur.dispose()
     } else if (cur && !this.blocks.some((b) => b.end === cur)) cur.dispose()
     this.current = { marker, sent, platform }
+    // A new prompt line: whatever was running has finished.
+    if (this.running && !redraw) {
+      const finishedAt = this.wall()
+      this.lastRun = { ...this.running, finishedAt, ms: finishedAt - this.running.startedAt }
+      this.running = null
+      this.emitState()
+    }
   }
 
   private add(b: Block): void {
@@ -238,6 +306,7 @@ export class BlockTracker {
 
   dispose(): void {
     this.disposed = true
+    this.stateListeners.clear()
     if (this.timer !== undefined) clearTimeout(this.timer)
     for (const b of this.blocks) b.start.dispose()
     this.current?.marker.dispose()

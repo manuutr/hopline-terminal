@@ -1,0 +1,85 @@
+/* summon: Ask Hopline (docs/design/SUMMON.md). Plain CSS on the design tokens. */
+
+/* Above the terminal and its hints, below the scrim and dialogs. */
+.summon-layer { z-index: 30; }
+
+.summon-input { max-height: calc(4 * 1.5rem + 0.25rem); }
+
+/* The answer card grows down from the bar: height (as grid rows) and opacity over --dur-base. */
+.summon-card { display: grid; animation: summon-grow var(--dur-base) var(--ease-out-quint) both; }
+@keyframes summon-grow {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+
+/*
+ * Edge presence, the Siri edge (VISUAL-DIRECTION.md, "AI colour and glass (1.4)"): a thin ring in
+ * the AI hues on the pane's border with a soft glow that falls inward. The layer is clipped to the
+ * pane (overflow + contain), so it never bleeds into a split neighbour, and it never takes a pointer
+ * event. Two masked rings, a 1.5 px rim and a 12 px band under a blur, each show a conic gradient
+ * layer as large as the pane's diagonal. Thinking turns the rim's layer with `rotate`, so the colours
+ * flow on the compositor with no repaint per frame; the blurred glow stays still and only pulses
+ * (re-blurring a turning full-pane layer every frame halved the terminal's frame rate under a
+ * flood). Only opacity and rotate animate.
+ *   listening: a faint rim, the glow breathing gently, still colours
+ *   thinking:  the colours flow around the rim (one turn every 4 s), the glow pulses
+ *   answered:  it brightens once, then fades over --dur-slow
+ */
+.summon-edge {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  container-type: size;
+}
+.summon-edge-rim, .summon-edge-band {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.summon-edge-rim::before, .summon-edge-band::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: hypot(100cqw, 100cqh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: var(--ai-gradient);
+}
+.summon-edge-rim { padding: 2px; opacity: 0.7; transition: opacity var(--dur-base) var(--ease-std); }
+.summon-edge-band { padding: 18px; }
+.summon-edge-glow {
+  position: absolute;
+  inset: 0;
+  filter: blur(14px);
+  opacity: calc(var(--ai-glow-opacity) * 0.45);
+  transition: opacity var(--dur-base) var(--ease-std);
+}
+.summon-edge[data-summon-edge=listening] .summon-edge-glow { animation: summon-breathe 3.6s ease-in-out infinite; }
+@keyframes summon-breathe { 50% { opacity: calc(var(--ai-glow-opacity) * 0.8); } }
+
+.summon-edge[data-summon-edge=thinking] .summon-edge-rim::before { animation: ai-spin 4s linear infinite; }
+.summon-edge[data-summon-edge=thinking] .summon-edge-rim { opacity: 1; }
+.summon-edge[data-summon-edge=thinking] .summon-edge-glow { opacity: var(--ai-glow-opacity); animation: summon-pulse 2s ease-in-out infinite; }
+@keyframes summon-pulse { 50% { opacity: calc(var(--ai-glow-opacity) * 0.6); } }
+
+/* Answered: one bright beat, then the whole edge fades out. */
+.summon-edge[data-summon-edge=answered] { animation: summon-answered calc(var(--dur-fast) + var(--dur-slow)) var(--ease-in) forwards; }
+.summon-edge[data-summon-edge=answered] .summon-edge-rim { opacity: 1; }
+.summon-edge[data-summon-edge=answered] .summon-edge-glow { opacity: var(--ai-glow-opacity); }
+@keyframes summon-answered { 0% { opacity: 0.85; } 27% { opacity: 1; } 100% { opacity: 0; } }
+
+/* High contrast and reduced transparency: the rim alone, solid accent, no glow. */
+.contrast .summon-edge-glow { display: none; }
+.contrast .summon-edge-rim { opacity: 1; }
+@media (prefers-reduced-transparency: reduce) { .summon-edge-glow { display: none; } }
+
+/* Reduced motion: every animation is off globally (styles.css); the edge rests as a still ring
+   with a still glow, and the answered beat (which would otherwise stay lit) is not drawn. */
+@media (prefers-reduced-motion: reduce) {
+  .summon-edge[data-summon-edge=answered] { display: none; }
+}
+[data-reduce-motion] .summon-edge[data-summon-edge=answered] { display: none; }
