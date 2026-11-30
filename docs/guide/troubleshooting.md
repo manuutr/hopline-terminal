@@ -50,6 +50,10 @@
 
 **A guarded command is refused because the session does not echo.** Type a letter at the prompt so Hopline Terminal can see the echo, or reconnect.
 
+**"Install Copilot CLI and make its executable available".** Hopline Terminal could not find a `copilot` executable. If you use `gh copilot`, run it once in a terminal so GitHub CLI downloads the client to `~/.local/share/gh/copilot`; Hopline Terminal looks there too. Otherwise install Copilot CLI (Homebrew, npm or the install script) or link the executable into `~/.local/bin`. An app opened from the Dock or Finder does not see the `PATH` your shell sets. [Using a subscription](ai-assistant.md#using-an-existing-subscription)
+
+**Copilot or ChatGPT sign-in fails behind a company proxy.** A proxy that inspects HTTPS re-signs traffic with the company's certificate. Start Hopline Terminal from a terminal with `HTTPS_PROXY` (if needed) and `NODE_EXTRA_CA_CERTS` pointing at the company certificate file; the client receives both.
+
 **Ollama: "Context too small".** The conversation does not fit the model's context window. Start a new conversation, or use a model with a larger window.
 
 **Ollama: the panel shows "suggest mode".** The model has no tool calling, so it suggests commands for you to click instead of running them. Fleet investigations need a model with tool calling.
