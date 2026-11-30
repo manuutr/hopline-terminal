@@ -33,6 +33,7 @@
      collapsibles 200 / 160, button press 100 */
   --dur-press: 100ms;
   --dur-popover: 150ms;
+  --dur-chevron: 150ms;
   --dur-popover-exit: 100ms;
   --dur-scrim: 150ms;
   --dur-dialog: 200ms;
@@ -251,6 +252,12 @@
   @keyframes workspace-in {
     from { opacity: .6; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  /* a settings section arriving: a short rise, only for whole-view changes */
+  --animate-section-in: section-in 180ms var(--ease-out-quint);
+  @keyframes section-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
   }
   @keyframes evidence-in {
     from { opacity: 0; transform: translateY(4px); }
