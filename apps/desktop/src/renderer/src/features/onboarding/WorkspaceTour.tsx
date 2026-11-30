@@ -78,7 +78,7 @@ function TourCard({ step, open }: { step: number; open: boolean }) {
     }} onOpenAutoFocus={e => { e.preventDefault(); card.current?.focus() }}
       // Positioned with `translate` (not `transform`), so it glides between steps while the
       // dialog keyframes scale it in and out; the edge is the shadow ring.
-      className={cn('fixed left-0 top-0 z-[var(--z-dialog)] w-[min(330px,90vw)] rounded-lg bg-overlay p-4 shadow-overlay animate-dialog-in focus:outline-none data-[state=closed]:animate-dialog-out',
+      className={cn('fixed left-0 top-0 z-[var(--z-dialog)] w-[min(330px,90vw)] rounded-lg bg-overlay p-4 shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:animate-dialog-out',
         position?.glide && 'transition-[translate] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]')}
       style={{ translate: `${position?.left ?? 16}px ${position?.top ?? 72}px` }}>
       <div className="flex items-center justify-between gap-3">

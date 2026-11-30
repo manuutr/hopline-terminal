@@ -635,7 +635,7 @@ function RunStep(): React.JSX.Element {
             <button
               data-testid="fleet-more-lanes"
               onClick={() => strip.current?.scrollBy({ left: LANE_W, behavior: reducedMotion() ? 'auto' : 'smooth' })}
-              className="absolute bottom-4 right-0 z-10 flex h-6 items-center rounded-l-md bg-overlay px-2 text-2xs text-fg-muted shadow-overlay transition-colors duration-[var(--dur-fast)] hover:text-fg"
+              className="absolute bottom-4 right-0 z-10 flex h-6 items-center rounded-l-md bg-overlay px-2 text-2xs text-fg-muted shadow-menu transition-colors duration-[var(--dur-fast)] hover:text-fg"
             >
               {hidden} more ›
             </button>

@@ -283,7 +283,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       className={cn(
         // Review P1-3: the teal ring covered the amber or red frame. The ring is drawn outside it,
         // offset, in the card's own risk colour.
-        'overflow-hidden rounded-md border bg-raised outline-none animate-pop-in focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+        'overflow-hidden rounded-md border bg-raised outline-none hop-pop focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger' : 'border-warn/50 focus-visible:ring-warn'
       )}
     >
