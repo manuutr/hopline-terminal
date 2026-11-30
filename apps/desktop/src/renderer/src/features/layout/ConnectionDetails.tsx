@@ -1,6 +1,7 @@
 import { Popover, PopoverContent, PopoverTrigger, StatusDot } from '../../design'
 import type { Tab } from '../../store'
 import { elapsed, useSignals } from '../terminal/liveness'
+import { RttSparkline } from '../liveness/Sparkline'
 
 function Details({ tab }: { tab: Tab }) {
   const vitals = useSignals((s) => s[tab.tabId]?.vitals)
@@ -8,7 +9,7 @@ function Details({ tab }: { tab: Tab }) {
     <dt>State</dt><dd>{tab.state}</dd>
     {vitals?.steps.map((step, i) => <div key={step + i} className="contents"><dt>Step {i + 1}</dt><dd>{step}</dd></div>)}
     {vitals?.connectedAt && <><dt>Connected</dt><dd>{new Date(vitals.connectedAt).toLocaleTimeString()}</dd></>}
-    {vitals?.sampledAt && <><dt>Device echo</dt><dd>{vitals.echoRtt} ms · {elapsed(Date.now() - vitals.sampledAt)} ago</dd></>}
+    {vitals?.sampledAt && <><dt>Device echo</dt><dd className="flex items-center gap-2 tabular-nums">{vitals.echoRtt} ms · {elapsed(Date.now() - vitals.sampledAt)} ago<RttSparkline id={tab.tabId} className="shrink-0" /></dd></>}
     <dt>Encoding</dt><dd>UTF-8</dd>
   </dl>
 }

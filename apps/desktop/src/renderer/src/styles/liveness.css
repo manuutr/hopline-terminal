@@ -1,1 +1,16 @@
 /* liveness: owned by the liveness pass (docs/design/LIVENESS-AI.md). Plain CSS on the design tokens; reduced motion is handled globally. */
+
+/* §5 Catch-up row: slides in 4 px with the popover timing. */
+.catch-up-in { animation: catch-up-in var(--dur-popover) var(--ease-out-quint) both; }
+@keyframes catch-up-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* §1 `done 0:41` fades out after its hold (JS removes it after --dur-fast either way). */
+.run-timer-fade { animation: run-timer-fade var(--dur-fast) var(--ease-in) forwards; }
+@keyframes run-timer-fade { to { opacity: 0; } }
+
+/* §6 Assistant at the wheel: the pane's left-edge rail fades in. */
+.agent-rail { animation: agent-rail-in var(--dur-fast) var(--ease-out-quint) both; }
+@keyframes agent-rail-in { from { opacity: 0; } }

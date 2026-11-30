@@ -3,7 +3,7 @@ import { ConnectionDetails } from './ConnectionDetails'
 import { providerLabel } from '../ai/setup-parts'
 import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
-import { EchoLatency } from '../terminal/ConnectionStrip'
+import { FocusedVitals } from '../liveness/StatusVitals'
 import { ArrowUpCircle, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { showOverview } from '../workspace/store'
@@ -189,12 +189,7 @@ export function StatusBar(): React.JSX.Element {
         </span>
       )}
       <span className="flex-1" />
-      {focusedTab && <EchoLatency id={focusedTab.tabId} />}
-      {focusedTab && (
-        <Tooltip label="Terminal text encoding" side="top">
-          <span className="font-mono">UTF-8</span>
-        </Tooltip>
-      )}
+      {focusedTab && <FocusedVitals tab={focusedTab} />}
       {model && (
         <Tooltip label={model.title} side="top">
           <button className={cn(item, 'max-w-28')} aria-label={'AI model ' + model.text} onClick={() => openSettings('aiProvider')}><span className="min-w-0 truncate">{model.text}</span></button>

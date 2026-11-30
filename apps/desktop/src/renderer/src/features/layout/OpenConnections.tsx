@@ -19,8 +19,22 @@ import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 import { useShortcutMap } from '../../lib/actions'
+import { formatClock } from '../../lib/catchup'
+import { useLive } from '../liveness/store'
 
 const DRAG_THRESHOLD = 4
+
+/** A still 6 px dot: a command of 10 s or more finished here while the tab was in the background. Never pulses. */
+function FinishDot({ ms }: { ms: number }): React.JSX.Element {
+  const label = 'Finished in ' + formatClock(ms)
+  return (
+    <Tooltip label={label}>
+      <span role="img" aria-label={label} data-finish-dot="" className="flex size-4 items-center justify-center">
+        <span className="size-1.5 rounded-full bg-accent" />
+      </span>
+    </Tooltip>
+  )
+}
 
 function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }: {
   ws: Workspace
@@ -38,7 +52,15 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   const paneCount = panes(ws.root).length
   const s = useUi.getState()
   const digit = index < 8 ? index + 1 : undefined
-  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  // A long command finished in one of this tab's panes while it was not focused (features/liveness).
+  const finishedMs = useLive((x) => {
+    for (const p of panes(ws.root)) {
+      const f = p.tabId ? x[p.tabId]?.finished : undefined
+      if (f) return f.ms
+    }
+    return undefined
+  })
+  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + formatClock(finishedMs), quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -93,7 +115,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       )}
     >
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
-        {glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
+        {glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
       <span aria-hidden className="flex min-w-0 flex-1">
         <span className="truncate">{title.slice(0, -3)}</span><span className="shrink-0">{title.slice(-3)}</span>

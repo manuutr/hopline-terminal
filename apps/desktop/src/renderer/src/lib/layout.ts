@@ -363,6 +363,17 @@ export function detectConfigMode(line: string, above = ''): boolean | undefined 
   return undefined
 }
 
+/**
+ * The CLI mode shown in the status bar: `exec` (user EXEC, `>`), `priv` (privileged EXEC, `#`) or
+ * `config`. `mode` is the block tracker's prompt mode; `configMode` is the tab's regex flag, which
+ * wins (it also knows the Junos `[edit]` banner).
+ */
+export type CliMode = 'exec' | 'priv' | 'config'
+export function cliModeLabel(mode: 'user' | 'exec' | 'config' | undefined, configMode?: boolean): CliMode | undefined {
+  if (configMode || mode === 'config') return 'config'
+  return mode === 'user' ? 'exec' : mode === 'exec' ? 'priv' : undefined
+}
+
 // ---- MRU ------------------------------------------------------------------------------------
 
 /** Move `id` to the front of the MRU list, dropping ids that no longer exist. */

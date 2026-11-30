@@ -10,6 +10,7 @@ import { activeWorkspace, useUi, type Workspace } from '../../store'
 import { Launcher } from './Launcher'
 import { attachTerminal, TerminalHost } from './TerminalHost'
 import { useShortcutMap } from '../../lib/actions'
+import { CatchUpRow } from '../liveness/CatchUpRow'
 
 /** Pane minimum, about 20 columns × 5 rows of 13 px JetBrains Mono plus padding. */
 export const PANE_MIN = { w: 180, h: 96 } as const
@@ -32,6 +33,8 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
   const slot = useRef<HTMLDivElement>(null)
   const focused = ws.focusedPaneId === node.id
   const zoomed = ws.zoomedPaneId === node.id
+  // Assistant at the wheel: a 2 px accent rail down the pane's left edge while it drives this tab.
+  const agentBusy = useUi((s) => !!node.tabId && !!s.tabs.find((t) => t.tabId === node.tabId)?.agentBusy)
 
   // Move the (never remounted) terminal into this slot. See TerminalHost.
   useLayoutEffect(() => {
@@ -74,6 +77,8 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
         )}
       </div>
       {multi && !focused && <div aria-hidden className="pane-shade pointer-events-none absolute inset-0" />}
+      {node.tabId && <CatchUpRow tabId={node.tabId} />}
+      {agentBusy && <div aria-hidden data-agent-rail="" className="agent-rail pointer-events-none absolute inset-y-0 left-0 z-10 w-0.5 bg-accent" />}
       {zoomed && (
         <div className="pointer-events-none absolute right-3 top-2 z-10 flex animate-fade-in items-center gap-1.5 rounded-md bg-overlay/90 px-2 py-0.5 text-2xs text-fg-muted shadow-menu">
           <Maximize2 className="size-3" /> Zoomed
