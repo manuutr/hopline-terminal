@@ -161,7 +161,7 @@ test('tags: set from the context menu, colored chips, filter by tag', async ({ h
 test('favorites pin to the top and survive a reload; color shows on the tab', async ({ hop }) => {
   const { page } = hop
   await item(page, 'dist-eos1').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Add to favorites' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Favorite' }).click()
   const fav = tree(page).getByRole('treeitem', { name: 'Favorites' })
   await expect(fav).toBeVisible()
   await expect(fav).toHaveAttribute('aria-level', '1')
@@ -297,7 +297,7 @@ test('keys in a context menu stay in the menu: Enter picks the item, nothing con
   const { page } = hop
   await item(page, 'dist-eos1').click()
   await item(page, 'dist-eos1').click({ button: 'right' })
-  const fav = page.getByRole('menuitem', { name: 'Add to favorites' })
+  const fav = page.getByRole('menuitemcheckbox', { name: 'Favorite' })
   await fav.focus()
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await byName(page, 'dist-eos1')).favorite).toBe(true)

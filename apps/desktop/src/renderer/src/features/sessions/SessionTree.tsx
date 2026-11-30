@@ -1,7 +1,7 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@hopline/guard'
 import { ContextMenu as CM } from 'radix-ui'
-import { MenuCheck, MenuChevron, MenuShortcut, menuContent, menuDanger, menuItem, menuSeparator } from '../../design/Menu'
-import { ChevronRight, FolderPlus, Import, Plus, Search, Zap } from 'lucide-react'
+import { MenuCheck, MenuCheckboxItem, MenuChevron, MenuShortcut, menuContent, menuDanger, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
+import { ChevronRight, Columns2, Ellipsis, FolderPlus, Import, Plus, Search, Zap } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
@@ -65,6 +65,22 @@ const DRAG_THRESHOLD = 4
 const INDENT = 14
 
 const sep = menuSeparator
+
+/** Folder and section chevrons: a quarter turn over 150 ms (PREMIUM-POLISH: collapsibles). */
+const chevronMotion = 'transition-transform duration-[var(--dur-popover)] ease-[var(--ease-out-quint)]'
+/** A hover-revealed row action (connect in split, more): a 20 px square on the row's patch. */
+const rowAction =
+  'relative flex size-5 items-center justify-center rounded-sm text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5'
+
+/** Pointer events that start on a row's hover actions are theirs, not the row's (select, drag, connect). */
+const fromRowActions = (e: React.SyntheticEvent): boolean => !!(e.target as Element).closest?.('[data-row-actions]')
+
+/** "More" opens the row's own context menu under the button: one menu, whichever way it was asked for. */
+function openRowMenu(button: HTMLElement): void {
+  const row = button.closest<HTMLElement>('[data-row-key]')
+  const box = button.getBoundingClientRect()
+  row?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: box.left, clientY: box.bottom + 2 }))
+}
 
 function Marked({ parts, className }: { parts: Segment[]; className?: string }): React.JSX.Element {
   return (
@@ -157,6 +173,8 @@ export function SessionTree(): React.JSX.Element {
   const anchor = useRef<EntityKey | null>(null)
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
+  /** The session row whose context menu is open: its hover actions stay shown meanwhile. */
+  const [menuRow, setMenuRow] = useState<string | null>(null)
   const renamingRef = useRef<string | null>(null)
   const [drop, setDrop] = useState<DropView | null>(null)
   const [ghost, setGhost] = useState<{ x: number; y: number; n: number; label: string } | null>(null)
@@ -522,7 +540,7 @@ export function SessionTree(): React.JSX.Element {
   }, [])
 
   const onPointerDown = (e: React.PointerEvent, r: Row) => {
-    if (e.button !== 0 || renaming === r.key || r.kind === 'section' || !r.entity) return
+    if (e.button !== 0 || fromRowActions(e) || renaming === r.key || r.kind === 'section' || !r.entity) return
     drag.current = { row: r, x0: e.clientX, y0: e.clientY, items: targetsOf(r), started: false }
   }
 
@@ -538,6 +556,7 @@ export function SessionTree(): React.JSX.Element {
       treeRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(r.key)}"]`)?.focus()
     })
   }
+  /** `current` undefined: a mixed selection, so neither a colour nor "No color" is ticked. */
   const ColorMenu = ({ keys, current }: { keys: EntityKey[]; current: SessionColor | null | undefined }) => (
     <CM.Sub>
       <CM.SubTrigger className={menuItem}>
@@ -548,7 +567,7 @@ export function SessionTree(): React.JSX.Element {
         <MenuChevron />
       </CM.SubTrigger>
       <CM.Portal>
-        <CM.SubContent className={menuContent} sideOffset={4}>
+        <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
           {SESSION_COLORS.map((c) => (
             <CM.Item key={c} className={menuItem} onSelect={() => void bulk(keys, { color: c })}>
               <span className="flex size-3.5 shrink-0 items-center justify-center">
@@ -560,7 +579,11 @@ export function SessionTree(): React.JSX.Element {
           ))}
           <CM.Separator className={sep} />
           <CM.Item className={menuItem} onSelect={() => void bulk(keys, { color: null })}>
-            No color
+            <span className="flex size-3.5 shrink-0 items-center justify-center">
+              <span className="size-2.5 rounded-full border border-line-strong" />
+            </span>
+            <span className="flex-1">No color</span>
+            <MenuCheck on={current === null} />
           </CM.Item>
         </CM.SubContent>
       </CM.Portal>
@@ -575,7 +598,7 @@ export function SessionTree(): React.JSX.Element {
     const s = r.session!
     const allFav = list.every((x) => x.favorite)
     return (
-      <CM.Content className={menuContent} onCloseAutoFocus={afterMenu(r)}>
+      <CM.Content {...menuSurface} className={menuContent} onCloseAutoFocus={afterMenu(r)}>
         <CM.Item className={menuItem} onSelect={() => void connectAll(many ? list : [s])}>
           <span className="flex-1">{many ? `Connect ${list.length} sessions` : 'Connect'}</span>
           <MenuShortcut keys="Enter" />
@@ -630,19 +653,17 @@ export function SessionTree(): React.JSX.Element {
         <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void duplicate(list)}>
           {many ? `Duplicate ${list.length}` : 'Duplicate'}
         </CM.Item>
-        <CM.Item className={menuItem} onSelect={() => void bulk(keys, { favorite: !allFav })}>
-          {allFav ? 'Remove from favorites' : 'Add to favorites'}
-        </CM.Item>
+        <MenuCheckboxItem as={CM.CheckboxItem} label="Favorite" checked={allFav} onCheckedChange={(on) => void bulk(keys, { favorite: on })} />
         <CM.Item className={menuItem} onSelect={() => void editTags(list)}>
           {many ? 'Add tags…' : 'Tags…'}
         </CM.Item>
-        <ColorMenu keys={keys} current={many ? undefined : s.color} />
+        <ColorMenu keys={keys} current={many ? undefined : (s.color ?? null)} />
         <CM.Separator className={sep} />
         <CM.Item className={cn(menuItem, menuDanger)} onSelect={() => void removeItems(keys)}>
           <span className="flex-1">{many ? `Delete ${keys.length} items…` : 'Delete…'}</span>
           <MenuShortcut keys="Delete" />
         </CM.Item>
-        {folderKeys.length > 0 && <CM.Label className="pl-7 pr-2 pt-1 text-xs text-fg-subtle">Includes {folderKeys.length} folder{folderKeys.length > 1 ? 's' : ''}</CM.Label>}
+        {folderKeys.length > 0 && <CM.Label className={menuLabel}>Includes {folderKeys.length} folder{folderKeys.length > 1 ? 's' : ''}</CM.Label>}
       </CM.Content>
     )
   }
@@ -669,7 +690,7 @@ export function SessionTree(): React.JSX.Element {
     const keys = targetsOf(r)
     const many = keys.length > 1
     return (
-      <CM.Content className={menuContent} onCloseAutoFocus={afterMenu(r)}>
+      <CM.Content {...menuSurface} className={menuContent} onCloseAutoFocus={afterMenu(r)}>
         <CM.Item className={menuItem} onSelect={() => edit({ folderId: f.id })}>
           New session here…
         </CM.Item>
@@ -709,7 +730,8 @@ export function SessionTree(): React.JSX.Element {
         )}
         <CM.Separator className={sep} />
         <CM.Item className={cn(menuItem, menuDanger)} onSelect={() => void removeItems(keys)}>
-          {many ? `Delete ${keys.length} items…` : 'Delete folder…'}
+          <span className="flex-1">{many ? `Delete ${keys.length} items…` : 'Delete folder…'}</span>
+          <MenuShortcut keys="Delete" />
         </CM.Item>
       </CM.Content>
     )
@@ -735,7 +757,11 @@ export function SessionTree(): React.JSX.Element {
       'data-row-key': r.key,
       'data-active-session': r.section === 'tree' && r.session?.id === activeId && r.kind === 'session' || undefined,
       tabIndex: r.key === tabbable ? 0 : -1,
-      onFocus: () => setFocusKey(r.key),
+      // Arrow keys walk the tree: the row's hint is for the pointer, so focus never opens it.
+      onFocus: (e: React.FocusEvent) => {
+        e.preventDefault()
+        setFocusKey(r.key)
+      },
       onPointerDown: (e: React.PointerEvent) => onPointerDown(e, r),
       onContextMenu: () => {
         // Right-click outside the selection acts on that row alone (Finder, VS Code).
@@ -749,7 +775,8 @@ export function SessionTree(): React.JSX.Element {
     const rowCls = cn(
       'group relative flex h-7 w-full cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-left text-sm outline-none',
       'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring transition-colors duration-[var(--dur-fast)]',
-      twin ? 'bg-active text-fg' : isSel ? 'bg-accent-soft text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
+      // Selected: the bg-active pill; the twin of the row you are on a quieter step.
+      twin ? 'bg-hover text-fg' : isSel ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
       dropHere && drop.zone === 'inside' && (drop.valid ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'ring-1 ring-inset ring-danger/60'),
       drag.current?.started && drag.current.items.includes(r.entity as EntityKey) && 'opacity-50'
     )
@@ -773,9 +800,9 @@ export function SessionTree(): React.JSX.Element {
           className={cn(rowCls, 'mt-1 h-6 text-xs font-medium text-fg-subtle first:mt-0 hover:text-fg-muted')}
           style={{ paddingLeft: pad - 2 }}
         >
-          <ChevronRight className={cn('size-3 transition-transform duration-[var(--dur-fast)]', r.expanded && 'rotate-90')} />
+          <ChevronRight className={cn('size-3 shrink-0', chevronMotion, r.expanded && 'rotate-90')} />
           <span data-tree-label className="flex-1 truncate">{r.label}</span>
-          <span className="tabular-nums">{r.count}</span>
+          <span className="text-xs tabular-nums text-fg-subtle">{r.count}</span>
         </div>
       )
     }
@@ -822,9 +849,9 @@ export function SessionTree(): React.JSX.Element {
               style={{ paddingLeft: pad - 2 }}
             >
               {line}
-              <ChevronRight className={cn('size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-fast)]', r.expanded && 'rotate-90')} />
+              <ChevronRight className={cn('size-3.5 shrink-0 text-fg-subtle', chevronMotion, r.expanded && 'rotate-90')} />
               {label ?? <span data-tree-label className="flex-1 truncate">{f.name}</span>}
-              {!label && <span className="text-2xs tabular-nums text-fg-subtle">{r.count || ''}</span>}
+              {!label && <span className="text-xs font-normal tabular-nums text-fg-subtle">{r.count || ''}</span>}
             </div>
           </CM.Trigger>
           <CM.Portal>{folderMenu(r)}</CM.Portal>
@@ -838,55 +865,83 @@ export function SessionTree(): React.JSX.Element {
     // Matching tags first, so a hit is never hidden behind "+n".
     const shownTags = (words.length ? [...s.tags].sort((a, b) => Number(words.some((w) => b.includes(w))) - Number(words.some((w) => a.includes(w)))) : s.tags).slice(0, 2)
     const hitTag = words.length ? s.tags.find((t) => words.some((w) => t.includes(w))) : undefined
+    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}`
     return (
-      <CM.Root key={r.key} modal={false}>
-        <CM.Trigger asChild>
-          <div
-            {...common}
-            onClick={(e) => !suppressClick.current && selectRow(r, e)}
-            onDoubleClick={() => openSession(s)}
-            className={rowCls}
-            style={{ paddingLeft: pad + 14 }}
-            title={`${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? `\n${s.tags.map((t) => '#' + t).join(' ')}` : ''}`}
-          >
-            {line}
-            {s.color && <span aria-hidden className={cn('absolute bottom-1.5 top-1.5 w-0.5 rounded-full', COLOR_CLASS[s.color].bar)} style={{ left: pad + 2 }} />}
-            {label ?? (
-              <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
-                <span aria-hidden className="contents">
-                  {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : (
-                    <span title={s.name} className="inline-flex min-w-0">
-                      <span className="truncate">{s.name.slice(0, -3)}</span><span className="shrink-0">{s.name.slice(-3)}</span>
+      <CM.Root key={r.key} modal={false} onOpenChange={(open) => setMenuRow((cur) => (open ? r.key : cur === r.key ? null : cur))}>
+        <Tooltip label={hint} side="right">
+          <CM.Trigger asChild>
+            <div
+              {...common}
+              onClick={(e) => !suppressClick.current && !fromRowActions(e) && selectRow(r, e)}
+              onDoubleClick={(e) => !fromRowActions(e) && openSession(s)}
+              className={rowCls}
+              style={{ paddingLeft: pad + 14 }}
+            >
+              {line}
+              {s.color && <span aria-hidden className={cn('absolute bottom-1.5 top-1.5 w-0.5 rounded-full', COLOR_CLASS[s.color].bar)} style={{ left: pad + 2 }} />}
+              {label ?? (
+                <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
+                  <span aria-hidden className="contents">
+                    {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : (
+                      <span className="inline-flex min-w-0">
+                        <span className="truncate">{s.name.slice(0, -3)}</span><span className="shrink-0">{s.name.slice(-3)}</span>
+                      </span>
+                    )}
+                  </span>
+                  <span data-tree-label className="sr-only">{s.name}</span>
+                  {why && <Marked className={cn('truncate text-2xs text-fg-subtle', why.mono && 'font-mono')} parts={why.parts} />}
+                </span>
+              )}
+              {!label && (
+                <>
+                  {/* Wide tree: up to two chips. Narrow: only the chip a search matched; the rest are in the tooltip. */}
+                  {shownTags.length > 0 && (
+                    <span className="hidden shrink-0 items-center gap-1 @[280px]/tree:flex">
+                      {shownTags.map((t) => (
+                        <TagChip key={t} tag={t} words={words} />
+                      ))}
+                      {s.tags.length > 2 && <span className="text-2xs text-fg-subtle">+{s.tags.length - 2}</span>}
                     </span>
                   )}
-                </span>
-                <span data-tree-label className="sr-only">{s.name}</span>
-                {why && <Marked className={cn('truncate text-2xs text-fg-subtle', why.mono && 'font-mono')} parts={why.parts} />}
-              </span>
-            )}
-            {!label && (
-              <>
-                {/* Wide tree: up to two chips. Narrow: only the chip a search matched; the rest are in the tooltip. */}
-                {shownTags.length > 0 && (
-                  <span className="hidden shrink-0 items-center gap-1 @[280px]/tree:flex">
-                    {shownTags.map((t) => (
-                      <TagChip key={t} tag={t} words={words} />
-                    ))}
-                    {s.tags.length > 2 && <span className="text-2xs text-fg-subtle">+{s.tags.length - 2}</span>}
-                  </span>
-                )}
-                {hitTag && (
-                  <span className="flex shrink-0 @[280px]/tree:hidden">
-                    <TagChip tag={hitTag} words={words} />
-                  </span>
-                )}
-                {r.section === 'recent' && !!s.lastConnectedAt && <time title={new Date(s.lastConnectedAt).toLocaleString()} className="hidden shrink-0 text-2xs text-fg-subtle @[220px]/tree:block">{elapsed(Date.now() - s.lastConnectedAt)} ago</time>}
-                <SessionStatus tabs={live} />
-                <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
-              </>
-            )}
-          </div>
-        </CM.Trigger>
+                  {hitTag && (
+                    <span className="flex shrink-0 @[280px]/tree:hidden">
+                      <TagChip tag={hitTag} words={words} />
+                    </span>
+                  )}
+                  {r.section === 'recent' && !!s.lastConnectedAt && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{elapsed(Date.now() - s.lastConnectedAt)} ago</time>}
+                  <SessionStatus tabs={live} />
+                  <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
+                  {!ghost && (
+                    // Pointer shortcuts over the badge area, on an opaque patch so nothing shifts. Hidden
+                    // from the tree's accessible names; Alt+Enter and the context menu key are the keyboard way.
+                    <span
+                      aria-hidden
+                      data-row-actions
+                      onPointerMove={(e) => e.stopPropagation()}
+                      className={cn(
+                        'absolute inset-y-px right-px flex items-center gap-0.5 rounded-r-md bg-surface pl-1.5 pr-0.5 opacity-0 transition-opacity duration-[var(--dur-fast)]',
+                        'group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+                        menuRow === r.key && 'opacity-100'
+                      )}
+                    >
+                      <span aria-hidden className={cn('absolute inset-0 rounded-r-md', twin ? 'bg-hover' : isSel ? 'bg-active' : 'group-hover:bg-hover')} />
+                      <Tooltip label="Connect in split" shortcut="Alt+Enter" side="right">
+                        <span data-row-action="split" className={rowAction} onClick={() => openInSplit(s)}>
+                          <Columns2 />
+                        </span>
+                      </Tooltip>
+                      <Tooltip label="More actions" side="right">
+                        <span data-row-action="more" className={rowAction} onClick={(e) => openRowMenu(e.currentTarget)}>
+                          <Ellipsis />
+                        </span>
+                      </Tooltip>
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          </CM.Trigger>
+        </Tooltip>
         <CM.Portal>{sessionMenu(r)}</CM.Portal>
       </CM.Root>
     )
