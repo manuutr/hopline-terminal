@@ -5,6 +5,8 @@ import { useState, useSyncExternalStore } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId, type Settings } from '@shared/types'
 import { Button, cn, Input, PasswordInput, SelectMenu, Toggle } from '../../design'
 import { hintsEnabled, setHintsEnabled, subscribeHints } from '../../lib/hints'
+import { isMac } from '../../lib/keys'
+import { doubleTapEnabled, setDoubleTap, subscribeSummonPrefs } from '../summon/prefs'
 import { insecureAcked, isInsecureEndpoint, normalizeEndpoint } from '@shared/ollama'
 import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from '../ai/setup-parts'
 import { Row } from './parts'
@@ -195,6 +197,7 @@ export function AssistantSection({
       </Row>}
 
       <InlineHintsRow />
+      <DoubleTapRow />
     </>
   )
 }
@@ -209,6 +212,20 @@ function InlineHintsRow(): React.JSX.Element {
   return (
     <Row k="inlineHints" label="Inline hints" hint="Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click.">
       <Toggle label="Inline hints" checked={on} onChange={setHintsEnabled} />
+    </Row>
+  )
+}
+
+/**
+ * Ask Hopline's optional trigger (docs/design/SUMMON.md): two quick presses of Ctrl (⌘ on macOS) on
+ * their own. Off by default; a per-machine preference applied at once (features/summon/prefs.ts).
+ */
+function DoubleTapRow(): React.JSX.Element {
+  const on = useSyncExternalStore(subscribeSummonPrefs, doubleTapEnabled)
+  const label = isMac ? 'Double-tap ⌘ to ask' : 'Double-tap Ctrl to ask'
+  return (
+    <Row k="summonDoubleTap" label={label} hint="Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Hopline. Nothing is sent to the device.">
+      <Toggle label={label} checked={on} onChange={setDoubleTap} />
     </Row>
   )
 }
