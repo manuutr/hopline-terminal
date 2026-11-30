@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { Roll } from '../../design/Roll'
 import { useEffect, useRef } from 'react'
 import { Button } from '../../design'
 import { capTail, catchUpText } from '../../lib/catchup'
@@ -85,7 +86,7 @@ export function CatchUpRow({ tabId }: { tabId: string }): React.JSX.Element | nu
       aria-label="New output while you were away"
       className="catch-up-in absolute inset-x-0 top-7 z-10 flex h-7 items-center gap-2 border-b border-line bg-surface pl-3 pr-1 text-2xs text-fg-muted"
     >
-      <span className="min-w-0 flex-1 truncate tabular-nums" title={text}>{text}</span>
+      <span className="min-w-0 flex-1 truncate tabular-nums" title={text}><Roll value={text} className="max-w-full truncate align-bottom" /></span>
       <Button size="sm" variant="ghost" onClick={summarize}>Summarize</Button>
       <Button size="icon-sm" variant="ghost" aria-label="Dismiss catch-up" title="Dismiss (Esc)" onClick={close}>
         <X />

@@ -1,4 +1,5 @@
 import { Check, CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
+import { Roll } from '../../design/Roll'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
 import type { FleetReport, LaneStatus } from '@shared/fleet'
@@ -503,7 +504,7 @@ function RunHeader(): React.JSX.Element {
         {asked}
       </span>
       <span data-testid="fleet-usage" className={cn('shrink-0 font-mono text-2xs tabular-nums', budgetTokens && total >= budgetTokens * 0.8 ? 'text-warn' : 'text-fg-muted')}>
-        {n} device{n === 1 ? '' : 's'} · {fmtElapsed(elapsed)} · {fmtTokens(total)} / {fmtTokens(budgetTokens)} tok{usage.costUsd !== null ? ` · ~$${usage.costUsd.toFixed(2)}` : ''}
+        <Roll value={n} /> device{n === 1 ? '' : 's'} · {fmtElapsed(elapsed)} · <Roll value={fmtTokens(total)} /> / {fmtTokens(budgetTokens)} tok{usage.costUsd !== null ? ` · ~$${usage.costUsd.toFixed(2)}` : ''}
       </span>
       <span data-testid="fleet-status" data-status={status} className={cn('shrink-0 text-xs', status === 'error' ? 'text-danger' : status === 'done' ? 'text-ok' : 'text-fg-muted')} title={error}>
         {status === 'starting' ? 'starting' : status}
@@ -534,9 +535,9 @@ function StatusGrid({ lanes }: { lanes: Lane[] }): React.JSX.Element {
   return (
     <div data-testid="fleet-grid" className="shrink-0 border-b border-line px-3 py-1.5">
       <div className="pb-1 text-2xs text-fg-subtle">
-        {Object.entries(counts)
-          .map(([s, n]) => `${n} ${STATUS_TEXT[s as LaneStatus]}`)
-          .join(' · ')}
+        {Object.entries(counts).map(([s, n], i) => (
+          <span key={s}>{i > 0 && ' · '}<Roll value={n} /> {STATUS_TEXT[s as LaneStatus]}</span>
+        ))}
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-2">
         {lanes.map((l, i) => (

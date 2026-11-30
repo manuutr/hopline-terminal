@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from './cn'
 
@@ -39,12 +40,27 @@ const dotTone: Record<ConnState, string> = {
   down: 'connection-drop bg-danger'
 }
 
+/**
+ * The connection dot. Connecting → connected rings once (an expanding 1 px ring that fades, 320 ms);
+ * reconnected after a drop rings the same way in the ok colour. Only a change rings, never a mount.
+ */
 export function StatusDot({ state, className }: { state: ConnState; className?: string }): React.JSX.Element {
+  const previous = useRef(state)
+  const [burst, setBurst] = useState<{ n: number; kind: 'connect' | 'reconnect' } | null>(null)
+  useEffect(() => {
+    const was = previous.current
+    previous.current = state
+    if (state === 'connected' && (was === 'connecting' || was === 'reconnecting')) {
+      setBurst((b) => ({ n: (b?.n ?? 0) + 1, kind: was === 'reconnecting' ? 'reconnect' : 'connect' }))
+    }
+  }, [state])
   return (
     <span
+      key={burst?.n}
       role="img"
       aria-label={state}
-      className={cn('inline-block size-1.5 shrink-0 rounded-full', dotTone[state], className)}
+      data-burst={state === 'connected' ? burst?.kind : undefined}
+      className={cn('relative inline-block size-1.5 shrink-0 rounded-full', dotTone[state], className)}
     />
   )
 }

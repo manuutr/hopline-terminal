@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Roll } from '../../design/Roll'
 import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
 import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
 import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn } from '../../design'
@@ -469,7 +470,7 @@ function Trends({ rows }: { rows: TrendRow[] }) {
           <li key={r.key} title={r.line} aria-label={`${r.label}: ${fmtValue(r.value)}, ${fmtDelta(r.delta)}`} className="flex min-w-0 items-center gap-2 text-xs">
             <span className="min-w-0 flex-1 truncate font-mono text-fg-muted">{r.label}</span>
             <span className="shrink-0 font-mono text-fg">{fmtValue(r.value)}</span>
-            <span className={cn('w-14 shrink-0 text-right font-mono', r.warn ? 'text-warn' : 'text-fg-subtle')}>{fmtDelta(r.delta)}</span>
+            <span className={cn('w-14 shrink-0 text-right font-mono', r.warn ? 'text-warn' : 'text-fg-subtle')}><Roll value={fmtDelta(r.delta)} /></span>
             <svg width="40" height="12" viewBox="0 0 40 12" aria-hidden className={cn('shrink-0', r.warn ? 'text-warn' : 'text-fg-subtle')}>
               <polyline points={sparkPoints(r.series)} fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
             </svg>

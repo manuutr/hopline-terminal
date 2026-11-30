@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Roll } from '../../design/Roll'
 import { cn, Tooltip } from '../../design'
 import { cliModeLabel } from '../../lib/layout'
 import type { Tab } from '../../store'
@@ -33,7 +34,7 @@ function Uptime({ id }: { id: string }): React.JSX.Element | null {
   if (!connectedAt) return null
   return (
     <Tooltip label={'Connected at ' + new Date(connectedAt).toLocaleTimeString()} side="top">
-      <span aria-label="Session uptime" className="tabular-nums max-[1100px]:hidden">{elapsed(now - connectedAt)}</span>
+      <span aria-label="Session uptime" className="tabular-nums max-[1100px]:hidden"><Roll value={elapsed(now - connectedAt)} off={now - connectedAt < 60_000} /></span>
     </Tooltip>
   )
 }
