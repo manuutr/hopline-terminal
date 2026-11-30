@@ -6,7 +6,8 @@ import { expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
-import { AccountClients } from '../src/main/llm/account-clients'
+import { AccountClients, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { DEVICE_TOOL_SPECS } from '../src/main/agent/device-tools'
 import { safeProvider } from '../src/main/llm/safe'
 import { AiService } from '../src/main/llm/service'
 import { PolicyService, parsePolicy } from '../src/main/policy/policy'
@@ -51,7 +52,7 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
     expect(args).toContain('--available-tools=')
     await writeFile(args[args.indexOf('--usage-output-file') + 1]!, JSON.stringify({ modelMetrics: { fixture: { usage: { inputTokens: 61, outputTokens: 6 } } } }))
     await writeFile(join(home, 'session-store.db'), received)
-    return 'The link is down.'
+    return JSON.stringify({ type: 'session.start', data: {} }) + '\n' + JSON.stringify({ type: 'assistant.message', data: { content: 'The link is down.' } }) + '\n'
   }, async () => 'official-test-client')
   const ai = new AiService(settings, { accounts, egress: log })
   try {
@@ -71,7 +72,8 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
       messages: [{ role: 'user', parts: [{ type: 'text', text: 'dc-west#show interface\nPort Description: Payroll transit\nGi1/2 down' }] }],
       onText: () => {}, onThinking: () => {}
     })
-    expect(provider.capabilities?.tools).toBe(false)
+    expect(provider.capabilities?.tools).toBe(id === 'copilot')
+    expect(provider.capabilities?.fleet).toBe(false)
     expect(result).toMatchObject({ stop: 'end', usage: { inputTokens: 61, outputTokens: 6 } })
     expect(received).not.toMatch(/dc-west|Payroll transit|ambient-|only-the-vendor/)
     expect(received).toContain('Gi1/2 down')
@@ -108,5 +110,66 @@ it('blocks sign-in under team policy and cancels pending consent without retaini
     expect(await accounts.action('chatgpt','cancel')).toEqual({ phase: 'idle' })
     expect(settings.get().connectedAccounts?.chatgpt).toBe(false)
     expect(await readdir(root)).toEqual(['unrelated'])
+  } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
+})
+
+const fence = (body: string) => '```' + TOOL_FENCE + '\n' + body + '\n```'
+
+it('reads tool calls only from a protocol block that ends the reply', () => {
+  const tools = DEVICE_TOOL_SPECS
+  expect(parseToolReply('The interface is up.', tools)).toBeNull()
+  // A block in the middle (say, quoted back) is not a call.
+  expect(parseToolReply(fence('[{"name":"run_show_command","input":{"command":"show clock","reason":"x"}}]') + '\nThat was the call.', tools)).toBeNull()
+  const ok = parseToolReply('Checking the release.\n' + fence('[{"name":"run_show_command","input":{"command":"get system status","reason":"Release"}}]'), tools)!
+  expect(ok.text).toBe('Checking the release.')
+  expect(ok.calls).toMatchObject([{ type: 'tool_call', name: 'run_show_command', input: { command: 'get system status', reason: 'Release' } }])
+  expect(ok.calls[0]!.invalid).toBeUndefined()
+  // A single object is accepted as a list of one.
+  expect(parseToolReply(fence('{"name":"run_show_command","input":{"command":"show clock","reason":"x"}}'), tools)!.calls).toHaveLength(1)
+  const bad = parseToolReply(fence('[{"name":"shell","input":{"cmd":"rm -rf /"}},{"name":"run_show_command","input":"show clock"}]'), tools)!
+  expect(bad.calls.map(c => c.invalid)).toEqual([expect.stringContaining('not one of the tools'), expect.stringContaining('not a JSON object')])
+  expect(parseToolReply(fence('not json'), tools)!.calls[0]!.invalid).toContain('JSON array')
+  // Calls never get through when no tools were offered.
+  expect(parseToolReply(fence('[{"name":"run_show_command","input":{}}]'), [])!.calls[0]!.invalid).toBeDefined()
+})
+
+it('Copilot: offers the device tools, returns the calls, and sends results back paired with their call', async () => {
+  const db = openDb(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'hopline-account-tools-'))
+  const key = new DataKey()
+  key.setKey(randomBytes(32))
+  const settings = new SettingsService(new Repo(db), key)
+  await settings.saveAccountProfile('copilot', Buffer.from(JSON.stringify({ 'config.json': '{}' })))
+  const prompts: string[] = []
+  const replies = ['Checking.\n' + fence('[{"name":"run_show_command","input":{"command":"get system status","reason":"Release"}}]'), 'It runs FortiOS 7.4.13.']
+  const accounts = new AccountClients(root, settings, async (_bin, args, opts) => {
+    if (args.includes('--usage-output-file')) await writeFile(args[args.indexOf('--usage-output-file') + 1]!, '{}')
+    prompts.push(opts.input!)
+    expect(args.join(' ')).toContain('--output-format json')
+    return JSON.stringify({ type: 'assistant.message', data: { content: replies.shift()! } })
+  }, async () => 'official-test-client')
+  try {
+    const provider = accounts.adapter('copilot')
+    const base = { system: 'Inspect the device', signal: new AbortController().signal, tools: DEVICE_TOOL_SPECS, onThinking: () => {} }
+    let shown = ''
+    const first = await provider.turn({ ...base, onText: t => { shown += t }, messages: [{ role: 'user', parts: [{ type: 'text', text: 'What does it run?' }] }] })
+    expect(first.stop).toBe('tool_use')
+    expect(shown).toBe('Checking.\n')
+    const call = first.message.parts.find(p => p.type === 'tool_call')!
+    expect(call).toMatchObject({ name: 'run_show_command', input: { command: 'get system status' } })
+    const section = (prompt: string, title: string) => JSON.parse(prompt.split('\n' + title + '\n')[1]!.split('\n')[0]!)
+    expect(prompts[0]).toContain('Inspect the device')
+    expect(prompts[0]!.trimEnd().endsWith('final answer in plain text.')).toBe(true)
+    expect(section(prompts[0]!, 'TOOLS (JSON)').map((t: { name: string }) => t.name)).toEqual(DEVICE_TOOL_SPECS.map(t => t.name))
+    const id = (call as { id: string }).id
+    const second = await provider.turn({ ...base, onText: () => {}, messages: [
+      { role: 'user', parts: [{ type: 'text', text: 'What does it run?' }] },
+      first.message,
+      { role: 'user', parts: [{ type: 'tool_result', id, content: 'Version: FortiGate v7.4.13' }] }
+    ] })
+    expect(second).toMatchObject({ stop: 'end', message: { parts: [{ type: 'text', text: 'It runs FortiOS 7.4.13.' }] } })
+    const conv = section(prompts[1]!, 'CONVERSATION (JSON, oldest first; the last user message is the one to act on)')
+    expect(conv[1].parts.at(-1)).toMatchObject({ call: id, tool: 'run_show_command' })
+    expect(conv[2].parts[0]).toEqual({ result_of: id, result: 'Version: FortiGate v7.4.13' })
   } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
 })

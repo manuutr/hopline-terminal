@@ -4,9 +4,10 @@ import type { Settings } from './types'
 export const CLOUD_PROVIDERS = ['anthropic', 'openai', 'gemini'] as const
 export const ACCOUNT_PROVIDERS = ['chatgpt', 'copilot'] as const
 export type AccountProvider = typeof ACCOUNT_PROVIDERS[number]
+/** `tools`: the model calls Hopline Terminal's device tools through the client (llm/account-clients.ts), checked live; false: suggest mode. */
 export const ACCOUNTS = {
-  chatgpt: { label: 'ChatGPT', client: 'Codex CLI', command: 'codex', destination: 'ChatGPT via Codex', install: 'https://developers.openai.com/codex/cli/' },
-  copilot: { label: 'GitHub Copilot', client: 'Copilot CLI', command: 'copilot', destination: 'GitHub Copilot CLI', install: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli' }
+  chatgpt: { label: 'ChatGPT', client: 'Codex CLI', tools: false, command: 'codex', destination: 'ChatGPT via Codex', install: 'https://developers.openai.com/codex/cli/' },
+  copilot: { label: 'GitHub Copilot', client: 'Copilot CLI', tools: true, command: 'copilot', destination: 'GitHub Copilot CLI', install: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli' }
 } as const
 export const isAccount = (p: string): p is AccountProvider => p === 'chatgpt' || p === 'copilot'
 export const isKeyProvider = (p: string): p is CloudProvider => CLOUD_PROVIDERS.some(id => id === p)

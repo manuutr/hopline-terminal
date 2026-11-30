@@ -7,7 +7,8 @@ import { stripVTControlCharacters } from 'node:util'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import type { SettingsService } from '../settings'
 import { fitContext } from './context'
-import type { LlmProvider, TurnRequest, TurnResult } from './types'
+import { randomUUID } from 'node:crypto'
+import type { LlmProvider, Part, ToolSpec, TurnRequest, TurnResult } from './types'
 
 type Options = { cwd: string; env: NodeJS.ProcessEnv; signal: AbortSignal; input?: string; onOutput?: (chunk: string) => void }
 type Execute = (bin: string, args: string[], opts: Options) => Promise<string>
@@ -102,8 +103,23 @@ const codexFlags = [
 ]
 const copilotFlags = [
   '--silent', '--stream', 'off', '--no-auto-update', '--no-custom-instructions', '--no-ask-user',
-  '--disable-builtin-mcps', '--available-tools=', '--deny-tool=shell', '--deny-tool=write', '--deny-tool=read', '--sync-session=off', '--log-level', 'none'
+  '--disable-builtin-mcps', '--available-tools=', '--deny-tool=shell', '--deny-tool=write', '--deny-tool=read', '--sync-session=off', '--log-level', 'none',
+  // JSONL events: the reply exactly as the model wrote it. The text format renders Markdown for a
+  // terminal (fences removed, lines wrapped at the width), which breaks tool-call blocks and answers.
+  '--output-format', 'json'
 ]
+
+/** The final `assistant.message` of Copilot CLI's JSONL output (`--output-format json`). */
+export function copilotAnswer(out: string): string {
+  let answer = ''
+  for (const line of out.split('\n')) {
+    if (!line.trim()) continue
+    let event
+    try { event = JSON.parse(line) } catch { throw new Error('Copilot CLI returned an unreadable response.') }
+    if (event?.type === 'assistant.message' && typeof event.data?.content === 'string' && event.data.content.trim()) answer = event.data.content
+  }
+  return answer
+}
 
 async function copilotUsage(file: string): Promise<TurnResult['usage']> {
   const stat = await lstat(file).catch(() => null)
@@ -119,6 +135,84 @@ async function copilotUsage(file: string): Promise<TurnResult['usage']> {
     }
     return { inputTokens, outputTokens }
   } catch { return undefined }
+}
+
+/**
+ * Tool calls for the subscription clients. The official CLI runs with every tool of its own denied
+ * (copilotFlags), so it cannot reach a device or this machine. Instead the model asks Hopline
+ * Terminal to run a tool by answering with one fenced block in a fixed format; the adapter turns
+ * that block into ordinary tool calls, and the agent loop runs them exactly like an API model's:
+ * through the guard, the audit log, the approval cards and the per-turn limits. The next turn sends
+ * the results back. Nothing in the block runs unless it names one of the tools this request offered.
+ */
+export const TOOL_FENCE = 'hopline-tool-calls'
+
+/**
+ * What the client reads on stdin. Without tools: the instructions and conversation as JSON, as
+ * before. With tools, plain sections the model takes as its brief: a coding-agent client reads a
+ * JSON blob as data to look at (tested live: Copilot then said it had no tools), so the
+ * instructions come first in plain text, the tools and conversation follow as data, and the reply
+ * rule is repeated last.
+ */
+export function clientPrompt(system: string, tools: ToolSpec[], messages: TurnRequest['messages']): string {
+  const conversation = conversationFor(messages)
+  if (!tools.length) return JSON.stringify({ instructions: system, conversation })
+  const example = '```' + TOOL_FENCE + '\n[{"name": "run_show_command", "input": {"command": "show version", "reason": "Identify the software release"}}]\n```'
+  return [
+    'You are running inside Hopline Terminal, not as a coding agent. Ignore the working directory and your usual tools; they are switched off on purpose.',
+    'Hopline Terminal gives you the tools listed under TOOLS. They are real and available now: they run on the user\'s network device, and each result is added to the conversation.',
+    '',
+    'HOW TO CALL TOOLS',
+    `End your reply with exactly one fenced code block with the info string ${TOOL_FENCE}, holding a JSON array of {"name": <tool name>, "input": <object matching the tool's input_schema>}. Nothing may follow the block. One short sentence before it may say what you are checking. Example:`,
+    example,
+    'Call tools whenever you need device output: never ask the user to run a command or paste output, and never invent output. Results come back in later turns as {"result_of": <call id>} parts. When you have what you need, answer in plain text with no such block.',
+    '',
+    'INSTRUCTIONS',
+    system,
+    '',
+    'TOOLS (JSON)',
+    JSON.stringify(tools.map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema }))),
+    '',
+    'CONVERSATION (JSON, oldest first; the last user message is the one to act on)',
+    JSON.stringify(conversation),
+    '',
+    `Reply now as the assistant: either a ${TOOL_FENCE} block calling the tools you need, or your final answer in plain text.`
+  ].join('\n')
+}
+
+/**
+ * The model's tool calls, when its reply ends with a protocol block; null for a plain answer. A call
+ * that names no offered tool, or whose input is not an object, comes back `invalid` (the loop
+ * answers it with an error and runs nothing), and so does a block that is not a JSON array.
+ */
+export function parseToolReply(answer: string, tools: ToolSpec[]): { text: string; calls: Extract<Part, { type: 'tool_call' }>[] } | null {
+  const m = new RegExp('```' + TOOL_FENCE + '[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?```\\s*$').exec(answer)
+  if (!m) return null
+  const text = answer.slice(0, m.index).trim()
+  const names = new Set(tools.map(t => t.name))
+  let list: unknown
+  try { list = JSON.parse(m[1]!) } catch { list = undefined }
+  if (list && !Array.isArray(list) && typeof list === 'object') list = [list]
+  if (!Array.isArray(list) || !list.length) return { text, calls: [{ type: 'tool_call', id: randomUUID(), name: 'tool_calls', input: {}, invalid: `the ${TOOL_FENCE} block must hold a JSON array of {"name", "input"} objects` }] }
+  const calls = list.slice(0, 16).map((c): Extract<Part, { type: 'tool_call' }> => {
+    const id = randomUUID()
+    const name = c && typeof c === 'object' && typeof (c as { name?: unknown }).name === 'string' ? (c as { name: string }).name.slice(0, 64) : ''
+    const input = c && typeof c === 'object' ? (c as { input?: unknown }).input : undefined
+    if (!names.has(name)) return { type: 'tool_call', id, name: name || 'unknown', input: {}, invalid: `"${name || '(none)'}" is not one of the tools offered` }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return { type: 'tool_call', id, name, input: {}, invalid: 'the input is not a JSON object' }
+    return { type: 'tool_call', id, name, input }
+  })
+  return { text, calls }
+}
+
+/** The conversation as the client reads it: calls and results keep their ids so each result finds its call. */
+function conversationFor(messages: TurnRequest['messages']) {
+  return messages.map(m => ({
+    role: m.role,
+    parts: m.parts.map(p => p.type === 'text' ? { text: p.text }
+      : p.type === 'tool_result' ? { result_of: p.id, result: p.content, ...(p.isError ? { error: true } : {}) }
+      : { call: p.id, tool: p.name, input: p.input })
+  }))
 }
 
 export class AccountClients {
@@ -241,7 +335,9 @@ export class AccountClients {
 
   adapter(id: AccountProvider): LlmProvider {
     return {
-      id, logsWire: false, capabilities: { tools: false, maxContext: 32_000 },
+      id, logsWire: false,
+      // Tool calls run one client process per step, one at a time: not for fleet runs (fleet/run.ts).
+      capabilities: { tools: ACCOUNTS[id].tools, maxContext: ACCOUNTS[id].tools ? 64_000 : 32_000, fleet: false },
       turn: (req: TurnRequest): Promise<TurnResult> => this.exclusive(id, async () => {
         req.signal.throwIfAborted()
         if (this.closed) throw new Error('Hopline Terminal is closing.')
@@ -252,8 +348,9 @@ export class AccountClients {
         this.running.set(id, active)
         const signal = AbortSignal.any([req.signal, abort.signal])
         try {
-          const { messages } = fitContext(req.system, req.messages, [], 32_000)
-          const prompt = JSON.stringify({ instructions: req.system, conversation: messages.map(m => ({ role: m.role, parts: m.parts.map(p => p.type === 'text' ? { text: p.text } : p.type === 'tool_result' ? { result: p.content } : { tool: p.name, input: p.input }) })) })
+          const tools = ACCOUNTS[id].tools ? req.tools : []
+          const { messages } = fitContext(req.system, req.messages, tools, ACCOUNTS[id].tools ? 64_000 : 32_000)
+          const prompt = clientPrompt(req.system, tools, messages)
           const { out, counts } = await this.withProfile(id, false, signal, async ctx => {
             await req.beforeSend?.({ client: ACCOUNTS[id].client, prompt })
             signal.throwIfAborted()
@@ -264,6 +361,7 @@ export class AccountClients {
             return { out, counts: id === 'copilot' ? await copilotUsage(usageFile) : undefined }
           })
           let answer = out.trim(), usage: TurnResult['usage'] = counts
+          if (id === 'copilot') answer = copilotAnswer(out)
           if (id === 'chatgpt') {
             answer = ''
             let complete = false
@@ -279,6 +377,12 @@ export class AccountClients {
             if (!complete) throw new Error('Codex did not finish its answer.')
           }
           if (!answer) throw new Error('The provider returned an empty answer.')
+          const called = tools.length ? parseToolReply(answer, tools) : null
+          if (called) {
+            if (called.text) req.onText(called.text + '\n')
+            const parts: Part[] = [...(called.text ? [{ type: 'text' as const, text: called.text }] : []), ...called.calls]
+            return { message: { role: 'assistant', parts }, stop: 'tool_use', usage }
+          }
           req.onText(answer)
           return { message: { role: 'assistant', parts: [{ type: 'text', text: answer }] }, stop: 'end', usage }
         } finally {

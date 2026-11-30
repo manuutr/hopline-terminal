@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **GitHub Copilot runs commands.** With a Copilot subscription the assistant now investigates on its own instead of listing commands for you to run: it calls Hopline Terminal's device tools through the Copilot client, and every call goes through the same guard, audit log and approval cards as an API model. Each step is one Copilot request. ChatGPT stays in suggest mode for now; fleet runs still need an API key or Ollama.
+
 ## 1.3.1 · 2026-11-29
 
 - **Update** in Settings › Updates & privacy downloads the new version's installer for your system and checks it against the release checksums. On Windows and macOS, **Install now** opens it and closes Hopline Terminal, and it waits until no session is open. On Linux the AppImage, deb or rpm goes to your Downloads folder with the command that installs it. Nothing downloads until you press Update. Signed builds still install updates by themselves when you quit.

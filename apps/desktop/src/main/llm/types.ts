@@ -90,6 +90,8 @@ export interface ProviderCapabilities {
   tools: boolean
   /** Context window the requests are sized for (tokens). */
   maxContext: number
+  /** False: tool calls work, but not for fleet runs (one client process per step, run one at a time). */
+  fleet?: boolean
 }
 
 export interface LlmProvider {
