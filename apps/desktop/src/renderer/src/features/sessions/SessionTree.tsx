@@ -865,7 +865,7 @@ export function SessionTree(): React.JSX.Element {
     // Matching tags first, so a hit is never hidden behind "+n".
     const shownTags = (words.length ? [...s.tags].sort((a, b) => Number(words.some((w) => b.includes(w))) - Number(words.some((w) => a.includes(w)))) : s.tags).slice(0, 2)
     const hitTag = words.length ? s.tags.find((t) => words.some((w) => t.includes(w))) : undefined
-    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}`
+    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}${r.section === 'recent' && s.lastConnectedAt ? ' · last connected ' + new Date(s.lastConnectedAt).toLocaleString() : ''}`
     return (
       <CM.Root key={r.key} modal={false} onOpenChange={(open) => setMenuRow((cur) => (open ? r.key : cur === r.key ? null : cur))}>
         <Tooltip label={hint} side="right">
@@ -924,7 +924,7 @@ export function SessionTree(): React.JSX.Element {
                         menuRow === r.key && 'opacity-100'
                       )}
                     >
-                      <span aria-hidden className={cn('absolute inset-0 rounded-r-md', twin ? 'bg-hover' : isSel ? 'bg-active' : 'group-hover:bg-hover')} />
+                      <span aria-hidden className={cn('absolute inset-0 rounded-r-md', twin ? 'bg-hover' : isSel ? 'bg-active' : 'group-hover:bg-hover group-active:bg-active')} />
                       <Tooltip label="Connect in split" shortcut="Alt+Enter" side="right">
                         <span data-row-action="split" className={rowAction} onClick={() => openInSplit(s)}>
                           <Columns2 />

@@ -8,8 +8,11 @@ import { StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 /** The overlay only appears if Ctrl is held this long; a quick tap just flips to the previous tab. */
 const SHOW_AFTER_MS = 150
 
-/** The exit fade's length (--dur-exit), so the overlay unmounts once it has played. */
-const exitMs = (): number => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-exit')) || 120
+/** The exit fade's length (--dur-exit), so the overlay unmounts once it has played. Minified CSS may say ".12s". */
+const exitMs = (): number => {
+  const d = getComputedStyle(document.documentElement).getPropertyValue('--dur-exit').trim()
+  return parseFloat(d) * (d.endsWith('ms') ? 1 : 1000) || 120
+}
 
 function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.Element {
   const { title, glyph, focused } = useWorkspaceSummary(ws)

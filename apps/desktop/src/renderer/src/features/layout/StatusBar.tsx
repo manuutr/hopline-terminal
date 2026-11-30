@@ -25,11 +25,11 @@ import { toggleLine, useSerialLines } from '../terminal/serial-lines'
 import { cn } from '../../design'
 
 /**
- * Every clickable status-bar item: quiet text, a hover and press fill, a focus ring. Colour only
- * (no scale): the bar is chrome, not a toolbar.
+ * Every clickable status-bar item: quiet text, a hover and press fill; focus shows the global
+ * :focus-visible ring. Colour only (no scale): the bar is chrome, not a toolbar.
  */
 const item =
-  'flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 outline-none transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none'
+  'flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none'
 
 /**
  * A downloaded update (quiet: it installs when Hopline quits, never with sessions open), or a new
