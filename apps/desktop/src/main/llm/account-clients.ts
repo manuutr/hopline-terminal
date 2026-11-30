@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { access, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import type { SettingsService } from '../settings'
@@ -54,33 +54,58 @@ const execute: Execute = (bin, args, { cwd, env, signal, input, onOutput }) => n
   })
 })
 
-async function findClient(id: AccountProvider): Promise<string> {
+/**
+ * Where an official client may be, in order: the PATH, the usual install folders, then (Copilot) the
+ * copy `gh copilot` downloads into GitHub CLI's data folder. That copy is the same official
+ * release, and gh never puts it on the PATH, so people who run `gh copilot` have no `copilot`.
+ */
+export function clientCandidates(id: AccountProvider, platform: NodeJS.Platform, arch: string, env: NodeJS.ProcessEnv, home: string): string[] {
   const command = ACCOUNTS[id].command
-  const win = process.platform === 'win32'
-  const dirs = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
+  const win = platform === 'win32'
+  // Paths for the platform asked about (the same as the host's in the app; tests ask for others).
+  const { join, delimiter, isAbsolute } = win ? win32 : posix
+  const dirs = [...(env.PATH ?? '').split(delimiter), join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
+  const out: string[] = []
   for (const dir of dirs.filter(isAbsolute)) {
-    const paths = [join(dir, command + (win ? '.exe' : ''))]
+    out.push(join(dir, command + (win ? '.exe' : '')))
     if (win) {
       // npm's .cmd shim requires a shell. Prefer the native executable it installs.
-      const architecture = process.arch === 'arm64' ? 'arm64' : 'x64'
-      if (id === 'copilot') paths.push(join(dir, 'node_modules', '@github', 'copilot', 'node_modules', '@github', 'copilot-win32-' + architecture, 'copilot.exe'))
+      const architecture = arch === 'arm64' ? 'arm64' : 'x64'
+      if (id === 'copilot') out.push(join(dir, 'node_modules', '@github', 'copilot', 'node_modules', '@github', 'copilot-win32-' + architecture, 'copilot.exe'))
       else {
         const triple = (architecture === 'arm64' ? 'aarch64' : 'x86_64') + '-pc-windows-msvc'
-        paths.push(join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-' + architecture, 'vendor', triple, 'codex', 'codex.exe'))
+        out.push(join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-' + architecture, 'vendor', triple, 'codex', 'codex.exe'))
       }
     }
-    for (const file of paths) {
-      try { await access(file, constants.X_OK); return file } catch { /* Try the next installed location. */ }
-    }
   }
-  throw new Error(`Install ${ACCOUNTS[id].client} and make its executable available to Hopline Terminal.`)
+  if (id === 'copilot') {
+    // GitHub CLI's data folder (go-gh config.DataDir): XDG_DATA_HOME, LOCALAPPDATA on Windows, else ~/.local/share.
+    const data = env.XDG_DATA_HOME && isAbsolute(env.XDG_DATA_HOME) ? join(env.XDG_DATA_HOME, 'gh')
+      : win && env.LOCALAPPDATA && isAbsolute(env.LOCALAPPDATA) ? join(env.LOCALAPPDATA, 'GitHub CLI')
+      : join(home, '.local', 'share', 'gh')
+    out.push(join(data, 'copilot', win ? 'copilot.exe' : 'copilot'))
+    // A GUI launch may lack XDG_DATA_HOME even when the shell sets it; gh's default is still worth a look.
+    if (!win) out.push(join(home, '.local', 'share', 'gh', 'copilot', 'copilot'))
+  }
+  return [...new Set(out)]
+}
+
+async function findClient(id: AccountProvider): Promise<string> {
+  for (const file of clientCandidates(id, process.platform, process.arch, process.env, homedir())) {
+    try { await access(file, constants.X_OK); return file } catch { /* Try the next installed location. */ }
+  }
+  const alt = id === 'copilot' ? ' (or run `gh copilot` once)' : ''
+  throw new Error(`Install ${ACCOUNTS[id].client}${alt} and make its executable available to Hopline Terminal.`)
 }
 
 function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
   // Dedicated home and provider config. Never inherit API keys, SSH agents, personal CLI
   // config, custom model endpoints, plugins, Node preload scripts, or GitHub tokens.
   const env: NodeJS.ProcessEnv = {}
-  for (const name of ['PATH','SystemRoot','WINDIR','COMSPEC','TMP','TEMP','TMPDIR','LANG','Display','DISPLAY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS','XDG_RUNTIME_DIR']) {
+  // Proxy and CA settings pass through: behind a TLS-inspecting company proxy the client cannot
+  // reach its provider without them, and they carry no account credential of their own.
+  const network = ['HTTPS_PROXY','HTTP_PROXY','NO_PROXY','https_proxy','http_proxy','no_proxy','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','SSL_CERT_DIR']
+  for (const name of ['PATH','SystemRoot','WINDIR','COMSPEC','TMP','TEMP','TMPDIR','LANG','Display','DISPLAY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS','XDG_RUNTIME_DIR', ...network]) {
     if (process.env[name]) env[name] = process.env[name]
   }
   return {

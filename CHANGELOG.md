@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- GitHub Copilot: Hopline Terminal now finds the Copilot CLI that `gh copilot` downloads (`~/.local/share/gh/copilot`), so `gh copilot` users no longer see "Install Copilot CLI".
+- ChatGPT and Copilot clients receive the proxy and CA settings (`HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`) Hopline Terminal was started with, for networks with a TLS-inspecting proxy.
+
 ## 1.3.1 · 2026-11-29
 
 - **Update** in Settings › Updates & privacy downloads the new version's installer for your system and checks it against the release checksums. On Windows and macOS, **Install now** opens it and closes Hopline Terminal, and it waits until no session is open. On Linux the AppImage, deb or rpm goes to your Downloads folder with the command that installs it. Nothing downloads until you press Update. Signed builds still install updates by themselves when you quit.
