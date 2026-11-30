@@ -32,6 +32,7 @@ export const RUN_TIMEOUT_MS = 15 * 60_000
 export const COORDINATOR_MAX_STEPS = 12
 /** Tasks per dispatch, and task text length. */
 /** A fleet run on a model without tool calling (suggest mode) is refused. */
+export const FLEET_NEEDS_API = 'Fleet runs need an API key or an Ollama model. A ChatGPT or Copilot subscription runs one step at a time through its official client, which is too slow for several devices at once.'
 export const FLEET_NEEDS_TOOLS = 'Fleet runs need a model with tool calling. This model runs in suggest mode (it can only propose commands as text); pick a model marked "tools" for fleet runs.'
 
 export const MAX_TASKS = 32
@@ -236,6 +237,7 @@ export class FleetRun {
     const inner = await this.d.provider(role)
     // Suggest mode (a model without tool calling) can't dispatch or run anything on its own.
     if (inner.capabilities?.tools === false) throw new Error(FLEET_NEEDS_TOOLS)
+    if (inner.capabilities?.fleet === false) throw new Error(FLEET_NEEDS_API)
     // A local model: one request per parallel lane, no extra (Ollama defaults to 1 lane, review M1;
     // a user who raised it has a server that takes parallel requests). Cloud: one more for the coordinator.
     this.llmSlots ??= new Semaphore(inner.id === 'ollama' ? this.budget.concurrency : this.budget.concurrency + 1)

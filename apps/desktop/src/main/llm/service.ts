@@ -215,7 +215,7 @@ export class AiService {
     if (refusal) return { ok: false, code: 'policy', message: refusal }
     if (isAccount(req.provider)) {
       const connected = !!this.settings.get().connectedAccounts?.[req.provider] && !!this.opts.accounts
-      return { ok: connected, code: connected ? 'ok' : 'no_key', message: connected ? 'Account connected. Commands require your approval.' : 'Sign in to your account first.', suggestMode: true }
+      return { ok: connected, code: connected ? 'ok' : 'no_key', message: !connected ? 'Sign in to your account first.' : ACCOUNTS[req.provider].tools ? 'Account connected. The assistant runs read-only commands itself; changes need your approval.' : 'Account connected. Commands require your approval.', suggestMode: !ACCOUNTS[req.provider].tools }
     }
     if (req.provider === 'ollama') {
       if (!req.endpoint) return { ok: false, code: 'bad_endpoint', message: 'Enter the Ollama server address.' }
