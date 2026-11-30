@@ -69,7 +69,7 @@ interface Thread {
 interface AiState {
   byTab: Record<string, Thread>
   /** `display`: the line the thread shows instead of `prompt` (explain intents). */
-  ask: (tabId: string, prompt: string, selection?: string, display?: string) => Promise<void>
+  ask: (tabId: string, prompt: string, selection?: string, display?: string, opts?: AskOptions) => Promise<void>
   /** Send every question that waited for a provider (called when one gets connected). */
   flushWaiting: () => void
   cancel: (tabId: string) => void
@@ -84,6 +84,11 @@ interface AiState {
   /** Suggest mode: run one suggestion by id (main holds the command). */
   runSuggestion: (tabId: string, entryId: string, suggestionId: string) => Promise<void>
   apply: (e: AgentEvent) => void
+}
+
+/** `summon`: asked from the summon bar (docs/design/SUMMON.md); main offers its ```cli commands as suggestions. */
+export interface AskOptions {
+  summon?: boolean
 }
 
 const uid = () => crypto.randomUUID()
@@ -108,10 +113,10 @@ export const useAi = create<AiState>((set, get) => {
     set((s) => ({ byTab: { ...s.byTab, [tabId]: f(s.byTab[tabId] ?? { entries: [] }) } }))
 
   /** Start a run whose user entry is already shown. */
-  const run = async (tabId: string, prompt: string, selection?: string) => {
+  const run = async (tabId: string, prompt: string, selection?: string, opts?: AskOptions) => {
     try {
       markChecklist('assistant')
-      const { runId } = await window.hopline.agent.run({ tabId, prompt, selection })
+      const { runId } = await window.hopline.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}) })
       // Events may already have arrived (or the run may already be done): only fill in a still-pending id.
       patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
       settleStop(tabId, runId)
@@ -132,7 +137,7 @@ export const useAi = create<AiState>((set, get) => {
   return {
     byTab: {},
 
-    ask: async (tabId, prompt, selection, display) => {
+    ask: async (tabId, prompt, selection, display, opts) => {
       const cur = get().byTab[tabId]
       if (cur?.runId) return
       const user: Entry = { kind: 'user', id: uid(), text: prompt, display: display && display !== prompt ? display : undefined, selection: !!selection }
@@ -148,7 +153,7 @@ export const useAi = create<AiState>((set, get) => {
         return
       }
       patch(tabId, (t) => ({ ...t, runId: 'pending', stopAsked: false, run: started(t), entries: [...t.entries, user] }))
-      await run(tabId, prompt, selection)
+      await run(tabId, prompt, selection, opts)
     },
 
     flushWaiting: () => {

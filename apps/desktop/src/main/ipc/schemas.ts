@@ -225,7 +225,8 @@ export const Id = id
 export const AgentRequest = z.object({
   tabId: id,
   prompt: z.string().trim().min(1).max(8000),
-  selection: z.string().max(200_000).optional()
+  selection: z.string().max(200_000).optional(),
+  summon: z.boolean().optional()
 }).strict()
 export const Move = z.object({ sessionId: id, folderId: id.nullable() }).strict()
 const KeyValue = z.string().trim().min(1).max(512).nullable()

@@ -19,38 +19,21 @@ This model cannot run commands itself (no tool calling): you are in suggest mode
 - For a configuration change, put only the configuration lines (as typed inside configuration mode, without "configure terminal" or "end") in a separate fenced block, and say what it does. The user approves it like any change.
 - Never invent command output. Use only output that appears in the conversation.`
 
+/**
+ * Asked from the summon bar (docs/design/SUMMON.md): the answer is shown in a small card over the
+ * terminal, with Insert (and Run, for reads) buttons built from its ```cli fences.
+ */
+export const SUMMON_RULES = `
+This question was asked from the summon bar over the terminal: the answer shows in a small card.
+- Keep it short: lead with the answer in a few sentences.
+- When you suggest commands for the user to type, put them in ONE \`\`\`cli fenced block, one command per line, exactly as typed at the device prompt. Use other fences (or none) for output excerpts.
+- Configuration changes still go through propose_config_change; the user reviews them in the assistant panel.`
+
 /** At most this many suggestions per answer; the rest are ignored. */
 export const MAX_SUGGESTIONS = 10
 /** How long a suggestion can be clicked. */
 export const SUGGESTION_TTL_MS = 30 * 60_000
-const MAX_LINE = 512
-
-/** A device prompt in front of a command ("core-sw1#show ip int br", "admin@fw> show ..."). */
-const PROMPT = /^(?:[\w.:/@()-]{1,64}[#>$%]\s*)+/
-
-/** Command lines from an answer: every line of every fenced block, plus "RUN: …" lines. */
-export function extractCommandBlocks(text: string): string[][] {
-  const blocks: string[][] = []
-  const fence = /```[^\n`]*\n([\s\S]*?)```/g
-  let m: RegExpExecArray | null
-  while ((m = fence.exec(text))) {
-    const lines = m[1]!
-      .split('\n')
-      .map((l) => l.replace(/\s+$/, '').replace(/^\s+/, ''))
-      .map((l) => {
-        const stripped = l.replace(PROMPT, '')
-        return stripped.trim() ? stripped.trim() : l
-      })
-      .filter((l) => l && !/^(!|#|\/\/)/.test(l) && l.length <= MAX_LINE)
-    if (lines.length) blocks.push(lines)
-  }
-  const outside = text.replace(fence, '')
-  for (const line of outside.split('\n')) {
-    const r = /^\s*RUN:\s*`?([^`]+?)`?\s*$/i.exec(line)
-    if (r && r[1]!.length <= MAX_LINE) blocks.push([r[1]!.trim()])
-  }
-  return blocks
-}
+export { extractCommandBlocks } from '@shared/cli-extract'
 
 interface Stored extends AgentSuggestion {
   tabId: string

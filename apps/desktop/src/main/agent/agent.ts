@@ -12,7 +12,8 @@ import { DeviceTools, type DeviceToolsDeps } from './device-tools'
 import { AgentLoop, type Conversation, type ToolCallContext, type ToolResult, type ToolSet } from './loop'
 import { Proposals, type DecisionWhy } from './proposals'
 import { clampRunBudget, firstTurnTooLargeMessage } from './run-budget'
-import { classifySuggestions, extractCommandBlocks, SUGGEST_RULES, SuggestionStore } from './suggest'
+import { classifySuggestions, extractCommandBlocks, SUGGEST_RULES, SUMMON_RULES, SuggestionStore } from './suggest'
+import { CLI_FENCE } from '@shared/cli-extract'
 import { systemPrompt } from './system-prompt'
 
 /**
@@ -246,15 +247,18 @@ export class Agent {
       system: () => {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
-        return systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '')
+        return systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : '')
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),
       meta: { source: 'agent', sessionName: tab.session.name },
       onFinal: (text, id) => {
-        if (!suggest) return
+        // Suggest mode: every fence. The summon card (tool-calling models too): only ```cli fences,
+        // so output excerpts are never offered as commands. Either way the guard classifies them
+        // here and the renderer can only send an id back (Run is offered for reads only).
+        if (!suggest && !req.summon) return
         const session = (this.d.term.get(tab.tabId) ?? tab).session
-        const items = classifySuggestions(extractCommandBlocks(text), session.platform, this.d.term.policyRules)
+        const items = classifySuggestions(extractCommandBlocks(text, suggest ? {} : { lang: CLI_FENCE }), session.platform, this.d.term.policyRules)
         this.suggestions.put(tab.tabId, items)
         if (items.length) this.ev({ type: 'suggestions', runId: id, items })
       }
