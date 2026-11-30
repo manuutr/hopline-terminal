@@ -75,7 +75,7 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
       </div>
       {multi && !focused && <div aria-hidden className="pane-shade pointer-events-none absolute inset-0" />}
       {zoomed && (
-        <div className="pointer-events-none absolute right-3 top-2 z-10 flex animate-fade-in items-center gap-1.5 rounded-md bg-overlay/90 px-2 py-0.5 text-2xs text-fg-muted shadow-overlay">
+        <div className="pointer-events-none absolute right-3 top-2 z-10 flex animate-fade-in items-center gap-1.5 rounded-md bg-overlay/90 px-2 py-0.5 text-2xs text-fg-muted shadow-menu">
           <Maximize2 className="size-3" /> Zoomed
           <Kbd keys={sc('pane.zoom') ?? 'Mod+Enter'} />
         </div>

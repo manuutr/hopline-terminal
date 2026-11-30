@@ -563,7 +563,8 @@
  * exits are shorter and accelerate away. Reduced motion: the global rules turn it all off.
  */
 .hop-pop {
-  transform-origin: var(--radix-popper-transform-origin);
+  /* non-Radix surfaces (find bar, mention list) fall back to the edge facing their anchor */
+  transform-origin: var(--radix-popper-transform-origin, top center);
   animation: popover-in var(--dur-popover) var(--ease-out-quint);
 }
 .hop-pop[data-side=bottom] { --pop-y: -4px; }

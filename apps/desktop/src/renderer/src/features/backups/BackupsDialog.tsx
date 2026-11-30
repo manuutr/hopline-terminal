@@ -31,7 +31,8 @@ export function BackupsDialog(): React.JSX.Element {
       onOpenChange={(o) => !o && set({ open: false })}
       title="Config backups"
       description="Running configs captured read-only through the guard, stored encrypted. Shown with secrets redacted."
-      className="top-[6vh] h-[88vh] w-[min(1320px,96vw)]"
+      offset="tall"
+      className="h-[88vh] w-[min(1320px,96vw)]"
       fill
     >
       <div className="mb-3 flex shrink-0 items-center gap-1" role="tablist" aria-label="Backups view">
