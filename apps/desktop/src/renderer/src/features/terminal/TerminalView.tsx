@@ -13,7 +13,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
-import { ContextItem, menuContent, menuLabel, menuSeparator } from '../../design/Menu'
+import { ContextItem, MenuCheckboxItem, menuContent, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
 import { notifyError } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
@@ -51,6 +51,14 @@ import { activeMention, suggestMentions, type MentionSuggestion } from '@shared/
 import { askWithMentions, hasMentions } from '../fleet/mentions'
 import { MentionList, mentionComplete, mentionKey } from '../fleet/MentionList'
 
+/** The theme accent as #rrggbb (xterm's search decorations take hex only; an alpha pair is appended). */
+function accentHex(): string {
+  const v = cssVar('--c-accent')
+  if (/^#[0-9a-f]{6}$/i.test(v)) return v
+  const rgb = v.match(/\d+(\.\d+)?/g)?.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0'))
+  return rgb?.length === 3 ? '#' + rgb.join('') : v
+}
+
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
 /** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
@@ -75,6 +83,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   const fitRef = useRef<(() => void) | null>(null)
   const wrap = useRef(false)
   const raw = useRef(false)
+  /** Mirrors `raw` for the context menu's check (the highlighter reads the ref). */
+  const [rawColors, setRawColors] = useState(false)
   const [wrapped, setWrapped] = useState(false)
   const [wide, setWide] = useState(0)
   const [blockTools, setBlockTools] = useState(true)
@@ -382,7 +392,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         const b = term.buffer.active
         const col = Math.max(0, b.cursorX - (cap.length - a.start))
         const left = Math.max(0, Math.min(sr.left - or.left + col * cw, or.width - 320))
-        const below = b.cursorY + 1 + Math.min(items.length, 8) + 2 <= term.rows
+        // The list's height in pixels: 28 px rows, the padding and the hint footer (fleet/MentionList).
+        const listHeight = Math.max(1, Math.min(items.length, 8)) * 28 + 36
+        const below = sr.top - or.top + (b.cursorY + 1) * ch + 2 + listHeight <= or.height
         const pos: React.CSSProperties = below ? { position: 'absolute', left, top: sr.top - or.top + (b.cursorY + 1) * ch + 2 } : { position: 'absolute', left, bottom: or.bottom - (sr.top + b.cursorY * ch) + 2 }
         setMentionView({ items, index: 0, pos })
       }
@@ -720,7 +732,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       return
     }
     // Decorations are what make the addon report result counts.
-    const opts = { ...o, decorations: { matchOverviewRuler: '#3dd6bd', activeMatchColorOverviewRuler: '#3dd6bd', activeMatchBackground: '#3dd6bd66', matchBackground: '#3dd6bd22' } }
+    const accent = accentHex()
+    const opts = { ...o, decorations: { matchOverviewRuler: accent, activeMatchColorOverviewRuler: accent, activeMatchBackground: accent + '66', matchBackground: accent + '22' } }
     try {
       if (dir === 'next') s.findNext(q, opts)
       else s.findPrevious(q, opts)
@@ -762,7 +775,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           <div ref={host} onContextMenu={(e) => setMenuBlock(blocks ? (blockAtPoint(blocks, e.clientY) ?? null) : null)} className="terminal-grid absolute inset-x-0 bottom-0 top-7 overflow-x-auto overflow-y-hidden py-1.5 pl-2.5" />
         </CM.Trigger>
         <CM.Portal>
-          <CM.Content className={menuContent}>
+          <CM.Content {...menuSurface} className={menuContent}>
             <ContextItem label="Copy" keys="Mod+C" disabled={!hasSelection} onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
             <ContextItem label="Copy as table" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
             <ContextItem label="Copy as Markdown" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
@@ -770,10 +783,18 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />
             <ContextItem label="Select all" keys={sc('edit.selectAll')} onSelect={() => termRef.current?.selectAll()} />
             <CM.Separator className={menuSeparator} />
-            <ContextItem label={blockTools ? 'Hide command block tools' : 'Show command block tools'} onSelect={() => setBlockTools(!blockTools)} />
+            <MenuCheckboxItem as={CM.CheckboxItem} label="Command block tools" checked={blockTools} onCheckedChange={setBlockTools} />
             <ContextItem label="Command blocks…" onSelect={() => setHistoryOpen(true)} />
-            <ContextItem label={raw.current ? 'Use semantic colors' : 'Use raw device colors'} onSelect={() => { raw.current = !raw.current }} />
-            <ContextItem label={wrapped ? 'Preserve table columns' : 'Wrap output to pane'} onSelect={toggleWrap} />
+            <MenuCheckboxItem
+              as={CM.CheckboxItem}
+              label="Semantic colors"
+              checked={!rawColors}
+              onCheckedChange={(on) => {
+                raw.current = !on
+                setRawColors(!on)
+              }}
+            />
+            <MenuCheckboxItem as={CM.CheckboxItem} label="Wrap long lines" checked={wrapped} onCheckedChange={(on) => on !== wrapped && toggleWrap()} />
             <ContextItem label="Find…" keys={sc('terminal.find') ?? 'Mod+F'} onSelect={() => setFindOpen(true)} />
             <ContextItem label="Clear scrollback" keys={sc('terminal.clear')} onSelect={() => clearRef.current()} />
             <CM.Separator className={menuSeparator} />
@@ -833,9 +854,13 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         }}>Attach</button>}
       {target && termRef.current && <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />}
       {historyOpen && blocks && <CommandHistory ctl={blocks} close={() => setHistoryOpen(false)} />}
-      {wide > 0 && <button className="terminal-pill absolute bottom-3 left-3" aria-pressed={!wrapped} onClick={toggleWrap} title={wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'}>
-        {wrapped ? 'Fit columns' : wide + ' columns · Wrap'}
-      </button>}
+      {wide > 0 && (
+        <Tooltip label={wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="top">
+          <button className="terminal-pill absolute bottom-3 left-3" aria-pressed={!wrapped} onClick={toggleWrap}>
+            {wrapped ? 'Fit columns' : wide + ' columns · Wrap'}
+          </button>
+        </Tooltip>
+      )}
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}
       </button>}
@@ -845,7 +870,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       <ConnectionStrip tab={tab} focused={focused} visible={active} />
 
       {findOpen && (
-        <div role="search" aria-label="Find in scrollback" className="absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-overlay animate-pop-in">
+        <div
+          role="search"
+          aria-label="Find in scrollback"
+          // The popover motion, grown from its top-right corner as if anchored to the pane's edge.
+          data-side="bottom"
+          style={{ '--radix-popper-transform-origin': 'top right' } as React.CSSProperties}
+          className="hop-pop absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
+        >
           <Input
             autoFocus
             value={query}
