@@ -46,7 +46,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
       </span>
       <span className="truncate text-fg">{tab.title}</span>
       <Secondary s={session} />
-      <span className="ml-auto shrink-0 pl-2 text-2xs tabular-nums text-fg-subtle">{ago(lastOutput.get(tab.tabId))}</span>
+      <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{ago(lastOutput.get(tab.tabId))}</span>
     </Command.Item>
   )
 }

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../design'
+import { reducedMotion } from '../../design/theme'
 import { modalOpen } from '../../lib/keys'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 
 /** The overlay only appears if Ctrl is held this long; a quick tap just flips to the previous tab. */
 const SHOW_AFTER_MS = 150
+
+/** The exit fade's length (--dur-exit), so the overlay unmounts once it has played. */
+const exitMs = (): number => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-exit')) || 120
 
 function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.Element {
   const { title, glyph, focused } = useWorkspaceSummary(ws)
@@ -33,18 +37,27 @@ function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.
  * releasing Ctrl commits. Ctrl+Tab is not a device key, so it is captured even in the terminal.
  */
 export function TabCycler(): React.JSX.Element | null {
-  const [view, setView] = useState<{ list: string[]; index: number; shown: boolean } | null>(null)
+  // `closing`: the overlay stays mounted for its exit fade (data-state=closed), then goes.
+  const [view, setView] = useState<{ list: string[]; index: number; shown: boolean; closing?: boolean } | null>(null)
   const cyc = useRef<{ list: string[]; index: number; shown: boolean; timer: number } | null>(null)
 
   useEffect(() => {
-    const sync = () => setView(cyc.current ? { list: cyc.current.list, index: cyc.current.index, shown: cyc.current.shown } : null)
+    let exitTimer = 0
+    const sync = () => {
+      clearTimeout(exitTimer)
+      setView(cyc.current ? { list: cyc.current.list, index: cyc.current.index, shown: cyc.current.shown } : null)
+    }
     const end = (commit: boolean) => {
       const c = cyc.current
       if (!c) return
       clearTimeout(c.timer)
       cyc.current = null
       if (commit) useUi.getState().activateWs(c.list[c.index]!)
-      sync()
+      // Reduced motion: no fade (animationend would never come), so it goes at once.
+      if (!c.shown || reducedMotion()) return sync()
+      clearTimeout(exitTimer)
+      setView({ list: c.list, index: c.index, shown: true, closing: true })
+      exitTimer = window.setTimeout(() => setView((v) => (v?.closing ? null : v)), exitMs())
     }
     const down = (e: KeyboardEvent) => {
       if (cyc.current && e.key === 'Escape') {
@@ -89,6 +102,7 @@ export function TabCycler(): React.JSX.Element | null {
       window.removeEventListener('keydown', down, true)
       window.removeEventListener('keyup', up, true)
       window.removeEventListener('blur', blur)
+      clearTimeout(exitTimer)
     }
   }, [])
 
@@ -99,6 +113,8 @@ export function TabCycler(): React.JSX.Element | null {
       <div
         role="listbox"
         aria-label="Switch tab"
+        aria-hidden={view.closing || undefined}
+        data-state={view.closing ? 'closed' : 'open'}
         className="h-fit w-[360px] max-w-[calc(100vw-32px)] animate-pop-in data-[state=closed]:animate-fade-out rounded-lg bg-overlay p-1 shadow-overlay"
         data-tab-cycler=""
       >

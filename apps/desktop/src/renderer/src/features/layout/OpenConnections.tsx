@@ -1,12 +1,12 @@
 import { Columns2, Maximize2, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn, StatusDot, Tooltip } from '../../design'
+import { cn, PanelHeader, StatusDot, Tooltip } from '../../design'
 import { SelectionIndicator } from '../../design/SelectionIndicator'
 import { useListMotion } from '../../design/useListMotion'
 import { panes } from '../../lib/layout'
 import { requestCloseWorkspace, requestCloseWorkspaces } from '../../lib/confirm'
-import { ContextItem, menuContent, menuItem, menuSeparator } from '../../design/Menu'
+import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDanger, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
 import { openSession, saveQuickSession } from '../../lib/connect'
@@ -51,7 +51,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       data-active={active || undefined}
       data-color={session?.color ?? undefined}
       data-quick={quick || undefined}
-      title={hint}
+      // Arrow keys walk the tabs: the hint is for the pointer, so focus never opens it.
+      onFocus={(e) => e.preventDefault()}
       onPointerDown={(e) => onPointerDown(e, ws)}
       onMouseDown={(e) => {
         if (e.button === 1) {
@@ -84,15 +85,15 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         }
       }}
       className={cn(
-        'group relative flex h-8 w-full shrink-0 cursor-default select-none items-center gap-2 rounded-md pl-3 pr-1.5 text-sm',
-        active ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
+        'group relative flex h-7 w-full shrink-0 cursor-default select-none items-center gap-2 rounded-md pl-3 pr-1 text-sm transition-colors duration-[var(--dur-fast)]',
+        active ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
         dragging && 'opacity-50'
       )}
     >
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
         {glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
-      <span aria-hidden className="flex min-w-0 flex-1" title={title}>
+      <span aria-hidden className="flex min-w-0 flex-1">
         <span className="truncate">{title.slice(0, -3)}</span><span className="shrink-0">{title.slice(-3)}</span>
       </span>
       <span className="sr-only">{title}</span>
@@ -103,27 +104,37 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         </Tooltip>
       )}
       {paneCount > 1 && <span aria-hidden className="flex shrink-0 items-center gap-0.5 text-2xs text-fg-subtle"><Columns2 className="size-3" />{paneCount}</span>}
-      <span className="relative flex size-6 shrink-0 items-center justify-center">
+      <span className="relative flex size-5 shrink-0 items-center justify-center">
         {showIndex && digit && <span aria-hidden className="text-xs tabular-nums text-fg-muted group-hover:invisible">{digit}</span>}
         {/* Delete and the context menu provide the keyboard equivalent of this pointer target. */}
-        <span
-          aria-hidden
-          data-tab-close
-          title={`Close ${title}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            void requestCloseWorkspace(ws.id)
-          }}
-          className={cn('absolute inset-0 flex items-center justify-center rounded-sm text-fg-subtle hover:bg-raised hover:text-fg group-hover:opacity-100 group-focus-within:opacity-100',
-            active && !showIndex ? 'opacity-100' : 'opacity-0')}
-        >
-          <X className="size-3.5" />
-        </span>
+        <Tooltip label={`Close ${title}`} shortcut={sc('tab.close')} side="right">
+          <span
+            aria-hidden
+            data-tab-close
+            onPointerDown={(e) => e.stopPropagation()}
+            // The row's own hint stays closed while the pointer is on the close target.
+            onPointerMove={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              void requestCloseWorkspace(ws.id)
+            }}
+            className={cn(
+              'absolute inset-0 flex items-center justify-center rounded-sm text-fg-subtle transition-[opacity,background-color,color] duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active',
+              'group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+              active && !showIndex ? 'opacity-100' : 'opacity-0'
+            )}
+          >
+            <X className="size-3.5" />
+          </span>
+        </Tooltip>
       </span>
     </div>
   )
-  const trigger = <CM.Trigger asChild>{tab}</CM.Trigger>
+  const trigger = (
+    <Tooltip label={hint} side="right">
+      <CM.Trigger asChild>{tab}</CM.Trigger>
+    </Tooltip>
+  )
   const all = useUi((x) => x.workspaces)
   const others = all.filter((w) => w.id !== ws.id).map((w) => w.id)
   const below = all.slice(index + 1).map((w) => w.id)
@@ -131,7 +142,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     <CM.Root modal={false}>
       {trigger}
       <CM.Portal>
-        <CM.Content className={menuContent}>
+        <CM.Content {...menuSurface} className={menuContent}>
           {focused && (
             <>
               {quick && <ContextItem label="Save as session…" onSelect={() => void saveQuickSession(focused.sessionId)} />}
@@ -143,7 +154,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   })
                 }
               />
-              {!quick && session && <ContextItem label="Duplicate" onSelect={() => openSession(session)} />}
+              {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openSession(session)} />}
               <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.hopline.term.reconnect(focused.tabId).catch(() => {})} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
@@ -172,8 +183,11 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
             </>
           )}
           {all.length > 1 && <CM.Sub>
-            <CM.SubTrigger className={menuItem}>Move into split <span aria-hidden className="ml-auto">›</span></CM.SubTrigger>
-            <CM.Portal><CM.SubContent className={menuContent}>
+            <CM.SubTrigger className={menuItem}>
+              <MenuText label="Move into split" />
+              <MenuChevron />
+            </CM.SubTrigger>
+            <CM.Portal><CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
               {all.filter((w) => w.id !== ws.id).map((w) => {
                 const name = s.tabs.find((t) => panes(w.root).some((p) => p.tabId === t.tabId))?.title ?? 'Empty pane'
                 return <ContextItem key={w.id} label={'Beside ' + name} onSelect={() => s.splitWorkspace(ws.id, w.focusedPaneId, 'row')} />
@@ -182,7 +196,11 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
           </CM.Sub>}
           <ContextItem label="Close others" disabled={!others.length} onSelect={() => void requestCloseWorkspaces(others)} />
           <ContextItem label="Close tabs below" disabled={!below.length} onSelect={() => void requestCloseWorkspaces(below)} />
-          <ContextItem label="Close tab" onSelect={() => void requestCloseWorkspace(ws.id)} />
+          {/* Closing a live session drops it: the one destructive entry. Delete on the tab does the same. */}
+          <CM.Item className={cn(menuItem, menuDanger)} onSelect={() => void requestCloseWorkspace(ws.id)}>
+            <MenuText label="Close tab" />
+            <MenuShortcut keys={sc('tab.close') ?? 'Delete'} />
+          </CM.Item>
         </CM.Content>
       </CM.Portal>
     </CM.Root>
@@ -301,10 +319,10 @@ export function OpenConnections(): React.JSX.Element | null {
   if (!workspaces.length) return null
   return (
     <div data-open-connections className="flex max-h-[40%] min-h-0 shrink-0 flex-col border-b border-line bg-surface pb-2">
-      <div className="flex h-9 shrink-0 items-center justify-between px-3 text-xs font-medium text-fg-muted">
-        <h2 id="open-connections-title">Open connections</h2>
-        <span aria-hidden className="tabular-nums text-fg-subtle">{workspaces.length}</span>
-      </div>
+      {/* No hairline under the title: the list belongs to it, and the section ends with one. */}
+      <PanelHeader title={<h2 id="open-connections-title">Open connections</h2>} className="border-b-0">
+        <span aria-hidden className="text-xs tabular-nums text-fg-subtle">{workspaces.length}</span>
+      </PanelHeader>
       <div
         ref={list}
         role="tablist"

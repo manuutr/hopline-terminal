@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Check, X } from 'lucide-react'
 import type { ChecklistItem } from '@shared/ux'
-import { Button, cn, Kbd } from '../../design'
+import { Button, cn, Kbd, Tooltip } from '../../design'
 import { useShortcutMap } from '../../lib/actions'
 import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
@@ -39,18 +39,20 @@ export function Checklist(): React.JSX.Element | null {
           type="button"
           aria-expanded={expanded}
           onClick={() => useOnboarding.setState({ expanded: !expanded })}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-xs text-fg-muted hover:text-fg"
+          className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-xs text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] hover:text-fg focus-visible:ring-1 focus-visible:ring-ring"
         >
           <svg aria-hidden className="hidden size-5 shrink-0 @min-[175px]/checklist:block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--c-line-strong)" strokeWidth="2" /><circle cx="12" cy="12" r="9" fill="none" stroke="var(--c-accent)" strokeWidth="2" strokeLinecap="round" pathLength="100" strokeDasharray={done / total * 100 + ' 100'} transform="rotate(-90 12 12)" /></svg>
           {/* Fits whole at the narrowest sidebar (180 px; review P2: "Getting start…"). */}
           <span className="truncate">Getting started</span>
-          <span className="ml-1 shrink-0 text-2xs tabular-nums text-fg-subtle">
+          <span className="ml-1 shrink-0 text-xs tabular-nums text-fg-subtle">
             {done}/{total}
           </span>
         </button>
-        <button type="button" aria-label="Close getting started" title="Close (reopen from the palette)" onClick={dismiss} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle hover:bg-hover hover:text-fg">
-          <X className="size-3.5" />
-        </button>
+        <Tooltip label="Close (reopen from the palette)" side="top">
+          <button type="button" aria-label="Close getting started" onClick={dismiss} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle outline-none transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring">
+            <X className="size-3.5" />
+          </button>
+        </Tooltip>
       </div>
       {expanded && (
         <ul className="mt-0.5 flex flex-col pb-1">
