@@ -88,7 +88,10 @@ export class OpenAIResponsesProvider implements LlmProvider {
     let ladder = all.slice(Math.min(settingRung.get(key), all.length - 1))
     for (;;) {
       try {
-        return await this.stream(req, 16_384, ladder[0] ?? null)
+        const r = await this.stream(req, 16_384, ladder[0] ?? null)
+        // The setting that worked is remembered for this model, once it has worked.
+        if (ladder.length < all.length) settingRung.set(key, all.length - ladder.length)
+        return r
       } catch (e) {
         if (!(e instanceof CloudError)) throw e
         // No /v1/responses here: Chat Completions, for the rest of this provider's life.
@@ -101,7 +104,6 @@ export class OpenAIResponsesProvider implements LlmProvider {
           throw e
         }
         ladder = ladder.slice(1)
-        settingRung.set(key, all.length - ladder.length)
       }
     }
   }
