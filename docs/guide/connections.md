@@ -123,3 +123,32 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 **SCP for devices without SFTP** (IOS with `ip scp server enable`, NX-OS, EOS, Junos). Hopline Terminal detects the refused SFTP subsystem and offers **Preview**, **Download** and upload by full path, with presets for common filesystem roots. On IOS, IOS XE and Catalyst 9800, **Browse device directory** uses the read-only `dir` command on a separate SSH channel. Pick a folder to navigate or a file to preview. When the device or team policy prevents directory listing, enter the file path directly. Common device errors are explained: SCP server off, privilege, no space, no such file, permission. On devices whose SCP server parses the path itself (IOS, NX-OS, FortiOS), a path that would need quoting is refused. SCP to a Windows OpenSSH server whose shell is `cmd.exe` is not supported.
 
 Uploads are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
+
+## TFTP server
+
+Many devices load an image or a config only over TFTP. Hopline Terminal can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
+
+1. **Address.** One of this computer's IPv4 addresses. When the active tab is a direct SSH, Telnet or raw TCP connection, the address your computer uses to reach that device is preselected.
+2. **Port.** 69 by default.
+3. **Folder.** Choose it with **Choose…** (the first suggestion is `~/Hopline TFTP`). The dialog lists the files it will serve. Subfolders, hidden files, links and names a device can't use safely are not served.
+4. **Allowed devices.** 1 to 16 IPv4 addresses. Only they get an answer; every other packet is dropped and counted. The active tab's device is prefilled, but a device often sends TFTP from another interface or VRF, so check it.
+5. **Let devices send files to this folder.** Off by default. When on, devices can create new files only (never replace one), up to 256 MB each and 1 GB per run. Files received in a run are never served back in that run.
+6. **Stop after.** 5, 15 or 30 minutes, or 1 hour. **Extend 15 min** adds time while it runs, up to 2 hours in total.
+
+**Start** shows a system confirmation with the address, folder, allowed devices and time limit. Nothing listens until you confirm it. The dialog shows the command to type on the device for its platform (for example `copy tftp://10.20.0.5/<file> flash:` on IOS), with **Copy**. Hopline Terminal never types it for you. Junos has no TFTP client: use [the Files panel](#files-sftp-and-scp) (SCP).
+
+At the time limit the server stops accepting requests, and transfers already running get up to 30 more minutes. The server also stops when you click **Stop server**, quit, close the last window, or the computer sleeps. It winds down the same way as at the time limit when the screen or the vault locks. A vault that locks itself after being idle therefore ends the server too, even during a long transfer. Only one server runs at a time. To change the allowed devices or the receive setting, stop and start again.
+
+Don't put anything in the folder you wouldn't hand to everyone on that network segment for the next few minutes. UDP source addresses can be forged, so the allowlist keeps casual traffic out but doesn't stop someone on the same network who is determined.
+
+Every start, stop, extension, transfer (with its SHA-256) and refused request is in the audit log (source `tftp`). Dropped packets from addresses that aren't allowed are counted in the stop row, not logged one by one.
+
+### Port 69 on Linux, macOS and Windows
+
+- **Linux** lets only privileged programs listen on ports below 1024. Hopline Terminal never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once, in one of these ways:
+  - Let every program use low ports. This is simple, but any program can then listen on ports 69–1023: `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69`. Add `net.ipv4.ip_unprivileged_port_start=69` to a file in `/etc/sysctl.d/` to keep it.
+  - Redirect port 69 to a high port, for example 6969, on the server's address only, and start Hopline Terminal's server on 6969: `sudo nft add table ip hopline; sudo nft add chain ip hopline pre '{ type nat hook prerouting priority -100; }'; sudo nft add rule ip hopline pre ip daddr 10.20.0.5 udp dport 69 redirect to :6969`.
+  - If a firewall is on, allow the device in. With ufw: `sudo ufw allow from 10.20.0.9 to any port 69 proto udp`. With firewalld: `sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=10.20.0.9 port port=69 protocol=udp accept'`.
+- **macOS** allows port 69 only on all network interfaces at once, not on one address. When it refuses the address you chose, the dialog offers **Listen on all addresses**. With it, only the allowed devices are still answered, and receiving files is turned off. The choice is never remembered. If the macOS firewall is on, it may ask once to allow incoming connections.
+- **Windows** has no privileged ports, but Windows Defender Firewall drops incoming TFTP until Hopline Terminal is allowed. Allowing it needs administrator rights. Until the first request arrives, the running view reminds you.
+- **"Another program is using port 69"** means another TFTP server is running on that address. Stop it, or pick another address.
