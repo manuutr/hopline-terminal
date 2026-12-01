@@ -37,6 +37,7 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   termScrollback: 20_000,
   termTheme: 'auto',
   termRestoreScrollback: true,
+  reopenLastLayout: false,
   termScreenReader: false,
   a11yOfferAnswered: false,
   logTemplate: DEFAULT_LOG_TEMPLATE,
