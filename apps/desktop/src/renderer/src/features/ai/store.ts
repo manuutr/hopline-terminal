@@ -70,6 +70,9 @@ interface Thread {
   lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
 }
 
+/** Per run: whether its current turn uses the account default model (no model chosen). */
+const turnOnDefault = new Map<string, boolean>()
+
 /** The model of a run: reported by the provider when it did, else the one selected ('' for an account's default). */
 export interface RunModel {
   provider: string
@@ -245,7 +248,10 @@ export const useAi = create<AiState>((set, get) => {
         // bar's dot does not stay green after a failure (review P2).
         if (e.error) void useTrust.getState().checkHealth()
       }
-      if (e.type === 'turn' && e.state === 'end' && e.reported && e.model) set((s) => (s.reported[e.provider] === e.model ? s : { reported: { ...s.reported, [e.provider]: e.model } }))
+      // The chip names the account default by what the provider reported; a turn on a chosen model never does.
+      if (e.type === 'turn' && e.state === 'start') turnOnDefault.set(e.runId, e.model === '')
+      if (e.type === 'turn' && e.state === 'end' && e.reported && e.model && turnOnDefault.get(e.runId)) set((s) => (s.reported[e.provider] === e.model ? s : { reported: { ...s.reported, [e.provider]: e.model } }))
+      if (e.type === 'done') turnOnDefault.delete(e.runId)
       if (e.type === 'change') {
         // May arrive after the run ended (a confirm from the card): it never marks a run active.
         const { type: _t, runId: _r, tabId: _tab, proposalId, ...u } = e

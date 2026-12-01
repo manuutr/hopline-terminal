@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accountModel, effortFor, isModelId, modelFor } from '@shared/providers'
-import type { Settings } from '@shared/types'
+import { ANTHROPIC_MODELS, type Settings } from '@shared/types'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { AccountClients, accountArgs, codexFlags, codexModels, CLIENT_MAX_THINKING, JsonlProgress, TOOL_FENCE } from '../src/main/llm/account-clients'
@@ -386,6 +386,7 @@ describe('opening URLs under WSL', () => {
 describe('model list rules', () => {
   it('lists only Anthropic models the adapter can drive (adaptive thinking and effort)', () => {
     for (const id of ['claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5', 'claude-opus-4-6', 'claude-sonnet-4-8']) expect(anthropicDrivable(id), id).toBe(true)
+    for (const m of ANTHROPIC_MODELS) expect(anthropicDrivable(m.id), m.id).toBe(true)
     for (const id of ['claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-opus-4-5-20251101', 'claude-3-7-sonnet-latest', 'claude-sonnet-4-20250514', 'gpt-5']) expect(anthropicDrivable(id), id).toBe(false)
   })
 

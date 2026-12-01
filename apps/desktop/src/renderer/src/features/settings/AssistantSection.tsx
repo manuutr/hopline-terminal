@@ -46,7 +46,9 @@ export function AssistantSection({
   const discovery = useOllamaModels(form.ollamaEndpoint, ollama)
   const models = discovery.result?.ok ? discovery.result.models : []
   const reset = () => setTest({ kind: 'idle' })
-  const modelList = useModelList(form.aiProvider, form.aiProvider !== 'ollama')
+  // A provider the policy or Local only refuses: its model and effort are shown but cannot change, and no list is fetched.
+  const refused = !allowed(form.aiProvider)
+  const modelList = useModelList(form.aiProvider, form.aiProvider !== 'ollama' && !refused)
   const ollamaThinking = models.find((m) => m.name === form.ollamaModel)?.thinking === true
   const apply = (patch: ModelPatch) => {
     for (const [k, v] of Object.entries(patch)) up(k as keyof ModelPatch, v as never)
@@ -93,7 +95,7 @@ export function AssistantSection({
       {isAccount(form.aiProvider) ? <>
         <Row k="aiAccount" label="Account"><AccountSignIn key={form.aiProvider} provider={form.aiProvider} /></Row>
         <Row k="aiModel" label="Model" hint={form.aiProvider === 'copilot' ? 'Account default uses the model your Copilot plan picks. Type another model id your plan includes.' : 'Account default uses the model your ChatGPT plan picks.'}>
-          <ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={apply} />
+          <fieldset disabled={refused} className="contents"><ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={apply} /></fieldset>
         </Row>
       </> : cloud ? (
         <>
@@ -126,7 +128,7 @@ export function AssistantSection({
             {vaultLocked && <div className="mt-1.5 text-2xs text-warn">The vault is locked: unlock it to change the key.</div>}
           </Row>
           <Row k="aiModel" label="Model" hint={`Use a model with function calling at ${cloud.host}.`}>
-            <ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={(patch) => { apply(patch); reset() }} />
+            <fieldset disabled={refused} className="contents"><ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={(patch) => { apply(patch); reset() }} /></fieldset>
           </Row>
         </>
       ) : (
@@ -180,7 +182,7 @@ export function AssistantSection({
 
       {(form.aiProvider !== 'ollama' || ollamaThinking) && (
         <Row k="aiEffort" label="Effort" hint={EFFORT_HINT}>
-          <EffortField provider={form.aiProvider} settings={form} list={modelList} ollamaThinking={ollamaThinking} onChange={apply} />
+          <fieldset disabled={refused} className="contents"><EffortField provider={form.aiProvider} settings={form} list={modelList} ollamaThinking={ollamaThinking} onChange={apply} /></fieldset>
         </Row>
       )}
 

@@ -124,6 +124,9 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await settings.getByTestId('settings-search').fill('keep the assistant')
     await settings.getByTestId('settings-search').press('Enter')
     await settings.getByRole('switch', { name: 'Keep the assistant on this machine' }).click()
+    // The saved ChatGPT model and effort stay visible but cannot change while ChatGPT is refused.
+    await expect(settings.getByRole('combobox', { name: 'ChatGPT model' })).toBeDisabled()
+    await expect(settings.getByRole('radio', { name: 'Low' })).toBeDisabled()
     await settings.getByRole('button', { name: 'Save' }).click()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('local-only-status')).toHaveText('Local only')

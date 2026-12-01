@@ -1,13 +1,11 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
-import { ACCOUNTS, isAccount, providerAllowed, providerName } from '@shared/providers'
+import { ACCOUNTS, isAccount, providerName } from '@shared/providers'
 import type { Settings } from '@shared/types'
 import { Button, cn, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { openSettings } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { EFFORT_HINT, EffortField, ModelField, modelValue, useModelList, type ModelPatch } from './ModelPicker'
-import { useLocks } from '../trust/store'
 import { useOllamaModels, providerLabel } from './setup-parts'
 import { silenceText, watchSilence } from './status'
 import { useAi } from './store'
@@ -90,14 +88,8 @@ export function ModelChip({ settings }: { settings: Settings }): React.JSX.Eleme
   const reported = useAi((s) => s.reported)
   const [open, setOpen] = useState(false)
   const p = settings.aiProvider
-  // Local only and the team policy: a refused provider offers no models (main refuses it too).
-  const locks = useLocks()
-  const source = localOnlySource(locks, settings)
-  const refusal =
-    (source && localOnlyRefusal(p, p === 'ollama' ? settings.ollamaEndpoint : null, source)) ||
-    (!providerAllowed(p, locks) ? `${providerName(p)} is not allowed by the team policy.` : null)
-  const list = useModelList(p, open && p !== 'ollama' && !refusal)
-  const discovery = useOllamaModels(settings.ollamaEndpoint, open && p === 'ollama' && !refusal)
+  const list = useModelList(p, open && p !== 'ollama')
+  const discovery = useOllamaModels(settings.ollamaEndpoint, open && p === 'ollama')
   const models = discovery.result?.ok ? discovery.result.models : []
   const ollamaThinking = models.find((m) => m.name === settings.ollamaModel)?.thinking === true
   const [error, setError] = useState('')
@@ -131,9 +123,6 @@ export function ModelChip({ settings }: { settings: Settings }): React.JSX.Eleme
           if (e.target instanceof HTMLElement && e.target.closest('[data-model-custom]')) e.preventDefault()
         }}
       >
-        {refusal ? (
-          <p data-testid="model-refused" className="text-2xs leading-snug text-fg-muted">{refusal}</p>
-        ) : (<>
         <div className="space-y-1">
           <div className="text-2xs font-medium text-fg-muted">{providerName(p)} model</div>
           <ModelField provider={p} settings={settings} list={list} onChange={(patch) => void save(patch)} ollama={{ models, loading: discovery.loading }} />
@@ -145,7 +134,6 @@ export function ModelChip({ settings }: { settings: Settings }): React.JSX.Eleme
             <p className="text-2xs leading-snug text-fg-subtle">{EFFORT_HINT}</p>
           </div>
         )}
-        </>)}
         {error && <div role="alert" className="text-2xs text-danger">{error}</div>}
         <div className="flex justify-end border-t border-line pt-2">
           <Button
