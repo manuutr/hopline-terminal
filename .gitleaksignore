@@ -28,3 +28,13 @@
 49d84927f5d7e9c751b8715ea95b70895f094429:packages/importers/test/netbox.test.ts:generic-api-key:5
 49d84927f5d7e9c751b8715ea95b70895f094429:packages/transports/test/fixtures/dsa.ts:private-key:5
 e4dab9d5a23403704c7b3dbcb0c1e5155f528380:packages/guard/test/redact-audit-2026-11.test.ts:curl-auth-header:20
+# 1.5: synthetic redaction fixtures (GitLab token shapes, fake PGP blocks), the PGP rule regex, and the fake 1Password canary.
+62edd9c37edbe7a41d09e2ebce7bcdf2896249ac:apps/desktop/e2e/onepassword.spec.ts:generic-api-key:12
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/src/redact.ts:private-key:175
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:gitlab-deploy-token:13
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:gitlab-pat:13
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:gitlab-pat:17
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:gitlab-runner-authentication-token:13
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:30
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:32
+7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:38

@@ -277,6 +277,8 @@ const BULK = 128
  */
 const FLOOD_BYTES = 512 * 1024
 const FLOOD_WINDOW_MS = 250
+/** Time user rules may take on one chunk before they are skipped for the rest of it. */
+export const USER_RULES_BUDGET_MS = 25
 
 export class StreamHighlighter {
   private atLineStart = true
@@ -372,7 +374,10 @@ export class StreamHighlighter {
   }
 
   private render(data: string): string {
-    const rules = this.rules()
+    let rules = this.rules()
+    // Review 1.5 M5: user rules get a time budget per chunk. Past it they are skipped for the rest
+    // of the chunk (the built-in colouring stays), so no rule set can freeze the window.
+    const started = rules.length ? this.now() : 0
     let out = ''
     let bol = this.atLineStart
     let last = 0
@@ -382,6 +387,7 @@ export class StreamHighlighter {
           out += part
           bol = true
         } else if (part) {
+          if (rules.length && this.now() - started > USER_RULES_BUDGET_MS) rules = []
           out += highlightLine(part, bol, rules)
           bol = false
         }

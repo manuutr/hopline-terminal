@@ -83,7 +83,9 @@ describe('against the simulator', { timeout: 30_000 }, () => {
     const options = { timeoutMs: 5000, capBytes: 512 * 1024, quietMs: 250 }
     const r = await execute(tab, 'iosxe', 'show clock', options)
     expect(r.status).toBe('error')
-    expect(r.error).toMatch(/held text the screen did not show \("\|redirectflash:x"\)/)
+    expect(r.error).toMatch(/held text the screen did not show/)
+    // M4: what the line held is device text; it never goes back to the model.
+    expect(r.error).not.toMatch(/redirect/)
     expect(sent).toEqual(['\x05\x15'])
     const next = await execute(tab, 'iosxe', 'show clock', options)
     expect(next.status).toBe('ok')

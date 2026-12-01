@@ -6,6 +6,7 @@ import {
   LIMITS,
   NETWORK_SET_ID,
   PALETTE_SLOTS,
+  withinBudget,
   type HighlightRule,
   type HighlightRuleSet,
   type PaletteSlot,
@@ -311,7 +312,7 @@ function SlotSelect({ label, value, none, onChange }: { label: string; value: Pa
 function PreviewRow({ rules, form }: { rules: HighlightRule[]; form: Settings }): React.JSX.Element {
   const [sample, setSample] = useState(SAMPLE)
   const t = terminalTheme(form.termTheme)
-  const runs = useMemo(() => sgrRuns(highlightLine(sample, true, compileRules(rules))), [sample, rules])
+  const runs = useMemo(() => sgrRuns(highlightLine(sample, true, compileRules(withinBudget(rules)))), [sample, rules])
   const font = [form.termFontFamily.trim(), '"JetBrains Mono Variable"', 'monospace'].filter(Boolean).join(', ')
   return (
     <Row label="Preview" hint="Type a line from your devices to try the rules.">

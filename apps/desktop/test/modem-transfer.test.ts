@@ -52,7 +52,8 @@ function setup(opts: { readOnly?: boolean } = {}) {
         const modem = new TabModem(m.spec, { writeRaw: (d) => dev.fromTab.push(Uint8Array.from(d)), setRaw: () => {} }, toMain)
         modems.set(m.spec.xferId, modem)
         dev.connect((d) => modem.feed(d))
-        setImmediate(() => modem.run().then((v) => resolve(v as T), reject))
+        // The reply hops like any other message, after the progress the host posted before it.
+        setImmediate(() => modem.run().then((v) => setImmediate(() => resolve(v as T)), (e: unknown) => setImmediate(() => reject(e))))
       }),
     send: (m) =>
       setImmediate(() => {
@@ -126,9 +127,31 @@ describe('XMODEM/YMODEM through the transfer queue', () => {
     expect(await rx).toMatchObject({ name: 'c2900-rommon.bin', size: 3000 })
     expect(Uint8Array.from(got)).toEqual(FILE)
     expect(audit).toHaveLength(1)
-    expect(audit[0]).toMatchObject({ source: 'transfer', command: 'ymodem send c2900-rommon.bin', kind: 'upload', decision: 'executed', bytes: 3000 })
+    expect(audit[0]).toMatchObject({ source: 'transfer', command: 'ymodem send c2900-rommon.bin', kind: 'upload', decision: 'executed' })
     expect(audit[0]!.reason).toMatch(/3000 bytes, \d+ blocks, 0 retries/)
+    // Review 1.5 M6: the row records the bytes actually written to the device (frames: header,
+    // three 1 KiB blocks, two EOTs, end of batch), not the file size.
+    expect(audit[0]!.bytes).toBe(133 + 3 * 1029 + 2 + 133)
+    expect(audit[0]!.reason).toContain(`; ${133 + 3 * 1029 + 2 + 133} bytes written to the device`)
     expect(JSON.stringify(audit)).not.toContain(Buffer.from(FILE.subarray(0, 40)).toString('latin1'))
+  })
+
+  it('a send that stops after block 1 audits the bytes really written to the device (review 1.5 M6)', async () => {
+    const { dev, svc, wc, audit, finished } = setup()
+    const src = join(root, 'stops.bin')
+    writeFileSync(src, FILE)
+    // A receiver that asks once, on its own, then never answers.
+    setTimeout(() => dev.io.write(Uint8Array.of(CRC_REQUEST)), 20)
+    const item = await svc.modemSend('tab1', wc, src, 'xmodem')
+    const first = await dev.fromTab.read(5000)
+    expect(first).toBe(0x01)
+    await new Promise((r) => setTimeout(r, 50))
+    svc.cancel(wc, item.id)
+    const done = await finished(item.id)
+    expect(done.state).toBe('cancelled')
+    expect(audit).toHaveLength(1)
+    expect(audit[0]).toMatchObject({ command: 'xmodem send stops.bin', kind: 'upload', decision: 'cancelled', bytes: 133 })
+    expect(audit[0]!.reason).toContain('; 133 bytes written to the device')
   })
 
   it('refuses (and audits) a send in read-only mode', async () => {

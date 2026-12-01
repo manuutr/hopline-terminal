@@ -4,6 +4,7 @@ import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
+import type { TftpStatus } from '@shared/tftp'
 import type { FleetEvent } from '@shared/fleet'
 import type { DeepLink } from '@shared/settings-registry'
 import type { UpdateStatus } from '@shared/privacy'
@@ -261,6 +262,7 @@ const api: HoplineApi = {
     listScpDirectory: (tabId, path) => inv('transfer:scpDirectory', { tabId, path }),
     preview: (tabId, path) => inv('transfer:preview', { tabId, path }),
     op: (tabId, op) => inv('transfer:op', { tabId, op }),
+    removeMany: (tabId, items) => inv('transfer:removeMany', { tabId, items }),
     pickUpload: (req) => inv('transfer:pickUpload', req),
     // Dropped files: the path is resolved here from the File object and never handed to the page.
     uploadDropped: (req, files) => {
@@ -292,6 +294,17 @@ const api: HoplineApi = {
     stop: (tabId, id) => inv('forward:stop', { tabId, id }),
     remove: (tabId, id) => inv('forward:remove', { tabId, id }),
     onEvent: (cb) => on<[ForwardEvent]>('forward:event', cb)
+  },
+  tftp: {
+    interfaces: () => inv('tftp:interfaces'),
+    peer: (tabId) => inv('tftp:peer', tabId),
+    folder: () => inv('tftp:folder'),
+    chooseFolder: () => inv('tftp:chooseFolder'),
+    start: (req) => inv('tftp:start', req),
+    extend: () => inv('tftp:extend'),
+    stop: () => inv('tftp:stop'),
+    status: () => inv('tftp:status'),
+    onEvent: (cb) => on<[TftpStatus]>('tftp:event', cb)
   },
   backups: {
     list: (sessionId) => inv('backups:list', sessionId ? { sessionId } : {}),
@@ -340,6 +353,7 @@ const api: HoplineApi = {
   settings: {
     get: () => inv('settings:get'),
     update: (patch) => inv('settings:update', patch),
+    chooseLogDir: () => inv('settings:chooseLogDir'),
     setApiKey: (key, provider) => inv('settings:setApiKey', provider ? { provider, key } : key)
   },
   keymap: {

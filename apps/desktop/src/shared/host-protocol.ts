@@ -111,7 +111,11 @@ export type MainToHost =
   | { t: 'serial-list'; id: number }
   | { t: 'shutdown' }
   // ---- files (SFTP/SCP) and forwards: see src/session-host/files.ts
-  | { t: 'files'; id: number; tabId: string; op: FilesOp | { op: 'open' } | { op: 'preview'; path: string; platform: string } | { op: 'scp-directory'; path: string; platform: string } }
+  /**
+   * `writable`: main checked read-only mode is off (and confirmed a delete). The host refuses
+   * mkdir, rename and remove without it (review M1).
+   */
+  | { t: 'files'; id: number; tabId: string; op: FilesOp | { op: 'open' } | { op: 'preview'; path: string; platform: string } | { op: 'scp-directory'; path: string; platform: string }; writable?: true }
   /** Start a transfer; answered (res) when it is complete. Bytes travel as xfer-data/xfer-ack. */
   | { t: 'xfer'; id: number; tabId: string; spec: XferSpec }
   /** Upload bytes (main reads the local file) and their end. */
@@ -125,6 +129,8 @@ export type MainToHost =
   | { t: 'modem'; id: number; tabId: string; spec: ModemSpec }
   /** The tab's paste pacing changed (Settings or a session/folder override). */
   | { t: 'pace'; tabId: string; pace: PaceConfig }
+  /** The tab's direct socket addresses ({ local, remote } or null), for the TFTP server defaults. */
+  | { t: 'peer'; id: number; tabId: string }
 
 export type HostToMain =
   | { t: 'ready' }
@@ -139,7 +145,7 @@ export type HostToMain =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'fwd-state'; tabId: string; forwards: ForwardStatus[] }
   /** XMODEM/YMODEM progress (blocks, bytes, retries). */
-  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number }
+  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number; written?: number }
 
 /** One file transfer, as main asks the host to run it. Local files never reach the host. */
 export interface XferSpec {
@@ -175,6 +181,8 @@ export interface ModemResult {
   blocks: number
   bytes: number
   retries: number
+  /** Upload: bytes actually written to the device (frames and resends). */
+  written?: number
   /** YMODEM receive: what block 0 said (device input, not yet a safe local name). */
   name?: string
   size?: number

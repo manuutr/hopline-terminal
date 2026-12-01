@@ -241,15 +241,16 @@ describe('C-L1: a stored credential goes only where the user agreed', () => {
     // The renderer never knew what the reference points at, so binding it anywhere is the user's call.
     const c = await call<{ id: string }>('credentials:save', { name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
     const s = await call<Saved>('sessions:save', sess({ credentialId: c.id }))
-    expect(asked).toEqual([expect.stringMatching(/Use the saved credential "op" with 10\.0\.0\.1:22\?/)])
+    // 1.5.1 review M10: creating a reference profile is confirmed too.
+    expect(asked).toEqual(['Read "op" from 1Password?', expect.stringMatching(/Use the saved credential "op" with 10\.0\.0\.1:22\?/)])
     expect(s.credentialId).toBe(c.id)
     // Same reference again: nothing to ask.
     await call('credentials:save', { id: c.id, name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
-    expect(asked).toHaveLength(1)
+    expect(asked).toHaveLength(2)
     // Another item for a profile sessions use: asked; declined → not saved.
     yes = false
     await expect(call('credentials:save', { id: c.id, name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Bank/password' })).rejects.toThrow(/not confirmed/)
-    expect(asked[1]).toMatch(/Read "op" from 1Password\?/)
+    expect(asked[2]).toMatch(/Read "op" from 1Password\?/)
     // A plain password profile turned into a reference asks too.
     yes = true
     const p = await call<{ id: string }>('credentials:save', { name: 'pw', username: 'netops', kind: 'password', secret: 'P' })

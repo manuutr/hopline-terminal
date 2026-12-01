@@ -75,7 +75,7 @@ Each tab keeps 20,000 lines by default (Settings › Terminal › Scrollback; ab
 
 Turn on **Log session output to a file** on a session (or for a whole folder with [overrides](sessions.md#per-host-overrides)). Logs are written by the session host on the raw stream, with escape sequences removed and backspaces applied, so a log reads like a transcript. Settings › Connections › Logging:
 
-- **Log folder**: by default `Documents/Hopline/logs`.
+- **Log folder**: by default `Documents/Hopline/logs`. **Choose…** opens a folder picker; only a folder on this computer is accepted (not a network share), and the Help menu opens it only while it is such a folder.
 - **Log file name**: a template with SecureCRT-compatible tokens: `%S` session, `%H` host, `%P` port, `%U` user, `%Y %M %D` date, `%h %m %s` time, `%t` epoch milliseconds, `%%` a literal `%`. A `/` makes subfolders (`%Y-%M/%S_%D.log`); a template can never write outside the log folder, write a hidden file, or append to a file Hopline Terminal did not create. The default is `%S_%Y-%M-%D_%h-%m-%s.log`.
 - **Timestamp each line** with `[hh:mm:ss.ms]`.
 - **New log file daily**: a long-running session rolls over at midnight.
@@ -92,7 +92,7 @@ Turn on **Log session output to a file** on a session (or for a whole folder wit
 - **Text** matches the text anywhere.
 - **Regex** accepts a safe subset, so no pattern can stall the terminal: characters, classes such as `[0-2]` and `\d`, `^`, `$`, `\b` and groups with `|`. Repeats (`*`, `+`, `?`, `{n,m}`) apply to one character or class, never to a group. Back-references and lookarounds are refused. A pattern may have one open-ended repeat besides one at its very end, and only a short pattern after it; long fixed repeats and many alternatives are refused too. The editor says why a pattern is refused, and nothing is saved until every rule is valid.
 
-Rules only look at the first 512 characters of a line, and a terminal uses at most 64 rules.
+Rules only look at the first 512 characters of a line, and a terminal uses at most 64 rules. The rules in effect also share a work budget per line: a costly pattern (many `{n,m}` choices before a long fixed repeat) counts for much more than a word, and a rule that would go over the budget is skipped while cheaper rules keep painting. If the rules still take too long on one burst of output, they are skipped for the rest of that burst and the built-in colouring stays.
 
 Rules come in sets. A fresh install has an empty **My rules** set, turned on. **New set** adds another. The switch beside a set turns it on everywhere when you **Save** Settings; a host or folder can choose its own sets under **Overrides… › Highlight rules** ([overrides](sessions.md#per-host-overrides)). Rule edits save as you make them. The preview line under the editor shows a line of your choice, painted as the terminal would.
 

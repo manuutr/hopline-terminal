@@ -32,6 +32,7 @@ import { dropSignals, useSignals, writeWithAlerts } from './liveness'
 import { CommandHistory, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
+import { pasteLines } from '../../lib/paste-lines'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { terminals } from '../../lib/terminals'
 import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
@@ -606,7 +607,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
       if (!text) return
-      const lines = text.replace(/\r\n/g, '\n').split('\n').filter((l, i, a) => l || i < a.length - 1)
+      const lines = pasteLines(text)
       // Edit › Paste to device… always shows what is about to be sent, even one line.
       if (lines.length < 2 && !o?.confirm) return void term.paste(text)
       // Several lines run as several commands on a device: ask first, in-app (Enter pastes, Esc cancels).

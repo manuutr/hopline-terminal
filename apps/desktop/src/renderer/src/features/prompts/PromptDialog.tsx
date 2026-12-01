@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, ShieldAlert } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
 import { Button, Dialog, Input, Label } from '@/design'
 
@@ -32,49 +32,12 @@ function PromptBody({ req, reply }: { req: PromptRequest; reply: (v: PromptAnswe
   const where = req.sessionName ? `${req.sessionName} (${'host' in p ? p.host : ''})` : 'host' in p ? p.host : ''
   const [values, setValues] = useState<string[]>(() => (p.kind === 'keyboard-interactive' ? p.prompts.map(() => '') : ['']))
   const first = useRef<HTMLInputElement>(null)
-  const safe = useRef<HTMLButtonElement>(null)
   // Radix focuses the first focusable element (the header's close button) once the portal has
   // mounted, which is after our effects run; Enter would then cancel. Pick the target here instead.
   const focusOnOpen = (target: React.RefObject<HTMLElement | null>) => (e: Event) => {
     if (!target.current) return
     e.preventDefault()
     target.current.focus()
-  }
-
-  if (p.kind === 'host-key-changed') {
-    return (
-      <Dialog
-        open
-        onOpenChange={(o) => !o && reply(false)}
-        onOpenAutoFocus={focusOnOpen(safe)}
-        title="Host key changed"
-        description={`${where}:${p.port} presented a different key than the one you trusted before.`}
-        footer={
-          <>
-            <Button ref={safe} variant="secondary" autoFocus onClick={() => reply(false)}>
-              Don't connect
-            </Button>
-            <Button variant="danger" onClick={() => reply(true)}>
-              Replace key and connect
-            </Button>
-          </>
-        }
-      >
-        <div className="flex gap-3 rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-          <p>
-            This happens after a device is replaced, re-imaged or its keys are regenerated. It can also mean someone is intercepting the connection. Replace the key
-            only if you know why it changed.
-          </p>
-        </div>
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
-          <dt className="text-fg-subtle">Trusted</dt>
-          <dd className="break-all font-mono">{p.known}</dd>
-          <dt className="text-fg-subtle">Offered now</dt>
-          <dd className="break-all font-mono text-warn">{p.offered}</dd>
-        </dl>
-      </Dialog>
-    )
   }
 
   const fields = p.kind === 'keyboard-interactive' ? p.prompts : [{ prompt: p.label, echo: false }]

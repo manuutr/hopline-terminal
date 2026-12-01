@@ -454,7 +454,7 @@ test('capture: empty tree (no sessions)', async ({ hop }) => {
   })
 })
 
-test('capture: host key changed, session ended, @ai at 120 ms/key', async ({ hop }) => {
+test('capture: @ai at 120 ms/key', async ({ hop }) => {
   const { app, page } = hop
   await size(app, page)
   await step(page, 'ai-inline-120ms', async () => {
@@ -468,19 +468,6 @@ test('capture: host key changed, session ended, @ai at 120 ms/key', async ({ hop
     await page.waitForTimeout(300)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(300)
-  })
-  await step(page, 'host-key-changed', async () => {
-    await app.evaluate((_e, port) => {
-      const host = (globalThis as unknown as { __hoplineHost: { repo: { replaceHostKeys(h: string, p: number, f: string): void } } }).__hoplineHost
-      host.repo.replaceHostKeys('127.0.0.1', port, 'SHA256:Zx9mQ2u0bPr7kHfV1yLw3sT8cN4dJ6aE5gR0iO2pUqY')
-    }, hop.sims.ios.port)
-    await page.locator('.xterm:visible').first().click()
-    await page.keyboard.type('exit\r')
-    await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
-    await snap(page, '20-session-ended')
-    await page.keyboard.type('\r')
-    await expect(page.getByRole('dialog', { name: 'Host key changed' })).toBeVisible()
-    await snap(page, '14-host-key-changed')
   })
 })
 

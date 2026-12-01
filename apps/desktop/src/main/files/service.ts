@@ -26,6 +26,7 @@ import type { AuditEntry } from '../db/audit'
 import { directoryCommand, type ScpDirectoryEntry } from '@shared/scp-directory'
 import { scpPathProblem } from '@hopline/transports/src/scp.ts'
 import { checkUploadSource, childPath, commitPart, freeName, lstatMaybe, numbered, openPart, PART_SUFFIX, safeLocalName } from './paths'
+import { dialogList, dialogText } from '../dialog-text'
 
 export interface CaptureDownload {
   path: string
@@ -43,13 +44,17 @@ export interface FilesHost {
   onHostMessage(fn: (m: HostToMain) => void): () => void
 }
 
+type ChangeOp = Extract<FilesOp, { op: 'mkdir' | 'rename' | 'remove' }>
+
 export interface FilesDeps {
   host: FilesHost
   audit: { append(e: AuditEntry): void }
   /** Ask for a download folder (native dialog). */
   pickDir(wc: WebContents): Promise<string | null>
-  /** Global read-only mode is on: uploads are refused (review Low 5). */
+  /** Global read-only mode is on: uploads, and SFTP mkdir, rename and delete, are refused (review Low 5, M1). */
   readOnly?(): boolean
+  /** A native confirmation the window can't answer (deleting on the device, review M1). None: deletes are refused. */
+  confirm?(message: string, detail: string, ok: string): Promise<boolean>
 }
 
 /** Unacknowledged upload bytes in flight to the host. */
@@ -79,6 +84,8 @@ interface Job {
   capture?: boolean
   /** XMODEM/YMODEM: what the host reported (a refused second file in the batch). */
   modem?: ModemResult
+  /** XMODEM/YMODEM upload: bytes the host wrote to the device (frames and resends), success or not. */
+  written?: number
   ctrl?: { cancelled: boolean; wake?: () => void; acked: number; unacked: number }
   lastEmit?: number
   speedAt?: { t: number; done: number }
@@ -156,15 +163,59 @@ export class TransferService {
 
   async op(tabId: string, sender: WebContents, op: FilesOp): Promise<RemoteEntry[] | RemoteEntry | null> {
     const t = this.tab(tabId, sender)
-    const r = await this.deps.host.request<RemoteEntry[] | RemoteEntry | null>((id) => ({ t: 'files', id, tabId, op })).catch((e: unknown) => {
-      if (op.op === 'mkdir' || op.op === 'rename' || op.op === 'remove') this.auditOp(t.session, op, e instanceof Error ? e.message : String(e))
+    if (op.op !== 'mkdir' && op.op !== 'rename' && op.op !== 'remove') return this.deps.host.request<RemoteEntry[] | RemoteEntry | null>((id) => ({ t: 'files', id, tabId, op }))
+    this.refuseReadOnly(t.session, [op])
+    if (op.op === 'remove' && !(await this.confirmRemove(t.session, [op]))) return null
+    return this.change(tabId, t.session, op)
+  }
+
+  /**
+   * Delete several entries on the device: one native confirmation for all of them (review M1), then
+   * one at a time. Null when the user cancels; otherwise what failed, by path.
+   */
+  async removeMany(tabId: string, sender: WebContents, items: { path: string; dir: boolean }[]): Promise<{ removed: number; failed: { path: string; error: string }[] } | null> {
+    const t = this.tab(tabId, sender)
+    const ops = items.map((i) => ({ op: 'remove' as const, path: i.path, dir: i.dir }))
+    this.refuseReadOnly(t.session, ops)
+    if (!(await this.confirmRemove(t.session, ops))) return null
+    const failed: { path: string; error: string }[] = []
+    for (const op of ops) await this.change(tabId, t.session, op).catch((e: unknown) => failed.push({ path: op.path, error: e instanceof Error ? e.message : String(e) }))
+    return { removed: ops.length - failed.length, failed }
+  }
+
+  /** mkdir, rename and delete change the device: never in read-only mode (review M1), and audited when refused. */
+  private refuseReadOnly(s: Session, ops: ChangeOp[]): void {
+    if (!this.deps.readOnly?.()) return
+    const reason = 'read-only mode is on (Settings › Assistant › Read-only mode), so nothing on the device is changed'
+    for (const op of ops) this.auditOp(s, op, { decision: 'refused', reason })
+    throw new Error(`Refused: ${reason}`)
+  }
+
+  /** Deleting on the device is confirmed in main, where the window can't answer for the user. */
+  private async confirmRemove(s: Session, ops: Extract<ChangeOp, { op: 'remove' }>[]): Promise<boolean> {
+    const one = ops.length === 1 ? ops[0]! : null
+    const ok =
+      !!this.deps.confirm &&
+      (await this.deps.confirm(
+        one ? `Delete ${one.dir ? 'the folder' : 'the file'} on ${dialogText(s.name)}?` : `Delete ${ops.length} items on ${dialogText(s.name)}?`,
+        `${dialogList(ops.map((o) => o.path))}\n\nThis deletes ${one ? 'it' : 'them'} on the device (${dialogText(s.host)}). It cannot be undone.`,
+        'Delete'
+      ))
+    if (!ok) for (const op of ops) this.auditOp(s, op, { decision: 'rejected', reason: 'not confirmed', approver: null })
+    return ok
+  }
+
+  /** Run one change in the session host, which refuses it unless main says read-only mode is off. */
+  private async change(tabId: string, s: Session, op: ChangeOp): Promise<RemoteEntry[] | RemoteEntry | null> {
+    const r = await this.deps.host.request<RemoteEntry[] | RemoteEntry | null>((id) => ({ t: 'files', id, tabId, op, writable: true })).catch((e: unknown) => {
+      this.auditOp(s, op, { decision: 'error', reason: e instanceof Error ? e.message : String(e) })
       throw e
     })
-    if (op.op === 'mkdir' || op.op === 'rename' || op.op === 'remove') this.auditOp(t.session, op)
+    this.auditOp(s, op)
     return r
   }
 
-  private auditOp(s: Session, op: Extract<FilesOp, { op: 'mkdir' | 'rename' | 'remove' }>, error?: string): void {
+  private auditOp(s: Session, op: ChangeOp, o: { decision?: 'error' | 'refused' | 'rejected'; reason?: string; approver?: null } = {}): void {
     const command = op.op === 'rename' ? `sftp rename ${op.from} → ${op.to}` : `sftp ${op.op === 'remove' ? (op.dir ? 'rmdir' : 'rm') : 'mkdir'} ${op.path}`
     this.deps.audit.append({
       sessionId: s.ephemeral ? null : s.id,
@@ -173,9 +224,9 @@ export class TransferService {
       source: 'transfer',
       command,
       kind: op.op === 'remove' ? 'delete' : op.op,
-      decision: error ? 'error' : 'executed',
-      reason: error ?? '',
-      approver: 'user',
+      decision: o.decision ?? 'executed',
+      reason: o.reason ?? '',
+      approver: o.approver === null || o.decision === 'refused' ? null : 'user',
       durationMs: null,
       bytes: null,
       redactions: null
@@ -640,7 +691,9 @@ export class TransferService {
     const verb = it.direction === 'upload' ? 'put' : 'get'
     const hash = it.sha256 ? `sha256 ${it.sha256} md5 ${it.md5}` : ''
     const local = `local ${it.localName}`
-    const modem = isModem(it.protocol) ? `; ${it.size} bytes, ${it.blocks ?? 0} blocks, ${it.retries ?? 0} retries${j.modem?.moreFiles ? '; further files in the batch refused' : ''}` : ''
+    // An upload records what really went to the device, not the file size (review 1.5 M6).
+    const sent = isModem(it.protocol) && it.direction === 'upload' ? `; ${j.written ?? 0} bytes written to the device` : ''
+    const modem = isModem(it.protocol) ? `; ${it.size} bytes, ${it.blocks ?? 0} blocks, ${it.retries ?? 0} retries${j.modem?.moreFiles ? '; further files in the batch refused' : ''}${sent}` : ''
     const reason = (it.state === 'done' ? `${hash}; ${local}${it.resumedFrom ? `; resumed at ${it.resumedFrom}` : ''}` : it.state === 'cancelled' ? `cancelled by the user; ${local}` : `${it.error ?? 'failed'}; ${local}`) + modem
     this.deps.audit.append({
       sessionId: j.sessionId,
@@ -653,7 +706,7 @@ export class TransferService {
       reason,
       approver: 'user',
       durationMs: it.startedAt ? Date.now() - it.startedAt : null,
-      bytes: it.done,
+      bytes: isModem(it.protocol) && it.direction === 'upload' ? (j.written ?? 0) : it.done,
       redactions: null
     })
   }
@@ -739,6 +792,7 @@ export class TransferService {
       if (m.t !== 'xfer-progress') return
       it.blocks = m.blocks
       it.retries = m.retries
+      if (m.written !== undefined) j.written = m.written
       this.progress(j, m.bytes)
     }
     if (it.direction === 'upload') {
@@ -776,6 +830,7 @@ export class TransferService {
         }
         if (!ctrl.cancelled && !failed) this.deps.host.send({ t: 'xfer-end', xferId: it.id })
         j.modem = await done.catch(modemCancel(ctrl))
+        if (j.modem.written !== undefined) j.written = j.modem.written
         if (ctrl.cancelled) throw new Error('cancelled')
         it.blocks = j.modem.blocks
         it.retries = j.modem.retries
