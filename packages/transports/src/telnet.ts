@@ -8,8 +8,8 @@ import {
   IAC,
   OPT,
   TTYPE_SEND,
+  TelnetEncoder,
   TelnetParser,
-  encodeData,
   nawsMessage,
   negotiation,
   optionName,
@@ -19,7 +19,7 @@ import {
 import { TelnetNegotiator, type NegotiationPolicy, type OptionSide } from './telnet-options'
 import type { TermSize, Transport } from './types'
 
-export { TelnetParser, encodeData, escapeIac, nawsMessage, ttypeIsMessage, OPT, optionName } from './telnet-codec'
+export { TelnetEncoder, TelnetParser, encodeData, escapeIac, nawsMessage, ttypeIsMessage, OPT, optionName } from './telnet-codec'
 export { TelnetNegotiator, type NegotiationPolicy, type NegotiatorOutput, type OptionSide } from './telnet-options'
 
 export interface TelnetTransportOptions extends Omit<TcpOptions, 'port'> {
@@ -50,6 +50,7 @@ export const telnetPolicy: NegotiationPolicy = {
 export class TelnetTransport extends TcpTransport implements Transport {
   readonly kind = 'telnet' as const
   private readonly parser = new TelnetParser()
+  private readonly encoder = new TelnetEncoder()
   private readonly options: TelnetNegotiator
   private readonly terminalTypes: readonly string[]
   private ttypeIndex = 0
@@ -81,7 +82,7 @@ export class TelnetTransport extends TcpTransport implements Transport {
 
   write(data: Buffer | string): void {
     const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : data
-    this.send(encodeData(buf, { binary: this.options.enabled('local', OPT.BINARY), newline: this.newline }))
+    this.send(this.encoder.encode(buf, { binary: this.options.enabled('local', OPT.BINARY), newline: this.newline }))
   }
 
   resize(size: TermSize): void {
