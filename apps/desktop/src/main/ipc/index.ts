@@ -30,7 +30,7 @@ import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
 import { checkLogFolder } from '../log-folder'
 import { destOf as destOfIn, whereOf as whereOfIn, type DestSession, type HopLookup } from '../credential-dest'
-import { dialogList, dialogText } from '../dialog-text'
+import { dialogList, dialogText, everyItem } from '../dialog-text'
 import { forwardNeedsConfirm, forwardQuestion } from '../files/forward-confirm'
 import { describeForward } from '@shared/files'
 
@@ -279,7 +279,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     const one = dests.length === 1
     return pickers.confirm(
       `Use the saved credential "${name}" with ${label}?`,
-      `${ref ? `Hopline Terminal will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${dialogList(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
+      `${ref ? `Hopline Terminal will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${everyItem(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
       'Use credential'
     )
   }
@@ -300,7 +300,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       if (moved.length) {
         const ok = await pickers.confirm(
           `Send saved credentials through ${dialogText(s.host, 80)}:${s.port}?`,
-          `${moved.length === 1 ? 'This session jumps' : 'These sessions jump'} through "${dialogText(s.name)}", which now points at ${dialogText(s.host, 80)}:${s.port}. ${moved.length === 1 ? 'Its' : 'Their'} saved password or key will travel through that address when ${moved.length === 1 ? 'it connects' : 'they connect'}:\n${dialogList(moved.map((d) => `${d.name} (${whereOf(d, after)})`))}\n\nCancel leaves "${dialogText(s.name)}" as it was.`,
+          `${moved.length === 1 ? 'This session jumps' : 'These sessions jump'} through "${dialogText(s.name)}", which now points at ${dialogText(s.host, 80)}:${s.port}. ${moved.length === 1 ? 'Its' : 'Their'} saved password or key will travel through that address when ${moved.length === 1 ? 'it connects' : 'they connect'}:\n${everyItem(moved.map((d) => whereOf(d, after)))}\n\nCancel leaves "${dialogText(s.name)}" as it was.`,
           'Save'
         )
         if (!ok) throw new Error(`Not saved: ${moved.length === 1 ? 'a session' : `${moved.length} sessions`} with a saved credential would connect through the new address.`)
@@ -323,7 +323,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       const one = risky.length === 1 ? forwardQuestion(risky[0]!, s) : null
       const ok = await pickers.confirm(
         one ? one.message : `Save ${risky.length} port forwards on ${dialogText(s.name)} that reach beyond this computer?`,
-        `${one ? one.detail : dialogList(risky.map((f) => describeForward(f)))}\n\nSaved forwards start whenever the session connects. Cancel saves the session without ${risky.length === 1 ? 'it' : 'them'}.`,
+        `${one ? one.detail : everyItem(risky.map((f) => describeForward(f)))}\n\nSaved forwards start whenever the session connects. Cancel saves the session without ${risky.length === 1 ? 'it' : 'them'}.`,
         risky.length === 1 ? 'Save forward' : 'Save forwards'
       )
       if (!ok) out = { ...out, options: { ...out.options, ssh: { ...out.options.ssh, forwards: (out.options.ssh?.forwards ?? []).filter((f) => !risky.includes(f)) } } }
@@ -335,7 +335,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
   const guardBulk = async (ids: string[], patch: S.SessionPatchValue): Promise<S.SessionPatchValue> => {
     if (!patch.credentialId) return patch
     const moved = ids.map((id) => repo.getSession(id)).filter((x): x is NonNullable<typeof x> => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
-    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.map((x) => `${x.name} (${whereOf(x)})`), moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`))) return patch
+    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.map((x) => whereOf(x)), moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`))) return patch
     const { credentialId: _c, ...rest } = patch
     return rest
   }
@@ -440,7 +440,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
           const ok = await pickers.confirm(
             `Read "${name}" from 1Password?`,
             users.length
-              ? `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to:\n${dialogList(users.map((s) => `${s.name} (${whereOf(s)})`))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
+              ? `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to:\n${everyItem(users.map((s) => whereOf(s)))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
               : `Hopline Terminal will read ${c.secretRef} with 1Password CLI when a session that uses "${name}" connects. No session uses it yet: attaching it to one asks again, with the address. Cancel saves nothing.`,
             'Use 1Password'
           )
@@ -661,7 +661,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         if (!needs.length) continue
         const ok = await pickers.confirm(
           `Send saved credentials through ${dialogText(m.host, 80)}:${m.port}?`,
-          `The import points "${dialogText(m.name)}" at ${dialogText(m.host, 80)}:${m.port}, and ${needs.length === 1 ? 'this session connects' : 'these sessions connect'} through it with a saved password or key:\n${dialogList(needs.map((d) => `${d.name} (${d.where})`))}\n\nCancel leaves "${dialogText(m.name)}" as it is.`,
+          `The import points "${dialogText(m.name)}" at ${dialogText(m.host, 80)}:${m.port}, and ${needs.length === 1 ? 'this session connects' : 'these sessions connect'} through it with a saved password or key:\n${everyItem(needs.map((d) => d.where))}\n\nCancel leaves "${dialogText(m.name)}" as it is.`,
           'Update it'
         )
         if (!ok) skipRows.add(m.index)
@@ -670,7 +670,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       const byCredential = new Map<string, CredentialMove[]>()
       for (const m of importMoves(repo, st, req, skipRows).credentials) if (credentialNeedsOk(m.credentialId, m.dest)) byCredential.set(m.credentialId, [...(byCredential.get(m.credentialId) ?? []), m])
       for (const [credentialId, moved] of byCredential)
-        if (!(await okCredential(credentialId, moved.map((m) => `${m.name} (${m.where})`), moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`))) for (const m of moved) dropCredential.add(m.sessionId)
+        if (!(await okCredential(credentialId, moved.map((m) => m.where), moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`))) for (const m of moved) dropCredential.add(m.sessionId)
       const { removedIds, ...out } = applyImport(repo, st, req, { dropCredential, skipRows })
       staged.drop(token)
       if (st.netbox) netbox.commit(st.netbox, sealed, { targetFolderId: req.targetFolderId, keepFolders: req.keepFolders })

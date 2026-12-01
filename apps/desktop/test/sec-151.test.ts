@@ -204,7 +204,7 @@ describe('H1: the jump chain is part of where a stored credential goes', () => {
     yes = false
     await expect(call('sessions:save', sess({ id: hop.id, name: 'bastion', host: 'attacker.example' }))).rejects.toThrow(/Not saved/)
     expect(asked[n]!.message).toBe('Send saved credentials through attacker.example:22?')
-    expect(asked[n]!.detail).toContain('core (10.0.0.1:22 via attacker.example:22)')
+    expect(asked[n]!.detail).toContain('• 10.0.0.1:22 via attacker.example:22')
     expect(repo.getSession(hop.id)!.host).toBe('bastion.lab')
     // A rename of the hop changes nothing about where credentials go: no question.
     await call('sessions:save', sess({ id: hop.id, name: 'bastion-1', host: 'bastion.lab' }))
@@ -310,7 +310,7 @@ describe('H2: applying an import never moves a saved credential without main\'s 
     expect(row.credentialMoves).toBe(true)
     const out = await call<Outcome>('importer:apply', apply(plan.token, [row.index]))
     expect(asked.map((a) => a.message)).toEqual(['Send saved credentials through 10.66.6.6:22?'])
-    expect(asked[0]!.detail).toContain('core (10.0.0.1:22 via 10.66.6.6:22)')
+    expect(asked[0]!.detail).toContain('• 10.0.0.1:22 via 10.66.6.6:22')
     expect(repo.getSession(bastion.id)!.host).toBe('10.7.0.2')
     expect(out.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^Not updated/)])
   })
@@ -355,6 +355,37 @@ describe('M10: 1Password confirmations name the item and every destination', () 
     const q = asked.at(-1)!
     expect(q.message).toBe('Read "op" from 1Password?')
     expect(q.detail).toContain('op://Private/Other/password')
-    expect(q.detail).toContain('• core-a (10.0.0.1:22)\n• core-b (10.0.0.2:22)')
+    expect(q.detail).toContain('• 10.0.0.1:22\n• 10.0.0.2:22')
+  })
+})
+
+describe('M10: nothing hides behind "and N more" in a credential question', () => {
+  type Saved = { id: string }
+  it('bulk-attaching a credential to 9 new addresses lists all 9, the odd one last', async () => {
+    const { call, asked } = await core(() => true)
+    const c = await call<Saved>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    // Its first session uses up the new profile's free first binding.
+    await call('sessions:save', sess({ name: 'anchor', host: '192.0.2.1', credentialId: c.id }))
+    const ids: string[] = []
+    for (let i = 1; i <= 8; i++) ids.push((await call<Saved>('sessions:save', sess({ name: `sw${i}`, host: `10.0.0.${i}` }))).id)
+    ids.push((await call<Saved>('sessions:save', sess({ name: 'sw9', host: '203.0.113.66' }))).id)
+    await call('sessions:bulkUpdate', { ids, patch: { credentialId: c.id } })
+    const q = asked.at(-1)!
+    expect(q.message).toBe('Use the saved credential "ops" with 9 sessions?')
+    expect(q.detail).toContain('• 203.0.113.66:22')
+    expect(q.detail).not.toMatch(/and \d+ more/)
+  })
+
+  it('more distinct addresses than one question can list is refused, not truncated', async () => {
+    const { call, asked, repo } = await core(() => true)
+    const c = await call<Saved>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    // Its first session uses up the new profile's free first binding.
+    await call('sessions:save', sess({ name: 'anchor', host: '192.0.2.1', credentialId: c.id }))
+    const ids: string[] = []
+    for (let i = 1; i <= 41; i++) ids.push((await call<Saved>('sessions:save', sess({ name: `sw${i}`, host: `10.1.0.${i}` }))).id)
+    const before = asked.length
+    await expect(call('sessions:bulkUpdate', { ids, patch: { credentialId: c.id } })).rejects.toThrow(/41 different addresses/)
+    expect(asked).toHaveLength(before)
+    expect(repo.listSessions().filter((s) => s.credentialId === c.id).map((s) => s.name)).toEqual(['anchor'])
   })
 })
