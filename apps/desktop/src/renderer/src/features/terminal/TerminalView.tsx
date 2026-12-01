@@ -36,6 +36,7 @@ import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
+import { paintRules } from '../highlight/store'
 import { TermAutocomplete } from './autocomplete-view'
 import { preflight, preflightSummary } from '../../lib/preflight'
 import { BlockLayer, blockAtPoint } from '../blocks/BlockLayer'
@@ -338,7 +339,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       blockCtl = ctl
       term.onWriteParsed(() => ctl.written())
       setBlocks(ctl)
-      const hl = new StreamHighlighter((s) => writeWithAlerts(term, tab.tabId, s), () => !raw.current && (sessionSettings(tab.sessionId)?.termHighlight ?? true))
+      const hl = new StreamHighlighter(
+        (s) => writeWithAlerts(term, tab.tabId, s),
+        () => !raw.current && (sessionSettings(tab.sessionId)?.termHighlight ?? true),
+        undefined,
+        () => paintRules(sessionSettings(tab.sessionId)?.termHighlightSets)
+      )
       highlighter = hl
       // When the device last wrote, and when we last sent it a key (for the fresh-prompt check below).
       let lastKeyAt = 0

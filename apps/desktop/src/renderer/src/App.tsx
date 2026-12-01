@@ -28,6 +28,7 @@ import { wireOnboarding } from './features/onboarding/store'
 import { wireSerialLines } from './features/terminal/serial-lines'
 import { useOverrides } from './features/overrides/store'
 import { useThemes } from './features/themes/store'
+import { useHighlightRules } from './features/highlight/store'
 import { FirstRunPrivacy } from './features/privacy/PrivacyScreen'
 import { wirePrivacy } from './features/privacy/store'
 import { wireMenu } from './features/menu/model'
@@ -54,6 +55,7 @@ export function App(): React.JSX.Element {
     wireSerialLines()
     void useOverrides.getState().load()
     void useThemes.getState().load()
+    void useHighlightRules.getState().load()
     // hopline://settings/<section>/<key> (validated in main against the registry).
     // A link only navigates: it never focuses a control (openSettings › via: 'link').
     const offLink = window.hopline.ux.onDeepLink((link) => openSettings(link.key ? `${link.section}/${link.key}` : link.section, { via: 'link' }))

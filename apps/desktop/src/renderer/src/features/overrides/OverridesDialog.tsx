@@ -11,6 +11,8 @@ import { allTermThemes } from '../terminal/theme'
 import { ThemeOptions } from '../themes/ThemeOptions'
 import { useThemes } from '../themes/store'
 import { useOverrides } from './store'
+import { allSets } from '@shared/highlight-rules'
+import { useHighlightRules } from '../highlight/store'
 
 /** Which session or folder the dialog edits (null: closed). */
 export const useOverridesDialog = create<{ target: { scope: 'session' | 'folder'; id: string } | null }>(() => ({ target: null }))
@@ -25,6 +27,7 @@ const DEFS: Def[] = [
   { key: 'termLineHeight', label: 'Line height', group: 'Terminal', settingsKey: 'termFontSize' },
   { key: 'termCursorStyle', label: 'Cursor', group: 'Terminal', settingsKey: 'termCursorStyle' },
   { key: 'termHighlight', label: 'Output highlighting', group: 'Terminal', settingsKey: 'termHighlight' },
+  { key: 'termHighlightSets', label: 'Highlight rules', group: 'Terminal', settingsKey: 'termHighlightSets' },
   { key: 'termAutocomplete', label: 'Autocomplete', group: 'Terminal', settingsKey: 'termAutocomplete' },
   { key: 'keepAliveSec', label: 'Keep-alive', group: 'Connection', settingsKey: 'keepAliveSec' },
   { key: 'autoReconnect', label: 'Auto-reconnect', group: 'Connection', settingsKey: 'autoReconnect' },
@@ -33,8 +36,9 @@ const DEFS: Def[] = [
 
 type Values = Required<HostOverrides>
 
-const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[]): string => {
+const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[], ruleSets: { id: string; name: string }[]): string => {
   if (typeof v === 'boolean') return v ? 'On' : 'Off'
+  if (k === 'termHighlightSets') return ruleSets.filter((s) => (v as string[]).includes(s.id)).map((s) => s.name).join(', ') || 'None'
   if (k === 'termTheme') return themes.find((t) => t.id === v)?.label ?? String(v)
   if (k === 'termFontFamily') return (v as string) || 'JetBrains Mono (bundled)'
   if (k === 'keepAliveSec') return v === 0 ? 'Off' : `${v} s`
@@ -53,6 +57,7 @@ export function OverridesDialog(): React.JSX.Element | null {
   const { sessions, folders, settings } = useUi()
   const store = useOverrides((s) => s.store)
   const custom = useThemes((s) => s.list)
+  const ruleSets = allSets(useHighlightRules((s) => s.list))
   const [draft, setDraft] = useState<HostOverrides>({})
 
   const session = target?.scope === 'session' ? sessions.find((s) => s.id === target.id) : undefined
@@ -117,6 +122,21 @@ export function OverridesDialog(): React.JSX.Element | null {
             ]}
           />
         )
+      case 'termHighlightSets': {
+        const picked = v as string[]
+        return (
+          <div role="group" aria-label="Highlight rules override" className="flex flex-wrap gap-1">
+            {ruleSets.map((s) => {
+              const on = picked.includes(s.id)
+              return (
+                <Button key={s.id} size="sm" variant={on ? 'secondary' : 'ghost'} aria-pressed={on} className={cn(!on && 'text-fg-subtle')} onClick={() => put('termHighlightSets', on ? picked.filter((x) => x !== s.id) : [...picked, s.id])}>
+                  {s.name}
+                </Button>
+              )
+            })}
+          </div>
+        )
+      }
       default:
         return <Toggle label={`${DEFS.find((d) => d.key === k)!.label} override`} checked={!!v} onChange={(b) => put(k as 'termHighlight', b)} />
     }
@@ -170,7 +190,7 @@ export function OverridesDialog(): React.JSX.Element | null {
                       control(d.key)
                     ) : (
                       <span className="truncate text-xs text-fg-subtle" data-inherited>
-                        {show(d.key, base(d.key), themes)} <span>· {from(d.key)}</span>
+                        {show(d.key, base(d.key), themes, ruleSets)} <span>· {from(d.key)}</span>
                       </span>
                     )}
                   </div>

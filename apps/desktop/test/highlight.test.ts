@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { compileRules, highlightLine, StreamHighlighter } from '../src/renderer/src/lib/highlight'
+import { compileRules, highlightLine, sgrRuns, StreamHighlighter } from '../src/renderer/src/lib/highlight'
 import { LIMITS, type HighlightRule } from '../src/shared/highlight-rules'
 
 // eslint-disable-next-line no-control-regex
@@ -204,6 +204,15 @@ describe('user rules', () => {
     const rules = compileRules([r('\\d+'), r('up|down', { bold: true }), r('[A-Z]{2,5}', { bg: 'blue' }), r('Gi', {}, 'text')])
     for (const line of ['Gi1/0/1 is up, line protocol is down', '%SYS-5-CONFIG_I: Configured from console', 'R1#show ip int br', '  no shutdown', 'description uplink to CORE-1'])
       for (const bol of [true, false]) expect(plain(highlightLine(line, bol, rules))).toBe(line)
+  })
+
+  it('splits painted text into styled runs for the preview', () => {
+    const rules = compileRules([r('deny', { fg: 'brightWhite', bg: 'red', underline: true }, 'word')])
+    expect(sgrRuns(highlightLine('Gi1 deny', false, rules))).toEqual([
+      { text: 'Gi1', fg: 'blue', bg: null, bold: false, underline: false },
+      { text: ' ', fg: null, bg: null, bold: false, underline: false },
+      { text: 'deny', fg: 'brightWhite', bg: 'red', bold: false, underline: true }
+    ])
   })
 
   it('drops disabled rules and refused patterns', () => {

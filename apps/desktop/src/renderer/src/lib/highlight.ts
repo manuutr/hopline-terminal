@@ -396,3 +396,50 @@ export class StreamHighlighter {
     return out
   }
 }
+
+// ---------------------------------------------------------------- preview
+
+export interface StyledRun {
+  text: string
+  /** Palette slot, or null for the default colour. */
+  fg: PaletteSlot | null
+  bg: PaletteSlot | null
+  bold: boolean
+  underline: boolean
+}
+
+const slotOf = (code: number, base: number): PaletteSlot | null => {
+  const i = code - base
+  if (i >= 0 && i < 8) return PALETTE_SLOTS[i]!
+  if (i >= 60 && i < 68) return PALETTE_SLOTS[i - 52]!
+  return null
+}
+
+/** Split highlighted text into styled runs (the SGR this file emits), for an HTML preview. */
+export function sgrRuns(s: string): StyledRun[] {
+  const runs: StyledRun[] = []
+  let cur: Omit<StyledRun, 'text'> = { fg: null, bg: null, bold: false, underline: false }
+  let last = 0
+  const push = (text: string) => {
+    if (text) runs.push({ text, ...cur })
+  }
+  for (const m of s.matchAll(SGR)) {
+    push(s.slice(last, m.index))
+    last = m.index + m[0].length
+    const next = { ...cur }
+    for (const code of (m[1] || '0').split(';').map(Number)) {
+      if (code === 0) Object.assign(next, { fg: null, bg: null, bold: false, underline: false })
+      else if (code === 1) next.bold = true
+      else if (code === 22) next.bold = false
+      else if (code === 4) next.underline = true
+      else if (code === 24) next.underline = false
+      else if (code === 39) next.fg = null
+      else if (code === 49) next.bg = null
+      else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) next.fg = slotOf(code, 30)
+      else if ((code >= 40 && code <= 47) || (code >= 100 && code <= 107)) next.bg = slotOf(code, 40)
+    }
+    cur = next
+  }
+  push(s.slice(last))
+  return runs
+}
