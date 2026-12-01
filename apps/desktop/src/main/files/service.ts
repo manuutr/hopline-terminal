@@ -92,6 +92,12 @@ interface PendingConflict {
   existsRemote?: boolean
 }
 
+/** Ctrl-C in the terminal aborts an XMODEM/YMODEM transfer in the session host: a user cancel, like Abort. */
+const modemCancel = (ctrl: { cancelled: boolean }) => (e: unknown): never => {
+  if (e instanceof Error && e.message === 'Cancelled') ctrl.cancelled = true
+  throw e
+}
+
 /** An upload refused when its job starts because read-only mode was turned on after it was queued. */
 const LATE_READ_ONLY = 'Upload refused: read-only mode is on (Settings › Assistant › Read-only mode)'
 
@@ -769,7 +775,7 @@ export class TransferService {
           ctrl.wake = undefined
         }
         if (!ctrl.cancelled && !failed) this.deps.host.send({ t: 'xfer-end', xferId: it.id })
-        j.modem = await done
+        j.modem = await done.catch(modemCancel(ctrl))
         if (ctrl.cancelled) throw new Error('cancelled')
         it.blocks = j.modem.blocks
         it.retries = j.modem.retries
@@ -820,7 +826,9 @@ export class TransferService {
         })
       })
       try {
-        j.modem = await this.deps.host.request<ModemResult>((id) => ({ t: 'modem', id, tabId: it.tabId, spec: { xferId: it.id, direction: 'download', variant: protocol === 'ymodem' ? 'ymodem' : 'xmodem', maxBytes: MODEM_MAX_BYTES } }))
+        j.modem = await this.deps.host
+          .request<ModemResult>((id) => ({ t: 'modem', id, tabId: it.tabId, spec: { xferId: it.id, direction: 'download', variant: protocol === 'ymodem' ? 'ymodem' : 'xmodem', maxBytes: MODEM_MAX_BYTES } }))
+          .catch(modemCancel(ctrl))
       } finally {
         this.routes.delete(it.id)
         await writing

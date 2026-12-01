@@ -45,6 +45,8 @@ describe('XMODEM/YMODEM over Telnet against the ROMMON simulator', () => {
       rawMode: (on: boolean) => {
         raw = on
         t.setRawMode(on)
+        // The device's text after the last ACK may have come in the same read.
+        if (!on) text += Buffer.from(input.drain()).toString('latin1')
       }
     }
   }

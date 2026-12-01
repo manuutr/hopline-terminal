@@ -373,11 +373,7 @@ export class HostTab implements ExecTarget {
       this.activity('rxAt')
       // A file transfer: the bytes are the protocol's, never the terminal's, the log's or a tap's.
       if (this.modem) return this.modem.feed(buf)
-      const text = this.decoder.write(buf)
-      const nl = text.lastIndexOf('\n')
-      this.line = (nl >= 0 ? text.slice(nl + 1) : this.line + text).slice(-400)
-      this.seeEcho(text)
-      this.output(text)
+      this.deviceText(buf)
     })
     t.on('close', (reason?: string) => {
       if (this.transport !== t) return
@@ -443,6 +439,15 @@ export class HostTab implements ExecTarget {
   }
 
   // ------------------------------------------------------------------ data
+
+  /** Device bytes as terminal text (not during a file transfer). */
+  private deviceText(buf: Buffer): void {
+    const text = this.decoder.write(buf)
+    const nl = text.lastIndexOf('\n')
+    this.line = (nl >= 0 ? text.slice(nl + 1) : this.line + text).slice(-400)
+    this.seeEcho(text)
+    this.output(text)
+  }
 
   /** Device output (or our own status lines) → log, taps, tail, renderer. */
   private output(text: string): void {
@@ -641,24 +646,29 @@ export class HostTab implements ExecTarget {
     const what = spec.direction === 'upload' ? `${modem.label} upload${spec.name ? ` of ${spec.name}` : ''}` : `${modem.label} receive`
     this.output(DIM(`${what} started. Keys are not sent while it runs; Ctrl-C aborts.`))
     this.logger?.note(`${what} started`)
+    let result: ModemResult | undefined
+    let error: unknown
     try {
-      const r = await modem.run()
-      const done = `${what} finished: ${r.bytes} bytes in ${r.blocks} blocks${r.retries ? `, ${r.retries} retries` : ''}`
-      this.logger?.note(done)
-      this.output(DIM(done))
-      return r
+      result = await modem.run()
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      this.logger?.note(`${what} stopped: ${msg}`)
-      this.output(DIM(`${what} stopped: ${msg}`))
-      throw e
-    } finally {
-      this.modem = null
-      // Whatever half character the decoder held belongs to no text.
-      this.decoder = new StringDecoder('utf8')
-      this.line = ''
-      this.updateFlow()
+      error = e
     }
+    // What the device sent after the transfer's last byte (its completion message, the prompt)
+    // can share a read with the final ACK: it is terminal text again.
+    const rest = modem.input.drain()
+    this.modem = null
+    // Whatever half character the decoder held belongs to no text.
+    this.decoder = new StringDecoder('utf8')
+    this.line = ''
+    this.updateFlow()
+    const end = result
+      ? `${what} finished: ${result.bytes} bytes in ${result.blocks} blocks${result.retries ? `, ${result.retries} retries` : ''}`
+      : `${what} stopped: ${error instanceof Error ? error.message : String(error)}`
+    this.logger?.note(end)
+    this.output(DIM(end))
+    if (rest.length && this.transport === t) this.deviceText(Buffer.from(rest))
+    if (!result) throw error
+    return result
   }
 
   resize(cols: number, rows: number): void {

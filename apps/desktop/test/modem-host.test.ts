@@ -128,6 +128,26 @@ describe('XMODEM on a tab', () => {
     expect(port.text()).not.toMatch(/[\x01\x02\x04]/)
   })
 
+  it("the device's text that shares a read with the final ACK reaches the terminal", async () => {
+    const { dev, tab, port } = await open()
+    let modem: { data(d: Uint8Array): void; end(): void } | null = null
+    const run = tab.runModem({ xferId: 'x7', direction: 'upload', variant: 'xmodem', size: 10 }, () => {}, (m) => (modem = m))
+    modem!.data(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))
+    modem!.end()
+    // A scripted receiver: C, ACK the block, then ACK the EOT and print in one write.
+    dev.emit('data', Buffer.from([0x43]))
+    for (let b = await dev.fromTab.read(1000); b !== 0x04; b = await dev.fromTab.read(1000)) {
+      if (b === 0x01) {
+        for (let i = 0; i < 131; i++) await dev.fromTab.read(1000)
+        dev.emit('data', Buffer.from([0x06]))
+      }
+    }
+    dev.emit('data', Buffer.concat([Buffer.from([0x06]), Buffer.from('\r\nDownload Complete!\r\nrommon 2 > ')]))
+    await run
+    await new Promise((r) => setTimeout(r, 20))
+    expect(port.text()).toMatch(/finished: 10 bytes[\s\S]*Download Complete![\s\S]*rommon 2 > $/)
+  })
+
   it('Ctrl-C aborts: the device gets CAN CAN, the run rejects, the tab is a terminal again', async () => {
     const { dev, tab, port } = await open()
     const run = tab.runModem({ xferId: 'x3', direction: 'download', variant: 'xmodem', maxBytes: 100 }, () => {}, () => {})

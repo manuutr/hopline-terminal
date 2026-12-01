@@ -32,6 +32,9 @@ function device() {
   return { io, fromTab, connect: (fn: (d: Uint8Array) => void) => (toTab = fn) }
 }
 
+/** What Ctrl-C in the terminal does: the session host cancels the transfer itself. */
+let hostCancel: (xferId: string) => void = () => {}
+
 function setup(opts: { readOnly?: boolean } = {}) {
   const dev = device()
   const session = { id: 's1', name: 'rommon-1', host: '/dev/ttyUSB0', port: 0, protocol: 'serial', platform: 'ios', options: {} } as unknown as Session
@@ -60,6 +63,7 @@ function setup(opts: { readOnly?: boolean } = {}) {
       }),
     onHostMessage: (fn) => (listeners.add(fn), () => listeners.delete(fn))
   }
+  hostCancel = (id) => modems.get(id)?.cancel()
   const audit: AuditEntry[] = []
   const dl = mkdtempSync(join(root, 'dl-'))
   const svc = new TransferService({ host, audit: { append: (e) => audit.push(e) }, pickDir: async () => dl, readOnly: () => !!opts.readOnly })
@@ -188,6 +192,16 @@ describe('XMODEM/YMODEM through the transfer queue', () => {
     expect(readdirSync(dl)).toEqual([])
     expect(audit[0]).toMatchObject({ command: expect.stringMatching(/^xmodem receive /), decision: 'cancelled' })
     await expect(svc.retry(wc, item.id)).rejects.toThrow(/Start the transfer on the device again/)
+  })
+
+  it('Ctrl-C in the terminal (a cancel inside the session host) ends as cancelled, not failed', async () => {
+    const { svc, wc, finished, audit } = setup()
+    const item = (await svc.modemReceive('tab1', wc, 'xmodem'))!
+    await new Promise((r) => setTimeout(r, 30))
+    hostCancel(item.id)
+    const done = await finished(item.id)
+    expect(done.state).toBe('cancelled')
+    expect(audit[0]).toMatchObject({ decision: 'cancelled' })
   })
 
   it('IPC schemas: protocols are a closed list, no paths from the page', () => {

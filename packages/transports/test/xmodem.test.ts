@@ -132,6 +132,15 @@ describe('checks', () => {
 })
 
 describe('ByteQueue', () => {
+  it('drain hands back the rest, across chunks', async () => {
+    const q = new ByteQueue()
+    q.push(Uint8Array.of(1, 2, 3))
+    q.push(Uint8Array.of(4))
+    expect(await q.read(5)).toBe(1)
+    expect([...q.drain()]).toEqual([2, 3, 4])
+    expect(q.length).toBe(0)
+  })
+
   it('reads across chunks, times out, and rejects on abort', async () => {
     const q = new ByteQueue()
     q.push(Uint8Array.of(1, 2))
@@ -307,6 +316,54 @@ describe('line errors', () => {
     // The sender's ACK timeout and the receiver's block timeout race: one or two resends.
     expect(sent.retries).toBeGreaterThanOrEqual(1)
   })
+
+  it('start requests still in flight when block 1 goes out are not NAKs (no duplicate, no ACK skew)', async () => {
+    const q = new ByteQueue()
+    const blocks: number[] = []
+    const io: ModemIO = {
+      input: q,
+      write: (d) => {
+        // A receiver that ACKs each block once.
+        if (d[0] === SOH || d[0] === STX) {
+          blocks.push(d[1]!)
+          setTimeout(() => q.push(Uint8Array.of(ACK)), 0)
+        } else if (d[0] === EOT) setTimeout(() => q.push(Uint8Array.of(ACK)), 0)
+      }
+    }
+    // Three Cs already queued: the device asked again while the sender was getting ready.
+    q.push(Uint8Array.of(CRC_REQUEST, CRC_REQUEST, CRC_REQUEST))
+    const p = await sendFile(io, { variant: 'xmodem-1k', source: source(testFile(3 * 1024)), timeouts: FAST })
+    expect(blocks).toEqual([1, 2, 3])
+    expect(p.retries).toBe(0)
+  })
+
+  it('YMODEM with a receiver that asks very fast: exact file, no retries', async () => {
+    const { tx, rx } = link()
+    const data = testFile(5 * 1024 + 77)
+    const got: number[] = []
+    const recv = receiveFile(rx, { variant: 'ymodem', sink: { write: (d) => void got.push(...d) }, maxBytes: 1 << 20, timeouts: { ...FAST, ask: 2, askTries: 500 } })
+    await new Promise((r) => setTimeout(r, 15))
+    const [sent] = await Promise.all([sendFile(tx, { variant: 'ymodem', name: 'f', source: source(data), timeouts: FAST }), recv])
+    expect(Uint8Array.from(got)).toEqual(data)
+    expect(sent.retries).toBe(0)
+  })
+
+  it('YMODEM end of batch is short: a sender whose receiver stops answering after EOT still succeeds quickly', async () => {
+    const q = new ByteQueue()
+    const io: ModemIO = {
+      input: q,
+      write: (d) => {
+        // A receiver that ACKs everything, then prints text with a capital C and goes quiet.
+        if (d[0] === EOT) setTimeout(() => q.push(Uint8Array.of(ACK, ...new TextEncoder().encode('Download Complete!'))), 0)
+        else if (d[0] === SOH || d[0] === STX) setTimeout(() => q.push(Uint8Array.of(ACK, ...(d[1] === 0 && d[3] !== 0 ? [CRC_REQUEST] : []))), 0)
+      }
+    }
+    q.push(Uint8Array.of(CRC_REQUEST))
+    const t0 = Date.now()
+    const p = await sendFile(io, { variant: 'ymodem', name: 'a', source: source(testFile(300)), timeouts: { ...FAST, ack: 10_000 } })
+    expect(p.bytes).toBe(300)
+    expect(Date.now() - t0).toBeLessThan(8_000)
+  }, 15_000)
 
   it('noise before the first block (prompt text, echo) is skipped by both sides', async () => {
     const { tx, rx } = link()

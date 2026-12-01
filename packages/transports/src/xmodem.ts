@@ -133,9 +133,22 @@ export class ByteQueue {
   }
 
   get length(): number {
-    let n = -this.head
+    let n = 0 - this.head
     for (const c of this.chunks) n += c.length
     return n
+  }
+
+  /** Take everything buffered (what the device sent after the transfer's last byte: its prompt). */
+  drain(): Uint8Array {
+    const rest = this.chunks.map((c, i) => (i === 0 ? c.subarray(this.head) : c))
+    this.clear()
+    const out = new Uint8Array(rest.reduce((n, c) => n + c.length, 0))
+    let at = 0
+    for (const c of rest) {
+      out.set(c, at)
+      at += c.length
+    }
+    return out
   }
 
   /** Drop everything buffered. */
@@ -298,15 +311,19 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
     }
   }
 
-  /** Wait for the answer to a block or EOT. `first`: a `C` (the receiver still asking to start) counts as a NAK. */
-  const waitAck = async (first: boolean): Promise<boolean> => {
-    const until = Date.now() + t.ack
+  /**
+   * Wait for the answer to a block or EOT. A `C` here is the receiver's start request still in
+   * flight, not a NAK: resending on it would make the receiver ACK the block twice and put every
+   * later ACK one block behind. A receiver that really lost the block times out and NAKs.
+   */
+  const waitAck = async (ms = t.ack): Promise<boolean> => {
+    const until = Date.now() + ms
     for (;;) {
       const left = until - Date.now()
       const b = left > 0 ? await read(left) : null
       if (b === null) return false
       if (b === ACK) return true
-      if (b === NAK || (first && b === CRC_REQUEST)) return false
+      if (b === NAK) return false
       if (b === CAN) {
         const b2 = await read(t.byte)
         if (b2 === CAN) throw new ModemError('remote-cancel', 'The device cancelled the transfer')
@@ -315,15 +332,15 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
   }
 
   /** `free`: answers that are part of the protocol, not errors (a YMODEM receiver NAKs the first EOT). */
-  const sendFrame = async (frame: Uint8Array, first: boolean, what: string, free = 0): Promise<void> => {
+  const sendFrame = async (frame: Uint8Array, what: string, free = 0, retries = maxRetries, ms = t.ack): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
-      if (attempt > maxRetries + free) throw new ModemError('retries', `${what}: no ACK after ${maxRetries} retries`)
+      if (attempt > retries + free) throw new ModemError('retries', `${what}: no ACK after ${retries} retries`)
       if (attempt > free) {
         p.retries++
         report()
       }
       io.write(frame)
-      if (await waitAck(first)) return
+      if (await waitAck(ms)) return
     }
   }
 
@@ -332,13 +349,12 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
     if (ymodem && mode !== 'crc') throw new ModemError('protocol', 'The device asked for XMODEM checksum blocks, not YMODEM. Use Send with XMODEM instead.')
     const crc = mode === 'crc'
     if (ymodem) {
-      await sendFrame(frameBlock(0, ymodemHeader(opts.name || 'file', source.size), true), true, 'File header (block 0)')
+      await sendFrame(frameBlock(0, ymodemHeader(opts.name || 'file', source.size), true), 'File header (block 0)')
       // The receiver acknowledges block 0, then asks again with C for the data.
       await waitStart(t.ack, 'The device accepted the file header but did not ask for the data')
     }
     const big = opts.variant !== 'xmodem' && crc
     let seq = 1
-    let first = !ymodem
     let pending = new Uint8Array(0)
     let eof = false
     const fill = async (want: number) => {
@@ -363,21 +379,21 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
       const data = new Uint8Array(size).fill(SUB)
       data.set(pending.subarray(0, n))
       pending = pending.subarray(n)
-      await sendFrame(frameBlock(seq, data, crc), first, `Block ${seq}`)
-      first = false
+      await sendFrame(frameBlock(seq, data, crc), `Block ${seq}`)
       seq = (seq + 1) & 0xff
       p.blocks++
       p.bytes += n
       report()
     }
     // End of file: EOT until ACKed (YMODEM receivers NAK the first one on purpose).
-    await sendFrame(Uint8Array.of(EOT), false, 'End of file', ymodem ? 1 : 0)
+    await sendFrame(Uint8Array.of(EOT), 'End of file', ymodem ? 1 : 0)
     if (ymodem) {
       // End of batch: an empty block 0. The file is complete either way, so a receiver that
-      // stops listening here is not an error.
+      // stops listening here is not an error, and this step is kept short (one retry, 3 s): the
+      // `C` it waits for may be a letter of the device's own "Download Complete" text.
       try {
-        await waitStart(t.ack, 'end of batch')
-        await sendFrame(frameBlock(0, ymodemHeader('', 0), true), false, 'End of batch')
+        await waitStart(Math.min(t.ack, 3_000), 'end of batch')
+        await sendFrame(frameBlock(0, ymodemHeader('', 0), true), 'End of batch', 0, 1, Math.min(t.ack, 3_000))
       } catch (e) {
         if (e instanceof ModemError && e.code === 'cancelled') throw e
       }

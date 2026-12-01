@@ -179,6 +179,7 @@ export class SessionHostClient implements TabControl {
       case 'xfer-data':
       case 'xfer-meta':
       case 'xfer-ack':
+      case 'xfer-progress':
       case 'fwd-state':
         for (const fn of this.extra) fn(m)
         return
