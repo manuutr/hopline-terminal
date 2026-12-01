@@ -6,7 +6,7 @@ import { createSocket, type Socket } from 'node:dgram'
 import { promises as fs, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decode, encode } from '@hopline/transports/src/tftp/packet.ts'
 import type { TftpHostToMain } from '@shared/tftp'
 import { realClock, runHost } from '../src/tftp-host/runtime'
@@ -14,6 +14,9 @@ import { tftpGet, tftpPut } from '@hopline/simulator/src/tftp-client.ts'
 
 let dir: string
 let host: ReturnType<typeof startHost> | null = null
+/** On Windows every folder listing starts PowerShell (about a second on a CI runner), and a run lists before it starts. */
+const WAIT = process.platform === 'win32' ? 15_000 : 5000
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 30_000 })
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'hopline-tftp-rt-'))
@@ -44,7 +47,7 @@ function startHost(o: { heartbeatMs?: number } = {}) {
     { clock: realClock, exit: () => void (exited = true), heartbeatMs: o.heartbeatMs ?? 60_000 }
   )
   /** The first event of type `t` (a transfer: its final one, not a progress update). */
-  const until = async <T extends TftpHostToMain['t']>(t: T, ms = 5000): Promise<Extract<TftpHostToMain, { t: T }>> => {
+  const until = async <T extends TftpHostToMain['t']>(t: T, ms = WAIT): Promise<Extract<TftpHostToMain, { t: T }>> => {
     const end = Date.now() + ms
     for (;;) {
       const e = events.find((x) => x.t === t && (x.t !== 'transfer' || x.state !== 'running'))
@@ -70,9 +73,13 @@ async function start(h: ReturnType<typeof startHost>, extra: Record<string, unkn
 }
 
 function client(address = '127.0.0.1'): Promise<Socket> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const s = createSocket('udp4')
-    s.bind({ address, port: 0 }, () => resolve(s))
+    s.once('error', reject)
+    s.bind({ address, port: 0 }, () => {
+      s.off('error', reject)
+      resolve(s)
+    })
   })
 }
 
@@ -136,10 +143,14 @@ describe('tftp-host runtime (loopback)', () => {
     c.send(Uint8Array.of(0, 9, 9), port, '127.0.0.1')
     expect(await recv(c, 700)).toBeNull()
     c.close()
-    const allowed = await client('127.0.0.2')
-    allowed.send(encode.request('RRQ', 'image.bin'), port, '127.0.0.1')
-    expect(decode((await recv(allowed))!.msg)).toMatchObject({ op: 'DATA', block: 1 })
-    allowed.close()
+    // The allowlisted source, when this machine has a second loopback address. macOS has only
+    // 127.0.0.1 unless aliased; the allowed path is covered there by the transfer tests.
+    const allowed = await client('127.0.0.2').catch(() => null)
+    if (allowed) {
+      allowed.send(encode.request('RRQ', 'image.bin'), port, '127.0.0.1')
+      expect(decode((await recv(allowed))!.msg)).toMatchObject({ op: 'DATA', block: 1 })
+      allowed.close()
+    } else expect(process.platform).toBe('darwin')
     host.post({ t: 'stop', reason: 'user' })
     const stopped = await host.until('stopped')
     expect(stopped.drops).toMatchObject({ packets: 2, sources: [{ address: '127.0.0.1', count: 2 }] })
@@ -153,7 +164,7 @@ describe('tftp-host runtime (loopback)', () => {
       if (how === 'stop') host.post({ t: 'stop', reason: 'user' })
       if (how === 'wind-down') host.post({ t: 'wind-down', reason: 'screen locked' })
       if (how === 'link closed') host.close()
-      const stopped = await host.until('stopped', 5000)
+      const stopped = await host.until('stopped')
       expect(stopped.reason).toMatch({ stop: /user/, deadline: /time limit/, 'wind-down': /screen locked/, 'link closed': /main went away/, heartbeat: /main stopped answering/ }[how])
       await new Promise((r) => setTimeout(r, 100))
       expect(host.exited).toBe(true)

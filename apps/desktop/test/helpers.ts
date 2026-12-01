@@ -37,7 +37,10 @@ export async function fakeTab(port: number, rows = 24, session?: Partial<Session
     for (const f of taps) f(t)
   })
   const idle = async () => {
-    for (let i = 0; i < 300 && detectPrompt(tab.tail, tab.session.platform).mode === 'unknown'; i++) await new Promise((r) => setTimeout(r, 10))
+    // A deadline, not a count of 10 ms sleeps: Windows timers tick at ~15.6 ms, so 300 sleeps took
+    // almost 5 s there when no prompt is ever recognised (an unknown platform).
+    const end = Date.now() + 3000
+    while (Date.now() < end && detectPrompt(tab.tail, tab.session.platform).mode === 'unknown') await new Promise((r) => setTimeout(r, 10))
   }
   await idle()
   return { tab: tab as unknown as FakeTab, raw: tab, client, stream, idle }
