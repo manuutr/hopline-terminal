@@ -129,6 +129,7 @@ export const MENU: readonly MenuTop[] = [
       cmd('pane.zoom'),
       cmd('pane.focusNext'),
       cmd('pane.focusPrev'),
+      { type: 'submenu', label: '&Layouts', items: [cmd('layout.open'), cmd('layout.saveAs'), cmd('layout.update')] },
       sep(),
       cmd('view.zoomIn'),
       cmd('view.zoomOut'),

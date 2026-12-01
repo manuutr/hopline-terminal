@@ -26,6 +26,7 @@ import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
 import { SnippetEditor } from '../snippets/SnippetEditor'
 import { SnippetConfirmDialog, SnippetVarsDialog } from '../snippets/SnippetDialogs'
+import { installLayoutActions } from '../layouts/actions'
 import { installSnippetActions } from '../snippets/actions'
 import { installMultiActions } from '../multi/actions'
 import { installExternalActions } from '../actions/external'
@@ -127,6 +128,7 @@ export function AppShell(): React.JSX.Element {
     installFleetActions()
     installA11yActions()
     installMenuActions()
+    installLayoutActions()
     // Command blocks and config backups declare their own lists; they join the registry here.
     installExternalActions()
     void useKeymap.getState().load()
