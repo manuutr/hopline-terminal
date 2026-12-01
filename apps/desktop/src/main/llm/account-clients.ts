@@ -75,10 +75,13 @@ export type Serve = (bin: string, args: string[], opts: { cwd: string; env: Node
 export const serve: Serve = (bin, args, { cwd, env }) => {
   const child: ChildProcessWithoutNullStreams = spawn(bin, args, { cwd, env, shell: false, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
   const lines: ((line: string) => void)[] = [], errs: ((chunk: string) => void)[] = []
-  let buf = '', size = 0
+  let buf = '', size = 0, stopped = false
+  // Past either cap nothing more is read: what follows could be the tail of an oversized message.
+  const stop = () => { stopped = true; buf = ''; killTree(child) }
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    if (stopped) return
     size += chunk.length
-    if (size > 16 * 1024 * 1024) return killTree(child)
+    if (size > 16 * 1024 * 1024) return stop()
     buf += chunk
     let nl: number
     while ((nl = buf.indexOf('\n')) >= 0) {
@@ -86,7 +89,9 @@ export const serve: Serve = (bin, args, { cwd, env }) => {
       buf = buf.slice(nl + 1)
       if (line) for (const cb of lines) cb(line)
     }
-    if (buf.length > 4 * 1024 * 1024) buf = ''
+    // One message over 4 MiB: stop the client (like the 16 MiB cap). Dropping it and reading on
+    // could take the rest of an oversized message for a message of its own.
+    if (buf.length > 4 * 1024 * 1024) stop()
   })
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => { for (const cb of errs) cb(chunk) })
   child.stdin.on('error', () => {})

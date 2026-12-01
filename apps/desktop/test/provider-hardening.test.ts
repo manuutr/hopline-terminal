@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
-import { AccountClients, codexError } from '../src/main/llm/account-clients'
+import { AccountClients, codexError, serve } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
 import { SettingsService } from '../src/main/settings'
 import { DataKey } from '../src/main/vault/datakey'
@@ -113,4 +113,16 @@ describe('Codex app-server checks items on every thread', () => {
       await expect(t.result).resolves.toMatchObject({ message: { parts: [{ type: 'text', text: 'Main answer.' }] } })
     } finally { await t.done() }
   })
+})
+
+describe('the client process reader', () => {
+  it('a line over 4 MiB kills the client instead of resynchronizing', async () => {
+    // 5 MiB with no newline, then a well-formed line that must never be read as a message.
+    const script = "process.stdout.write('x'.repeat(5 * 1024 * 1024)); process.stdout.write('\\n{\"id\":1,\"result\":{}}\\n'); setTimeout(() => {}, 5000)"
+    const proc = serve(process.execPath, ['-e', script], { cwd: tmpdir(), env: { PATH: process.env['PATH'] } })
+    const lines: string[] = []
+    proc.onLine((l) => lines.push(l))
+    expect(await proc.exited).toBeNull()
+    expect(lines).toEqual([])
+  }, 15_000)
 })
