@@ -110,6 +110,28 @@ export const CONFIG_DUMPS: Readonly<Partial<Record<Platform, readonly string[]>>
   aireos: ['show run-config', 'show running-config']
 }
 
+const TECH = ['show tech-support']
+/**
+ * Commands that print the configuration inside a larger bundle (review 1.5: `show tech-support`,
+ * `show tech`). Blocked when a pattern blocks a configuration dump, but one-way: blocking
+ * `show tech-support` (for its CPU cost) does not block `show running-config`.
+ */
+export const DUMP_BUNDLES: Readonly<Partial<Record<Platform, readonly string[]>>> = {
+  ios: TECH,
+  iosxe: TECH,
+  c9800: TECH,
+  ciscosb: TECH,
+  iosxr: TECH,
+  nxos: TECH,
+  asa: TECH,
+  ftd: TECH,
+  eos: TECH,
+  aireos: TECH,
+  aoscx: ['show tech'],
+  junos: ['request support information'],
+  vrp: ['display diagnostic-information']
+}
+
 /** The rules that apply to a platform: its own plus "all". */
 export function rulesFor(rules: BlockRules, platform: string): string[] {
   return [...(rules['all'] ?? []), ...(rules[platform] ?? [])]
@@ -133,6 +155,6 @@ export function policyBlocked(rules: BlockRules, platform: string, command: stri
   // A pattern that blocks a whole configuration dump blocks every equivalent dump command.
   const dumps = CONFIG_DUMPS[platform] ?? []
   const dumpPattern = pats.find((p) => dumps.some((d) => hit([p], platform, d)))
-  if (dumpPattern && hit(dumps, platform, command)) return `blocked by team policy ("${dumpPattern}": it prints the configuration)`
+  if (dumpPattern && hit([...dumps, ...(DUMP_BUNDLES[platform] ?? [])], platform, command)) return `blocked by team policy ("${dumpPattern}": it prints the configuration)`
   return null
 }

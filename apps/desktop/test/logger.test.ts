@@ -31,6 +31,21 @@ describe('log templates', () => {
   it('strips escapes and applies backspaces', () => {
     expect(cleanForLog('\x1b[1mshow\x1b[0m ver\x08\x08\x08ver\r\n')).toBe('show ver\n')
   })
+  // Security review 1.5 L9: the session host owns every tab, so hostile output must not stall it.
+  it('stays linear on a run of text then as many backspaces', () => {
+    const mk = (n: number) => 'a'.repeat(n) + '\x08'.repeat(n)
+    expect(cleanForLog(mk(50))).toBe('')
+    expect(cleanForLog('ab\x08\x08\x08c\n\x08d')).toBe('c\nd')
+    const time = (n: number) => {
+      const t0 = performance.now()
+      cleanForLog(mk(n))
+      return performance.now() - t0
+    }
+    time(4000)
+    // One 32 KB chunk used to take over 200 ms; 1 MB now stays well under that.
+    expect(time(32_000)).toBeLessThan(50)
+    expect(time(512 * 1024)).toBeLessThan(500)
+  })
 })
 
 describe('SessionLogger', () => {

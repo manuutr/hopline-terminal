@@ -141,7 +141,7 @@ export type HostToMain =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'fwd-state'; tabId: string; forwards: ForwardStatus[] }
   /** XMODEM/YMODEM progress (blocks, bytes, retries). */
-  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number }
+  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number; written?: number }
 
 /** One file transfer, as main asks the host to run it. Local files never reach the host. */
 export interface XferSpec {
@@ -177,6 +177,8 @@ export interface ModemResult {
   blocks: number
   bytes: number
   retries: number
+  /** Upload: bytes actually written to the device (frames and resends). */
+  written?: number
   /** YMODEM receive: what block 0 said (device input, not yet a safe local name). */
   name?: string
   size?: number
