@@ -118,7 +118,7 @@ export function filesHandlers(deps: FilesIpcDeps, services?: { transfers?: Trans
         return r.canceled ? null : (r.filePaths[0] ?? null)
       }
     })
-  const forwards = services?.forwards ?? new ForwardService(deps.host, deps.audit)
+  const forwards = services?.forwards ?? new ForwardService(deps.host, deps.audit, deps.confirm)
   const S = FilesSchemas
   const handlers: Record<string, Handler> = {
     'transfer:scpDirectory': h(S.preview, ({ tabId, path }, e) => transfers.listScpDirectory(tabId, e.sender, path)),

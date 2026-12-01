@@ -114,7 +114,7 @@ async function setup(platform: 'eos' | 'ios', sim: Parameters<typeof startSim>[0
   const audit: AuditEntry[] = []
   const dl = mkdtempSync(join(root, 'dl-'))
   const svc = new TransferService({ host, audit: { append: (e) => audit.push(e) }, pickDir: async () => dl, readOnly: () => readOnlyNow, confirm: async (message, detail) => (confirms.push({ message, detail }), confirmAnswer) })
-  const fwd = new ForwardService(host, { append: (e) => audit.push(e) })
+  const fwd = new ForwardService(host, { append: (e) => audit.push(e) }, async (message, detail) => (confirms.push({ message, detail }), confirmAnswer))
   fw.on('change', (list) => toMain({ t: 'fwd-state', tabId: 'tab1', forwards: list }))
   const finished = (id: string) =>
     new Promise<TransferItem>((resolve) => {
@@ -589,6 +589,36 @@ describe('forwards through main', () => {
       await new Promise((r) => setTimeout(r, 400))
       expect(t.audit.filter((a) => a.source === 'forward' && a.kind === 'L')).toHaveLength(1)
     } finally {
+      t.close()
+    }
+  })
+})
+
+describe('M2: remote forwards and exposed binds need main\'s yes', () => {
+  it('asks for every R forward and non-loopback bind, naming bind and destination; Cancel starts nothing', async () => {
+    const t = await setup('eos', { sftp: true })
+    try {
+      confirmAnswer = false
+      await expect(t.fwd.add('tab1', t.wc, { kind: 'R', bindHost: '127.0.0.1', bindPort: 0, destHost: '10.20.0.5', destPort: 443 })).rejects.toThrow(/not confirmed/)
+      expect(confirms.at(-1)).toEqual({ message: 'Open a remote forward on eos-lab?', detail: expect.stringContaining('to 10.20.0.5:443 from this computer') })
+      await expect(t.fwd.add('tab1', t.wc, { kind: 'D', bindHost: '0.0.0.0', bindPort: 0 })).rejects.toThrow(/not confirmed/)
+      expect(confirms.at(-1)!.message).toBe('Open port 0 on this computer to the network?')
+      expect(confirms.at(-1)!.detail).toContain('0.0.0.0:0')
+      await expect(t.fwd.add('tab1', t.wc, { kind: 'L', bindHost: '', bindPort: 0, destHost: '127.0.0.1', destPort: 9 })).rejects.toThrow(/not confirmed/)
+      expect(await t.fwd.list('tab1', t.wc)).toEqual([])
+      expect(t.audit.filter((a) => a.source === 'forward').map((a) => [a.kind, a.decision, a.approver])).toEqual([['R', 'rejected', null], ['D', 'rejected', null], ['L', 'rejected', null]])
+      // Loopback local and SOCKS forwards start without a question.
+      const n = confirms.length
+      await t.fwd.add('tab1', t.wc, { kind: 'D', bindHost: '127.0.0.1', bindPort: 0 })
+      expect(confirms).toHaveLength(n)
+      // Agreed: the exposed one starts, audited with the user as approver.
+      confirmAnswer = true
+      const st = await t.fwd.add('tab1', t.wc, { kind: 'D', bindHost: '0.0.0.0', bindPort: 0 })
+      expect(st.state).toBe('listening')
+      expect(t.audit.at(-1)).toMatchObject({ kind: 'D', decision: 'executed', approver: 'user' })
+    } finally {
+      confirmAnswer = true
+      confirms.length = 0
       t.close()
     }
   })

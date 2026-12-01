@@ -99,6 +99,7 @@ Save forwards on the session (Edit session › SSH › Saved port forwards), or 
 
 - Binds default to `127.0.0.1`. `localhost` binds `127.0.0.1`.
 - A bind that is not loopback (`0.0.0.0`, `::`, `0`, a LAN address) shows a warning, and a saved one never starts by itself: you start it by hand.
+- A remote forward, and any forward whose bind is not loopback, asks in a system dialog that shows the bind and the destination: when you start it, and when you save it on a session. Cancel starts nothing (or saves the session without it), and the refusal is in the audit log.
 - Forwards come back after a reconnect: local listeners stay bound, remote forwards are requested again.
 - Background connections (multi-device runs, backups, fleet workers) never start forwards.
 - A remote forward bound to the server's loopback can still be reached by every user of that server. Treat it as exposed to that machine.

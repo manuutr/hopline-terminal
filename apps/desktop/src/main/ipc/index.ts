@@ -29,6 +29,9 @@ import * as S from './schemas'
 import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
 import { checkLogFolder } from '../log-folder'
+import { dialogList, dialogText } from '../dialog-text'
+import { forwardNeedsConfirm, forwardQuestion } from '../files/forward-confirm'
+import { describeForward } from '@shared/files'
 
 export { setTrustedPage, trustedSender } from './sender'
 
@@ -269,8 +272,23 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       )
       if (!ok) out = { ...out, options: { ...out.options, ssh: { ...out.options.ssh, agentForward: false } } }
     }
+    // Review M2: a saved forward that is remote or listens beyond loopback, new or changed here,
+    // starts on every connect: main asks once when it is saved. Declined: saved without it.
+    const had = new Set((prev?.protocol === 'ssh' ? (prev.options.ssh?.forwards ?? []) : []).map(forwardKey))
+    const risky = s.protocol === 'ssh' ? (out.options.ssh?.forwards ?? []).filter((f) => forwardNeedsConfirm(f) && !had.has(forwardKey(f))) : []
+    if (risky.length) {
+      const one = risky.length === 1 ? forwardQuestion(risky[0]!, s) : null
+      const ok = await pickers.confirm(
+        one ? one.message : `Save ${risky.length} port forwards on ${dialogText(s.name)} that reach beyond this computer?`,
+        `${one ? one.detail : dialogList(risky.map((f) => describeForward(f)))}\n\nSaved forwards start whenever the session connects. Cancel saves the session without ${risky.length === 1 ? 'it' : 'them'}.`,
+        risky.length === 1 ? 'Save forward' : 'Save forwards'
+      )
+      if (!ok) out = { ...out, options: { ...out.options, ssh: { ...out.options.ssh, forwards: (out.options.ssh?.forwards ?? []).filter((f) => !risky.includes(f)) } } }
+    }
     return out
   }
+  const forwardKey = (f: { kind: string; bindHost: string; bindPort: number; destHost?: string; destPort?: number }) =>
+    JSON.stringify([f.kind, f.bindHost.trim().toLowerCase(), f.bindPort, (f.destHost ?? '').trim().toLowerCase(), f.destPort ?? null])
   const guardBulk = async (ids: string[], patch: S.SessionPatchValue): Promise<S.SessionPatchValue> => {
     if (!patch.credentialId) return patch
     const moved = ids.map((id) => repo.getSession(id)).filter((x) => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))

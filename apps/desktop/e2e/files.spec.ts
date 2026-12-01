@@ -292,6 +292,16 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
   let remoteAsks = 0
   const onAsk = () => remoteAsks++
   eos.events.on('tcpip-forward', onAsk)
+  // The remote and wildcard forwards are confirmed natively when saved (review M2): answered yes.
+  await hop.app.evaluate(({ dialog }) => {
+    const g = globalThis as { __asked?: string[] }
+    g.__asked = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string }
+      g.__asked!.push(o.message)
+      return { response: 0, checkboxChecked: false }
+    }) as unknown as typeof dialog.showMessageBox
+  })
   await page.evaluate(
     async (p) => {
       const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
@@ -311,6 +321,7 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
     },
     { port: eos.port, echo: echoPort }
   )
+  expect(await hop.app.evaluate(() => (globalThis as { __asked?: string[] }).__asked)).toEqual(['Save 2 port forwards on eos-saved-fwd that reach beyond this computer?'])
   await page.reload()
   await page.getByText('eos-saved-fwd', { exact: true }).first().dblclick()
   const pw = page.locator('[role=dialog] input[type=password]')

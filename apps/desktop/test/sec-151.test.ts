@@ -153,3 +153,23 @@ describe('H3: the log folder is chosen in main and opened only as a local folder
     expect(readFileSync(join(__dirname, '../src/main/app-menu.ts'), 'utf8')).toMatch(/case 'help\.logsFolder':[\s\S]{0,120}return void openLogFolder\(logDir\(\), shell\.openPath\)/)
   })
 })
+
+describe('M2: saved forwards that reach beyond this computer are confirmed when saved', () => {
+  it('asks for a new R or exposed forward; declined → saved without it; unchanged ones are not asked again', async () => {
+    let yes = false
+    const { call, asked } = await core(() => yes)
+    type Saved = { id: string; options: { ssh?: { forwards?: { id: string }[] } } }
+    const lo = { id: 'lo', kind: 'L', bindHost: '127.0.0.1', bindPort: 8080, destHost: '10.0.0.5', destPort: 80 }
+    const rem = { id: 'r', kind: 'R', bindHost: '127.0.0.1', bindPort: 9000, destHost: '10.20.0.5', destPort: 443 }
+    const lan = { id: 'lan', kind: 'D', bindHost: '0.0.0.0', bindPort: 1080 }
+    const s = await call<Saved>('sessions:save', sess({ name: 'edge\u202egnp', options: { ssh: { forwards: [lo, rem] } } }))
+    expect(asked).toEqual([{ message: 'Open a remote forward on edgegnp?', detail: expect.stringMatching(/to 10\.20\.0\.5:443 from this computer[\s\S]*Cancel saves the session without it/) }])
+    expect(s.options.ssh?.forwards?.map((f) => f.id)).toEqual(['lo'])
+    yes = true
+    const s2 = await call<Saved>('sessions:save', sess({ id: s.id, options: { ssh: { forwards: [lo, rem, lan] } } }))
+    expect(asked[1]!.message).toBe('Save 2 port forwards on x that reach beyond this computer?')
+    expect(s2.options.ssh?.forwards?.map((f) => f.id)).toEqual(['lo', 'r', 'lan'])
+    await call('sessions:save', sess({ id: s.id, name: 'renamed', options: { ssh: { forwards: [lo, rem, lan] } } }))
+    expect(asked).toHaveLength(2)
+  })
+})
