@@ -84,7 +84,9 @@ A pattern is a command prefix, matched word by word, case-insensitively:
 | VRP | `display current-configuration`, `display saved-configuration`, `display configuration …` |
 | AireOS | `show run-config`, `show running-config` |
 
-Blocking any one member of a group blocks them all (blocking `show startup-config` also blocks `show running-config`): the policy errs on the side of blocking more. The refusal reads `blocked by team policy ("<pattern>": it prints the configuration)`.
+Blocking any one member of a group blocks them all (blocking `show startup-config` also blocks `show running-config`): the policy errs on the side of blocking more.
+
+The support bundles also print the configuration, so a pattern that blocks a dump blocks them too: `show tech-support` (`show tech`) on the Cisco platforms, EOS and AireOS, `show tech` on AOS-CX, `request support information` on Junos and `display diagnostic-information` on VRP. This goes one way only: blocking `show tech-support` on its own (for its CPU cost) does not block `show running-config`. The refusal reads `blocked by team policy ("<pattern>": it prints the configuration)`.
 
 The refusal is audited as `blocked by team policy ("<pattern>")`. The session host re-checks the same list before running anything, so a command signed in main is still refused there.
 

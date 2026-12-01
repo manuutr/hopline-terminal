@@ -2,7 +2,7 @@ import { canonicalInterface, matchParam } from './params'
 import type { CommandNode, ConfirmSpec, InterfaceSyntax, LiveValues, ModeId, PipeProfile, PlatformId, Risk } from './types'
 import { maxRisk, RISK_ORDER } from './types'
 import { getPlatform, type PlatformModel } from './registry'
-import { probeRisk } from './probe'
+import { isIpLiteral, probeRisk } from './probe'
 import { abbreviates } from './words'
 
 // ---------------------------------------------------------------------------------------------
@@ -219,7 +219,7 @@ function effectiveRisk(interp: Interpretation, tokens: readonly string[]): { ris
 const expandedOf = (interp: Interpretation, tokens: readonly string[]) =>
   interp.steps.map((s) => (s.node.word ?? tokens.slice(s.index, s.index + s.count).join(' '))).join(' ')
 
-function assess(interp: Interpretation, tokens: readonly string[]): Assessed | null {
+function assess(interp: Interpretation, tokens: readonly string[], platform: PlatformId): Assessed | null {
   const { risk, reason } = effectiveRisk(interp, tokens)
   const what = expandedOf(interp, tokens) || tokens.join(' ')
   if (interp.status !== 'ok') {
@@ -234,13 +234,80 @@ function assess(interp: Interpretation, tokens: readonly string[]): Assessed | n
     why = `"${tokens[interp.ambiguous.index]}" is ambiguous (${interp.ambiguous.candidates.join(', ')})`
   }
   if (r === 'read' && interp.mode !== 'pipe') {
-    const w = readArgumentRisk(tokens.slice(1))
+    const w = readArgumentRisk(tokens.slice(1)) ?? openTailRisk(tokens, openTailStart(interp, tokens.length), platform)
     if (w) {
       r = w.risk
       why = w.reason
     }
   }
   return { interp, risk: r, reason: why }
+}
+
+/**
+ * Where the words an open `...` node swallowed start (review M11), or -1 when the interpretation
+ * ended on modelled words. Those words are options the tree does not know, so they get the
+ * strictest reading.
+ */
+function openTailStart(interp: Interpretation, n: number): number {
+  if (interp.status !== 'ok' || !interp.node.open) return -1
+  const last = interp.steps.at(-1)
+  const start = last ? last.index + last.count : 0
+  return start < n ? start : -1
+}
+
+/** Platforms whose show commands take `to-file` (IOS, IOS-XE, C9800); elsewhere `to` is an ordinary word (PAN-OS `from X to Y`). */
+const TO_FILE_PLATFORMS: ReadonlySet<PlatformId> = new Set(['ios', 'iosxe', 'c9800'])
+
+/** A device file-system argument (`bootflash:x.txt`, `flash:`, `disk0:/a`), not an IPv6 or MAC address. */
+const FS_ARG = /^[a-z][a-z0-9-]*:/i
+const isFsArg = (a: string) =>
+  FS_ARG.test(a) &&
+  !/^[0-9a-f:.]+(?:\/\d+)?$/i.test(a) &&
+  // Extended communities and route distinguishers (`target:65000:100`, `origin:10.0.0.1:*`).
+  !/^[a-z-]+:[\d.*]+:[\d*]+$/i.test(a)
+
+/**
+ * Review M11: under an open node the device may accept an abbreviation we do not model, so a
+ * writer or action word matches at any prefix (`to` is `to-file`, `cl` is `clear`), and a swallowed
+ * word followed by a file-system argument (`… wireless to bootflash:x`) is refused: whatever that
+ * word is, it names a file on the device.
+ */
+function openTailRisk(tokens: readonly string[], start: number, platform: PlatformId): { risk: Risk; reason: string } | undefined {
+  if (start < 0) return undefined
+  for (let i = start; i < tokens.length; i++) {
+    const a = tokens[i]!
+    if (TO_FILE_PLATFORMS.has(platform) && abbreviates('to-file', a)) return { risk: 'blocked', reason: `"${a}" may be an abbreviation of "to-file", which writes the output to a file on the device` }
+    const next = tokens[i + 1]
+    if (next !== undefined && /^[a-z]/i.test(a) && !isFsArg(a) && isFsArg(next))
+      return { risk: 'blocked', reason: `"${a} ${next}" names a file on the device; Hopline Terminal does not know what "${a}" does with it` }
+  }
+  for (let i = start; i < tokens.length; i++) {
+    const a = tokens[i]!
+    const w = ACTION_WORDS.find((x) => abbreviates(x, a))
+    if (w) return { risk: 'config', reason: `"${a}" may be an abbreviation of "${w}", which makes this more than a read: it can clear or reset state` }
+  }
+  return undefined
+}
+
+/** A DNS name: dotted labels ending in one that starts with a letter (`x.evil.example`), not an address or a path. */
+const HOST_NAME = /^(?:[a-z0-9_](?:[a-z0-9_-]{0,62})\.)+[a-z][a-z0-9-]{0,62}\.?$/i
+
+/**
+ * Arguments the device may look up in DNS (review M11): a host-name parameter that is not an
+ * address (Junos `show host <name>`), and a dotted name an open `...` node swallowed. A name is a
+ * DNS query, a channel out of the network; main holds such a read like a ping to a name.
+ */
+function nameArgs(interp: Interpretation | undefined, tokens: readonly string[]): string[] {
+  if (!interp || interp.status !== 'ok') return []
+  const out: string[] = []
+  for (const s of interp.steps) {
+    if (s.node.param?.kind !== 'host') continue
+    const v = tokens[s.index]!
+    if (!isIpLiteral(v)) out.push(v)
+  }
+  const start = openTailStart(interp, tokens.length)
+  if (start >= 0) for (const t of tokens.slice(start)) if (HOST_NAME.test(t) && !out.includes(t)) out.push(t)
+  return out
 }
 
 /** `to-file` and its abbreviations (C9800/IOS-XE `show logging … to-file bootflash:x`). */
@@ -330,6 +397,12 @@ export interface Resolution {
   stages: PipeStage[]
   interpretations: number
   unbalancedQuote: boolean
+  /**
+   * Arguments of the primary interpretation the device may resolve in DNS (a host-name parameter
+   * that is not an address, a dotted name under an open `...`). Ping and traceroute have their own
+   * parse (`probeOf`); this covers every other read (review M11).
+   */
+  names: string[]
 }
 
 function resolveTokens(model: PlatformModel, mode: ModeId, toks: readonly Token[]): {
@@ -341,7 +414,7 @@ function resolveTokens(model: PlatformModel, mode: ModeId, toks: readonly Token[
   const texts = toks.map((t) => t.text)
   if (!texts.length) return { seg: { status: 'empty', expanded: '', risk: 'blocked', reason: 'empty command' }, assessed: [], all: [] }
   const { interps, overflow } = interpret(model, mode, texts)
-  const assessed = interps.map((i) => assess(i, texts)).filter((a): a is Assessed => a !== null)
+  const assessed = interps.map((i) => assess(i, texts, model.profile.id)).filter((a): a is Assessed => a !== null)
   // Primary interpretation: the one the device would pick (unambiguous ok first, then furthest progress).
   const rank = (i: Interpretation) => (i.shadow ? -1 : i.status === 'ok' ? (i.ambiguous ? 2 : 3) : i.status === 'incomplete' ? 1 : 0)
   let primary: Interpretation | undefined
@@ -624,7 +697,8 @@ export function resolve(platform: PlatformId, mode: ModeId, line: string, opts: 
       return { name, args: regex ? [line.slice(seg[1]!.start, seg.at(-1)!.end)] : seg.slice(1).map((t) => t.text) }
     }),
     interpretations: base.all.length,
-    unbalancedQuote: unbalanced
+    unbalancedQuote: unbalanced,
+    names: nameArgs(primary, texts)
   }
 }
 

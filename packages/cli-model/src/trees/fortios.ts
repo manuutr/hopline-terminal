@@ -141,6 +141,8 @@ const TABLES: [string, string][] = [
 
 const EXEC: Entry[] = [
   R('get ...', 'Get dynamic and system information'),
+  // Review M11: `get test` runs the same daemon tests as `diagnose test` (which restart daemons).
+  B('get test ...', undefined, { reason: '"get test" runs daemon tests, like "diagnose test", which can restart daemons' }),
   R('get system {status|performance status|interface [physical]|arp|ha status|session status|global|admin ...|dns|ntp ...} ...'),
   R('get router info {routing-table {all|database|details ...|bgp|ospf|connected|static}|bgp {summary|neighbors [<ip> [{advertised-routes|received-routes|routes}]]|network ...}|ospf {neighbor [all]|interface|status|database ...}|bfd neighbor|kernel} ...'),
   R('get vpn ipsec tunnel {summary|details|name <word>} ...'),
@@ -171,7 +173,9 @@ const EXEC: Entry[] = [
   // Session-local ping and traceroute settings. Choosing the source or showing them is a read; the
   // count, size and timing stay approvals (a huge repeat-count or data-size turns the next ping into a flood).
   C('execute {ping-options|ping6-options|traceroute-options} ...', 'Ping and traceroute options for this session'),
-  R('execute {ping-options|ping6-options|traceroute-options} {source|interface|view-settings|reset} ...'),
+  // Review M11: each takes one value and ends there (no open tail, so `source X repeat-count 999999` is not a read).
+  R('execute {ping-options|ping6-options|traceroute-options} {source|interface} <word>'),
+  R('execute {ping-options|ping6-options|traceroute-options} {view-settings|reset}'),
   R('execute log {display|filter ...} ...'),
   R('execute {time|date}', 'Show the system time or date'),
   R('execute dhcp lease-list ...'),
