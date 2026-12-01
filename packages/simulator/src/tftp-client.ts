@@ -35,21 +35,32 @@ function exchange(url: TftpUrl, first: Buffer, onPacket: (msg: Buffer, reply: (b
     let last = first
     let tries = 0
     let timer: NodeJS.Timeout
-    const finish = (err: string | null, v?: Buffer) => {
-      clearTimeout(timer)
+    let pending = 0
+    let closing = false
+    const close = () => {
       try {
         sock.close()
       } catch {
         // Closed already.
       }
+    }
+    const finish = (err: string | null, v?: Buffer) => {
+      clearTimeout(timer)
+      // Close only once the last datagram (the final ACK) is out: closing first can drop it.
+      closing = true
+      if (pending === 0) close()
       if (err) reject(new TftpClientError(err))
       else resolve(v)
+    }
+    const sent = () => {
+      if (--pending === 0 && closing) close()
     }
     const send = (b: Buffer) => {
       last = b
       tries = 0
-      if (peer) sock.send(b, peer.port, peer.address)
-      else sock.send(b, url.port, url.host)
+      pending++
+      if (peer) sock.send(b, peer.port, peer.address, sent)
+      else sock.send(b, url.port, url.host, sent)
       arm()
     }
     const arm = () => {

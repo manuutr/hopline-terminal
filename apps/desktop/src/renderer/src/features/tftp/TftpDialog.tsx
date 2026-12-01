@@ -123,7 +123,8 @@ function StartForm(): React.JSX.Element {
   const allowList = allow.split(/[\s,]+/).filter(Boolean)
   const badAllow = allowList.find((a) => !IPV4.test(a))
   const portN = Number(port)
-  const portOk = /^\d{1,5}$/.test(port) && portN >= 1 && portN <= 65535
+  // Port 0 (any free port) is for end-to-end tests only; main refuses it otherwise.
+  const portOk = /^\d{1,5}$/.test(port) && portN <= 65535 && (portN >= 1 || window.hopline.testMode)
   const canStart = !!chosen && portOk && allowList.length > 0 && allowList.length <= 16 && !badAllow && !!folder && !folder.refusal && !busy
   const example = chosen && portOk ? tftpExample(session?.platform, chosen.address, portN) : null
   const start = async (wildcardToken?: string) => {
