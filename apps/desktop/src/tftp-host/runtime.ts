@@ -42,7 +42,7 @@ const Start = z.strictObject({
   receive: z.boolean(),
   durationMs: z.number().int().min(1).max(120 * 60_000),
   graceMs: z.number().int().min(0).max(30 * 60_000)
-})
+}).refine((m) => !(m.wildcard && m.receive), 'the wildcard bind is serve-only')
 const Message = z.union([
   Start,
   z.strictObject({ t: z.literal('extend'), durationMs: z.number().int().min(1).max(120 * 60_000) }),

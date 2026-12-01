@@ -7,7 +7,7 @@ import { constants, promises as fs, mkdtempSync, symlinkSync, writeFileSync, lin
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanupParts, FolderFiles, listFolder, partName, probeLinks, type FolderSpec } from '../src/tftp-host/files'
+import { cleanupParts, FolderFiles, listFolder, parseHiddenNames, partName, probeLinks, type FolderSpec } from '../src/tftp-host/files'
 
 let dir: string
 let outside: string
@@ -188,6 +188,13 @@ describe('platform-specific', () => {
     writeFileSync(join(dir, 'shown.bin'), 'a')
     expect((await listFolder(dir, { platform: 'win32', hidden: async () => null })).entries.size).toBe(0)
     expect([...(await listFolder(dir, { platform: 'win32', hidden: async () => new Set(['shown.bin']) })).entries.keys()]).toEqual([])
+  })
+
+  it('the Windows hidden-name answer fails closed on a BOM', () => {
+    expect(parseHiddenNames('a.bin\r\nb.bin\r\n')).toEqual(new Set(['a.bin', 'b.bin']))
+    expect(parseHiddenNames('\ufeffa.bin\r\n')).toBeNull()
+    expect(parseHiddenNames('\u00ef\u00bb\u00bfa.bin')).toBeNull()
+    expect(parseHiddenNames('')).toEqual(new Set())
   })
 
   it('opens with O_NOFOLLOW on POSIX', () => {

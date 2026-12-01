@@ -43,14 +43,21 @@ export function windowsHiddenNames(dir: string): Promise<Set<string> | null> {
   const root = process.env['SystemRoot'] ?? 'C:\\Windows'
   const exe = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   const script =
-    '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $m=[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint; ' +
+    // Stop on any error (a partial listing must fail closed), and UTF-8 without a BOM (a BOM would
+    // glue itself to the first name, which would then not match and stay served).
+    "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false; $m=[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint; " +
     'Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force | Where-Object { $_.Attributes -band $m } | ForEach-Object { $_.Name }'
   return new Promise((resolve) => {
     execFile(exe, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { SystemRoot: root, HOPLINE_TFTP_DIR: dir }, timeout: 15_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
-      if (err) return resolve(null)
-      resolve(new Set(String(stdout).split(/\r?\n/).filter(Boolean)))
+      resolve(err ? null : parseHiddenNames(String(stdout)))
     })
   })
+}
+
+/** PowerShell's answer: one name per line. A BOM fails closed rather than mangle the first name. */
+export function parseHiddenNames(text: string): Set<string> | null {
+  if (text.charCodeAt(0) === 0xfeff || text.startsWith('\u00ef\u00bb\u00bf')) return null
+  return new Set(text.split(/\r?\n/).filter(Boolean))
 }
 
 export interface ListOptions {

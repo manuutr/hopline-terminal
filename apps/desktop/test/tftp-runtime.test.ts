@@ -174,10 +174,12 @@ describe('tftp-host runtime (loopback)', () => {
     host = null
   })
 
-  it('ignores messages that do not match the protocol (a path field, a wildcard bind string)', async () => {
+  it('ignores messages that do not match the protocol (a path field, a wildcard bind string, wildcard with receive)', async () => {
     host = startHost()
     host.post({ t: 'start', bind: '0.0.0.0x', port: 0, wildcard: false, allow: ['127.0.0.1'], folder: await folderSpec(), receive: false, durationMs: 1000, graceMs: 0 })
     host.post({ t: 'start', bind: '127.0.0.1', port: 0, wildcard: false, allow: ['127.0.0.1'], folder: await folderSpec(), receive: false, durationMs: 1000, graceMs: 0, path: '/etc' })
+    // The wildcard bind is serve-only, in the host too.
+    host.post({ t: 'start', bind: '127.0.0.1', port: 0, wildcard: true, allow: ['127.0.0.1'], folder: await folderSpec(), receive: true, durationMs: 1000, graceMs: 0 })
     await new Promise((r) => setTimeout(r, 200))
     expect(host.events).toEqual([])
   })
