@@ -65,6 +65,13 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
     await expect.poll(() => width(sidebar)).toBeGreaterThan(restored + 60)
   }
   const kept = await width(sidebar)
+  // Home then Enter with no wait in between: the expand must reach the toggle too. It was lost on
+  // Windows while the collapse had not been rendered yet.
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => width(sidebar)).toBeGreaterThan(170)
+  await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => width(sidebar)).toBeGreaterThan(kept - 2)
 
   // The assistant's divider: Enter opens the collapsed panel; Left widens it (the divider moves left).
   const aiSep = page.getByRole('separator', { name: 'Resize assistant panel' })
@@ -76,6 +83,12 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
   await page.keyboard.press('Shift+ArrowLeft')
   await expect.poll(() => width(ai)).toBeGreaterThan(a0 + 60)
   const aiKept = await width(ai)
+  // The same on the assistant's divider (Enter collapses it, Enter again expands it), with no wait.
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => width(ai)).toBeGreaterThan(290)
+  await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => width(ai)).toBeGreaterThan(aiKept - 2)
 
   // Remembered: a reload brings back both widths.
   await page.waitForTimeout(300)
