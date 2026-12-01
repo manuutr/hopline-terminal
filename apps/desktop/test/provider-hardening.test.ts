@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
+import { AiTestRequest, SettingsPatch } from '../src/main/ipc/schemas'
 import { egressProvider } from '../src/main/llm/egress'
 import { OpenAIResponsesProvider } from '../src/main/llm/responses'
 import { GeminiProvider } from '../src/main/llm/gemini'
@@ -149,6 +150,18 @@ describe('the egress log on a retried request', () => {
       // Newest first: the retry succeeded, the refused send is an error (not left "sending").
       expect(rows.map((r) => r.status)).toEqual(['ok', 'error'])
     } finally { db.close() }
+  })
+})
+
+describe('model ids from the renderer', () => {
+  const hostile = ['-c', '--oss', 'gpt 5', 'a"b', "a'b", 'a;b', '$(id)', 'a\nb', 'x'.repeat(129), 'models/../x?key=1#']
+  it.each(['openaiModel', 'geminiModel', 'aiModel'] as const)('%s takes only a model id', (field) => {
+    for (const v of hostile) expect(SettingsPatch.safeParse({ [field]: v }).success, `${field}=${JSON.stringify(v)}`).toBe(false)
+    expect(SettingsPatch.safeParse({ [field]: 'gemini-4-hydrogen' }).success).toBe(true)
+  })
+  it('the connection check takes only a model id', () => {
+    for (const v of hostile) expect(AiTestRequest.safeParse({ provider: 'openai', model: v }).success, JSON.stringify(v)).toBe(false)
+    expect(AiTestRequest.safeParse({ provider: 'openai', model: ' gpt-5.4-mini ' }).data?.model).toBe('gpt-5.4-mini')
   })
 })
 
