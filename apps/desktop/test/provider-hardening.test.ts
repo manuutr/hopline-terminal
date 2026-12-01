@@ -104,6 +104,11 @@ describe('Codex app-server checks items on every thread', () => {
     } finally { await t.done() }
   })
 
+  it('a context-window error is not called a sign-in or model problem', () => {
+    expect(codexError('Your input exceeds the context window of 272000 tokens for this model.')).toMatch(/did not complete/)
+    expect(codexError('stream error: model produced invalid output')).toMatch(/did not complete/)
+  })
+
   it('every Codex error maps to one of a few fixed strings (JSON-RPC refusals included)', () => {
     const outputs = new Set(['', 'x', 'Bearer abc core-sw1', 42, null, { message: 'core-sw1' }, 'rate limit core-sw1', 'model not supported core-sw1', 'login required core-sw1'].map((m) => codexError(m)))
     expect(outputs.size).toBeLessThanOrEqual(4)

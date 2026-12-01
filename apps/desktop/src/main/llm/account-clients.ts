@@ -295,8 +295,8 @@ export class AnswerStream {
 export function codexError(message: unknown): string {
   const text = typeof message === 'string' ? message.toLowerCase() : ''
   if (/usage limit|rate.?limit|quota|too many requests|\b429\b/.test(text)) return 'Codex: your ChatGPT plan has reached its usage limit. Try again later.'
-  if (/\b401\b|unauthori[sz]ed|log ?in|sign ?in|token|auth/.test(text)) return 'Codex: the ChatGPT sign-in is no longer valid. Disconnect and sign in again.'
-  if (/model/.test(text)) return 'Codex: the selected model is not available to this account. Pick another model, or use the account default.'
+  if (/\b401\b|unauthori[sz]ed|not (logged|signed) in|(log ?in|sign ?in) (required|expired)|(refresh|access) token|authenticat/.test(text)) return 'Codex: the ChatGPT sign-in is no longer valid. Disconnect and sign in again.'
+  if (/model\b.{0,80}\b(not (found|supported|available)|does not exist|unknown|unsupported)|(unknown|unsupported|invalid) model/.test(text)) return 'Codex: the selected model is not available to this account. Pick another model, or use the account default.'
   return 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
 }
 
