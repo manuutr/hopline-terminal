@@ -14,6 +14,8 @@
 
 **The window looks wrong under WSL.** Hopline Terminal uses software rendering by default to avoid WSLg rendering artefacts. Set `HOPLINE_GPU=1` to enable WebGL for terminals and GPU compositing. In this mode Chromium draws the surrounding UI tiles on the CPU.
 
+**Links do not open under WSL.** `xdg-open` usually finds no browser inside a WSL distribution. Hopline Terminal opens links in the Windows browser instead, through `wslview` (from the `wslu` package) or `explorer.exe`. If neither is available, copy the address: the ChatGPT and GitHub Copilot sign-in shows it with a **Copy** button.
+
 ## Passwords and the vault
 
 **Hopline Terminal keeps asking for passwords, or says the vault is session-only.** There is no OS keyring (common on WSL and minimal Linux desktops), so secrets can't be kept across restarts. Set a master password in Settings › Security. Hopline Terminal never falls back to storing secrets in plain text. For the assistant, you can also set `ANTHROPIC_API_KEY` in the environment.

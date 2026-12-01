@@ -1,0 +1,122 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { MOD, expect, test } from './fixtures'
+
+/**
+ * Model and effort for a subscription client, its reasoning streamed while it works, and the model
+ * named in the footer (docs/guide/ai-assistant.md › Model and effort, While it works). A stand-in
+ * for Codex CLI lists its catalog, writes a reasoning item, waits, then answers.
+ */
+test('ChatGPT: pick the model and effort, watch the thinking stream, see the model in the footer', async ({ hop }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-model-'))
+  const client = join(dir, 'codex' + (process.platform === 'win32' ? '.exe' : ''))
+  const shim = join(dir, 'provider.cjs')
+  const argsFile = join(dir, 'args.json')
+  const consent = join(dir, 'approved')
+  writeFileSync(client, '', { mode: 0o700 })
+  writeFileSync(shim, `
+    const fs = require('node:fs'), path = require('node:path')
+    const args = process.argv.slice(2)
+    if (args[0] === 'debug' && args[1] === 'models') {
+      const level = e => ({ effort: e, description: e })
+      console.log(JSON.stringify({ models: [
+        { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', visibility: 'list', supported_reasoning_levels: ['low', 'medium', 'high', 'max'].map(level) },
+        { slug: 'gpt-5.5', display_name: 'GPT-5.5', visibility: 'list', supported_reasoning_levels: ['medium', 'high'].map(level) },
+        { slug: 'internal', display_name: 'Internal', visibility: 'hide', supported_reasoning_levels: [] }
+      ] }))
+      return
+    }
+    const auth = path.join(process.env.CODEX_HOME, 'auth.json')
+    if (args.includes('login')) {
+      console.log('https://auth.openai.com/codex/device ABCD-1234')
+      const poll = setInterval(() => {
+        if (!fs.existsSync(${JSON.stringify(consent)})) return
+        clearInterval(poll)
+        fs.writeFileSync(auth, '{"account":"synthetic"}')
+      }, 40)
+      return
+    }
+    fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(args))
+    process.stdin.resume()
+    process.stdin.on('end', () => {
+      const out = e => process.stdout.write(JSON.stringify(e) + '\\n')
+      out({ type: 'thread.started', thread_id: 't' })
+      out({ type: 'turn.started' })
+      out({ type: 'item.completed', item: { id: 'r1', type: 'reasoning', text: '**Reading the interface table**\\n\\nGi1/0/1 shows err-disabled.' } })
+      setTimeout(() => {
+        out({ type: 'item.completed', item: { id: 'm', type: 'agent_message', text: 'Gi1/0/1 is err-disabled by port security.' } })
+        out({ type: 'turn.completed', usage: { input_tokens: 70, output_tokens: 12 } })
+      }, 1500)
+    })
+  `)
+  try {
+    await hop.app.evaluate((_electron, { dir, delimiter, client, shim, node }) => {
+      process.env.PATH = dir + delimiter + process.env.PATH
+      const cp = process.getBuiltinModule('node:child_process') as typeof import('node:child_process')
+      const original = cp.spawn
+      cp.spawn = ((command: string, args: string[], opts: object) => command === client
+        ? original(node, [shim, ...args], opts)
+        : original(command, args, opts)) as typeof original
+      const mod = process.getBuiltinModule('node:module') as typeof import('node:module')
+      mod.syncBuiltinESMExports()
+    }, { dir, delimiter, client, shim, node: process.execPath })
+    await hop.connect('core-sw1')
+    const { page } = hop
+    await page.keyboard.press(`${MOD}+I`)
+    const setup = page.getByRole('form', { name: 'Connect a model' })
+    await setup.getByRole('radio', { name: 'ChatGPT', exact: true }).click()
+    await setup.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
+    // The verification page is shown as text with Copy, for when no browser opens (WSL).
+    await expect(setup.getByTestId('verification-url')).toHaveText('https://auth.openai.com/codex/device')
+    await setup.getByRole('button', { name: 'Copy verification link' }).click()
+    await expect(setup.getByRole('button', { name: 'Copy verification link' })).toHaveText('Copied')
+    expect(await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toBe('https://auth.openai.com/codex/device')
+    writeFileSync(consent, 'approved in fixture')
+    await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
+
+    // The chip names the account and its model; it opens the picker.
+    const chip = page.getByTestId('ai-provider')
+    await expect(chip).toHaveText('ChatGPT · account default')
+    await chip.click()
+    const picker = page.getByRole('dialog', { name: 'Model and effort' })
+    await picker.getByRole('combobox', { name: 'ChatGPT model' }).click()
+    await expect(page.getByRole('option', { name: /Internal/ })).toHaveCount(0)
+    await page.getByRole('option', { name: /GPT-6\.2-Sol/ }).click()
+    await expect(chip).toHaveText('ChatGPT · gpt-6.2-sol')
+    // A typed id that would be read as a flag is refused and never saved.
+    await picker.getByRole('combobox', { name: 'ChatGPT model' }).click()
+    await page.getByRole('option', { name: /Other model/ }).click()
+    await picker.getByRole('textbox', { name: 'ChatGPT model id' }).fill('--oss')
+    await expect(picker.getByRole('alert')).toContainText('not starting with -')
+    await picker.getByRole('textbox', { name: 'ChatGPT model id' }).press('Escape')
+    await picker.getByRole('radio', { name: 'Low' }).click()
+    await expect.poll(async () => (await page.evaluate(() => window.hopline.settings.get())).aiEffort?.chatgpt).toBe('low')
+    expect((await page.evaluate(() => window.hopline.settings.get())).accountModels?.chatgpt).toBe('gpt-6.2-sol')
+    await page.keyboard.press('Escape')
+    await expect(picker).toHaveCount(0)
+
+    const composer = page.getByPlaceholder(/Ask about core-sw1/)
+    await composer.fill('Why is Gi1/0/1 down?')
+    await composer.press('Enter')
+    // Live: the status line ticks, and the reasoning streams open before the answer.
+    await expect(page.getByTestId('ai-status')).toBeVisible()
+    const thinking = page.getByTestId('ai-thinking')
+    await expect(thinking.getByRole('button', { name: 'Thinking…' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(thinking).toContainText('Gi1/0/1 shows err-disabled.')
+    // Answered: the block folds, the footer names the model and effort.
+    await expect(page.getByText('Gi1/0/1 is err-disabled by port security.', { exact: true })).toBeVisible()
+    await expect(thinking.getByRole('button', { name: 'Thinking' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('ai-run-summary')).toHaveText(/^Answered in \d+(\.\d)?s · gpt-6\.2-sol · low$/)
+    const args = JSON.parse(readFileSync(argsFile, 'utf8')) as string[]
+    expect(args).toContain('--model=gpt-6.2-sol')
+    expect(args).toContain('model_reasoning_effort="low"')
+    expect(args).toContain('--ignore-user-config')
+    expect(args.at(-1)).toBe('-')
+    // Folded reasoning opens again on a click.
+    await thinking.getByRole('button', { name: 'Thinking' }).click()
+    await expect(thinking).toContainText('Reading the interface table')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

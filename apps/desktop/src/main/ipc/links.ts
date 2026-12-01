@@ -1,4 +1,4 @@
-import { shell } from 'electron'
+import { openUrl } from '../open-url'
 import { z } from 'zod'
 import { handler as h, registerAll, type Handler } from '.'
 
@@ -26,7 +26,7 @@ export type ConfirmLink = (message: string, detail: string, ok: string) => Promi
  * renderer, and a compromised renderer could otherwise send data out in a URL with no one asked.
  * The dialog shows the normalized URL, which is exactly what opens. Cancel resolves quietly.
  */
-export async function openConfirmedLink(url: string, confirm: ConfirmLink, open: (href: string) => Promise<void> = (href) => shell.openExternal(href)): Promise<boolean> {
+export async function openConfirmedLink(url: string, confirm: ConfirmLink, open: (href: string) => Promise<void> = (href) => openUrl(href)): Promise<boolean> {
   const href = new URL(url).href
   if (!(await confirm('Open this link in your browser?', href, 'Open link'))) return false
   await open(href)

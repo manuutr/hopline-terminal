@@ -1,6 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import { Button } from '../../design'
+import { writeClipboard } from '../../lib/clipboard'
+
+/**
+ * The verification page as text with a Copy button: opening a browser can fail (WSL without a
+ * Linux browser, a locked-down desktop), and the code works from any browser on any device.
+ */
+function VerificationLink({ url }: { url: string }): React.JSX.Element {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(t)
+  }, [copied])
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span data-testid="verification-url" className="selectable min-w-0 truncate font-mono text-fg-muted" title={url}>{url}</span>
+      <Button size="sm" variant="ghost" aria-label="Copy verification link" onClick={() => void writeClipboard(url).then(() => setCopied(true), () => {})}>
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+    </div>
+  )
+}
 
 export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; onUse?: () => void }) {
   const [state, setState] = useState<AccountState>({ phase: 'idle' })
@@ -46,6 +68,7 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
       {state.phase === 'authorize' && <>Enter this code on the provider’s verification page. <strong className="select-all font-mono">{state.code}</strong></>}
       {state.phase === 'connected' && 'Account connected'}
     </div>
+    {state.phase === 'authorize' && <VerificationLink url={state.verificationUrl} />}
     <div className="flex flex-wrap items-center gap-2">
       {(state.phase === 'idle' || state.phase === 'error') && <>
         <Button variant="primary" disabled={pending} onClick={() => void act('start')}>Sign in with {client.label}</Button>
