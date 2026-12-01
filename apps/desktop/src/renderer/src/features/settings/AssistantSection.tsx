@@ -76,8 +76,8 @@ export function AssistantSection({
             reset()
           }}
           options={[
-            ...CLOUD_PROVIDERS.map(value => ({ value, label: value === 'anthropic' ? 'Anthropic (Claude)' : CLOUD[value].label, icon: <Cloud className="size-3.5 text-fg-subtle" />, hint: allowed(value) ? 'cloud' : 'not allowed by policy', disabled: !allowed(value) })),
-            ...ACCOUNT_PROVIDERS.map(value => ({ value, label: providerName(value), hint: 'subscription', disabled: !allowed(value) })),
+            ...CLOUD_PROVIDERS.map(value => ({ value, label: value === 'anthropic' ? 'Anthropic (Claude)' : CLOUD[value].label, icon: <Cloud className="size-3.5 text-fg-subtle" />, hint: allowed(value) ? 'cloud' : providerAllowed(value, locks) ? 'off: local only' : 'not allowed by policy', disabled: !allowed(value) })),
+            ...ACCOUNT_PROVIDERS.map(value => ({ value, label: providerName(value), hint: allowed(value) || !providerAllowed(value, locks) ? 'subscription' : 'off: local only', disabled: !allowed(value) })),
             { value: 'ollama', label: 'Ollama', icon: <HardDrive className="size-3.5 text-fg-subtle" />, hint: allowed('ollama') ? 'your machine or server' : 'not allowed by policy', disabled: !allowed('ollama') }
           ]}
         />
