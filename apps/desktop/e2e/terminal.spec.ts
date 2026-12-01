@@ -72,25 +72,33 @@ test('known hosts: first connection is trusted and listed', async ({ hop }) => {
   await expect(dialog.getByText('first use')).toBeVisible()
 })
 
-test('host key changed: the user is warned and can refuse', async ({ hop }) => {
+test('host key changed: main asks natively, the user can refuse, and it is audited', async ({ hop }) => {
   await hop.connect('core-sw1')
   // Pretend the stored key is a different one, then reconnect.
-  await hop.app.evaluate(() => {
+  await hop.app.evaluate(({ dialog }) => {
     const host = (globalThis as unknown as { __hoplineHost: { repo: { replaceHostKeys(h: string, p: number, f: string): void } } }).__hoplineHost
     const sessions = (host as unknown as { tabs: Map<string, { session: { host: string; port: number } }> }).tabs
     const s = [...sessions.values()][0]!.session
     host.repo.replaceHostKeys(s.host, s.port, 'SHA256:somebody-else')
+    // Review H1: the question is a native dialog owned by main, not a prompt the window answers.
+    const g = globalThis as { __asked?: { message: string; detail: string; defaultId?: number; cancelId?: number }[] }
+    g.__asked = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string; detail: string; defaultId?: number; cancelId?: number }
+      g.__asked!.push({ message: o.message, detail: o.detail, defaultId: o.defaultId, cancelId: o.cancelId })
+      return { response: o.cancelId ?? 1, checkboxChecked: false }
+    }) as unknown as typeof dialog.showMessageBox
   })
   await hop.page.keyboard.type('exit\r')
   await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
   await hop.page.keyboard.type('\r')
-  const dialog = hop.page.getByRole('dialog', { name: 'Host key changed' })
-  await expect(dialog).toBeVisible()
-  await expect(dialog.getByText('SHA256:somebody-else')).toBeVisible()
-  // The safe choice has focus, so Enter does not replace the key.
-  await expect(dialog.getByRole('button', { name: "Don't connect" })).toBeFocused()
-  await dialog.getByRole('button', { name: "Don't connect" }).click()
   await expect.poll(hop.termText).toMatch(/changed|Connection failed/)
+  const asked = await hop.app.evaluate(() => (globalThis as { __asked?: { message: string; detail: string; defaultId?: number; cancelId?: number }[] }).__asked ?? [])
+  expect(asked).toEqual([{ message: expect.stringMatching(/^The host key of 127\.0\.0\.1:\d+ has changed$/), detail: expect.stringContaining('Trusted: SHA256:somebody-else'), defaultId: 1, cancelId: 1 }])
+  // No in-app prompt is shown for it any more.
+  await expect(hop.page.getByRole('dialog', { name: 'Host key changed' })).toHaveCount(0)
+  const audit = await hop.page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ kind: string; decision: string; reason: string }[]> } } }).hopline.audit.list(20))
+  expect(audit.find((r) => r.kind === 'host-key' && r.decision === 'rejected')?.reason).toMatch(/refused a changed host key .* \(stored: SHA256:somebody-else\)/)
 })
 
 test('scrollback: history comes back (encrypted) when the session is reopened', async ({ hop }) => {

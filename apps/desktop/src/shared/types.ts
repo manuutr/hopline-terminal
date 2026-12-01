@@ -660,9 +660,11 @@ export interface KnownHostsImport {
 
 // ------------------------------------------------------------------ interactive prompts
 
-/** Questions a connection asks the user mid-flight. Answers go back through prompts.answer. */
+/**
+ * Questions a connection asks the user mid-flight. Answers go back through prompts.answer. A changed
+ * host key is not one of them: main asks that natively, where the window can't answer (review H1).
+ */
 export type HostPrompt =
-  | { kind: 'host-key-changed'; host: string; port: number; known: string; offered: string }
   | { kind: 'keyboard-interactive'; host: string; name: string; instructions: string; prompts: { prompt: string; echo: boolean }[] }
   | { kind: 'secret'; host: string; secret: 'password' | 'passphrase'; label: string }
 
@@ -677,7 +679,7 @@ export interface PromptRequest {
   error?: string
 }
 
-/** host-key-changed → boolean (replace and connect); keyboard-interactive → string[]; secret → string. null cancels. */
+/** keyboard-interactive → string[]; secret → string. null cancels. */
 export type PromptAnswer = boolean | string | string[] | null
 
 // ------------------------------------------------------------------ export, import, folder sync (D3)
@@ -808,6 +810,11 @@ export interface SessionImportRow {
   changes?: { field: string; from: string; to: string }[]
   /** Conflict: why the user has to decide (importing it anyway adds a separate session). */
   conflict?: { reason: 'ambiguous' | 'duplicate-in-import' | 'same-target'; message: string }
+  /**
+   * Changed: the update sends a saved credential somewhere new (another host, port, protocol or jump
+   * chain, or a jump host other sessions connect through). Left unticked; main asks before applying it.
+   */
+  credentialMoves?: true
 }
 
 /** Re-sync: a session that came from this source but is gone from it now. Removed only when ticked. */
@@ -1237,7 +1244,10 @@ export interface HoplineApi {
   }
   settings: {
     get(): Promise<Settings>
-    update(patch: SettingsPatch): Promise<Settings>
+    /** Not the log folder: that is chosen in main's folder dialog (chooseLogDir). */
+    update(patch: Omit<SettingsPatch, 'logDir'>): Promise<Settings>
+    /** Main's folder dialog; null when cancelled. */
+    chooseLogDir(): Promise<Settings | null>
     setApiKey(key: string | null, provider?: CloudProvider): Promise<Settings>
   }
   /** Rebound shortcuts (Settings → Keyboard). */

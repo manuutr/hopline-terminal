@@ -241,24 +241,6 @@ test('guide: sessions, terminal, palette, splits, find', async ({ hop }) => {
 
 })
 
-test('guide: host key changed', async ({ hop }) => {
-  const { app, page } = hop
-  await prep(hop)
-  await hop.connect('core-sw1')
-  await step(page, 'host-key-prompt', async () => {
-    await app.evaluate((_e, port) => {
-      const host = (globalThis as unknown as { __hoplineHost: { repo: { replaceHostKeys(h: string, p: number, f: string): void } } }).__hoplineHost
-      host.repo.replaceHostKeys('127.0.0.1', port, 'SHA256:Zx9mQ2u0bPr7kHfV1yLw3sT8cN4dJ6aE5gR0iO2pUqY')
-    }, hop.sims.ios.port)
-    await page.locator('.xterm:visible').first().click()
-    await page.keyboard.type('exit\r')
-    await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
-    await page.keyboard.type('\r')
-    await expect(page.getByRole('dialog', { name: 'Host key changed' })).toBeVisible()
-    await shot(page, 'host-key-prompt')
-  })
-})
-
 test('guide: blocks, autocomplete, buffer view, backups', async ({ hop }) => {
   const { page } = hop
   await prep(hop)

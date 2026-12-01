@@ -19,6 +19,7 @@ import type { Repo } from '../db/repo'
 import type { PendingNetBox } from './netbox'
 import { normalizeTags } from '../db/repo'
 import { SessionFields as SessionInputSchema } from '../ipc/schemas'
+import { destOf, whereOf, type HopLookup } from '../credential-dest'
 
 /**
  * An import as main keeps it between preview and apply: the importer's result (never sent to the
@@ -199,6 +200,17 @@ function platformPrompt(it: Item): SessionImportRow['platformPrompt'] {
 /** The renderer's view of a plan: display fields only. */
 export function planView(repo: Repo, staged: StagedImport, built: BuiltPlan, token: string): SessionImportPlan {
   const folders = repo.listFolders()
+  // Review H2: a changed row that moves where a saved credential goes is left unticked, with a warning.
+  const sessions = repo.listSessions()
+  const movesCredential = (it: Item): boolean => {
+    if (it.status !== 'changed' || !it.existing) return false
+    const ex = it.existing
+    const changed = (f: string) => !!it.changes?.some((c) => c.field === f)
+    const address = changed('host') || changed('port')
+    const fillsJump = !!built.jumps[it.index] && !ex.options.ssh?.jump?.length
+    if (ex.credentialId && (address || changed('protocol') || fillsJump)) return true
+    return address && sessions.some((d) => !!d.credentialId && d.protocol === 'ssh' && !!d.options.ssh?.jump?.includes(ex.id))
+  }
   const rows: SessionImportRow[] = built.items.map((it) => ({
     index: it.index,
     status: it.status,
@@ -215,7 +227,8 @@ export function planView(repo: Repo, staged: StagedImport, built: BuiltPlan, tok
     jump: (built.jumps[it.index] ?? []).map((j) => sessionRef(built.items[j]!.imp)),
     ...(it.existing ? { existing: { id: it.existing.id, name: it.existing.name, folderPath: folderPathOf(it.existing.folderId, folders) } } : {}),
     ...(it.changes ? { changes: it.changes.map((c) => ({ field: c.field === 'folderPath' ? 'folder' : c.field, from: show(c.from), to: show(c.to) })) } : {}),
-    ...(it.conflict ? { conflict: it.conflict } : {})
+    ...(it.conflict ? { conflict: it.conflict } : {}),
+    ...(movesCredential(it) ? { credentialMoves: true } : {})
   }))
   return {
     token,
@@ -263,14 +276,21 @@ function updateInput(ex: Session, imp: ImportedSession, changes: Change[], folde
   }
 }
 
-/**
- * Write the ticked rows. The plan is rebuilt from the current database first (the renderer sends only
- * row indexes and choices), every session is built and validated before anything is written, and the
- * writes happen in one transaction: all or nothing.
- */
-export function applyImport(repo: Repo, staged: StagedImport, req: Omit<SessionImportApply, 'token'>): SessionImportOutcome & { removedIds: string[] } {
+type ApplyRequest = Omit<SessionImportApply, 'token'>
+
+interface Prepared {
+  writes: { index: number; input: SessionInput; created: boolean }[]
+  create: Folder[]
+  links: [string, string][]
+  remove: string[]
+  warnings: SessionImportWarning[]
+  skippedJumps: number
+}
+
+/** Every session and folder the ticked rows write, built and validated, nothing written yet. */
+function prepareImport(repo: Repo, staged: StagedImport, req: ApplyRequest, skipRows: ReadonlySet<number> = new Set()): Prepared {
   const built = buildPlan(repo, staged, { targetFolderId: req.targetFolderId, keepFolders: req.keepFolders })
-  const picked = new Set(req.rows)
+  const picked = new Set(req.rows.filter((r) => !skipRows.has(r)))
   const warnings: SessionImportWarning[] = []
 
   // Folders: reuse a folder at the same path (any case), create the rest with ids chosen up front.
@@ -303,7 +323,7 @@ export function applyImport(repo: Repo, staged: StagedImport, req: Omit<SessionI
     else if ((it.status === 'changed' || it.status === 'unchanged') && it.existing) idOf.set(it.index, it.existing.id)
   }
 
-  const writes: { input: SessionInput; created: boolean }[] = []
+  const writes: Prepared['writes'] = []
   let skippedJumps = 0
   for (const it of built.items) {
     if (!picked.has(it.index) || it.status === 'unchanged') continue
@@ -345,7 +365,7 @@ export function applyImport(repo: Repo, staged: StagedImport, req: Omit<SessionI
       const i = ok.error.issues[0]
       throw new Error(`"${imp.name}" can't be imported (${i?.path.join('.') || 'session'}: ${i?.message ?? 'invalid'})`)
     }
-    writes.push({ input, created: it.status !== 'changed' })
+    writes.push({ index: it.index, input, created: it.status !== 'changed' })
   }
 
   const links: [string, string][] = []
@@ -357,6 +377,74 @@ export function applyImport(repo: Repo, staged: StagedImport, req: Omit<SessionI
     }
   const goneIds = new Set(built.gone.map((g) => g.sessionId))
   const remove = req.remove.filter((id) => goneIds.has(id))
+  return { writes, create, links, remove, warnings, skippedJumps }
+}
+
+/** A changed row that sends a session's saved credential somewhere new (review H2). */
+export interface CredentialMove {
+  index: number
+  sessionId: string
+  name: string
+  credentialId: string
+  /** The destination after the import (credential-dest.ts), and how to show it. */
+  dest: string
+  where: string
+}
+/** A changed row that moves a jump host other sessions with a saved credential connect through. */
+export interface HopMove {
+  index: number
+  name: string
+  host: string
+  port: number
+  dependents: { name: string; credentialId: string; dest: string; where: string }[]
+}
+
+/**
+ * What applying these rows would do to saved credentials (review H2): sessions whose host, port,
+ * protocol or jump chain changes while they keep a credential, and changed jump hosts that
+ * sessions outside the import, with a credential, connect through. Main asks about each natively.
+ */
+export function importMoves(repo: Repo, staged: StagedImport, req: ApplyRequest, skipRows: ReadonlySet<number> = new Set()): { credentials: CredentialMove[]; hops: HopMove[] } {
+  const { writes } = prepareImport(repo, staged, req, skipRows)
+  const byId = new Map(writes.map((w) => [w.input.id!, w.input]))
+  const before: HopLookup = (id) => repo.getSession(id)
+  const after: HopLookup = (id) => byId.get(id) ?? repo.getSession(id)
+  const credentials: CredentialMove[] = []
+  const hops: HopMove[] = []
+  for (const w of writes) {
+    if (w.created) continue
+    const ex = repo.getSession(w.input.id!)
+    if (!ex) continue
+    if (ex.credentialId && w.input.credentialId && destOf(ex, before) !== destOf(w.input, after))
+      credentials.push({ index: w.index, sessionId: ex.id, name: w.input.name, credentialId: ex.credentialId, dest: destOf(w.input, after), where: whereOf(w.input, after) })
+    if (ex.host.toLowerCase() === w.input.host.toLowerCase() && ex.port === w.input.port) continue
+    const dependents = repo
+      .listSessions()
+      .filter((d) => d.id !== ex.id && !byId.has(d.id) && !!d.credentialId && d.protocol === 'ssh' && !!d.options.ssh?.jump?.includes(ex.id))
+      .filter((d) => destOf(d, before) !== destOf(d, after))
+      .map((d) => ({ name: d.name, credentialId: d.credentialId!, dest: destOf(d, after), where: whereOf(d, after) }))
+    if (dependents.length) hops.push({ index: w.index, name: w.input.name, host: w.input.host, port: w.input.port, dependents })
+  }
+  return { credentials, hops }
+}
+
+/**
+ * Write the ticked rows. The plan is rebuilt from the current database first (the renderer sends only
+ * row indexes and choices), every session is built and validated before anything is written, and the
+ * writes happen in one transaction: all or nothing. `dropCredential`: sessions saved without their
+ * credential (a move the user did not confirm); `skipRows`: rows left out (a hop move declined).
+ */
+export function applyImport(repo: Repo, staged: StagedImport, req: ApplyRequest, opts: { dropCredential?: ReadonlySet<string>; skipRows?: ReadonlySet<number> } = {}): SessionImportOutcome & { removedIds: string[] } {
+  const { writes, create, links, remove, warnings, skippedJumps } = prepareImport(repo, staged, req, opts.skipRows)
+  for (const w of writes) {
+    if (!w.input.credentialId || !opts.dropCredential?.has(w.input.id!)) continue
+    w.input.credentialId = null
+    warnings.push({ item: w.input.name, message: 'Saved without its credential: its address changed and the new one was not confirmed' })
+  }
+  for (const i of opts.skipRows ?? []) {
+    const it = staged.result.sessions[i]
+    if (it && req.rows.includes(i)) warnings.push({ item: it.name, message: 'Not updated: sessions with a saved credential connect through it, and its new address was not confirmed' })
+  }
 
   repo.batch(() => {
     for (const f of create) repo.putFolder(f)

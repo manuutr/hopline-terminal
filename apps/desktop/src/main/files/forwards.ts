@@ -11,6 +11,13 @@ import { describeForward, startsOnConnect, type ForwardEvent, type ForwardSpec, 
 import type { Session } from '@shared/types'
 import type { AuditEntry } from '../db/audit'
 import type { FilesHost } from './service'
+import { forwardNeedsConfirm, forwardQuestion } from './forward-confirm'
+
+export class ForwardNotConfirmed extends Error {
+  constructor() {
+    super('Not started: the forward was not confirmed.')
+  }
+}
 
 export class ForwardService {
   /** Forwards added live, per tab (not saved on the session). */
@@ -20,7 +27,12 @@ export class ForwardService {
 
   constructor(
     private readonly host: FilesHost,
-    private readonly audit: { append(e: AuditEntry): void }
+    private readonly audit: { append(e: AuditEntry): void },
+    /**
+     * Native confirmation for remote forwards and non-loopback binds (review M2). None: those
+     * forwards are refused.
+     */
+    private readonly confirm?: (message: string, detail: string, ok: string) => Promise<boolean>
   ) {
     host.onHostMessage((m) => {
       if (m.t !== 'fwd-state') return
@@ -110,13 +122,27 @@ export class ForwardService {
     const list = this.live.get(tabId) ?? []
     if (list.length >= 32) throw new Error('Too many forwards on this tab')
     this.live.set(tabId, [...list, full])
-    return this.start(tabId, sender, full.id)
+    try {
+      return await this.start(tabId, sender, full.id)
+    } catch (e) {
+      // Not agreed to: the forward is not kept on the tab either.
+      if (e instanceof ForwardNotConfirmed) this.live.set(tabId, (this.live.get(tabId) ?? []).filter((f) => f.id !== full.id))
+      throw e
+    }
   }
 
   async start(tabId: string, sender: WebContents, id: string): Promise<ForwardStatus> {
     const t = this.tab(tabId, sender)
     const spec = this.specs(t.session, tabId).find((f) => f.id === id)
     if (!spec) throw new Error('No such forward')
+    // Review M2: a remote forward, or a listener the network can reach, starts only on main's own yes.
+    if (forwardNeedsConfirm(spec)) {
+      const q = forwardQuestion(spec, t.session)
+      if (!this.confirm || !(await this.confirm(q.message, q.detail, 'Start forward'))) {
+        this.log(t.session, spec, 'rejected', 'not confirmed')
+        throw new ForwardNotConfirmed()
+      }
+    }
     // Marked before the request: the host's status event may arrive first, and this start is
     // audited here, not as an automatic one.
     const w = this.wanted.get(tabId) ?? new Set()
@@ -163,7 +189,7 @@ export class ForwardService {
     this.seen.delete(tabId)
   }
 
-  private log(s: Session, spec: ForwardSpec, decision: 'executed' | 'error', reason: string, port?: number): void {
+  private log(s: Session, spec: ForwardSpec, decision: 'executed' | 'error' | 'rejected', reason: string, port?: number): void {
     this.audit.append({
       sessionId: s.ephemeral ? null : s.id,
       sessionName: s.name,
@@ -173,7 +199,7 @@ export class ForwardService {
       kind: spec.kind,
       decision,
       reason,
-      approver: 'user',
+      approver: decision === 'rejected' ? null : 'user',
       durationMs: null,
       bytes: null,
       redactions: null

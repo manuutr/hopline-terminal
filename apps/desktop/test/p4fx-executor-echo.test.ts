@@ -148,7 +148,7 @@ describe('E4: the clear phase may only erase', () => {
     const tab = lineTab({ ctrlU: 'literal' })
     const r = await execute(tab, 'iosxe', 'show version', opts)
     expect(r.status).toBe('error')
-    expect(r.error).toMatch(/line-clear key reached the device's line as text \("\^U"\)/)
+    expect(r.error).toMatch(/line-clear key reached the device's line as text instead of clearing it/)
     expect(tab.sent.join('')).not.toContain('show version')
     expect(tab.dev.ran).toEqual([])
   })

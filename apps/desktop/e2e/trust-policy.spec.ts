@@ -59,10 +59,12 @@ test.describe('suggest mode and what left this machine', () => {
     await list.getByRole('button', { name: 'Run show ip interface brief' }).click()
     await expect.poll(hop.termText).toMatch(/core-sw1#show ip interface brief/)
     await expect(list.getByText('sent')).toBeVisible()
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.audit.list(10))).length).toBeGreaterThan(0)
+    await expect.poll(async () => (await page.evaluate(() => window.hopline.audit.list(10))).some((r) => r.command === 'show ip interface brief')).toBe(true)
+    // The first connection also audits the host key it trusted (1.5.1 review H1): find the command row.
     const audit = await page.evaluate(() => window.hopline.audit.list(10))
-    expect(audit[0]).toMatchObject({ command: 'show ip interface brief', decision: 'executed', reason: 'approved by user' })
-    expect(audit[0]!.approver).toBeTruthy()
+    const row = audit.find((r) => r.command === 'show ip interface brief')
+    expect(row).toMatchObject({ decision: 'executed', reason: 'approved by user' })
+    expect(row!.approver).toBeTruthy()
 
     await list.getByRole('button', { name: 'Continue with the output' }).click()
     await expect(page.getByText('Gi1/0/2 is administratively down.')).toBeVisible()

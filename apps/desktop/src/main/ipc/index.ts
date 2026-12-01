@@ -17,7 +17,7 @@ import type { FolderSync } from '../backup/sync'
 import { applyPayload, buildPayload, counts, parsePayload, preview, type Payload } from '../backup/transfer'
 import { linkSourceOf, NetBoxStore, normalizeUrl } from '../importer/netbox'
 import { isInsecureEndpoint } from '@shared/ollama'
-import { applyImport, buildPlan, csvInfo, csvMapping, planView, type StagedImport } from '../importer/plan'
+import { applyImport, buildPlan, csvInfo, csvMapping, importMoves, planView, type CredentialMove, type StagedImport } from '../importer/plan'
 import { readSource, remapCsv, type FileSource } from '../importer/read'
 import { isLocked } from '../vault/datakey'
 import type { ScryptParams } from '../vault/kdf'
@@ -28,6 +28,11 @@ import type { Vault } from '../vault/vault'
 import * as S from './schemas'
 import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
+import { checkLogFolder } from '../log-folder'
+import { destOf as destOfIn, whereOf as whereOfIn, type DestSession, type HopLookup } from '../credential-dest'
+import { dialogList, dialogText, everyItem } from '../dialog-text'
+import { forwardNeedsConfirm, forwardQuestion } from '../files/forward-confirm'
+import { describeForward } from '@shared/files'
 
 export { setTrustedPage, trustedSender } from './sender'
 
@@ -40,6 +45,8 @@ export interface Pickers {
   saveExport(defaultName: string): Promise<string | null>
   openExport(): Promise<string | null>
   pickDir(): Promise<string | null>
+  /** The session-log folder (review H3: never a path from the renderer). */
+  pickLogDir?(): Promise<string | null>
   /** A main-side confirmation the renderer can't answer for the user (exporting secrets). */
   confirm(message: string, detail: string, ok: string): Promise<boolean>
   /** Session import: a file (with filters) or a folder (SecureCRT's Sessions). */
@@ -237,7 +244,10 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
    * Declined: the session is saved without the credential.
    */
   const fresh = new Set<string>()
-  const destOf = (s: { protocol: string; host: string; port: number }) => `${s.protocol}|${s.host.trim().toLowerCase()}|${s.port}`
+  type Lookup = HopLookup
+  const saved: Lookup = (id) => repo.getSession(id)
+  const destOf = (s: DestSession, lookup: Lookup = saved) => destOfIn(s, lookup)
+  const whereOf = (s: DestSession, lookup: Lookup = saved) => whereOfIn(s, lookup)
   const credentialNeedsOk = (credentialId: string, dest: string): boolean => {
     const c = repo.getCredential(credentialId)
     if (!c || c.kind === 'prompt' || c.kind === 'agent') return false
@@ -245,33 +255,87 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     if (fresh.delete(credentialId)) return false
     return true
   }
-  const okCredential = (credentialId: string, where: string, count = 1): Promise<boolean> => {
-    const name = repo.getCredential(credentialId)?.name ?? 'this credential'
+  /**
+   * The 1Password reference a profile reads, for a native question (review M10): the user must see
+   * which item is released, not only the profile's name. Needs the vault: asks to unlock it, and
+   * refuses rather than ask without the reference.
+   */
+  const refOf = async (credentialId: string): Promise<string | null> => {
+    if (!repo.getCredential(credentialId)?.from1Password) return null
+    for (let tried = false; ; tried = true) {
+      try {
+        return (await repo.resolveCredential(credentialId))?.secretRef ?? null
+      } catch (e) {
+        if (!isLocked(e)) throw e
+        if (tried) throw new Error('Not saved: unlock the vault so Hopline Terminal can show which 1Password item this profile reads.')
+        await unlock.request()
+      }
+    }
+  }
+  /** `dests`: every destination (with jump hosts) the credential would newly go to; `label`: the short form for the title. */
+  const okCredential = async (credentialId: string, dests: string[], label = dests.length === 1 ? dests[0]! : `${dests.length} sessions`): Promise<boolean> => {
+    const name = dialogText(repo.getCredential(credentialId)?.name ?? 'this credential')
+    const ref = await refOf(credentialId)
+    const one = dests.length === 1
     return pickers.confirm(
-      `Use the saved credential "${name}" with ${where}?`,
-      `Its password or key will be sent to ${count === 1 ? 'that address' : `${count} addresses`} when ${count === 1 ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${count === 1 ? 'the session' : 'them'} without it.`,
+      `Use the saved credential "${name}" with ${label}?`,
+      `${ref ? `Hopline Terminal will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${everyItem(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
       'Use credential'
     )
   }
   const guardSession = async (s: S.SessionInputValue): Promise<S.SessionInputValue> => {
     const prev = s.id ? repo.getSession(s.id) : undefined
+    // The sessions as they will be once this one is saved (it may be a hop of others, or of itself).
+    const after: Lookup = (id) => (id === s.id ? s : repo.getSession(id))
     let out = s
-    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s)) && !(await okCredential(s.credentialId, `${s.host}:${s.port}`))) out = { ...out, credentialId: null }
+    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s, after)) && !(await okCredential(s.credentialId, [whereOf(s, after)]))) out = { ...out, credentialId: null }
+    // Review H1: sessions that jump through this one send their credentials through its new
+    // address. Changing a hop's host or port (or saving a new session under a removed hop's id)
+    // is confirmed for them, and refused on Cancel: their credentials can't be detached from here.
+    if (s.id) {
+      const moved = repo
+        .listSessions()
+        .filter((d) => d.id !== s.id && !!d.credentialId && d.protocol === 'ssh' && !!d.options.ssh?.jump?.includes(s.id!))
+        .filter((d) => destOf(d) !== destOf(d, after) && credentialNeedsOk(d.credentialId!, destOf(d, after)))
+      if (moved.length) {
+        const ok = await pickers.confirm(
+          `Send saved credentials through ${dialogText(s.host, 80)}:${s.port}?`,
+          `${moved.length === 1 ? 'This session jumps' : 'These sessions jump'} through "${dialogText(s.name)}", which now points at ${dialogText(s.host, 80)}:${s.port}. ${moved.length === 1 ? 'Its' : 'Their'} saved password or key will travel through that address when ${moved.length === 1 ? 'it connects' : 'they connect'}:\n${everyItem(moved.map((d) => whereOf(d, after)))}\n\nCancel leaves "${dialogText(s.name)}" as it was.`,
+          'Save'
+        )
+        if (!ok) throw new Error(`Not saved: ${moved.length === 1 ? 'a session' : `${moved.length} sessions`} with a saved credential would connect through the new address.`)
+      }
+    }
     const fwd = s.protocol === 'ssh' && !!s.options.ssh?.agentForward
     if (fwd && !(prev?.protocol === 'ssh' && prev.options.ssh?.agentForward)) {
       const ok = await pickers.confirm(
-        `Forward your SSH agent to ${s.host}?`,
+        `Forward your SSH agent to ${dialogText(s.host, 80)}?`,
         'While the session is connected, that device can use every key loaded in your SSH agent to sign in to other hosts as you. Cancel saves the session without agent forwarding.',
         'Forward agent'
       )
       if (!ok) out = { ...out, options: { ...out.options, ssh: { ...out.options.ssh, agentForward: false } } }
     }
+    // Review M2: a saved forward that is remote or listens beyond loopback, new or changed here,
+    // starts on every connect: main asks once when it is saved. Declined: saved without it.
+    const had = new Set((prev?.protocol === 'ssh' ? (prev.options.ssh?.forwards ?? []) : []).map(forwardKey))
+    const risky = s.protocol === 'ssh' ? (out.options.ssh?.forwards ?? []).filter((f) => forwardNeedsConfirm(f) && !had.has(forwardKey(f))) : []
+    if (risky.length) {
+      const one = risky.length === 1 ? forwardQuestion(risky[0]!, s) : null
+      const ok = await pickers.confirm(
+        one ? one.message : `Save ${risky.length} port forwards on ${dialogText(s.name)} that reach beyond this computer?`,
+        `${one ? one.detail : everyItem(risky.map((f) => describeForward(f)))}\n\nSaved forwards start whenever the session connects. Cancel saves the session without ${risky.length === 1 ? 'it' : 'them'}.`,
+        risky.length === 1 ? 'Save forward' : 'Save forwards'
+      )
+      if (!ok) out = { ...out, options: { ...out.options, ssh: { ...out.options.ssh, forwards: (out.options.ssh?.forwards ?? []).filter((f) => !risky.includes(f)) } } }
+    }
     return out
   }
+  const forwardKey = (f: { kind: string; bindHost: string; bindPort: number; destHost?: string; destPort?: number }) =>
+    JSON.stringify([f.kind, f.bindHost.trim().toLowerCase(), f.bindPort, (f.destHost ?? '').trim().toLowerCase(), f.destPort ?? null])
   const guardBulk = async (ids: string[], patch: S.SessionPatchValue): Promise<S.SessionPatchValue> => {
     if (!patch.credentialId) return patch
-    const moved = ids.map((id) => repo.getSession(id)).filter((x) => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
-    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.length === 1 ? `${moved[0]!.host}:${moved[0]!.port}` : `${moved.length} sessions`, moved.length))) return patch
+    const moved = ids.map((id) => repo.getSession(id)).filter((x): x is NonNullable<typeof x> => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
+    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.map((x) => whereOf(x)), moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`))) return patch
     const { credentialId: _c, ...rest } = patch
     return rest
   }
@@ -293,7 +357,20 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     'scrollback:load': h(S.Id, async (sessionId) => (settings.get().termRestoreScrollback ? scrollback.load(sessionId) : null)),
     'scrollback:clear': h(S.OptionalId, (sessionId) => scrollback.clear(sessionId)),
     'knownHosts:list': h(none, () => repo.listHostKeys()),
-    'knownHosts:remove': h(S.HostPort, ({ host, port }) => repo.removeHostKeys(host, port)),
+    // Review H1: forgetting a key means the next connection trusts whatever key is offered, without
+    // asking, and a stored password follows. Main asks first, and the removal is audited.
+    'knownHosts:remove': h(S.HostPort, async ({ host, port }) => {
+      const keys = repo.hostKeys(host, port)
+      if (!keys.length) return
+      const ok = await pickers.confirm(
+        `Forget the host key of ${dialogText(host, 80)}:${port}?`,
+        `The next connection to it trusts whatever key it offers, without asking, and a saved password or key is then sent to it. Forget a key only when you know the device's key changed.\n\n${dialogList(keys)}`,
+        'Forget key'
+      )
+      if (!ok) return
+      repo.removeHostKeys(host, port)
+      audit.append({ sessionId: null, sessionName: '(known hosts)', host: `${host}:${port}`, source: 'app', command: '(host key)', kind: 'host-key', decision: 'executed', reason: `forgot the stored host key: ${keys.join(', ')}`, approver: 'user', durationMs: null, bytes: null, redactions: null })
+    }),
     'knownHosts:import': h(none, () => importOpenSshKnownHosts(repo)),
     'sessions:list': h(none, () => {
       if (svc.developmentLab) return { folders: repo.listFolders(), sessions: repo.listSessions() }
@@ -355,11 +432,16 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         const old = c.id ? repo.getCredential(c.id) : undefined
         const before = old?.from1Password ? (await repo.resolveCredential(old.id))?.secretRef : undefined
         // Counted from the sessions, not the stored profile: an id the renderer sends always counts.
-        const n = c.id ? repo.listSessions().filter((s) => s.credentialId === c.id).length : 0
-        if (n > 0 && before !== c.secretRef) {
+        const users = c.id ? repo.listSessions().filter((s) => s.credentialId === c.id) : []
+        // Review M10: a new reference profile is confirmed too, and the question names the item and
+        // every address (with jump hosts) it would be sent to.
+        if (before !== c.secretRef) {
+          const name = dialogText(old?.name ?? c.name)
           const ok = await pickers.confirm(
-            `Read "${old?.name ?? c.name}" from 1Password?`,
-            `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to ${n === 1 ? 'the session' : `the ${n} sessions`} that use this profile when ${n === 1 ? 'it connects' : 'they connect'}. Cancel leaves the profile as it was.`,
+            `Read "${name}" from 1Password?`,
+            users.length
+              ? `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to:\n${everyItem(users.map((s) => whereOf(s)))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
+              : `Hopline Terminal will read ${c.secretRef} with 1Password CLI when a session that uses "${name}" connects. No session uses it yet: attaching it to one asks again, with the address. Cancel saves nothing.`,
             'Use 1Password'
           )
           if (!ok) throw new Error('Not saved: the 1Password reference was not confirmed.')
@@ -571,7 +653,25 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       const st = staged.get(token)
       // Encrypted before anything is written: a locked vault fails here, not halfway.
       const sealed = st.netbox?.token ? await netbox.seal(st.netbox.token) : undefined
-      const { removedIds, ...out } = applyImport(repo, st, req)
+      // Review H2: a row that moves where a saved credential goes keeps it only on main's own yes.
+      // Jump hosts first (declined: the row is left out), then each credential once for its sessions.
+      const skipRows = new Set<number>()
+      for (const m of importMoves(repo, st, req).hops) {
+        const needs = m.dependents.filter((d) => credentialNeedsOk(d.credentialId, d.dest))
+        if (!needs.length) continue
+        const ok = await pickers.confirm(
+          `Send saved credentials through ${dialogText(m.host, 80)}:${m.port}?`,
+          `The import points "${dialogText(m.name)}" at ${dialogText(m.host, 80)}:${m.port}, and ${needs.length === 1 ? 'this session connects' : 'these sessions connect'} through it with a saved password or key:\n${everyItem(needs.map((d) => d.where))}\n\nCancel leaves "${dialogText(m.name)}" as it is.`,
+          'Update it'
+        )
+        if (!ok) skipRows.add(m.index)
+      }
+      const dropCredential = new Set<string>()
+      const byCredential = new Map<string, CredentialMove[]>()
+      for (const m of importMoves(repo, st, req, skipRows).credentials) if (credentialNeedsOk(m.credentialId, m.dest)) byCredential.set(m.credentialId, [...(byCredential.get(m.credentialId) ?? []), m])
+      for (const [credentialId, moved] of byCredential)
+        if (!(await okCredential(credentialId, moved.map((m) => m.where), moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`))) for (const m of moved) dropCredential.add(m.sessionId)
+      const { removedIds, ...out } = applyImport(repo, st, req, { dropCredential, skipRows })
       staged.drop(token)
       if (st.netbox) netbox.commit(st.netbox, sealed, { targetFolderId: req.targetFolderId, keepFolders: req.keepFolders })
       // A removed session leaves no history behind.
@@ -584,6 +684,12 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
 
     'settings:get': h(none, () => settings.get()),
     'settings:update': h(S.SettingsPatch, (p) => settings.update(p)),
+    // Review H3: the log folder comes from main's folder dialog only, and must be a local directory.
+    'settings:chooseLogDir': h(none, async () => {
+      const picked = await pickers.pickLogDir?.()
+      if (!picked) return null
+      return settings.update({ logDir: await checkLogFolder(picked) })
+    }),
     'settings:setApiKey': h(S.ApiKey, (k) => typeof k === 'object' && k !== null ? settings.setApiKey(k.key, k.provider) : settings.setApiKey(k)),
 
     'audit:list': h(S.Limit, (n) => audit.list(n))

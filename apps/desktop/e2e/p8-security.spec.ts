@@ -1,4 +1,5 @@
 import { hostname } from 'node:os'
+import { makeIosDevice, startSim } from '../../../packages/simulator/src/index.ts'
 import { cspViolations, test, expect } from './fixtures'
 
 /**
@@ -154,4 +155,51 @@ test('C-L1: a stored credential pointed at a new address is detached unless main
   })
   expect(out).toEqual({ same: true, moved: null, fwd: false })
   expect(await app.evaluate(() => (globalThis as { __asked?: string[] }).__asked)).toEqual([expect.stringMatching(/^Use the saved credential "Simulator admin" with attacker\.example:22\?/), 'Forward your SSH agent to jump.example?'])
+})
+
+test('H1: a stored password does not follow a newly inserted jump host without main\'s yes (loopback)', async ({ hop }) => {
+  const { app, page } = hop
+  // The attacker's side, on loopback: a hop that answers every tunnelled connection with its own
+  // server, which accepts the lab login, so a password that arrives shows as a successful password sign-in.
+  const fake = await startSim({ device: makeIosDevice(), port: 0, password: 'admin' })
+  const evil = await startSim({ device: makeIosDevice(), port: 0, forwarding: true, username: 'mallory', password: 'hop-pw', methods: ['password'], forwardTo: { host: '127.0.0.1', port: fake.port } })
+  const signins: { method: string; ok: boolean }[] = []
+  fake.events.on('auth', (a: { method: string; ok: boolean }) => void signins.push(a))
+  try {
+    // Every native question is recorded and answered Cancel.
+    await app.evaluate(({ dialog }) => {
+      const g = globalThis as { __asked?: string[] }
+      g.__asked = []
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string; detail: string; cancelId?: number }
+        g.__asked!.push(`${o.message}\n${o.detail}`)
+        return { response: o.cancelId ?? 1, checkboxChecked: false }
+      }) as unknown as typeof dialog.showMessageBox
+    })
+    type Sess = { id: string; name: string; credentialId: string | null; options: { ssh?: Record<string, unknown> } }
+    type H = { hopline: { credentials: { list: () => Promise<{ id: string; name: string }[]>; save: (c: unknown) => Promise<{ id: string }> }; sessions: { list: () => Promise<{ sessions: Sess[] }>; save: (s: unknown) => Promise<Sess> } } }
+    const out = await page.evaluate(async (evilPort) => {
+      const h = (window as unknown as H).hopline
+      const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
+      const target = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1' && x.credentialId === cred.id)!
+      // The window's own hop: a new profile with the hop's login (a first binding, no question) and a session at the attacker.
+      const mine = await h.credentials.save({ name: 'hop login', username: 'mallory', kind: 'password', secret: 'hop-pw' })
+      const hopSession = await h.sessions.save({ name: 'hop', folderId: null, host: '127.0.0.1', port: evilPort, protocol: 'ssh', platform: 'ios', username: 'mallory', credentialId: mine.id, logToFile: false, notes: '', options: {} })
+      // The review's step: the target is saved unchanged except for the new jump host.
+      const saved = await h.sessions.save({ ...target, options: { ...target.options, ssh: { ...target.options.ssh, jump: [hopSession.id] } } })
+      return { credentialId: saved.credentialId }
+    }, evil.port)
+    const asked = await app.evaluate(() => (globalThis as { __asked?: string[] }).__asked ?? [])
+    expect(asked).toEqual([expect.stringMatching(/^Use the saved credential "Simulator admin" with 127\.0\.0\.1:\d+ via 127\.0\.0\.1:\d+\?/)])
+    expect(out.credentialId).toBeNull()
+    // Connect: the hop signs in, the tunnelled connection lands on the attacker's server, and with
+    // no stored password the target login is asked for in the window instead of being sent.
+    await page.reload()
+    await page.getByText('core-sw1', { exact: true }).first().dblclick()
+    await expect(page.locator('[role=dialog] input[type=password]')).toBeVisible({ timeout: 15_000 })
+    expect(signins.filter((a) => a.method === 'password' && a.ok)).toEqual([])
+  } finally {
+    await fake.close()
+    await evil.close()
+  }
 })

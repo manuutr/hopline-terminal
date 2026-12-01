@@ -194,7 +194,8 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
   if (tab.pasting?.()) return fail('a paste is still being sent on this session; nothing was typed')
   const before = promptState(tab.tail, platform)
   if (before.mode === 'unknown') return fail('the session is not at a CLI prompt (busy, paging, or logging in)')
-  if (before.pending.trim()) return fail(`the user has a partially typed command ("${before.pending.trim()}"); not interrupting`)
+  // Review M4: what follows the prompt is device text; it never goes into an error the model reads.
+  if (before.pending.trim()) return fail('the user has a partially typed command at the prompt; not interrupting')
   if (before.mode === 'config' && !opts.allowConfig) return fail('the session is in configuration mode; read-only commands only run from exec mode')
   if (!command) return fail('there is no command')
 
@@ -362,7 +363,8 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
         if (!guarded && ANY_QUESTION.test(fresh.split('\n').at(-1) ?? '')) return interrupt('error', 'the device asked a question; nothing is answered on an unidentified device', true)
         if (guarded && isConfirmationPrompt(platform, fresh)) {
           const d = answerConfirmation(platform, command, fresh, { mode: before.mode === 'exec' ? 'exec' : 'config-any' })
-          if ('refuse' in d || answered) return interrupt('error', 'refuse' in d ? `device confirmation refused: ${d.refuse}` : 'device asked for a second confirmation', true)
+          // The refusal can quote the device's question: a fixed reason instead (review M4).
+          if ('refuse' in d || answered) return interrupt('error', 'refuse' in d ? 'device confirmation refused: the device asked a question that has no approved answer for this command' : 'device asked for a second confirmation', true)
           answered = true
           confirmFrom = raw.length
           tab.send(d.answer)
@@ -382,8 +384,9 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
       const secs = `${Math.round(echoMs / 100) / 10}s`
       if (v.state === 'mismatch') {
         if (v.why === 'unsupported') return `the device redrew the line in a way Hopline Terminal cannot follow (${v.detail}), so the echo of "${shown}" could not be checked`
-        if (v.why === 'extra') return `the device echoed "${v.shown}", which is more than "${shown}" (text already on the line?)`
-        return `the device echoed "${v.shown}" instead of "${shown}" (a lost or changed character, or a key already on the line)`
+        // The echo itself is device text (review M4): described, never quoted.
+        if (v.why === 'extra') return `the device echoed more than "${shown}" (text already on the line?)`
+        return `the device's echo did not match "${shown}" (a lost or changed character, or a key already on the line)`
       }
       if (v.state === 'pending' && v.why === 'empty') return `the device did not echo the command within ${secs}`
       if (v.state === 'pending' && v.why === 'interrupted') return `device output interrupted the echo of "${shown}" and the line was not redrawn within ${secs}, so it could not be checked`
@@ -431,10 +434,10 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
         // screen did not show is drawn there, then Ctrl-U erases it (Phase 8 review A-L3). The line
         // is empty again, but it held text nobody saw: refuse this once, type nothing.
         if (segs.length === 1 && new LineEditor(lopts).feed(clearRaw).blank()) {
-          errorText = `the device's input line held text the screen did not show ("${problem}"); the line-clear key erased it and nothing was typed, try again`
+          errorText = "the device's input line held text the screen did not show; the line-clear key erased it and nothing was typed, try again"
           return finish('error')
         }
-        return abandon(`the line-clear key reached the device's line as text ("${problem}") instead of clearing it; nothing was typed`, '\x7f'.repeat(problem.length + 2))
+        return abandon("the line-clear key reached the device's line as text instead of clearing it; nothing was typed", '\x7f'.repeat(problem.length + 2))
       }
       startEcho()
     }
