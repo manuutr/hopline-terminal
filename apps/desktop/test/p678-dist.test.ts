@@ -56,7 +56,7 @@ describe('H1: SignPath-signed Windows builds name the publisher', () => {
   it('the release workflow passes SIGNPATH_PUBLISHER and fails a signed build without publisherName', () => {
     const wf = readFileSync(join(root, '../../.github/workflows/release.yml'), 'utf8')
     expect(wf).toContain("SIGNPATH_PUBLISHER: ${{ runner.os == 'Windows' && secrets.SIGNPATH_PUBLISHER || '' }}")
-    expect(wf).toMatch(/HOPLINE_WIN_SIGNED[\s\S]*grep -q '\^publisherName:' release\/win-unpacked\/resources\/app-update\.yml/)
+    expect(wf).toMatch(/HOPLINE_WIN_SIGNED[\s\S]*grep -q '\^publisherName:' "release\/\$UNPACKED\/resources\/app-update\.yml"/)
   })
 })
 
@@ -110,8 +110,11 @@ describe('M3: Electron fuses', () => {
   })
   it('the release workflow checks the packaged fuses and smokes with --smoke, not ELECTRON_RUN_AS_NODE', () => {
     const wf = readFileSync(join(root, '../../.github/workflows/release.yml'), 'utf8')
-    expect(wf).toContain('node scripts/check-fuses.mjs release/linux-unpacked/hopline linux')
-    expect(wf).toContain('node scripts/check-fuses.mjs release/win-unpacked/hopline.exe win32')
+    expect(wf).toContain('node scripts/check-fuses.mjs "release/$UNPACKED/hopline" linux')
+    expect(wf).toContain('node scripts/check-fuses.mjs "release/$UNPACKED/hopline.exe" win32')
+    // Every arch runs on its own native runner and is checked for the CPU it is named after.
+    for (const u of ['linux-unpacked', 'linux-arm64-unpacked', 'win-unpacked', 'win-arm64-unpacked', 'ubuntu-24.04-arm', 'windows-11-arm']) expect(wf).toContain(u)
+    expect(wf).toContain('node ../scripts/check-arch.mjs "$UNPACKED/hopline.exe" "$ARCH"')
     expect(wf).toContain('--smoke')
     expect(wf).not.toContain('ELECTRON_RUN_AS_NODE')
     const releasing = readFileSync(join(root, '../../RELEASING.md'), 'utf8')
@@ -128,14 +131,33 @@ describe('M3: Electron fuses', () => {
 
 describe('M5: signing secrets only reach tag builds', () => {
   const wf = readFileSync(join(root, '../../.github/workflows/release.yml'), 'utf8')
-  it('package and release run only on tags, in the protected "release" environment', () => {
-    for (const name of ['package', 'release']) {
-      const j = wf.slice(wf.indexOf(`\n  ${name}:\n`))
-      const head = j.slice(0, j.indexOf('steps:'))
-      expect(head, name).toContain("if: startsWith(github.ref, 'refs/tags/v')")
-      expect(head, name).toContain('environment: release')
-    }
+  const head = (name: string) => {
+    const j = wf.slice(wf.indexOf(`\n  ${name}:\n`))
+    return j.slice(0, j.indexOf('steps:'))
+  }
+  it('release runs only on tags, in the protected "release" environment', () => {
+    expect(head('release')).toContain("if: startsWith(github.ref, 'refs/tags/v')")
+    expect(head('release')).toContain('environment: release')
     expect(wf.slice(wf.indexOf('\n  test:\n'), wf.indexOf('\n  package:\n'))).not.toContain('secrets.')
+  })
+  it('package: the release environment and a verified source on tags; a branch dry run gets neither and signs nothing', () => {
+    const p = head('package')
+    expect(p).toContain("(startsWith(github.ref, 'refs/tags/v') && needs.release-source.result == 'success')")
+    expect(p).toContain("(github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/') && needs.release-source.result == 'skipped')")
+    expect(p).toContain("needs.test.result == 'success'")
+    expect(p).toContain("environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}")
+    expect(wf).toContain("HOPLINE_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/') && '1' || '' }}")
+    // Every signing variable the package step reads is unset again in a dry run.
+    const step = wf.slice(wf.indexOf('- name: Package (signed when the secrets exist)'), wf.indexOf('npm run ${{ matrix.script }}'))
+    const read = [...step.matchAll(/^\s+([A-Z_]+): \$\{\{.*secrets\./gm)].map((m) => m[1]!)
+    expect(read.length).toBeGreaterThan(15)
+    const dry = step.slice(step.indexOf('if [ -n "${HOPLINE_DRY_RUN:-}" ]; then'))
+    const unset = dry.slice(0, dry.indexOf('fi\n')).replace(/\\\n/g, ' ')
+    for (const v of read) expect(unset, v).toMatch(new RegExp(`\\b${v}\\b`))
+    // The dry-run bundle publishes nothing: no environment, no write token, no release.
+    const bundle = wf.slice(wf.indexOf('\n  dry-run-bundle:\n'), wf.indexOf('\n  release:\n'))
+    expect(bundle).toContain("if: github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/')")
+    expect(bundle).not.toMatch(/environment:|contents: write|secrets\.|gh release/)
   })
   it('checks the owner, reviewed source and version before signing, and creates a new draft', () => {
     const source = wf.slice(wf.indexOf('\n  release-source:\n'), wf.indexOf('\n  package:\n'))

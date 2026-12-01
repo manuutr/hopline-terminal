@@ -23,7 +23,8 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
 4. Merge the version bump through a pull request. As @manuutr, fetch the updated `main` and create the version tag on the reviewed commit, for example `git tag -a v1.2.0 origin/main -m "1.2.0"` for desktop version 1.2.0. Push that specific tag. GitHub reserves creation, updates and deletion of `v*` tags for the owner.
 5. With hosted runners and the `Release` workflow enabled, the owner’s tag starts a build. The workflow checks that the tagged commit belongs to `main` and matches the desktop package version. It then:
    - runs typecheck, unit tests and e2e on Linux, Windows and macOS;
-   - packages on each OS (signed where the secrets exist, see [docs/SIGNING.md](docs/SIGNING.md));
+   - packages on each OS and arch on native runners: Linux x64 and arm64 (`ubuntu-24.04-arm`), Windows x64 and arm64 (`windows-11-arm`), and macOS (one run for Apple Silicon and Intel). Each job checks the native modules and the CPU of the packaged binary, the fuses, and runs `--smoke` on its own arch. It signs where the secrets exist, see [docs/SIGNING.md](docs/SIGNING.md);
+   - merges the Windows arm64 update feed into `latest.yml` and `beta.yml` (`scripts/release/cli.mjs merge`; see "Release files" below);
    - writes one **draft** release with the installers, the update feeds (`latest*.yml`, `beta*.yml`), `SHA256SUMS.txt` and, with a GPG key, `.asc` signatures. The macOS zips (what Squirrel.Mac installs) are included only for a Developer ID build, and no block maps are published: without them a signed auto-update downloads in full.
 
    As @manuutr, review the files and their checksums in the draft, then choose **Publish release**. A workflow rerun cannot replace an existing release. If an upload was interrupted, inspect the draft and add the missing verified assets before publishing.
@@ -31,6 +32,7 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
    Local builds, when CI is not available:
    - Linux: `npm run dist:linux -w @hopline/desktop` produces `apps/desktop/release/Hopline-Terminal-<version>-linux-x86_64.AppImage` plus `latest-linux.yml`. `dist:linux:all` adds deb and rpm (needs `rpmbuild`).
    - Windows: `npm run dist:win -w @hopline/desktop` (on Windows, or `scripts/win-local-build.cmd`).
+   - Arm: `npm run dist:linux:all:arm64` on an arm64 Linux machine, `npm run dist:win:arm64` on Windows on Arm. Build each arch on its own CPU so `--smoke` means something.
    - macOS: `npm run dist:mac -w @hopline/desktop` (on macOS: arm64 and x64).
 6. Start the next cycle: `npm version 1.3.0-dev.0 --workspaces --include-workspace-root --no-git-tag-version`.
 
@@ -38,14 +40,28 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
 
 electron-updater offers an update to the share of installs given by `stagingPercentage` in the feed files. Each install keeps a random id, so the same machines stay in or out.
 
-1. Start small: run the `Release` workflow by hand (workflow_dispatch) **on the tag** (Run workflow › "Use workflow from" › Tags › `vX.Y.Z`) with `staging_percentage` set to, for example, 10. A tag push uses 100. Dispatched on a branch, the workflow only runs the tests: packaging and signing need a tag (the `release` environment, docs/SIGNING.md).
+1. Start small: run the `Release` workflow by hand (workflow_dispatch) **on the tag** (Run workflow › "Use workflow from" › Tags › `vX.Y.Z`) with `staging_percentage` set to, for example, 10. A tag push uses 100. Dispatched on a branch, the workflow only runs the tests (or, with `dry_run`, also packages unsigned; see "Dry run before a tag"): signing and releasing need a tag (the `release` environment, docs/SIGNING.md).
 2. To widen it later, download the release's feed files and stamp them:
    ```sh
    node scripts/release/cli.mjs stage <dir> 50
    ```
-   The feed files are `latest.yml`, `latest-mac.yml`, `latest-linux.yml` and `beta*.yml`.
+   The feed files are `latest.yml` (Windows x64 and arm64), `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm64.yml` and `beta*.yml`.
 3. Re-upload them with `gh release upload vX.Y.Z <dir>/*.yml --clobber`. 100 removes the key, so everyone gets the update.
 4. To stop a bad rollout, stamp 0 and re-upload.
+
+## Dry run before a tag
+
+To exercise packaging (the arm64 jobs in particular) before tagging, run the `Release` workflow by hand on a branch with **dry_run** ticked. It runs the tests, then packages every OS and arch **unsigned**, outside the `release` environment (every signing variable is unset even if the repository holds one), and runs the merge and checksum steps. The result is one workflow artifact, `dry-run-bundle`. Nothing is uploaded to a release and no tag is needed. On a tag, `dry_run` is ignored and the normal signed release runs.
+
+## Release files
+
+| Platform | x64 | arm64 | Update feed |
+| --- | --- | --- | --- |
+| Windows | `Hopline-Terminal-<v>-win-x64.exe` | `Hopline-Terminal-<v>-win-arm64.exe` | `latest.yml` / `beta.yml`, both installers in `files:` |
+| Linux | `-linux-x86_64.AppImage`, `-linux-amd64.deb`, `-linux-x86_64.rpm` | `-linux-arm64.AppImage`, `-linux-arm64.deb`, `-linux-aarch64.rpm` | `latest-linux.yml` / `latest-linux-arm64.yml` (and `beta-…`) |
+| macOS | `-mac-x64.dmg` (+ zip when signed) | `-mac-arm64.dmg` (+ zip when signed) | `latest-mac.yml`, both in `files:` |
+
+`SHA256SUMS.txt` lists every installer; the app's Update button looks up its own file there (`src/main/update/manual.ts`). Windows reads `latest.yml` whatever the arch, so the arm64 job uploads `latest.yml.arm64` and `beta.yml.arm64`, and `node scripts/release/cli.mjs merge <dir>` appends the arm64 installer to the x64 feed (x64 stays first and stays the top-level `path`). electron-updater then picks the `.exe` whose name contains the running app's arch. For a local release, run `merge` before `stage`, `refresh` and `sums`.
 
 ## Channels
 
@@ -77,7 +93,7 @@ electron-updater offers an update to the share of installs given by `stagingPerc
   - off: `RunAsNode` (`ELECTRON_RUN_AS_NODE`), `EnableNodeOptionsEnvironmentVariable` (`NODE_OPTIONS`), `EnableNodeCliInspectArguments` (`--inspect`);
   - on: `OnlyLoadAppFromAsar`, `EnableCookieEncryption`, and `EnableEmbeddedAsarIntegrityValidation` on Windows and macOS (Electron does not check asar integrity on Linux).
 - Check a build's fuses: `node apps/desktop/scripts/check-fuses.mjs <binary> <linux|win32|darwin>`. The binary is `release/linux-unpacked/hopline`, `release/win-unpacked/hopline.exe` or `release/mac*/Hopline Terminal.app`. For the AppImage itself: `./Hopline-*.AppImage --appimage-extract` and check `squashfs-root/hopline`.
-- `ELECTRON_RUN_AS_NODE` no longer works on a packaged build, so the native-module smoke test is a hidden flag: `hopline --smoke` (on Linux without a display: `xvfb-run hopline --smoke`). It checks that the development simulator is absent, loads better-sqlite3, serialport and ssh2, and decodes one UDP frame with the bundled packet decoder. Each check prints a `smoke ok` line. It runs before the single-instance lock, the protocol registration and `ready`, with userData pointed at a throwaway folder, so it touches no user data and never opens a window or a connection. The release workflow runs both checks on every OS.
+- `ELECTRON_RUN_AS_NODE` no longer works on a packaged build, so the native-module smoke test is a hidden flag: `hopline --smoke` (on Linux without a display: `xvfb-run hopline --smoke`). It checks that the development simulator is absent, loads better-sqlite3, serialport and ssh2, and decodes one UDP frame with the bundled packet decoder. Each check prints a `smoke ok` line. It runs before the single-instance lock, the protocol registration and `ready`, with userData pointed at a throwaway folder, so it touches no user data and never opens a window or a connection. The release workflow runs both checks on every OS and arch, plus `node apps/desktop/scripts/check-arch.mjs <binary> <x64|arm64>` on Linux and Windows: Windows on Arm runs an x64 build under emulation, so `--smoke` alone would not catch a wrong-arch package.
 
 ## Fallback: local builds when GitHub Actions can't run
 
@@ -91,7 +107,7 @@ Hopline Terminal used this process for v0.5.0 and the first stable release, v1.0
 3. Smoke the Windows build: `win-local-build.cmd` ends with `win-unpacked\hopline.exe --smoke` and `check-fuses.mjs` (see "Smoke test and fuses" above). Exit code 0 means both passed; pipe through `| more` to see the lines, since `hopline.exe` is a GUI program.
 4. Put the files in one folder:
    - the installers;
-   - `latest*.yml` from each build. For a stable release, copy `latest.yml` to `beta.yml` and `latest-linux.yml` to `beta-linux.yml` if the builder omitted the beta feeds.
+   - `latest*.yml` from each build. For a stable release, copy `latest.yml` to `beta.yml` and `latest-linux.yml` to `beta-linux.yml` if the builder omitted the beta feeds. From a Windows arm64 build, rename its `latest.yml` and `beta.yml` to `latest.yml.arm64` and `beta.yml.arm64`, then run `node scripts/release/cli.mjs merge <dir>`.
 5. Run `node scripts/release/cli.mjs sums <dir>` for `SHA256SUMS.txt`.
 6. With a release key, run `GPG_PRIVATE_KEY="$(gpg --armor --export-secret-keys <fpr>)" bash scripts/release/gpg-sign.sh <dir>`.
 7. Create the release: `gh release create vX.Y.Z --verify-tag --title X.Y.Z --draft --notes-file notes.md <dir>/*`.
