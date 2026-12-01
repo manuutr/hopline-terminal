@@ -90,6 +90,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'termRestoreScrollback', section: 'terminal', label: 'Restore history', keywords: 'scrollback saved history reconnect' },
   { key: 'termScrollback', section: 'terminal', label: 'Scrollback', keywords: 'lines buffer history memory' },
   { key: 'termHighlight', section: 'terminal', label: 'Output highlighting', keywords: 'colour color syntax highlight' },
+  { key: 'termHighlightSets', section: 'terminal', label: 'Highlight rules', keywords: 'keyword custom pattern regex colour color highlight rule set import export' },
   { key: 'termScreenReader', section: 'terminal', label: 'Screen reader mode', keywords: 'accessibility a11y screen reader nvda jaws voiceover orca narrator announce blind' },
   { key: 'termAutocomplete', section: 'terminal', label: 'Autocomplete', keywords: 'ghost text completion hints suggestions' },
   // Workspace → Appearance

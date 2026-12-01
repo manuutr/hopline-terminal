@@ -355,6 +355,12 @@ const api: HoplineApi = {
       import: () => inv('ux:themes:import'),
       export: (t) => inv('ux:themes:export', t)
     },
+    rules: {
+      get: () => inv('ux:rules:get'),
+      set: (list) => inv('ux:rules:set', list),
+      import: () => inv('ux:rules:import'),
+      export: (sets) => inv('ux:rules:export', sets)
+    },
     onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
   },
   ...(__HOPLINE_DEV_LAB__ ? { lab: {

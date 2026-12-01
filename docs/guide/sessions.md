@@ -96,7 +96,7 @@ Right-click a session or folder › **Overrides…** (also **Overrides for this 
 
 ![The overrides dialog](img/overrides-dialog.png)
 
-You can set: terminal theme, font, font size, line height, cursor, output highlighting, autocomplete, keep-alive, auto-reconnect, and (folders only) log to file.
+You can set: terminal theme, font, font size, line height, cursor, output highlighting, [highlight rule sets](terminal.md#your-own-highlight-rules), autocomplete, keep-alive, auto-reconnect, and (folders only) log to file.
 
 - A folder's values apply to everything below it, unless a nearer folder or the session sets its own. The dialog shows where each inherited value comes from.
 - Terminal settings apply to open tabs at once; connection settings on the next connect.
