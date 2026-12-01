@@ -135,6 +135,14 @@ export interface SerialLines {
   error?: string
 }
 
+/** A paced multi-line paste (session-host/pacer.ts): lines sent of total; `done` once it ended. */
+export interface PasteProgress {
+  sent: number
+  total: number
+  done?: boolean
+  cancelled?: boolean
+}
+
 export interface CredentialInfo {
   id: string
   name: string
@@ -275,6 +283,12 @@ export interface Settings {
   termHighlight: boolean
   /** Ghost-text completion and command hints at the device prompt (cli-model, never sends anything itself). */
   termAutocomplete: boolean
+  /** Multi-line pastes: wait this long after each line, in ms (0–5000; 0 = off). */
+  pasteLineDelayMs: number
+  /** Multi-line pastes: wait this long between characters, in ms (0–100; 0 = off). */
+  pasteCharDelayMs: number
+  /** Multi-line pastes: send the next line only once the device shows its prompt again. */
+  pasteWaitPrompt: boolean
   /** Extra font family tried before the bundled JetBrains Mono. Empty: bundled font. */
   termFontFamily: string
   termFontSize: number
@@ -1011,6 +1025,12 @@ export interface HoplineApi {
   term: {
     open(tabId: string, sessionId: string, cols: number, rows: number, password?: string): Promise<TabInfo>
     write(tabId: string, data: string): void
+    /** A confirmed multi-line paste: the session host paces it when the tab's paste pacing is on. */
+    paste(tabId: string, data: string): void
+    /** Stop a paced paste after the line being sent. */
+    cancelPaste(tabId: string): void
+    /** A paced paste's progress (lines sent of total; `done` when it ended). */
+    onPaste(cb: (tabId: string, p: PasteProgress) => void): () => void
     resize(tabId: string, cols: number, rows: number): void
     /** Flow control: tell the session host `n` characters of output have been rendered. */
     ack(tabId: string, n: number): void

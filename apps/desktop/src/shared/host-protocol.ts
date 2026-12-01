@@ -3,8 +3,9 @@
  * Data to and from the renderer does NOT pass through here: each tab gets its own MessagePort.
  */
 import type { AnyPlatform } from './cli'
-import type { ConnState, HostPrompt, SerialLines, SessionVitals, Session, TabInfo } from './types'
+import type { ConnState, HostPrompt, PasteProgress, SerialLines, SessionVitals, Session, TabInfo } from './types'
 import type { Direction, FilesOp, ForwardSpec, ForwardStatus } from './files'
+import type { PaceConfig } from './paste-pace'
 
 /** Credentials resolved by main from the vault (never from the renderer, except a typed password). */
 export interface AuthSpec {
@@ -35,6 +36,8 @@ export interface OpenSpec {
     keepAliveSec: number
     autoReconnect: boolean
     log: { dir: string; template: string; timestamps: boolean; rotateDaily: boolean }
+    /** Paste pacing for multi-line pastes (absent: off). Updated live with a `pace` message. */
+    pace?: PaceConfig
   }
 }
 
@@ -113,6 +116,8 @@ export type MainToHost =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'xfer-cancel'; xferId: string }
   | { t: 'fwd'; id: number; tabId: string; op: FwdOp }
+  /** The tab's paste pacing changed (Settings or a session/folder override). */
+  | { t: 'pace'; tabId: string; pace: PaceConfig }
 
 export type HostToMain =
   | { t: 'ready' }
@@ -162,6 +167,8 @@ export type PortToRenderer =
   | { t: 's'; state: ConnState; detail?: string }
   /** Serial tabs: the modem lines as the port has them (after a change, a BREAK, or connect). */
   | ({ t: 'sig' } & SerialLines)
+  /** A paced paste: lines sent of total; `done` once it ended (all sent, or cancelled). */
+  | ({ t: 'paste' } & PasteProgress)
 export type PortToHost =
   | { t: 'w'; d: string }
   | { t: 'r'; cols: number; rows: number }
@@ -169,3 +176,7 @@ export type PortToHost =
   /** Send Break (serial BREAK, Telnet IAC BRK, SSH break request). */
   | { t: 'b' }
   | { t: 'sig'; dtr?: boolean; rts?: boolean }
+  /** A confirmed multi-line paste: paced by the host when the tab's pacing is on, else written as typed. */
+  | { t: 'p'; d: string }
+  /** Stop the paced paste after the line being sent (Esc, the strip's Cancel). */
+  | { t: 'pc' }

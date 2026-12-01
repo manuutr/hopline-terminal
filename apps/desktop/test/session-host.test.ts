@@ -351,3 +351,95 @@ describe('saved forwards on connect (review M4, M10)', () => {
     tab.dispose()
   })
 })
+
+describe('paced paste in the session host', () => {
+  const pasteMsgs = (port: FakePort) => port.sent.filter((m) => m.t === 'paste')
+
+  it('off (the default): a paste is written exactly as typing it would be', async () => {
+    const { t, port } = await open()
+    port.fromRenderer({ t: 'p', d: 'show clock\rshow version\r' })
+    expect(t.written).toEqual(['show clock\rshow version\r'])
+    expect(pasteMsgs(port)).toEqual([])
+  })
+
+  it('on: lines go one by one, with progress; single lines and keystrokes are never delayed', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 40, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'show clock' })
+    expect(t.written).toEqual(['show clock'])
+    t.written = []
+    port.fromRenderer({ t: 'p', d: 'one\rtwo\rthree\r' })
+    expect(t.written).toEqual(['one\r'])
+    expect(tab.pasting()).toBe(true)
+    // Typed meanwhile: held until the paste ends, not mixed into its lines.
+    port.fromRenderer({ t: 'w', d: 'x' })
+    expect(t.written).toEqual(['one\r'])
+    await tick(150)
+    expect(t.written).toEqual(['one\r', 'two\r', 'three\r', 'x'])
+    expect(pasteMsgs(port)).toEqual([
+      { t: 'paste', sent: 0, total: 3 },
+      { t: 'paste', sent: 1, total: 3 },
+      { t: 'paste', sent: 2, total: 3 },
+      { t: 'paste', sent: 3, total: 3 },
+      { t: 'paste', sent: 3, total: 3, done: true }
+    ])
+    expect(tab.pasting()).toBe(false)
+  })
+
+  it('Esc (cancel) stops after the current line; Ctrl-C stops at once and still reaches the device', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 30, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\rc\r' })
+    port.fromRenderer({ t: 'pc' })
+    await tick(100)
+    expect(t.written).toEqual(['a\r'])
+    expect(pasteMsgs(port).at(-1)).toEqual({ t: 'paste', sent: 1, total: 3, done: true, cancelled: true })
+    await tick(200)
+    expect(port.text()).toContain('Paste stopped: 1 of 3 lines sent.')
+
+    t.written = []
+    port.fromRenderer({ t: 'p', d: 'd\re\rf\r' })
+    port.fromRenderer({ t: 'w', d: 'zz' })
+    port.fromRenderer({ t: 'w', d: '\x03' })
+    await tick(100)
+    // The held "zz" is dropped with the rest: Ctrl-C clears the line anyway.
+    expect(t.written).toEqual(['d\r', '\x03'])
+  })
+
+  it('waits for the prompt between lines when asked', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 0, charMs: 0, waitPrompt: true })
+    t.emit('data', Buffer.from('core-sw1#'))
+    port.fromRenderer({ t: 'p', d: 'conf t\rinterface Gi1/0/1\r' })
+    expect(t.written).toEqual(['conf t\r'])
+    t.emit('data', Buffer.from('conf t\r\nEnter configuration commands, one per line.\r\n'))
+    expect(t.written).toHaveLength(1)
+    t.emit('data', Buffer.from('core-sw1(config)#'))
+    expect(t.written).toEqual(['conf t\r', 'interface Gi1/0/1\r'])
+  })
+
+  it('stops when the connection drops, and the executor does not type during a paste', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 30, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\r' })
+    const { execute } = await import('../src/session-host/executor')
+    const r = await execute(tab, 'iosxe', 'show clock', { timeoutMs: 1000, capBytes: 1000 })
+    expect(r.status).toBe('error')
+    expect(r.error).toMatch(/paste is still being sent/)
+    t.emit('close', 'connection reset')
+    await tick(80)
+    expect(t.written).toEqual(['a\r'])
+    expect(pasteMsgs(port).at(-1)).toMatchObject({ done: true, cancelled: true })
+  })
+
+  it('a reloaded window gets the running paste back', async () => {
+    const { tab, port } = await open()
+    tab.setPace({ lineMs: 1000, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\r' })
+    expect(pasteMsgs(port).length).toBeGreaterThan(0)
+    const next = new FakePort()
+    tab.attach(next)
+    expect(next.sent.filter((m) => m.t === 'paste')).toEqual([{ t: 'paste', sent: 1, total: 2 }])
+    tab.dispose()
+  })
+})

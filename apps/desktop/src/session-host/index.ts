@@ -268,6 +268,8 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       if (op.op === 'remove') return ok(m.id, await fw.remove(op.fid))
       return ok(m.id, fw.list())
     }
+    case 'pace':
+      return tabs.get(m.tabId)?.setPace(m.pace)
     case 'shutdown':
       for (const t of tabs.values()) t.dispose()
       tabs.clear()
