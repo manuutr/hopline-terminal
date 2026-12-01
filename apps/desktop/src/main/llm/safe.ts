@@ -2,6 +2,9 @@ import { NetworkPrivacy } from './network-privacy'
 import { redact } from '@hopline/guard'
 import type { ChatMessage, LlmProvider, Part, TurnRequest, TurnResult } from './types'
 
+/** Reasoning text forwarded per turn, for every provider (Ollama and the account clients also cap their own). */
+export const MAX_THINKING = 200_000
+
 /** A whole model turn (one request, streamed). Local models on a laptop CPU are slow; this is a backstop. */
 export const LLM_TURN_TIMEOUT_MS = 10 * 60_000
 
@@ -90,8 +93,15 @@ export function safeProvider(inner: LlmProvider, opts: { privacy?: NetworkPrivac
       // Reasoning is model output like the answer: the same display rules (placeholders shown as
       // the user's own names), never fed back to a device.
       const thoughts = privacy.displayStream(req.onThinking)
+      let thought = 0
+      const onThinking = (d: string) => {
+        if (thought >= MAX_THINKING) return
+        const t = d.slice(0, MAX_THINKING - thought)
+        thought += t.length
+        thoughts.write(t)
+      }
       try {
-        return await inner.turn({ ...req, system: privacy.mask(system), messages, onText: stream.write, onThinking: thoughts.write, signal: AbortSignal.any([req.signal, timer.signal]) })
+        return await inner.turn({ ...req, system: privacy.mask(system), messages, onText: stream.write, onThinking, signal: AbortSignal.any([req.signal, timer.signal]) })
       } catch (e) {
         if (timer.signal.aborted && !req.signal.aborted) throw new LlmTimeoutError(ms)
         throw e
