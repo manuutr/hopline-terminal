@@ -43,10 +43,11 @@ function startHost(o: { heartbeatMs?: number } = {}) {
     },
     { clock: realClock, exit: () => void (exited = true), heartbeatMs: o.heartbeatMs ?? 60_000 }
   )
+  /** The first event of type `t` (a transfer: its final one, not a progress update). */
   const until = async <T extends TftpHostToMain['t']>(t: T, ms = 5000): Promise<Extract<TftpHostToMain, { t: T }>> => {
     const end = Date.now() + ms
     for (;;) {
-      const e = events.find((x) => x.t === t)
+      const e = events.find((x) => x.t === t && (x.t !== 'transfer' || x.state !== 'running'))
       if (e) return e as Extract<TftpHostToMain, { t: T }>
       if (Date.now() > end) throw new Error(`no ${t} event; got ${events.map((x) => x.t).join(',')}`)
       await new Promise<void>((r) => {
