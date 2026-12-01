@@ -140,6 +140,8 @@ interface Run {
   stopReason: string | null
   exited: boolean
   timers: unknown[]
+  /** Main's own backstop kill at deadline + grace + 5 s, moved by every extension. */
+  backstop: unknown
 }
 
 const NO_DROPS: TftpDrops = { packets: 0, distinct: 0, overflow: false, sources: [] }
@@ -327,7 +329,8 @@ export class TftpService<W = unknown> {
       quiet: true,
       stopReason: null,
       exited: false,
-      timers: []
+      timers: [],
+      backstop: null
     }
     this.run = run
     return new Promise<TftpStartResult>((resolveStart) => {
@@ -414,8 +417,14 @@ export class TftpService<W = unknown> {
       }
     }
     run.timers.push(c.setTimeout(tick, TICK_MS))
-    // Main's own backstop: whatever the host does, the run ends by deadline + grace + 5 s.
-    run.timers.push(c.setTimeout(() => this.stop('time limit'), run.deadline + TFTP_GRACE_MS + 5000))
+    this.armBackstop(run)
+  }
+
+  /** Main's own backstop: whatever the host does, the run ends by deadline + grace + 5 s. */
+  private armBackstop(run: Run): void {
+    const c = this.d.clock
+    if (run.backstop !== null) c.clearTimeout(run.backstop)
+    run.backstop = c.setTimeout(() => this.stop('time limit'), Math.max(0, run.started + run.deadline + TFTP_GRACE_MS + 5000 - c.now()))
   }
 
   /**
@@ -469,6 +478,7 @@ export class TftpService<W = unknown> {
     r.deadline += TFTP_EXTEND_MIN * 60_000
     // The host gets the remaining duration, never a time of day (review B7).
     r.host.post({ t: 'extend', durationMs: Math.max(1, Math.round(r.started + r.deadline - this.d.clock.now())) })
+    this.armBackstop(r)
     this.auditServer(r, 'tftp extend', 'executed', `${r.totalMin} min in total`)
     this.publish()
     return { ok: true }
@@ -477,6 +487,7 @@ export class TftpService<W = unknown> {
   private ended(r: Run): void {
     if (this.run !== r) return
     for (const t of r.timers) this.d.clock.clearTimeout(t)
+    if (r.backstop !== null) this.d.clock.clearTimeout(r.backstop)
     this.run = null
     if (r.state !== 'starting') {
       const reason = r.stopReason ?? 'the server process ended unexpectedly'

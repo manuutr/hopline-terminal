@@ -339,6 +339,16 @@ describe('TFTP lifetime', () => {
     expect(t.svc.status()).toMatchObject({ totalMinutes: 120, canExtend: false })
   })
 
+  it('an extension moves main’s backstop kill too', async () => {
+    await started({}, { minutes: 60 })
+    for (let i = 0; i < 4; i++) expect(t.svc.extend()).toEqual({ ok: true })
+    // A silent host (no events): main must not stop it at the original 60 + 30 min.
+    t.clock.advance(95 * 60_000)
+    expect(t.hosts[0]!.posts.some((p) => p.t === 'stop')).toBe(false)
+    t.clock.advance(55 * 60_000 + 5000)
+    expect(t.hosts[0]!.posts.some((p) => p.t === 'stop' && p.reason === 'time limit')).toBe(true)
+  })
+
   it('stop asks the host, then kills after 3 s, then SIGKILLs after 2 more', async () => {
     await started()
     t.svc.stop('user')
@@ -423,6 +433,9 @@ describe('TFTP audit', () => {
     expect(refused).toHaveLength(50)
     expect(refused[0]!.command).toBe('tftp get nope?0')
     for (const r of rows) for (const f of [r.command, r.reason, r.host]) expect(f).toMatch(/^[\x20-\x7e]*$/)
+    // CSV export (Copy CSV, audit export): no TFTP cell can start a spreadsheet formula, because
+    // every field starts with fixed text ("tftp get …", an address, a fixed reason).
+    for (const r of rows) for (const f of [r.command, r.reason, r.host, r.kind, r.sessionName]) expect(f, f).not.toMatch(/^[=+\-@\t\r]/)
     expect(rows.pop()).toMatchObject({ command: 'tftp stop', decision: 'executed', reason: 'user; 1 transfer; dropped 9 packets from 2 addresses (10.0.0.66 (7), 10.0.0.67 (2)); refused 10 more requests' })
     // The window sees sanitised names too.
     const s = t.svc.status()
