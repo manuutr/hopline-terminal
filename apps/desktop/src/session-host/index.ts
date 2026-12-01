@@ -13,6 +13,7 @@ import { detectPrompt, execute } from './executor'
 import { RawTcpTransport, SerialTransport, SshTransport, TelnetTransport, listSerialPorts, type Prompter, type SshAuth } from '@hopline/transports'
 import { SERIAL_DEFAULTS } from '@shared/types'
 import { HostTab, type TabPort } from './tab'
+import type { TabModem } from './modem'
 import { bindingRefusal, hostExpanded, hostRefusal, netRefusal, policyRefusal, readOnlyRefusal } from './guard-check'
 import { completesOnSpace } from '@shared/cli'
 import { evidenceOf, probeRefusal, screenKey, settled } from './detect'
@@ -38,6 +39,8 @@ const xferFiles = (xferId: string) => {
   const tabId = xferTabs.get(xferId)
   return tabId ? tabs.get(tabId)?.files : undefined
 }
+/** Running XMODEM/YMODEM transfers, by xfer id (session-host/modem.ts). */
+const modems = new Map<string, TabModem>()
 
 const send = (m: HostToMain) => parent.postMessage(m)
 const ok = (id: number, value?: unknown) => send({ t: 'res', id, ok: true, value })
@@ -198,6 +201,7 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       const { spec } = m
       const tab = tabs.get(spec.tabId)
       if (!tab) return err(m.id, new Error('no such tab'))
+      if (tab.transferring) return err(m.id, new Error('refused by session host: a file transfer is running on this session'))
       // Second enforcement point: authentic verdict for exactly this command, and never a deny-listed one.
       const v = key ? verify(key, spec.token, spec.tabId, spec.command) : null
       if (!v || v.kind !== spec.kind) return err(m.id, new Error('refused by session host: missing or invalid guard verdict'))
@@ -263,14 +267,33 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
         xferTabs.delete(m.spec.xferId)
       }
     }
-    case 'xfer-data':
+    case 'modem': {
+      const tab = tabs.get(m.tabId)
+      if (!tab) return err(m.id, new Error('That tab is not open'))
+      try {
+        return ok(m.id, await tab.runModem(m.spec, send, (modem) => modems.set(m.spec.xferId, modem)))
+      } finally {
+        modems.delete(m.spec.xferId)
+      }
+    }
+    case 'xfer-data': {
+      const modem = modems.get(m.xferId)
+      if (modem) return modem.data(m.d)
       return xferFiles(m.xferId)?.data(m.xferId, m.d)
-    case 'xfer-end':
+    }
+    case 'xfer-end': {
+      const modem = modems.get(m.xferId)
+      if (modem) return modem.end()
       return xferFiles(m.xferId)?.end(m.xferId)
+    }
     case 'xfer-ack':
+      // Download acks: an XMODEM receive does not wait for the disk (the line is far slower).
       return xferFiles(m.xferId)?.ack(m.xferId, m.n)
-    case 'xfer-cancel':
+    case 'xfer-cancel': {
+      const modem = modems.get(m.xferId)
+      if (modem) return modem.cancel()
       return xferFiles(m.xferId)?.cancel(m.xferId)
+    }
     case 'fwd': {
       const fw = tabs.get(m.tabId)?.forwards
       if (!fw) return err(m.id, new Error('Port forwarding needs an SSH session'))

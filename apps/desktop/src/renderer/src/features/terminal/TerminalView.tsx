@@ -27,6 +27,7 @@ import { cssVar } from '../../design/theme'
 import { deviceKeyFor } from '../../lib/keys'
 import { installCaret } from './caret'
 import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
+import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
 import { CommandHistory, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
@@ -902,6 +903,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       {blocks && <TableView ctl={blocks} />}
 
       <ConnectionStrip tab={tab} focused={focused} visible={active} />
+      <ModemStrip tabId={tab.tabId} />
 
       {findOpen && (
         <div

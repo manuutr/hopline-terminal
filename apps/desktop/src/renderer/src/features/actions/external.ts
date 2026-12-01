@@ -1,10 +1,11 @@
-import { ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, SquareTerminal } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, SquareTerminal } from 'lucide-react'
 import { registerActions } from '../../lib/actions'
 import { BACKUP_ACTIONS } from '../backups/actions'
 import { activeBlocks, BLOCK_ACTIONS } from '../blocks/actions'
 import { closeFiles, openFiles, useFiles } from '../files/store'
 import { closeDevice, openDevice, useDevice } from '../device/store'
 import { openForwards } from '../forwards/ForwardsDialog'
+import { MODEM_ENTRIES, modemTab, startModem } from '../files/modem'
 import { sessionById, useUi } from '../../store'
 
 /** The active tab, when it is an SSH session (files and forwarding need SSH). */
@@ -93,6 +94,19 @@ export function installExternalActions(): void {
         if (t) openForwards(t)
       }
     },
+    // XMODEM/YMODEM: only ever started here or from the tab menu, never by device output.
+    ...MODEM_ENTRIES.map((m) => ({
+      id: m.id,
+      title: m.title,
+      category: 'Terminal' as const,
+      icon: m.direction === 'upload' ? ArrowUpFromLine : ArrowDownToLine,
+      keywords: 'xmodem ymodem serial console rommon bootloader recovery upload download file transfer',
+      when: () => !!modemTab(),
+      run: () => {
+        const t = modemTab()
+        if (t) void startModem(t, m)
+      }
+    })),
     ...BACKUP_ACTIONS.map((a) => ({ id: a.id, title: a.title, category: 'Automation' as const, icon: FileClock, keywords: a.keywords, when: a.when, run: a.run })),
     ...BLOCK_ACTIONS.map((a) => ({
       id: a.id,

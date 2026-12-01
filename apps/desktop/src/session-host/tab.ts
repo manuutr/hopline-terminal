@@ -2,7 +2,7 @@ import type { Transport } from '@hopline/transports'
 import { Forwards, SshTransport, TransportError } from '@hopline/transports'
 import { StringDecoder } from 'node:string_decoder'
 import { startsOnConnect, type ForwardSpec, type ForwardStatus } from '@shared/files'
-import type { HostToMain, OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
+import type { HostToMain, ModemResult, ModemSpec, OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
 import type { ConnState, SessionVitals, TabInfo } from '@shared/types'
 import { cleanTerminalText, promptState } from '@shared/cli'
 import { clampPace, isPaced, type PaceConfig } from '@shared/paste-pace'
@@ -10,6 +10,8 @@ import { PastePacer } from './pacer'
 import type { ExecTarget } from './executor'
 import { TabFiles } from './files'
 import { SessionLogger } from './logger'
+import { TabModem } from './modem'
+import { SERIAL_DEFAULTS } from '@shared/types'
 
 const TAIL_CHARS = 16 * 1024
 const FIRST_OUTPUT_CHARS = 4096
@@ -103,6 +105,8 @@ export class HostTab implements ExecTarget {
   private echoProbe: { started: number; text: string; timer: NodeJS.Timeout } | null = null
   /** Text Hopline typed and could not confirm erased (the line may hold it), until the user clears the line. */
   private unsentText: string | null = null
+  /** An XMODEM/YMODEM transfer owns the connection (session-host/modem.ts). */
+  private modem: TabModem | null = null
   /** Paste pacing (Settings, or a session/folder override); main updates it live. */
   private pace: PaceConfig
   /** The paced paste running now, if any (multi-line pastes only, see pacer.ts). */
@@ -264,8 +268,9 @@ export class HostTab implements ExecTarget {
     else if (m.t === 'pc') this.pacer.cancel('line')
     else if (m.t === 'r' && Number.isInteger(m.cols) && Number.isInteger(m.rows) && m.cols >= 10 && m.cols <= 1000 && m.rows >= 2 && m.rows <= 500)
       this.resize(m.cols, m.rows)
-    // BREAK and modem signals are input too: never while the agent holds the session.
+    // BREAK and modem signals are input too: never while the agent holds the session or a file transfer runs.
     else if ((m.t === 'b' || m.t === 'sig') && this.lock) this.postLines({ error: 'The assistant is using this session' })
+    else if ((m.t === 'b' || m.t === 'sig') && this.modem) this.postLines({ error: 'A file transfer is running on this session' })
     else if (m.t === 'b') {
       const brk = this.transport?.sendBreak?.(this.spec.session.options?.serial?.breakMs)
       if (!brk) return
@@ -293,6 +298,8 @@ export class HostTab implements ExecTarget {
   }
 
   private updateFlow(): void {
+    // A transfer's bytes don't go to the window: a slow renderer must not stall the device.
+    if (this.modem) return
     if (!this.paused && this.unacked > HIGH) {
       this.paused = true
       this.transport?.pause()
@@ -418,14 +425,11 @@ export class HostTab implements ExecTarget {
     }
     this.line = ''
     t.on('data', (buf: Buffer) => {
-      const text = this.decoder.write(buf)
       this.lastData = Date.now()
       this.activity('rxAt')
-      const nl = text.lastIndexOf('\n')
-      this.line = (nl >= 0 ? text.slice(nl + 1) : this.line + text).slice(-400)
-      this.seeEcho(text)
-      this.output(text)
-      this.pacer.output(text)
+      // A file transfer: the bytes are the protocol's, never the terminal's, the log's or a tap's.
+      if (this.modem) return this.modem.feed(buf)
+      this.deviceText(buf)
     })
     t.on('close', (reason?: string) => {
       if (this.transport !== t) return
@@ -434,6 +438,7 @@ export class HostTab implements ExecTarget {
       this.files?.reset()
       this.pacer.cancel('now')
       this.lock?.onInterrupt()
+      this.modem?.cancel('The connection closed')
       if (this.disposed) return
       this.logger?.note(`disconnected: ${reason ?? 'closed'}`)
       const { text, deliberate } = closeKind(reason, Date.now() - this.lastUserInput)
@@ -463,6 +468,7 @@ export class HostTab implements ExecTarget {
   async reconnect(password?: string): Promise<void> {
     if (password) this.spec.auth.password = password
     if (this.retryTimer) clearTimeout(this.retryTimer)
+    this.modem?.cancel('The session reconnected')
     const old = this.transport
     this.transport = null
     old?.end()
@@ -484,6 +490,7 @@ export class HostTab implements ExecTarget {
     if (this.retryTimer) clearTimeout(this.retryTimer)
     if (this.flushTimer) clearTimeout(this.flushTimer)
     this.lock?.onInterrupt()
+    this.modem?.cancel('The tab closed')
     this.files?.dispose()
     void this.forwards?.dispose()
     this.transport?.end()
@@ -497,6 +504,16 @@ export class HostTab implements ExecTarget {
   }
 
   // ------------------------------------------------------------------ data
+
+  /** Device bytes as terminal text (not during a file transfer). */
+  private deviceText(buf: Buffer): void {
+    const text = this.decoder.write(buf)
+    const nl = text.lastIndexOf('\n')
+    this.line = (nl >= 0 ? text.slice(nl + 1) : this.line + text).slice(-400)
+    this.seeEcho(text)
+    this.output(text)
+    this.pacer.output(text)
+  }
 
   /** Device output (or our own status lines) → log, taps, tail, renderer. */
   private output(text: string): void {
@@ -605,6 +622,7 @@ export class HostTab implements ExecTarget {
 
   /** Write on behalf of the agent (bypasses the user lock). Callers must have verified a verdict. */
   send(data: string): void {
+    if (this.modem) return
     if (this.connected) this.activity('txAt')
     this.transport?.write(data)
   }
@@ -625,6 +643,8 @@ export class HostTab implements ExecTarget {
    * (the device asked for one) is never split.
    */
   paste(data: string): void {
+    // A file transfer owns the line: a paste is dropped like any other key.
+    if (this.modem) return
     if (this.pacer.active) return this.notice('A paste is still being sent here. Wait for it, or press Esc to stop it, then paste again.')
     // More than one line: something other than whitespace after the first line break (linear, not a regex scan).
     const br = data.search(/[\r\n]/)
@@ -653,6 +673,11 @@ export class HostTab implements ExecTarget {
   /** Keystrokes from the user. */
   userInput(data: string): void {
     this.lastUserInput = Date.now()
+    // A file transfer owns the line: keys are dropped, Ctrl-C aborts it.
+    if (this.modem) {
+      if (data.includes('\x03')) this.modem.cancel()
+      return
+    }
     if (this.pacer.active) {
       // Ctrl-C stops the rest of the paste at once and goes to the device; other keys wait for the end.
       if (!data.includes('\x03')) {
@@ -697,6 +722,72 @@ export class HostTab implements ExecTarget {
     this.activity('txAt')
     this.watchEcho(data)
     this.transport.write(data)
+  }
+
+  // ------------------------------------------------------------------ XMODEM / YMODEM
+
+  get transferring(): boolean {
+    return !!this.modem
+  }
+
+  /** Why a transfer can't start on this tab now, or null. */
+  modemRefusal(): string | null {
+    if (!this.connected) return 'The session is not connected'
+    if (this.modem) return 'A file transfer is already running on this session'
+    if (this.lock) return 'The assistant is using this session'
+    const s = this.spec.session
+    if (s.protocol === 'serial' && { ...SERIAL_DEFAULTS, ...s.options.serial }.flow === 'xonxoff')
+      return 'XON/XOFF flow control eats bytes of the file: set flow control to none or hardware (RTS/CTS) for this session'
+    if (this.pacer.active) return 'A paste is still being sent here. Wait for it, or press Esc to stop it, then start the transfer'
+    return null
+  }
+
+  /** Run one XMODEM/YMODEM transfer on this connection. `post` carries its bytes and progress to main. */
+  async runModem(spec: ModemSpec, post: (m: HostToMain) => void, started: (m: TabModem) => void): Promise<ModemResult> {
+    const refusal = this.modemRefusal()
+    if (refusal) throw new Error(refusal)
+    const t = this.transport!
+    const modem = new TabModem(spec, {
+      writeRaw: (d) => {
+        if (this.transport !== t) return
+        this.activity('txAt')
+        t.write(Buffer.from(d.buffer, d.byteOffset, d.byteLength))
+      },
+      setRaw: (on) => t.setRawMode?.(on)
+    }, post)
+    this.modem = modem
+    started(modem)
+    // Device output the renderer had paused must flow again: the engine reads it now.
+    if (this.paused) {
+      this.paused = false
+      t.resume()
+    }
+    const what = spec.direction === 'upload' ? `${modem.label} upload${spec.name ? ` of ${spec.name}` : ''}` : `${modem.label} receive`
+    this.output(DIM(`${what} started. Keys are not sent while it runs; Ctrl-C aborts.`))
+    this.logger?.note(`${what} started`)
+    let result: ModemResult | undefined
+    let error: unknown
+    try {
+      result = await modem.run()
+    } catch (e) {
+      error = e
+    }
+    // What the device sent after the transfer's last byte (its completion message, the prompt)
+    // can share a read with the final ACK: it is terminal text again.
+    const rest = modem.input.drain()
+    this.modem = null
+    // Whatever half character the decoder held belongs to no text.
+    this.decoder = new StringDecoder('utf8')
+    this.line = ''
+    this.updateFlow()
+    const end = result
+      ? `${what} finished: ${result.bytes} bytes in ${result.blocks} blocks${result.retries ? `, ${result.retries} retries` : ''}`
+      : `${what} stopped: ${error instanceof Error ? error.message : String(error)}`
+    this.logger?.note(end)
+    this.output(DIM(end))
+    if (rest.length && this.transport === t) this.deviceText(Buffer.from(rest))
+    if (!result) throw error
+    return result
   }
 
   resize(cols: number, rows: number): void {

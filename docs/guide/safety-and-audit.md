@@ -68,7 +68,7 @@ Read-only mode is **on by default**. While it is on, Hopline Terminal sends only
 
 - the assistant can investigate but cannot propose changes;
 - snippets, the button bar, send to many and multi-device runs send reads only;
-- file uploads are refused;
+- file uploads (SFTP, SCP, XMODEM and YMODEM) are refused;
 - Confirm and Roll back on a change applied before it was turned on are refused.
 
 It does not affect what you type yourself, or port forwards. The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
