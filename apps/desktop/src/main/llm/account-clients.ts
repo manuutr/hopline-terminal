@@ -283,10 +283,16 @@ export class AnswerStream {
   }
 }
 
-/** A turn failure from Codex, cut to one plain line (it comes from the provider, not from us). */
-function codexError(message: unknown): string {
-  const text = typeof message === 'string' ? stripVTControlCharacters(message).replace(/\s+/g, ' ').trim().slice(0, 300) : ''
-  return text ? `Codex: ${text}` : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
+/**
+ * A turn failure from Codex as one of a few fixed messages. The provider's own text is only read
+ * to pick one, never shown: it can echo the prompt, device output, a URL or a credential.
+ */
+export function codexError(message: unknown): string {
+  const text = typeof message === 'string' ? message.toLowerCase() : ''
+  if (/usage limit|rate.?limit|quota|too many requests|\b429\b/.test(text)) return 'Codex: your ChatGPT plan has reached its usage limit. Try again later.'
+  if (/\b401\b|unauthori[sz]ed|log ?in|sign ?in|token|auth/.test(text)) return 'Codex: the ChatGPT sign-in is no longer valid. Disconnect and sign in again.'
+  if (/model/.test(text)) return 'Codex: the selected model is not available to this account. Pick another model, or use the account default.'
+  return 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
 }
 
 /**

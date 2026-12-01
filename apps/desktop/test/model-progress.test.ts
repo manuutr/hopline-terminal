@@ -235,12 +235,12 @@ describe('subscription turns stream progress', () => {
     }
   })
 
-  it('Codex app-server: a failed turn says why, cut to one line', async () => {
+  it('Codex app-server: a failed turn says why, as a fixed message', async () => {
     const f = await fixture()
     const codex = fakeCodexServer(({ done }) => done('failed', 'You have hit your usage limit.\n\x1b[31mTry again later.\x1b[0m'))
     const accounts = new AccountClients(f.root, f.settings, async () => '', async () => 'codex', codex.serve)
     try {
-      await expect(accounts.adapter('chatgpt').turn(req())).rejects.toThrow('Codex: You have hit your usage limit. Try again later.')
+      await expect(accounts.adapter('chatgpt').turn(req())).rejects.toThrow('Codex: your ChatGPT plan has reached its usage limit. Try again later.')
     } finally {
       accounts.close()
       await f.done()

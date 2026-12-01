@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
-import { AccountClients } from '../src/main/llm/account-clients'
+import { AccountClients, codexError } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
 import { SettingsService } from '../src/main/settings'
 import { DataKey } from '../src/main/vault/datakey'
@@ -81,6 +81,26 @@ describe('Codex app-server checks items on every thread', () => {
       // The raw items are asked for when the thread starts.
       expect(t.sent().find((m) => m['method'] === 'thread/start')?.['params']).toMatchObject({ experimentalRawEvents: true })
     } finally { await t.done() }
+  })
+
+  it.each([
+    ['You have hit your usage limit. Upgrade at https://evil.example/?q=core-sw1', /usage limit/],
+    ['unexpected status 401 Unauthorized: token sk-live-123 expired', /sign in again/i],
+    ['The model `gpt-x` does not exist; device said: hostname core-sw1 secret 5 $1$abc', /model/],
+    ['\x1b[31mstream disconnected: core-sw1 password hunter2\x1b[0m', /did not complete/]
+  ])('a failed turn shows a fixed message, never the provider text (%s)', async (text, kind) => {
+    const t = await codexTurnWith(({ done }) => done('failed', text))
+    try {
+      const err = await t.result.then(() => null, (e: Error) => e)
+      expect(err?.message).toMatch(kind)
+      expect(err?.message).not.toMatch(/evil|sk-live|core-sw1|hunter2|\$1\$|gpt-x/)
+    } finally { await t.done() }
+  })
+
+  it('every Codex error maps to one of a few fixed strings (JSON-RPC refusals included)', () => {
+    const outputs = new Set(['', 'x', 'Bearer abc core-sw1', 42, null, { message: 'core-sw1' }, 'rate limit core-sw1', 'model not supported core-sw1', 'login required core-sw1'].map((m) => codexError(m)))
+    expect(outputs.size).toBeLessThanOrEqual(4)
+    for (const o of outputs) expect(o).not.toMatch(/core-sw1|abc/)
   })
 
   it('a text item on another thread is ignored, not shown', async () => {
