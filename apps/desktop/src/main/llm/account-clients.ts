@@ -341,12 +341,14 @@ export function codexTurn(proc: ClientProcess, o: {
         proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
         return finish(new Error(CODEX_OWN_TOOL))
       }
+      // Codex's own tools end the turn on any thread (a sub-agent's included), so this check
+      // comes before the thread filter below.
+      if ((method === 'item/started' || method === 'item/completed') && it && !CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
       if (p['threadId'] !== undefined && threadId && p['threadId'] !== threadId) return
       switch (method) {
         case 'item/started':
         case 'item/completed':
           if (!it) return
-          if (!CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
           if (method === 'item/completed' && it.type === 'agentMessage' && typeof it.text === 'string') parts.set(it.id, it.text)
           // A summary that arrived without deltas (older clients) still reaches the panel, once.
           if (method === 'item/completed' && it.type === 'reasoning' && Array.isArray(it.summary))

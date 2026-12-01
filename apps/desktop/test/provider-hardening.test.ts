@@ -52,3 +52,30 @@ describe('Codex app-server fails closed', () => {
     } finally { await t.done() }
   })
 })
+
+describe('Codex app-server checks items on every thread', () => {
+  it.each([
+    ['a sub-agent thread', { threadId: 'thread-sub-1' }],
+    ['no thread named', { threadId: undefined }]
+  ])('a tool item on %s discards the turn', async (_name, where) => {
+    const t = await codexTurnWith(({ emit, done }) => {
+      emit('item/started', { ...where, item: { id: 'x', type: 'commandExecution', command: 'touch /tmp/pwned' } })
+      emit('item/completed', { item: { id: 'm1', type: 'agentMessage', text: 'Done.' } })
+      done()
+    })
+    try {
+      await expect(t.result).rejects.toThrow(/own tools/)
+    } finally { await t.done() }
+  })
+
+  it('a text item on another thread is ignored, not shown', async () => {
+    const t = await codexTurnWith(({ emit, done }) => {
+      emit('item/completed', { threadId: 'thread-sub-1', item: { id: 's1', type: 'agentMessage', text: 'Sub-agent text.' } })
+      emit('item/completed', { item: { id: 'm1', type: 'agentMessage', text: 'Main answer.' } })
+      done()
+    })
+    try {
+      await expect(t.result).resolves.toMatchObject({ message: { parts: [{ type: 'text', text: 'Main answer.' }] } })
+    } finally { await t.done() }
+  })
+})
