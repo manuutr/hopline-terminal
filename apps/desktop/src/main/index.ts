@@ -8,6 +8,7 @@ import { AuditLog } from './db/audit'
 import { openDb, type DB } from './db'
 import { Repo } from './db/repo'
 import { visibleDevices } from './db/legacy-lab'
+import { OnePassword } from './secrets/onepassword'
 import { registerCoreIpc, setTrustedPage, trustedSender, type Pickers } from './ipc'
 import { APP_HOST, APP_INDEX, APP_SCHEME, registerAppScheme, serveApp } from './app-protocol'
 import { FolderSync, SYNC_PASSPHRASE_SETTING } from './backup/sync'
@@ -502,7 +503,11 @@ if (primary) void app.whenReady().then(async () => {
   powerMonitor.on('suspend', () => vault.lock())
   powerMonitor.on('lock-screen', () => vault.lock())
   powerMonitor.on('shutdown', () => vault.lock())
-  registerCoreIpc({ repo, settings, audit, scrollback, vault, unlock, sync, pickers, netbox, skipVaultConfirm: e2eKeys, developmentLab: !!development })
+  // 1Password CLI, for profiles that keep their password there. e2e (dev builds only) never runs the
+  // real `op`: only a fake in HOPLINE_E2E_OP_DIR, or none at all.
+  const e2eOp = process.env['HOPLINE_E2E_OP_DIR']
+  const onePassword = new OnePassword(e2eKeys ? { candidates: () => (e2eOp ? [join(e2eOp, process.platform === 'win32' ? 'op.exe' : 'op')] : []) } : {})
+  registerCoreIpc({ repo, settings, audit, scrollback, vault, unlock, sync, pickers, netbox, onePassword, skipVaultConfirm: e2eKeys, developmentLab: !!development })
   void sync.start()
   const prompts = new PromptBroker()
   const term = new SessionHostClient(repo, settings, prompts, () => unlock.request())
@@ -614,6 +619,23 @@ if (primary) void app.whenReady().then(async () => {
       kind: 'host-key',
       decision: 'confirmed',
       reason: `trusted a new host key on first use on a background connection, without asking: ${k.fingerprint}`,
+      approver: null,
+      durationMs: null,
+      bytes: null,
+      redactions: null
+    })
+  term.onePassword = onePassword
+  // Which profile's password came from 1Password, and the reference: never the value.
+  term.onCredentialFrom1Password = (e) =>
+    audit.append({
+      sessionId: e.target.id,
+      sessionName: e.target.name,
+      host: `${e.session.host}:${e.session.port}`,
+      source: 'app',
+      command: '(credential from 1Password)',
+      kind: 'credential',
+      decision: 'executed',
+      reason: `read the password of profile "${e.profile}" from 1Password (${e.reference})${e.session.id !== e.target.id ? ` for jump host ${e.session.name}` : ''}${e.background ? ' for a background connection' : ''}`,
       approver: null,
       durationMs: null,
       bytes: null,
