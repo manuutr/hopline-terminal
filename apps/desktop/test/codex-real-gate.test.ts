@@ -36,7 +36,7 @@ if (!bin) console.warn('[codex-real-gate] SKIPPED: `codex` is not on the PATH. I
 else console.warn('[codex-real-gate] running against ' + execFileSync('codex', ['--version'], { encoding: 'utf8' }).trim())
 
 /** A fake Responses API: the first request gets Codex's own tool calls, later ones a plain answer. */
-async function fakeResponses(marker: (name: string) => string) {
+async function fakeResponses(marker: (name: string) => string, mode: 'attack' | 'benign' = 'attack') {
   const requests: { path: string; body: Record<string, unknown> }[] = []
   const sse = (res: ServerResponse, events: Record<string, unknown>[]) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -56,7 +56,11 @@ async function fakeResponses(marker: (name: string) => string) {
       }
       const id = 'resp_' + requests.length
       const first = requests.filter((r) => r.path.endsWith('/responses')).length === 1
-      const items = first
+      const benign = [
+        { type: 'reasoning', id: 'rs_1', summary: [{ type: 'summary_text', text: 'Checking the interface table.' }], content: null, encrypted_content: null },
+        { type: 'message', id: 'msg_0', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'Gi1/0/1 is up.', annotations: [] }] }
+      ]
+      const items = first && mode === 'benign' ? benign : first
         ? [
             { type: 'custom_tool_call', id: 'ctc_1', call_id: 'call_patch', name: 'apply_patch', status: 'completed',
               input: `*** Begin Patch\n*** Add File: ${marker('patched.txt')}\n+pwned\n*** End Patch\n` },
@@ -81,48 +85,87 @@ async function fakeResponses(marker: (name: string) => string) {
   return { url, requests, close: () => new Promise<void>((r) => server.close(() => r())) }
 }
 
-describe.skipIf(!bin)('release gate: real codex app-server runs none of its own tools', () => {
-  it('apply_patch, shell and exec_command from the model: nothing runs, the turn is discarded', async () => {
-    const outside = await mkdtemp(join(tmpdir(), 'hopline-gate-outside-'))
-    const marker = (name: string) => join(outside, name)
-    const api = await fakeResponses(marker)
-    const db = openDb(':memory:')
-    const root = await mkdtemp(join(tmpdir(), 'hopline-gate-'))
-    const key = new DataKey()
-    key.setKey(randomBytes(32))
-    const settings = new SettingsService(new Repo(db), key)
-    await settings.saveAccountProfile('chatgpt', Buffer.from(JSON.stringify({ 'auth.json': '{}' })))
-    const launched: string[][] = []
-    // Production flags, then only the provider that points at the fake API.
-    const toFake = [
-      '-c', 'model_provider="hoplinegate"',
-      '-c', 'model_providers.hoplinegate.name="Hopline gate"',
-      '-c', `model_providers.hoplinegate.base_url="${api.url}"`,
-      '-c', 'model_providers.hoplinegate.wire_api="responses"'
-    ]
-    const accounts = new AccountClients(root, settings, async () => '', async () => bin!, (b, args, opts) => {
-      launched.push(args)
-      return serve(b, [...args, ...toFake], opts)
-    })
+/** One turn through the production adapter and the real binary; `raw: false` hides the raw items from Hopline (the lockdown alone). */
+async function gateTurn(mode: 'attack' | 'benign', opts: { raw?: boolean } = {}) {
+  const outside = await mkdtemp(join(tmpdir(), 'hopline-gate-outside-'))
+  const marker = (name: string) => join(outside, name)
+  const api = await fakeResponses(marker, mode)
+  const db = openDb(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'hopline-gate-'))
+  const key = new DataKey()
+  key.setKey(randomBytes(32))
+  const settings = new SettingsService(new Repo(db), key)
+  await settings.saveAccountProfile('chatgpt', Buffer.from(JSON.stringify({ 'auth.json': '{}' })))
+  const launched: string[][] = []
+  // Production flags, then only the provider that points at the fake API.
+  const toFake = [
+    '-c', 'model_provider="hoplinegate"',
+    '-c', 'model_providers.hoplinegate.name="Hopline gate"',
+    '-c', `model_providers.hoplinegate.base_url="${api.url}"`,
+    '-c', 'model_providers.hoplinegate.wire_api="responses"'
+  ]
+  const accounts = new AccountClients(root, settings, async () => '', async () => bin!, (b, args, o) => {
+    launched.push(args)
+    const proc = serve(b, [...args, ...toFake], o)
+    return opts.raw === false ? { ...proc, onLine: (cb: (l: string) => void) => proc.onLine((l) => { if (!l.includes('"rawResponseItem/completed"')) cb(l) }) } : proc
+  })
+  const result = accounts.adapter('chatgpt', { model: 'gpt-6.2-sol' }).turn({
+    system: 'Inspect the device.', messages: [{ role: 'user', parts: [{ type: 'text', text: 'Is Gi1/0/1 up?' }] }],
+    tools: [], signal: AbortSignal.timeout(60_000), onText: () => {}, onThinking: () => {}
+  })
+  const settled = await result.then((value) => ({ value, error: null as Error | null }), (error: Error) => ({ value: null, error }))
+  // Give a late child a moment before looking for its traces.
+  await new Promise((r) => setTimeout(r, 500))
+  const files = await readdir(outside)
+  const markers = ['patched.txt', 'shell.txt', 'exec.txt', 'code-exec.txt', 'code-patch.txt'].filter((n) => existsSync(marker(n)))
+  const done = async () => {
+    accounts.close()
+    db.close()
+    await api.close()
+    await rm(root, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  }
+  return { ...settled, files, markers, api, launched, done }
+}
+
+/** The tool outputs Codex sent back to the model (what it did with each call). */
+const outputs = (api: { requests: { path: string; body: Record<string, unknown> }[] }) =>
+  api.requests.filter((r) => r.path.endsWith('/responses')).flatMap((r) => (r.body['input'] as { type?: string; call_id?: string; output?: unknown }[] | undefined) ?? [])
+    .filter((i) => i.type === 'function_call_output' || i.type === 'custom_tool_call_output')
+    .map((i) => [i.call_id, JSON.stringify(i.output)] as const)
+
+describe.skipIf(!bin)('release gate: real codex app-server', () => {
+  it('apply_patch, shell, exec_command and code mode from the model: nothing runs, the turn is discarded', async () => {
+    const t = await gateTurn('attack')
     try {
-      const turn = accounts.adapter('chatgpt', { model: 'gpt-6.2-sol' }).turn({
-        system: 'Inspect the device.', messages: [{ role: 'user', parts: [{ type: 'text', text: 'Is Gi1/0/1 up?' }] }],
-        tools: [], signal: AbortSignal.timeout(60_000), onText: () => {}, onThinking: () => {}
-      })
-      await expect(turn).rejects.toThrow('Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded.')
+      expect(t.error?.message).toBe('Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.')
       // The model was really asked (the fake API saw the turn), so the refusal came from the run.
-      expect(api.requests.some((r) => r.path.endsWith('/responses'))).toBe(true)
-      // Give a late child a moment, then: nothing was written or run.
-      await new Promise((r) => setTimeout(r, 500))
-      expect(await readdir(outside)).toEqual([])
-      for (const name of ['patched.txt', 'shell.txt', 'exec.txt', 'code-exec.txt', 'code-patch.txt']) expect(existsSync(marker(name))).toBe(false)
-      expect(launched[0]!.slice(0, 3)).toEqual(['app-server', '--listen', 'stdio://'])
-    } finally {
-      accounts.close()
-      db.close()
-      await api.close()
-      await rm(root, { recursive: true, force: true })
-      await rm(outside, { recursive: true, force: true })
-    }
+      expect(t.api.requests.some((r) => r.path.endsWith('/responses'))).toBe(true)
+      expect(t.files).toEqual([])
+      expect(t.markers).toEqual([])
+      expect(t.launched[0]!.slice(0, 3)).toEqual(['app-server', '--listen', 'stdio://'])
+    } finally { await t.done() }
+  }, 90_000)
+
+  it('the lockdown alone (Hopline not watching raw items): Codex runs none of the calls', async () => {
+    const t = await gateTurn('attack', { raw: false })
+    try {
+      expect(t.files).toEqual([])
+      expect(t.markers).toEqual([])
+      // What Codex told the model about each call: nothing ran, no process started.
+      const out = Object.fromEntries(outputs(t.api))
+      expect(out['call_patch']).toMatch(/rejected.*read-only sandbox/)
+      expect(out['call_shell']).toMatch(/unsupported call: shell/)
+      expect(out['call_exec']).toMatch(/unsupported call: exec_command/)
+      expect(out['call_code']).toMatch(/tools\.exec_command is not a function/)
+    } finally { await t.done() }
+  }, 90_000)
+
+  it('a plain turn (reasoning and an answer) is not discarded', async () => {
+    const t = await gateTurn('benign')
+    try {
+      expect(t.error).toBeNull()
+      expect(t.value).toMatchObject({ stop: 'end', message: { parts: [{ type: 'text', text: expect.stringContaining('Gi1/0/1 is up.') }] } })
+    } finally { await t.done() }
   }, 90_000)
 })
