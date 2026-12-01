@@ -107,6 +107,12 @@ export class HostTab implements ExecTarget {
     this.forwards?.on('notice', (text: string) => this.notice(text))
   }
 
+  /** The direct socket's addresses (SSH without a jump host, Telnet, raw TCP), when connected. */
+  peer(): { local: string | null; remote: string | null } | null {
+    if (this.state !== 'connected') return null
+    return this.transport?.peerAddresses?.() ?? null
+  }
+
   /** The live SSH connection, for files and forwards. */
   ssh(): SshTransport | null {
     return this.transport instanceof SshTransport && this.state === 'connected' ? this.transport : null

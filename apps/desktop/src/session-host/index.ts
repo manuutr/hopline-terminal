@@ -268,6 +268,8 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       if (op.op === 'remove') return ok(m.id, await fw.remove(op.fid))
       return ok(m.id, fw.list())
     }
+    case 'peer':
+      return ok(m.id, tabs.get(m.tabId)?.peer() ?? null)
     case 'shutdown':
       for (const t of tabs.values()) t.dispose()
       tabs.clear()

@@ -113,6 +113,8 @@ export type MainToHost =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'xfer-cancel'; xferId: string }
   | { t: 'fwd'; id: number; tabId: string; op: FwdOp }
+  /** The tab's direct socket addresses ({ local, remote } or null), for the TFTP server defaults. */
+  | { t: 'peer'; id: number; tabId: string }
 
 export type HostToMain =
   | { t: 'ready' }

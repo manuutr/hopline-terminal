@@ -96,7 +96,11 @@ export const PolicySchema = z
       .string()
       .max(300)
       .refine((s) => !!parseDsn(s), 'must be a Sentry DSN: https://<public key>@<host>/<project id>')
-      .optional()
+      .optional(),
+    /** `true`: the built-in TFTP server cannot be started. */
+    disableTftpServer: z.boolean().optional(),
+    /** `true`: the TFTP server may serve files but never receive them. */
+    disableTftpReceive: z.boolean().optional()
   })
   .strict()
 
@@ -123,7 +127,9 @@ export function locksOf(p: Policy): PolicyLocks {
     updatesDisabled: !!p.disableUpdates,
     updateChannel: p.updateChannel ?? null,
     crashReportsDisabled: !!p.disableCrashReports,
-    crashReportDsn: p.crashReportDsn ?? null
+    crashReportDsn: p.crashReportDsn ?? null,
+    tftpDisabled: !!p.disableTftpServer,
+    tftpReceiveDisabled: !!p.disableTftpServer || !!p.disableTftpReceive
   }
 }
 
@@ -141,7 +147,10 @@ export const FAIL_CLOSED: PolicyLocks = {
   // Nothing leaves the machine on its own either: the broken file may have been meant for an
   // air-gapped network. The red banner says why updates stopped.
   updatesDisabled: true,
-  crashReportsDisabled: true
+  crashReportsDisabled: true,
+  // No listening socket either (review B9: set here explicitly, not left to NO_LOCKS).
+  tftpDisabled: true,
+  tftpReceiveDisabled: true
 }
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
