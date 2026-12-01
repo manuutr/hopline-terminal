@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CLOUD, isModelId, type Effort } from '@shared/providers'
-import type { AiTestCode, AiTestResult } from '@shared/types'
+import type { AiTestResult } from '@shared/types'
+import { CloudError, failure, httpError, readJson } from './cloud-http'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 import { fitContext } from './context'
 import { parseArgs } from './ollama'
@@ -44,39 +45,6 @@ function history(messages: ChatMessage[], vendor: Vendor) {
   return result
 }
 
-class CloudError extends Error {
-  constructor(readonly code: AiTestCode, message: string) { super(message) }
-}
-
-function failure(error: unknown): AiTestResult {
-  if (error instanceof CloudError) return { ok: false, code: error.code, message: error.message }
-  return { ok: false, code: 'network', message: 'Could not reach the model API. Check the connection and try again.' }
-}
-
-// Bound the decoded body even when the server omits Content-Length or uses compression.
-async function readJson(response: Response): Promise<unknown> {
-  if (!response.body) return null
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > 2 * 1024 * 1024) {
-        await reader.cancel()
-        throw new CloudError('other', 'The model response exceeded 2 MiB.')
-      }
-      chunks.push(value)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  // A JSON parser error can quote the input. Never forward it to the UI or diagnostics.
-  try { return JSON.parse(Buffer.concat(chunks, size).toString('utf8')) } catch { return null }
-}
-
 export class ChatCompletionsProvider implements LlmProvider {
   readonly logsWire = true
   readonly capabilities = { tools: true, maxContext: 64_000 }
@@ -99,13 +67,7 @@ export class ChatCompletionsProvider implements LlmProvider {
     const data = await readJson(r)
     if (r.ok) return data
     // Error messages can echo credentials, request bodies or device output. Only expose fixed messages.
-    const code = z.object({ error: z.object({ code: z.string() }) }).safeParse(data).data?.error.code
-    if (r.status === 401) throw new CloudError('invalid_key', 'The provider rejected this API key.')
-    if (r.status === 403) throw new CloudError('no_access', 'This key does not have permission to use the model.')
-    if (r.status === 404) throw new CloudError('model_not_found', 'The provider could not find this model for your account.')
-    if (r.status === 402 || code === 'insufficient_quota' || code === 'credit_balance_exhausted') throw new CloudError('no_credits', 'Check your API project’s quota and billing.')
-    if (r.status === 429) throw new CloudError('rate_limit', 'The provider rate-limited this request. Check your quota and try again.')
-    throw new CloudError(r.status >= 500 ? 'overloaded' : 'other', `${host} returned HTTP ${r.status}. Check that the model supports chat and function calling.`)
+    throw httpError(r, data, host)
   }
 
   async health(): Promise<AiTestResult> {

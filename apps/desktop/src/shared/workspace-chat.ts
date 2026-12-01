@@ -13,8 +13,15 @@ export interface WorkspaceChatReply {
   devices: WorkspaceDeviceSuggestion[]
 }
 
+/**
+ * A one-shot chat's live progress (workspace and capture conversations): reasoning text as it
+ * streams, the answer starting, and a heartbeat while the provider sends anything.
+ */
+export type ChatProgress = { kind: 'thinking'; text: string } | { kind: 'writing' } | { kind: 'activity' }
+
 export interface WorkspaceChatApi {
   ask(req: { question: string }): Promise<WorkspaceChatReply>
   cancel(): Promise<void>
   reset(): Promise<void>
+  onProgress(cb: (e: ChatProgress) => void): () => void
 }

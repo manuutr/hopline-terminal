@@ -1,4 +1,5 @@
 import { AccountClients } from './llm/account-clients'
+import { setProviderEventLog } from './llm/cloud-http'
 import { app, BrowserWindow, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { release } from 'node:os'
@@ -560,6 +561,8 @@ if (primary) void app.whenReady().then(async () => {
   // e2e (dev builds only): a local fake Anthropic API, so a key pasted in a test never leaves the machine.
   // Development builds log each client event's type (never its text): [codex-event], [copilot-event].
   const accounts = new AccountClients(join(app.getPath('userData'), 'provider-accounts'), settings, undefined, undefined, undefined, app.isPackaged ? undefined : (line) => console.log(line))
+  // ...and [provider-event] for the API providers (Anthropic, OpenAI, Gemini, Ollama).
+  if (!app.isPackaged) setProviderEventLog((line) => console.log(line))
   vault.on('change', () => { if (vault.info().locked) accounts.interrupt() })
   app.once('will-quit', () => accounts.close())
   const ai = new AiService(settings, { accounts, vaultLocked: () => vault.info().locked, anthropicBaseURL: e2eKeys ? (process.env['HOPLINE_E2E_ANTHROPIC_URL'] ?? 'http://127.0.0.1:9') : undefined, policy, egress })
@@ -670,9 +673,10 @@ if (primary) void app.whenReady().then(async () => {
     }
   })
   registerAgentIpc(agent, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents))
-  registerAll(workspaceChatHandlers(() => new WorkspaceChat(
+  registerAll(workspaceChatHandlers((wc) => new WorkspaceChat(
     devices.inventory,
-    () => ai.provider()
+    () => ai.provider(),
+    (e) => { if (!wc.isDestroyed()) wc.send('workspaceChat:progress', e) }
   )))
   // Phase 4: keymap, snippets and the button bar, send-to-many and multi-device runs.
   const productivity = new ProductivityStore(repo)
@@ -684,6 +688,7 @@ if (primary) void app.whenReady().then(async () => {
     const workspace = new PacketWorkspace({
       runner, owns: (tabId) => term.ownedBy(tabId, wc),
       stage: (s, canFinish = false) => { if (!wc.isDestroyed()) wc.send('packets:stage', s, canFinish) },
+      progress: (e) => { if (!wc.isDestroyed()) wc.send('packets:progress', e) },
       choose: () => pickers.openImport({ title: 'Open packet capture', dir: false, filters: [{ name: 'Packet captures', extensions: ['pcap', 'pcapng', 'cap'] }] }),
       saveAs: async (name) => {
         const r = await dialog.showSaveDialog({ title: 'Save packet capture', defaultPath: name })

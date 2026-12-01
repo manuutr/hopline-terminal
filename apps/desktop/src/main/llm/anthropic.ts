@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { isModelId, type Effort } from '@shared/providers'
 import { ANTHROPIC_MODELS, type AiTestCode, type AiTestResult } from '@shared/types'
+import { providerEvent } from './cloud-http'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, StopReason, TurnRequest, TurnResult } from './types'
 
 /** Test seam: e2e (dev builds only) and unit tests point the SDK at a local fake server. */
@@ -156,7 +157,10 @@ export class AnthropicProvider implements LlmProvider {
     stream.on('text', (d) => req.onText(d))
     stream.on('thinking', (d) => req.onThinking(d))
     // Every stream event counts, tool input included (it streams no text).
-    stream.on('streamEvent', () => req.onActivity?.())
+    stream.on('streamEvent', (e) => {
+      providerEvent('anthropic', e.type + ('delta' in e && e.delta && typeof e.delta === 'object' && 'type' in e.delta ? ' ' + String(e.delta.type) : ''))
+      req.onActivity?.()
+    })
 
     const msg = await stream.finalMessage()
     const stop = stopOf(msg.stop_reason)

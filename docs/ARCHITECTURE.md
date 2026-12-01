@@ -259,7 +259,7 @@ Banners, interface descriptions, LLDP/CDP names, syslog and config comments can 
 
 ## 6. AI agent design
 
-**(current)** A manual streaming loop in main using a provider-neutral message format, with an Anthropic adapter (adaptive thinking, server-side refusal fallback where the model has it, strict tools, prompt caching), an OpenAI/Gemini Chat Completions adapter, and an Ollama adapter (`/api/chat` with tools, NDJSON streaming, explicit `num_ctx`). It has three tools, `run_show_command` (with an optional local `filter`), `propose_config_change` and `report_verification` (§6.2), a per-tab conversation, cancellation, history repair and an audit of every attempt.
+**(current)** A manual streaming loop in main using a provider-neutral message format, with an Anthropic adapter (adaptive thinking, server-side refusal fallback where the model has it, strict tools, prompt caching), an OpenAI Responses API adapter (streamed reasoning summaries; Chat Completions as its fallback), a Gemini native adapter (`streamGenerateContent`, streamed thought summaries), and an Ollama adapter (`/api/chat` with tools, NDJSON streaming, explicit `num_ctx`). It has three tools, `run_show_command` (with an optional local `filter`), `propose_config_change` and `report_verification` (§6.2), a per-tab conversation, cancellation, history repair and an audit of every attempt.
 
 **Modules (current, `src/main/agent/`).** The agent is split so a fleet coordinator can run many loops over many devices ([FLEET-AGENT §3.3](design/FLEET-AGENT.md#33-mapping-onto-the-current-code)):
 
@@ -309,7 +309,7 @@ interface LlmProvider {
   - every request a connect check sends (Settings › Test connection and Connect in the panel; source `check`, one row per request, e.g. Ollama's tool probe and its retry without tools, Anthropic's `models.retrieve` and the minimal `messages.create`).
   - Not logged: the trust bar's health check (`/api/version`, `/api/show`, a models lookup; it runs on every panel open and sends no prompt) and model discovery (`/api/tags`).
   - Bodies are redacted, gzipped and encrypted with the vault's data key. A body over 4 MB is stored as `{ truncated, bytes, head }`. Rows still `sending` when the app quit are marked `unknown` on the next start. Searching payloads needs the vault unlocked; locked, the dialog searches metadata only and says so. An export (`.jsonl`, 0600) is itself audited.
-- The panel identifies the selected cloud provider or Ollama host. OpenAI and Gemini use Chat Completions with function calling.
+- The panel identifies the selected cloud provider or Ollama host. OpenAI uses the Responses API and Gemini its native API, both streamed with function calling.
 - **Team policy** ([POLICY.md](POLICY.md), `main/policy/policy.ts`) can restrict providers and Ollama servers; `AiService` refuses a disallowed provider for tests, discovery and runs. An invalid policy turns AI off.
 
 ### 6.2 Tools

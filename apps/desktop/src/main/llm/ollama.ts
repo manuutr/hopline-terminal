@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { endpointUrl, isInsecureEndpoint, isLoopbackEndpoint, parseOrigin } from '@shared/ollama'
 import type { Effort } from '@shared/providers'
 import type { AiHealth, AiTestCode, AiTestResult, OllamaModel, OllamaModelsError, OllamaModelsResult } from '@shared/types'
+import { providerEvent } from './cloud-http'
 import { ContextTooSmallError, fitContext } from './context'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, ProviderCapabilities, StopReason, ToolSpec, TurnRequest, TurnResult } from './types'
 
@@ -304,6 +305,7 @@ export class OllamaProvider implements LlmProvider {
       for await (const chunk of ndjson(res)) {
         req.onActivity?.()
         const c = readChunk(chunk)
+        providerEvent('ollama', [c.thinking && 'thinking', c.content && 'content', c.calls.length && 'tool_calls', c.done && 'done'].filter(Boolean).join('+') || 'chunk')
         if (c.thinking && thinking < OLLAMA_MAX_THINKING) {
           const t = c.thinking.slice(0, OLLAMA_MAX_THINKING - thinking)
           thinking += t.length

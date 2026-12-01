@@ -42,11 +42,19 @@ export const EFFORT_LABELS: Record<EffortChoice, string> = { default: 'Model def
 /**
  * Models offered before (or without) a live list. ChatGPT's are the visible entries of Codex CLI
  * 0.172's catalog (`codex debug models`); the live list replaces them when the client can give one.
+ * GitHub Copilot CLI has no list command: its entries are models GitHub's supported-models page
+ * documents for Copilot, in the CLI's dotted id form (ids are case-insensitive; your plan and
+ * organization decide which ones answer). Gemini's are the ids its API documentation shows.
  */
 export const CURATED_MODELS: Record<typeof PROVIDERS[number], readonly { id: string; label: string }[]> = {
   anthropic: [],
   openai: [{ id: 'gpt-5.4-mini', label: 'gpt-5.4-mini' }],
-  gemini: [{ id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' }],
+  gemini: [
+    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' }
+  ],
   ollama: [],
   chatgpt: [
     { id: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },
@@ -55,7 +63,14 @@ export const CURATED_MODELS: Record<typeof PROVIDERS[number], readonly { id: str
     { id: 'gpt-6-luna', label: 'GPT-6-Luna' },
     { id: 'gpt-5.5', label: 'GPT-5.5' }
   ],
-  copilot: []
+  copilot: [
+    { id: 'claude-opus-5.5', label: 'Claude Opus 5.5' },
+    { id: 'claude-haiku-5.5', label: 'Claude Haiku 5.5' },
+    { id: 'claude-opus-4.8', label: 'Claude Opus 4.8' },
+    { id: 'claude-sonnet-4.6', label: 'Claude Sonnet 4.6' },
+    { id: 'claude-haiku-4.5', label: 'Claude Haiku 4.5' },
+    { id: 'gpt-5.3-codex', label: 'GPT-5.3-Codex' }
+  ]
 }
 
 /** The account model the user picked; '' is the account's own default. */

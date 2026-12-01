@@ -1,6 +1,7 @@
 import type { AccountClients } from './account-clients'
-import { ACCOUNTS, accountModel, CLOUD, CURATED_MODELS, effortFor, isAccount, isModelId, modelFor, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
-import { ChatCompletionsProvider } from './chat-completions'
+import { ACCOUNTS, accountModel, CLOUD, CURATED_MODELS, effortFor, isAccount, isModelId, modelFor, type AccountAction, type AccountProvider, type AccountState, type Effort } from '@shared/providers'
+import { GeminiProvider } from './gemini'
+import { OpenAIResponsesProvider } from './responses'
 import { INSECURE_ENDPOINT_WARNING, insecureAcked, isInsecureEndpoint, parseOrigin } from '@shared/ollama'
 import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
 import Anthropic from '@anthropic-ai/sdk'
@@ -118,7 +119,7 @@ export class AiService {
       const key = await this.settings.apiKey(id)
       if (!key) throw new Error(NO_PROVIDER)
       const model = modelFor(id, s)
-      inner = new ChatCompletionsProvider(id, key, model, this.opts.cloudFetch, effortFor(id, s))
+      inner = this.cloud(id, key, model, effortFor(id, s))
       target = { provider: id, model, destination: CLOUD[id].host }
     } else {
       const key = await this.settings.apiKey()
@@ -129,6 +130,11 @@ export class AiService {
     const required = !!this.opts.policy?.locks.egressLogRequired
     const log = s.egressLog || required ? (this.opts.egress ?? null) : null
     return this.recheck(egressProvider(inner, { log, required, target }), s.aiProvider, s.aiProvider === 'ollama' ? s.ollamaEndpoint : undefined)
+  }
+
+  /** OpenAI (Responses API, streamed) or Gemini (native API, streamed). */
+  private cloud(id: 'openai' | 'gemini', key: string, model: string, effort?: Effort): OpenAIResponsesProvider | GeminiProvider {
+    return id === 'openai' ? new OpenAIResponsesProvider(key, model, this.opts.cloudFetch, effort) : new GeminiProvider(key, model, this.opts.cloudFetch, effort)
   }
 
   /**
@@ -212,7 +218,7 @@ export class AiService {
     if (!key) return { ...base, ok: false, message: 'No API key is saved.' }
     const t0 = Date.now()
     if (id !== 'anthropic') {
-      const h = await new ChatCompletionsProvider(id, key, base.model, this.opts.cloudFetch).health()
+      const h = await this.cloud(id, key, base.model).health()
       return { ...base, ok: h.ok, message: h.message, latencyMs: Date.now() - t0 }
     }
     try {
@@ -259,7 +265,7 @@ export class AiService {
     if (req.provider !== 'anthropic') {
       const id = req.provider
       const check = this.checkLog({ provider: id, model: req.model, destination: CLOUD[id].host })
-      const r = await new ChatCompletionsProvider(id, k.key, req.model, this.opts.cloudFetch).check(check.onSend)
+      const r = await this.cloud(id, k.key, req.model).check(check.onSend)
       check.done(r.ok)
       return r
     }
@@ -307,7 +313,7 @@ export class AiService {
     try {
       if (isAccount(provider)) {
         const live = provider === 'chatgpt' ? await this.opts.accounts?.models(provider) : undefined
-        return live?.length ? { source: 'live', models: clean(live) } : fallback(provider === 'copilot' ? 'GitHub Copilot CLI has no model list. Type a model your plan includes, or keep the account default.' : 'Codex CLI did not list its models.')
+        return live?.length ? { source: 'live', models: clean(live) } : fallback(provider === 'copilot' ? 'Models GitHub documents for Copilot; your plan decides which answer. Copilot CLI has no list command, so type any other id it takes.' : 'Codex CLI did not list its models.')
       }
       const key = await this.settings.apiKey(provider).catch(() => undefined)
       if (!key) return fallback('Save an API key to see the models your account can use.')
@@ -320,8 +326,10 @@ export class AiService {
         }
         return out.length ? { source: 'live', models: clean(out) } : fallback('The API listed no models.')
       }
-      const ids = await new ChatCompletionsProvider(provider, key, modelFor(provider, this.settings.get()), this.opts.cloudFetch).listModels()
-      return ids.length ? { source: 'live', models: clean(ids.map((id) => ({ id, label: id }))) } : fallback('The API listed no chat models.')
+      const listed = provider === 'gemini'
+        ? await new GeminiProvider(key, modelFor(provider, this.settings.get()), this.opts.cloudFetch).listModels()
+        : (await new OpenAIResponsesProvider(key, modelFor(provider, this.settings.get()), this.opts.cloudFetch).listModels()).map((id) => ({ id, label: id }))
+      return listed.length ? { source: 'live', models: clean(listed) } : fallback('The API listed no chat models.')
     } catch {
       return fallback('The model list could not be read.')
     }

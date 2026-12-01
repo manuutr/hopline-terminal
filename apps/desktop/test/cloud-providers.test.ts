@@ -5,6 +5,7 @@ import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
 import { ChatCompletionsProvider } from '../src/main/llm/chat-completions'
+import { geminiStream, openaiStream } from './fake-cloud-sse'
 import { safeProvider } from '../src/main/llm/safe'
 import { AiService } from '../src/main/llm/service'
 import type { TurnRequest } from '../src/main/llm/types'
@@ -35,14 +36,17 @@ function fixture() {
 }
 afterEach(() => vi.unstubAllEnvs())
 
-it.each(['openai', 'gemini'] as const)('%s connects, masks and logs the exact two-turn tool exchange', async vendor => {
+it.each(['openai', 'gemini'] as const)('%s connects, masks and logs the exact two-turn tool exchange (streamed)', async vendor => {
   const { db, settings, egress } = fixture()
   try {
+    const stream = vendor === 'openai'
+      ? { check: () => openaiStream({ calls: [{ id: 'call_0', name: 'connection_check' }] }), call: () => openaiStream({ calls: [{ id: 'call_1', name: 'read_status' }] }), answer: () => openaiStream({ text: ['Interface ', 'is down.'] }), health: () => Response.json({ id: 'my-model' }) }
+      : { check: () => geminiStream({ calls: [{ name: 'connection_check' }] }), call: () => geminiStream({ calls: [{ id: 'call_1', name: 'read_status' }] }), answer: () => geminiStream({ text: ['Interface ', 'is down.'] }), health: () => Response.json({ name: 'models/my-model' }) }
     const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(reply({ tool_calls: [call('connection_check')] }))
-      .mockResolvedValueOnce(Response.json({ id: 'my-model' }))
-      .mockResolvedValueOnce(reply({ tool_calls: [call('read_status')] }))
-      .mockResolvedValueOnce(reply({ content: 'Interface is down.' }, 'stop'))
+      .mockResolvedValueOnce(stream.check())
+      .mockResolvedValueOnce(stream.health())
+      .mockResolvedValueOnce(stream.call())
+      .mockResolvedValueOnce(stream.answer())
     const ai = new AiService(settings, { cloudFetch: send, egress })
     const key = 'private-vendor-key-7581'
     const connected = await ai.connect({ provider: vendor, model: 'my-model', key })
@@ -55,15 +59,28 @@ it.each(['openai', 'gemini'] as const)('%s connects, masks and logs the exact tw
     const answer = await adapter.turn({ ...turn, messages: [...turn.messages, first.message, { role: 'user', parts: [
       { type: 'tool_result', id: 'call_1', content: 'Port Description: Private customer handoff\nGi1/1 is down' }
     ] }] })
-    expect(answer).toMatchObject({ stop: 'end', usage: { inputTokens: 13, outputTokens: 7 } })
+    expect(answer).toMatchObject({ stop: 'end', message: { parts: [{ type: 'text', text: 'Interface is down.' }] } })
+    expect(answer.usage?.inputTokens).toBe(13)
     for (const [url, init] of send.mock.calls) {
       expect(new URL(String(url)).host).toBe(CLOUD[vendor].host)
-      expect(init).toMatchObject({ redirect: 'error', headers: { Authorization: 'Bearer ' + key } })
+      expect(init).toMatchObject({ redirect: 'error', headers: vendor === 'openai' ? { Authorization: 'Bearer ' + key } : { 'x-goog-api-key': key } })
+      expect(String(url)).not.toContain(key)
     }
-    const body = JSON.parse(String(send.mock.calls[3]![1]!.body))
+    const [url, init] = send.mock.calls[3]!
+    const body = JSON.parse(String(init!.body))
     expect(JSON.stringify(body)).not.toMatch(/edge-dc1|Private customer handoff|private-vendor-key/)
-    expect(body.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'call_1', content: expect.stringContaining('Gi1/1 is down') })
-    expect(body.messages.at(-2).tool_calls[0].extra_content?.google.thought_signature).toBe(vendor === 'gemini' ? 'c2lnbmF0dXJl' : undefined)
+    if (vendor === 'openai') {
+      expect(String(url)).toBe('https://api.openai.com/v1/responses')
+      expect(body).toMatchObject({ stream: true, store: false, reasoning: { summary: 'auto' } })
+      expect(body.input.at(-1)).toMatchObject({ type: 'function_call_output', call_id: 'call_1', output: expect.stringContaining('Gi1/1 is down') })
+      expect(body.input.at(-2)).toMatchObject({ type: 'function_call', call_id: 'call_1', name: 'read_status' })
+    } else {
+      expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/my-model:streamGenerateContent?alt=sse')
+      expect(body.generationConfig.thinkingConfig).toEqual({ includeThoughts: true })
+      expect(body.contents.at(-1).parts[0].functionResponse).toMatchObject({ name: 'read_status', id: 'call_1', response: { result: expect.stringContaining('Gi1/1 is down') } })
+      // Gemini 3 and later reject a call sent back without its thought signature.
+      expect(body.contents.at(-2).parts[0]).toMatchObject({ functionCall: { name: 'read_status', id: 'call_1' }, thoughtSignature: 'c2lnbmF0dXJl' })
+    }
     const logs = egress.list()
     expect(logs).toHaveLength(3)
     const last = await egress.get(logs[0]!.id)
