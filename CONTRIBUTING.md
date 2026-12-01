@@ -12,7 +12,7 @@ Please replace customer names, internal domains, addresses, interface descriptio
 
 Fork Hopline Terminal, create a topic branch in your fork, and open a pull request against `manuutr/hopline-terminal:main`. Include the problem, the change and the checks you ran.
 
-GitHub requests review from **@manuutr** for every file, including workflows and ownership rules. Only the owner can merge into `main`. New commits invalidate earlier approvals. Permission to run a fork's CI lets that revision run its tests. The owner makes the merge decision separately. Version tags and GitHub releases are also the owner's responsibility.
+GitHub requests review from **@manuutr** for every file, including workflows and ownership rules. Only the owner can merge into `main`. New commits invalidate earlier approvals. CI runs on `main` only, so pull requests are not tested on GitHub: run the checks below and list them in the pull request. Version tags and GitHub releases are also the owner's responsibility.
 
 ## Quick start
 
