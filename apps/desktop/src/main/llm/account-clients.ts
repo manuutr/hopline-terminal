@@ -64,8 +64,12 @@ export function clientCandidates(id: AccountProvider, platform: NodeJS.Platform,
   const command = ACCOUNTS[id].command
   const win = platform === 'win32'
   // Paths for the platform asked about (the same as the host's in the app; tests ask for others).
-  const { join, delimiter, isAbsolute } = win ? win32 : posix
-  const dirs = [...(env.PATH ?? '').split(delimiter), join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
+  const { join, delimiter } = win ? win32 : posix
+  // Review 1.5 M9: on Windows only a drive-letter path counts. A rooted path with no drive
+  // (`\usr\local\bin`) resolves against the current drive, where another user may create it,
+  // and a UNC path reaches another machine; the POSIX install folders are added off Windows only.
+  const isAbsolute = win ? (p: string) => /^[A-Za-z]:[\\/]/.test(p) : posix.isAbsolute
+  const dirs = [...(env.PATH ?? '').split(delimiter), join(home, '.local', 'bin'), ...(win ? [] : ['/opt/homebrew/bin', '/usr/local/bin'])]
   const out: string[] = []
   for (const dir of dirs.filter(isAbsolute)) {
     out.push(join(dir, command + (win ? '.exe' : '')))

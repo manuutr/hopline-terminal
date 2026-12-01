@@ -262,3 +262,21 @@ it('finds the Copilot CLI that `gh copilot` downloaded into GitHub CLI’s data 
   // A relative XDG_DATA_HOME is ignored, like a relative PATH entry.
   expect(clientCandidates('copilot', 'linux', 'x64', { PATH: 'bin', XDG_DATA_HOME: 'data' }, '/h').some(p => !p.startsWith('/'))).toBe(false)
 })
+
+// Security review 1.5 M9: on Windows a drive-less rooted folder (`\usr\local\bin`) is creatable by
+// another local user on the current drive, and a UNC path is another machine.
+it('on Windows, looks only in drive-letter folders (no POSIX folders, no drive-less or UNC paths)', async () => {
+  const { clientCandidates } = await import('../src/main/llm/account-clients')
+  for (const id of ['chatgpt', 'copilot'] as const) {
+    const env = { PATH: 'C:\\Windows\\System32;\\tools;\\\\server\\share\\bin;D:/bin', LOCALAPPDATA: 'C:\\Users\\eng\\AppData\\Local', XDG_DATA_HOME: '\\\\server\\data' }
+    const c = clientCandidates(id, 'win32', 'x64', env, 'C:\\Users\\eng')
+    expect(c.length).toBeGreaterThan(0)
+    for (const p of c) expect(p, p).toMatch(/^[A-Za-z]:[\\/]/)
+    expect(c.some(p => p.includes('usr') || p.includes('homebrew'))).toBe(false)
+    expect(c.some(p => p.startsWith('D:'))).toBe(true)
+  }
+  const gh = clientCandidates('copilot', 'win32', 'x64', { PATH: 'C:\\Windows\\System32', LOCALAPPDATA: 'C:\\Users\\eng\\AppData\\Local' }, 'C:\\Users\\eng')
+  expect(gh).toContain('C:\\Users\\eng\\AppData\\Local\\GitHub CLI\\copilot\\copilot.exe')
+  // Off Windows the usual install folders are still searched.
+  expect(clientCandidates('chatgpt', 'linux', 'x64', { PATH: '' }, '/home/eng')).toContain('/usr/local/bin/codex')
+})
