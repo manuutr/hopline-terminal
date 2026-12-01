@@ -77,7 +77,7 @@ Hopline Terminal runs the official 1Password CLI (`op read`) each time a session
 
 The password goes from `op` to the device and nowhere else: it is not stored, logged, shown or kept after the connection attempt. Each read is in the audit log as **(credential from 1Password)** with the profile name and the reference. The reference itself is stored in the vault like a password: a session-only vault forgets it when Hopline Terminal quits. If 1Password is not installed, not signed in, does not find the item, or does not answer within 30 seconds, the tab stays disconnected and says which one. Fix it and choose **Reconnect**.
 
-Changing the reference of a profile that sessions already use asks for confirmation, and a new 1Password profile asks before its first session uses it. Folder sync with secrets included carries the reference to your other machines; a `.hopline` file you import by hand does not (those profiles ask for the password on connect). **Update saved passwords** does not list 1Password profiles.
+Saving a 1Password profile, or changing its reference, asks in a system dialog that names the reference and every session and address (with jump hosts) it would be sent to. Attaching the profile to a session at a new address asks again, naming the reference. Showing the reference needs the vault unlocked: Hopline Terminal asks you to unlock it first. Folder sync with secrets included carries the reference to your other machines; a `.hopline` file you import by hand does not (those profiles ask for the password on connect). **Update saved passwords** does not list 1Password profiles.
 
 ### The vault
 

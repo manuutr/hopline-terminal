@@ -321,3 +321,40 @@ describe('H2: applying an import never moves a saved credential without main\'s 
     expect(src).toContain("r.status === 'new' || (r.status === 'changed' && !r.credentialMoves)")
   })
 })
+
+describe('M10: 1Password confirmations name the item and every destination', () => {
+  type Saved = { id: string; credentialId: string | null }
+  const REF = 'op://Private/Router/password'
+  it('creating a reference profile asks; Cancel saves nothing', async () => {
+    let yes = false
+    const { call, asked, repo } = await core(() => yes)
+    await expect(call('credentials:save', { name: 'op', username: 'netops', kind: 'password', secretRef: REF })).rejects.toThrow(/not confirmed/)
+    expect(asked[0]).toEqual({ message: 'Read "op" from 1Password?', detail: expect.stringContaining(`will read ${REF} with 1Password CLI when a session`) })
+    expect(repo.listCredentials()).toEqual([])
+    yes = true
+    await call('credentials:save', { name: 'op', username: 'netops', kind: 'password', secretRef: REF })
+    expect(repo.listCredentials()).toHaveLength(1)
+  })
+
+  it('the first binding shows the reference and the destination with its jump hosts; names lose control characters', async () => {
+    const { call, asked } = await core(() => true)
+    const hop = await call<Saved>('sessions:save', sess({ name: 'bastion', host: 'bastion.lab' }))
+    const c = await call<{ id: string }>('credentials:save', { name: 'lab-switch\n\u202eevil', username: 'netops', kind: 'password', secretRef: REF })
+    await call<Saved>('sessions:save', sess({ name: 'core', credentialId: c.id, options: { ssh: { jump: [hop.id] } } }))
+    const q = asked.at(-1)!
+    expect(q.message).toBe('Use the saved credential "lab-switch evil" with 10.0.0.1:22 via bastion.lab:22?')
+    expect(q.detail).toContain(`will read ${REF} with 1Password CLI and send it to:\n• 10.0.0.1:22 via bastion.lab:22`)
+  })
+
+  it('repointing a bound profile lists every session and address it would go to', async () => {
+    const { call, asked } = await core(() => true)
+    const c = await call<{ id: string }>('credentials:save', { name: 'op', username: 'netops', kind: 'password', secretRef: REF })
+    await call('sessions:save', sess({ name: 'core-a', credentialId: c.id }))
+    await call('sessions:save', sess({ name: 'core-b', host: '10.0.0.2', credentialId: c.id }))
+    await call('credentials:save', { id: c.id, name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Other/password' })
+    const q = asked.at(-1)!
+    expect(q.message).toBe('Read "op" from 1Password?')
+    expect(q.detail).toContain('op://Private/Other/password')
+    expect(q.detail).toContain('• core-a (10.0.0.1:22)\n• core-b (10.0.0.2:22)')
+  })
+})

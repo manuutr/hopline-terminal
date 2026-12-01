@@ -255,11 +255,31 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     if (fresh.delete(credentialId)) return false
     return true
   }
-  const okCredential = (credentialId: string, where: string, count = 1): Promise<boolean> => {
-    const name = repo.getCredential(credentialId)?.name ?? 'this credential'
+  /**
+   * The 1Password reference a profile reads, for a native question (review M10): the user must see
+   * which item is released, not only the profile's name. Needs the vault: asks to unlock it, and
+   * refuses rather than ask without the reference.
+   */
+  const refOf = async (credentialId: string): Promise<string | null> => {
+    if (!repo.getCredential(credentialId)?.from1Password) return null
+    for (let tried = false; ; tried = true) {
+      try {
+        return (await repo.resolveCredential(credentialId))?.secretRef ?? null
+      } catch (e) {
+        if (!isLocked(e)) throw e
+        if (tried) throw new Error('Not saved: unlock the vault so Hopline Terminal can show which 1Password item this profile reads.')
+        await unlock.request()
+      }
+    }
+  }
+  /** `dests`: every destination (with jump hosts) the credential would newly go to; `label`: the short form for the title. */
+  const okCredential = async (credentialId: string, dests: string[], label = dests.length === 1 ? dests[0]! : `${dests.length} sessions`): Promise<boolean> => {
+    const name = dialogText(repo.getCredential(credentialId)?.name ?? 'this credential')
+    const ref = await refOf(credentialId)
+    const one = dests.length === 1
     return pickers.confirm(
-      `Use the saved credential "${name}" with ${where}?`,
-      `Its password or key will be sent to ${count === 1 ? 'that address' : `${count} addresses`} when ${count === 1 ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${count === 1 ? 'the session' : 'them'} without it.`,
+      `Use the saved credential "${name}" with ${label}?`,
+      `${ref ? `Hopline Terminal will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${dialogList(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
       'Use credential'
     )
   }
@@ -268,7 +288,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     // The sessions as they will be once this one is saved (it may be a hop of others, or of itself).
     const after: Lookup = (id) => (id === s.id ? s : repo.getSession(id))
     let out = s
-    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s, after)) && !(await okCredential(s.credentialId, whereOf(s, after)))) out = { ...out, credentialId: null }
+    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s, after)) && !(await okCredential(s.credentialId, [whereOf(s, after)]))) out = { ...out, credentialId: null }
     // Review H1: sessions that jump through this one send their credentials through its new
     // address. Changing a hop's host or port (or saving a new session under a removed hop's id)
     // is confirmed for them, and refused on Cancel: their credentials can't be detached from here.
@@ -289,7 +309,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     const fwd = s.protocol === 'ssh' && !!s.options.ssh?.agentForward
     if (fwd && !(prev?.protocol === 'ssh' && prev.options.ssh?.agentForward)) {
       const ok = await pickers.confirm(
-        `Forward your SSH agent to ${s.host}?`,
+        `Forward your SSH agent to ${dialogText(s.host, 80)}?`,
         'While the session is connected, that device can use every key loaded in your SSH agent to sign in to other hosts as you. Cancel saves the session without agent forwarding.',
         'Forward agent'
       )
@@ -314,8 +334,8 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     JSON.stringify([f.kind, f.bindHost.trim().toLowerCase(), f.bindPort, (f.destHost ?? '').trim().toLowerCase(), f.destPort ?? null])
   const guardBulk = async (ids: string[], patch: S.SessionPatchValue): Promise<S.SessionPatchValue> => {
     if (!patch.credentialId) return patch
-    const moved = ids.map((id) => repo.getSession(id)).filter((x) => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
-    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`, moved.length))) return patch
+    const moved = ids.map((id) => repo.getSession(id)).filter((x): x is NonNullable<typeof x> => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
+    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.map((x) => `${x.name} (${whereOf(x)})`), moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`))) return patch
     const { credentialId: _c, ...rest } = patch
     return rest
   }
@@ -412,11 +432,16 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         const old = c.id ? repo.getCredential(c.id) : undefined
         const before = old?.from1Password ? (await repo.resolveCredential(old.id))?.secretRef : undefined
         // Counted from the sessions, not the stored profile: an id the renderer sends always counts.
-        const n = c.id ? repo.listSessions().filter((s) => s.credentialId === c.id).length : 0
-        if (n > 0 && before !== c.secretRef) {
+        const users = c.id ? repo.listSessions().filter((s) => s.credentialId === c.id) : []
+        // Review M10: a new reference profile is confirmed too, and the question names the item and
+        // every address (with jump hosts) it would be sent to.
+        if (before !== c.secretRef) {
+          const name = dialogText(old?.name ?? c.name)
           const ok = await pickers.confirm(
-            `Read "${old?.name ?? c.name}" from 1Password?`,
-            `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to ${n === 1 ? 'the session' : `the ${n} sessions`} that use this profile when ${n === 1 ? 'it connects' : 'they connect'}. Cancel leaves the profile as it was.`,
+            `Read "${name}" from 1Password?`,
+            users.length
+              ? `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to:\n${dialogList(users.map((s) => `${s.name} (${whereOf(s)})`))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
+              : `Hopline Terminal will read ${c.secretRef} with 1Password CLI when a session that uses "${name}" connects. No session uses it yet: attaching it to one asks again, with the address. Cancel saves nothing.`,
             'Use 1Password'
           )
           if (!ok) throw new Error('Not saved: the 1Password reference was not confirmed.')
@@ -645,7 +670,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       const byCredential = new Map<string, CredentialMove[]>()
       for (const m of importMoves(repo, st, req, skipRows).credentials) if (credentialNeedsOk(m.credentialId, m.dest)) byCredential.set(m.credentialId, [...(byCredential.get(m.credentialId) ?? []), m])
       for (const [credentialId, moved] of byCredential)
-        if (!(await okCredential(credentialId, moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`, moved.length))) for (const m of moved) dropCredential.add(m.sessionId)
+        if (!(await okCredential(credentialId, moved.map((m) => `${m.name} (${m.where})`), moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`))) for (const m of moved) dropCredential.add(m.sessionId)
       const { removedIds, ...out } = applyImport(repo, st, req, { dropCredential, skipRows })
       staged.drop(token)
       if (st.netbox) netbox.commit(st.netbox, sealed, { targetFolderId: req.targetFolderId, keepFolders: req.keepFolders })
