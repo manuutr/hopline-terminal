@@ -34,30 +34,68 @@ interface Entry {
 const MAX_ENTRIES = 5000
 const NOFOLLOW = process.platform === 'win32' ? 0 : constants.O_NOFOLLOW
 
+/** Ends PowerShell's answer: ':' can't occur in a Windows file name, so no name can fake it. */
+const HIDDEN_END = ':end'
+
+/**
+ * The PowerShell script behind windowsHiddenNames. Only .NET calls and language keywords, no
+ * cmdlets, and module autoloading off (a cmdlet sneaking back in fails, closed, instead of going
+ * slow): looking up a cmdlet makes Windows PowerShell 5.1 search and analyse the modules on its
+ * module path, which on a machine with large modules installed (the GitHub Windows runners)
+ * outlasts any sane wait. The answer goes to the raw stdout stream as UTF-8 without a BOM (no
+ * [Console]::OutputEncoding, which wants a console): each name ends with a NUL and the answer
+ * ends with HIDDEN_END, so an answer cut short fails closed.
+ */
+export const HIDDEN_NAMES_SCRIPT =
+  "$PSModuleAutoloadingPreference='None'; $ErrorActionPreference='Stop'; try { " +
+  '$m=[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint; ' +
+  '$d=[IO.DirectoryInfo]::new($env:HOPLINE_TFTP_DIR); $sb=[Text.StringBuilder]::new(); ' +
+  'foreach ($e in $d.EnumerateFileSystemInfos()) { if ($e.Attributes -band $m) { [void]$sb.Append($e.Name).Append([char]0) } }; ' +
+  `[void]$sb.Append('${HIDDEN_END}'); $b=[Text.UTF8Encoding]::new($false).GetBytes($sb.ToString()); ` +
+  '$o=[Console]::OpenStandardOutput(); $o.Write($b,0,$b.Length); $o.Flush(); exit 0 } catch { exit 1 }'
+
 /**
  * Names Windows marks Hidden, System or ReparsePoint in `dir` (Node exposes no attributes).
  * PowerShell gets the folder in an environment variable, never in the command text. Null when it
  * can't be asked: the caller then serves nothing (fail closed).
  */
-export function windowsHiddenNames(dir: string): Promise<Set<string> | null> {
+export async function windowsHiddenNames(dir: string): Promise<Set<string> | null> {
+  return (await queryHiddenNames(dir)).names
+}
+
+/** windowsHiddenNames with why it failed and how long it took, for diagnostics and tests. */
+export function queryHiddenNames(dir: string): Promise<{ names: Set<string> | null; error?: string; ms: number }> {
   const root = process.env['SystemRoot'] ?? 'C:\\Windows'
   const exe = join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-  const script =
-    // Stop on any error (a partial listing must fail closed), and UTF-8 without a BOM (a BOM would
-    // glue itself to the first name, which would then not match and stay served).
-    "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false; $m=[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint; " +
-    'Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force | Where-Object { $_.Attributes -band $m } | ForEach-Object { $_.Name }'
+  const t0 = Date.now()
   return new Promise((resolve) => {
-    execFile(exe, ['-NoProfile', '-NonInteractive', '-Command', script], { env: { SystemRoot: root, HOPLINE_TFTP_DIR: dir }, timeout: 15_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
-      resolve(err ? null : parseHiddenNames(String(stdout)))
-    })
+    const child = execFile(
+      exe,
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', HIDDEN_NAMES_SCRIPT],
+      { env: { SystemRoot: root, HOPLINE_TFTP_DIR: dir }, timeout: 15_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'buffer' },
+      (err, stdout, stderr) => {
+        const ms = Date.now() - t0
+        if (err) return resolve({ names: null, error: `${err.message} ${stderr.toString('utf8').slice(0, 500)}`.trim(), ms })
+        const names = parseHiddenNames(stdout.toString('utf8'))
+        resolve(names ? { names, ms } : { names: null, error: 'unexpected answer', ms })
+      }
+    )
+    // Nothing to read: an open stdin can keep some PowerShell versions waiting for input.
+    child.stdin?.end()
   })
 }
 
-/** PowerShell's answer: one name per line. A BOM fails closed rather than mangle the first name. */
+/**
+ * PowerShell's answer: names each ended by a NUL, then HIDDEN_END. Anything else (a BOM, no end
+ * marker, an empty name) fails closed rather than mangle or miss a name.
+ */
 export function parseHiddenNames(text: string): Set<string> | null {
-  if (text.charCodeAt(0) === 0xfeff || text.startsWith('\u00ef\u00bb\u00bf')) return null
-  return new Set(text.split(/\r?\n/).filter(Boolean))
+  if (!text.endsWith(HIDDEN_END) || text.charCodeAt(0) === 0xfeff || text.startsWith('ï»¿')) return null
+  const body = text.slice(0, -HIDDEN_END.length)
+  if (body !== '' && !body.endsWith('\0')) return null
+  const names = body.split('\0').slice(0, -1)
+  if (names.some((n) => n === '' || n.includes(':'))) return null
+  return new Set(names)
 }
 
 export interface ListOptions {
