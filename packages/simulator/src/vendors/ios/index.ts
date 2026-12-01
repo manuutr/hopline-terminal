@@ -13,6 +13,8 @@ import { CiscoBase, ciscoHelpList, type CMode, type Failure, type PipeOutcome } 
 import { logEvent, restore, snapshot, tickBgp, isUp, type Acl, type ConfigSnapshot, type Device, type Iface, type RouteMap } from '../../state.ts'
 import * as R from './render.ts'
 import { configLines, isDirty, runningConfig, startupConfig } from './config.ts'
+import { deviceFs, resolvePath } from '../../files.ts'
+import { isLoopback, parseTftpUrl, TftpClientError, tftpGet, tftpPut } from '../../tftp-client.ts'
 
 const SUFFIX: Record<string, string> = {
   config: '(config)',
@@ -421,6 +423,8 @@ export class IosPersonality extends CiscoBase {
               return `Destination filename [running-config]? \n${configLines(d).length * 31} bytes copied in 0.214 secs`
             }
             if (src === 'running-config' && /^(flash|bootflash|nvram):/.test(dst)) return this.copyToFile(dst)
+            if (/^tftp:/i.test(src) && /^(flash|bootflash):/i.test(dst)) return this.tftpCopyIn(src, dst)
+            if (/^tftp:/i.test(dst) && (src === 'running-config' || /^(flash|bootflash):/i.test(src))) return this.tftpCopyOut(src, dst)
             if (/^(tftp|ftp|scp|http|https):/.test(dst) || /^(tftp|ftp|scp|http|https):/.test(src)) return `%Error opening ${/^(tftp|ftp|scp|http|https):/.test(dst) ? dst : src} (Timed out)`
             return `%Error opening ${src} (No such file or directory)`
           }
@@ -1288,6 +1292,49 @@ export class IosPersonality extends CiscoBase {
     logEvent(d, `%SYS-5-CONFIG_NV_I: Nonvolatile storage configured from console by ${this.s.user} on vty0 (${this.s.from})`)
     if (this.store().archive) this.archiveConfig(true)
     return 'Building configuration...\n[OK]'
+  }
+
+  /** `copy tftp://host/file flash:` against a TFTP server on this machine (loopback only). */
+  private async tftpCopyIn(src: string, dst: string): Promise<string> {
+    const url = parseTftpUrl(src)
+    if (!url || !isLoopback(url.host)) return `%Error opening ${src} (Timed out)`
+    const name = (await this.s.ask(`Destination filename [${url.file}]? `, { mode: 'line' })).trim() || url.file
+    await this.s.print(`Accessing ${src}...`)
+    const started = Date.now()
+    try {
+      const body = await tftpGet(url)
+      const fs = deviceFs(this.d)
+      const path = resolvePath(fs, `${dst.replace(/:.*$/, ':')}${name}`)
+      fs.files.set(path, { data: body, mode: 0o100644, mtime: Math.floor(Date.now() / 1000) })
+      const secs = Math.max(0.001, (Date.now() - started) / 1000)
+      return `Loading ${url.file} from ${url.host} (via GigabitEthernet0/0): ${'!'.repeat(Math.max(1, Math.ceil(body.length / 512 / 8)))}\n[OK - ${body.length} bytes]\n\n${body.length} bytes copied in ${secs.toFixed(3)} secs (${Math.floor(body.length / secs)} bytes/sec)`
+    } catch (e) {
+      return `%Error opening ${src} (${e instanceof TftpClientError ? e.message : 'I/O error'})`
+    }
+  }
+
+  /** `copy running-config tftp://host/name` or `copy flash:x tftp://host/name`. */
+  private async tftpCopyOut(src: string, dst: string): Promise<string> {
+    const url = parseTftpUrl(dst)
+    if (!url || !isLoopback(url.host)) return `%Error opening ${dst} (Timed out)`
+    await this.s.ask(`Address or name of remote host [${url.host}]? `, { mode: 'line' })
+    const name = (await this.s.ask(`Destination filename [${url.file}]? `, { mode: 'line' })).trim() || url.file
+    let content: Buffer
+    if (src === 'running-config') content = Buffer.from(configLines(this.d).join('\n') + '\n')
+    else {
+      const fs = deviceFs(this.d)
+      const f = fs.files.get(resolvePath(fs, src))
+      if (!f) return `%Error opening ${src} (No such file or directory)`
+      content = f.data
+    }
+    const started = Date.now()
+    try {
+      await tftpPut({ ...url, file: name }, content)
+      const secs = Math.max(0.001, (Date.now() - started) / 1000)
+      return `!!\n${content.length} bytes copied in ${secs.toFixed(3)} secs (${Math.floor(content.length / secs)} bytes/sec)`
+    } catch (e) {
+      return `%Error opening tftp://${url.host}/${name} (${e instanceof TftpClientError ? e.message : 'I/O error'})`
+    }
   }
 
   private copyToFile(dst: string): string {

@@ -125,6 +125,8 @@ export type MainToHost =
   | { t: 'modem'; id: number; tabId: string; spec: ModemSpec }
   /** The tab's paste pacing changed (Settings or a session/folder override). */
   | { t: 'pace'; tabId: string; pace: PaceConfig }
+  /** The tab's direct socket addresses ({ local, remote } or null), for the TFTP server defaults. */
+  | { t: 'peer'; id: number; tabId: string }
 
 export type HostToMain =
   | { t: 'ready' }

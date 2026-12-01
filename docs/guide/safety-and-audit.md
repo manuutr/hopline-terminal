@@ -71,7 +71,7 @@ Read-only mode is **on by default**. While it is on, Hopline Terminal sends only
 - file uploads (SFTP, SCP, XMODEM and YMODEM) are refused;
 - Confirm and Roll back on a change applied before it was turned on are refused.
 
-It does not affect what you type yourself, or port forwards. The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
+It does not affect what you type yourself, port forwards, or the [TFTP server](connections.md#tftp-server): a TFTP server sends no command, and a device fetches a file only because you typed `copy`. A team policy controls the TFTP server instead (`disableTftpServer`, `disableTftpReceive`). The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
 
 The refusal is enforced in three places: in main for every caller, in the signed verdict (checked again by the session host), and for uploads. Every refusal is audited.
 
@@ -98,7 +98,7 @@ The refusal is enforced in three places: in main for every caller, in the signed
 **Open audit log** in the palette. Every command Hopline Terminal sent or tried to send for you is recorded, whether it was executed, blocked, refused, rejected, timed out or cut off, with:
 
 - time, session, host;
-- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
+- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `tftp` (the TFTP server's start, stop, transfers and refused requests), `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
 - the command, its kind and the decision (`executed`, `blocked`, `refused`, `rejected`, `timeout`, `capped`, `error`, `inserted`, `cancelled`, `verified`, `not-verified`, `confirmed`, `rolled-back`, `expired`, `unknown`);
 - the reason, the approver (your OS user name), duration, bytes and the number of secrets redacted;
 - for fleet runs, the run id and the lane.
