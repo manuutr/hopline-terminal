@@ -96,7 +96,13 @@ export function opEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * generic failure (which still names no value).
  */
 export function classifyOpError(stderr: string): OnePasswordFailure {
-  const s = stderr.toLowerCase()
+  // `op` puts vault, item and field names in double quotes: a vault called "Sign in" must not read
+  // as a sign-in failure, so quoted names and references are left out of the match. (Not single
+  // quotes: "isn't" and "couldn't" are part of the messages.)
+  const s = stderr
+    .replace(/op:\/\/\S+/g, ' ')
+    .replace(/"[^"\n]*"/g, ' ')
+    .toLowerCase()
   if (/dismissed|denied|declined|cancel+ed|not authori[sz]ed|unauthori[sz]ed/.test(s)) return 'declined'
   if (/not currently signed in|not signed in|no accounts? configured|account is not signed in|sign in|signin|session expired|unlock|connecting to desktop app|couldn't connect|could not connect|desktop app/.test(s)) return 'not-signed-in'
   if (/isn't an item|isn't a vault|isn't a field|isn't a section|could not find|couldn't find|not found|no item|no such|does not exist|doesn't exist|more than one item matches/.test(s)) return 'not-found'

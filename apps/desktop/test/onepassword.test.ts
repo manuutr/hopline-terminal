@@ -116,7 +116,10 @@ describe.skipIf(process.platform === 'win32')('reading a secret with a fake op',
       ['[ERROR] 2026/11/30 10:00:00 could not read secret \'op://x/y/z\': error initializing client: authorization prompt dismissed, please try again', 'declined'],
       ['[ERROR] 2026/11/30 10:00:00 could not read secret \'op://x/y/z\': "y" isn\'t an item in the "x" vault. Specify the item with its UUID, name, or domain.', 'not-found'],
       ['[ERROR] 2026/11/30 10:00:00 could not read secret \'op://x/y/z\': could not find field z', 'not-found'],
-      [`something unexpected ${CANARY}`, 'failed']
+      [`something unexpected ${CANARY}`, 'failed'],
+      // Names are the user's: a vault called "Sign in" or an item "Unlock codes" is still "not found".
+      ['[ERROR] 2026/11/30 10:00:00 "Sign in" isn\'t a vault in this account. Specify the vault with its ID or name.', 'not-found'],
+      ['[ERROR] 2026/11/30 10:00:00 could not read secret \'op://Ops/Unlock codes/password\': "Unlock codes" isn\'t an item in the "Ops" vault.', 'not-found']
     ]
     for (const [stderr, code] of cases) {
       expect(classifyOpError(stderr), stderr).toBe(code)

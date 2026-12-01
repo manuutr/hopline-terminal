@@ -256,6 +256,11 @@ describe('C-L1: a stored credential goes only where the user agreed', () => {
     await call('sessions:save', sess({ host: '10.0.0.9', credentialId: p.id }))
     await call('credentials:save', { id: p.id, name: 'pw', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
     expect(asked.at(-1)).toMatch(/Read "pw" from 1Password\?/)
+    // Sessions still pointing at an id count even when the renderer re-creates the profile under it.
+    const asks = asked.length
+    yes = false
+    await expect(call('credentials:save', { id: p.id, name: 'pw', username: 'netops', kind: 'password', secretRef: 'op://Private/Bank/password' })).rejects.toThrow(/not confirmed/)
+    expect(asked).toHaveLength(asks + 1)
   })
 
   it('turning on agent forwarding asks; declining saves it off', async () => {

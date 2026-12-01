@@ -327,7 +327,8 @@ export class SessionHostClient implements TabControl {
         auth.username = c.username || auth.username
         switch (c.kind) {
           case 'password':
-            if (typed === undefined && c.secretRef) {
+            // Only SSH signs in with it: a Telnet or serial login is typed at the device's own prompt.
+            if (typed === undefined && c.secretRef && s.protocol === 'ssh') {
               const profile = this.repo.getCredential(s.credentialId)?.name ?? 'credential'
               try {
                 auth.password = await this.onePassword.read(c.secretRef)

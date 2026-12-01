@@ -321,6 +321,7 @@ export class HostTab implements ExecTarget {
     try {
       t = this.hooks.makeTransport(this.spec, password, (text) => this.output(DIM(text)))
     } catch (e) {
+      this.forgetTransient()
       const msg = e instanceof Error ? e.message : String(e)
       this.output(DIM(`Cannot connect: ${msg}`))
       this.setState('down', msg)

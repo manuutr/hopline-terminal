@@ -354,10 +354,11 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         // already use at another 1Password item is confirmed here.
         const old = c.id ? repo.getCredential(c.id) : undefined
         const before = old?.from1Password ? (await repo.resolveCredential(old.id))?.secretRef : undefined
-        if (old && old.usedBy > 0 && before !== c.secretRef) {
-          const n = old.usedBy
+        // Counted from the sessions, not the stored profile: an id the renderer sends always counts.
+        const n = c.id ? repo.listSessions().filter((s) => s.credentialId === c.id).length : 0
+        if (n > 0 && before !== c.secretRef) {
           const ok = await pickers.confirm(
-            `Read "${old.name}" from 1Password?`,
+            `Read "${old?.name ?? c.name}" from 1Password?`,
             `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to ${n === 1 ? 'the session' : `the ${n} sessions`} that use this profile when ${n === 1 ? 'it connects' : 'they connect'}. Cancel leaves the profile as it was.`,
             'Use 1Password'
           )
