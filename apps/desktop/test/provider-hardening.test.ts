@@ -153,6 +153,35 @@ describe('the egress log on a retried request', () => {
   })
 })
 
+describe('the ChatGPT model list', () => {
+  it('runs `codex debug models` once for concurrent asks and reuses the list for 60 s', async () => {
+    const db = openDb(':memory:')
+    const root = await mkdtemp(join(tmpdir(), 'hopline-models-'))
+    const key = new DataKey()
+    key.setKey(randomBytes(32))
+    const settings = new SettingsService(new Repo(db), key)
+    const catalog = JSON.stringify({ models: [{ slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }] }] })
+    const run = vi.fn(async () => { await new Promise((r) => setTimeout(r, 20)); return catalog })
+    const accounts = new AccountClients(root, settings, run, async () => 'codex')
+    let now = 1_000_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      const lists = await Promise.all([1, 2, 3, 4, 5].map(() => accounts.models('chatgpt')))
+      expect(lists.every((l) => l[0]?.id === 'gpt-6.2-sol')).toBe(true)
+      await accounts.models('chatgpt')
+      expect(run).toHaveBeenCalledTimes(1)
+      now += 61_000
+      await accounts.models('chatgpt')
+      expect(run).toHaveBeenCalledTimes(2)
+    } finally {
+      clock.mockRestore()
+      accounts.close()
+      db.close()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('Gemini stream ends', () => {
   const chunk = (data: object) => `data: ${JSON.stringify(data)}\r\n\r\n`
   it.each([

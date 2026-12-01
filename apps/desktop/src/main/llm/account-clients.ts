@@ -802,6 +802,25 @@ export class AccountClients {
    */
   async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
     if (id !== 'chatgpt' || this.closed) return []
+    // One client process at a time, and the list reused for a minute: the renderer can ask often
+    // (the model menu, Settings), and each ask would otherwise start Codex.
+    const cached = this.modelList
+    if (cached && (cached.pending || Date.now() - cached.at < 60_000)) return cached.pending ?? cached.value
+    const pending = this.readModels(id)
+    this.modelList = { at: Date.now(), value: [], pending }
+    try {
+      const value = await pending
+      this.modelList = { at: Date.now(), value }
+      return value
+    } catch (e) {
+      this.modelList = undefined
+      throw e
+    }
+  }
+
+  private modelList?: { at: number; value: { id: string; label: string; efforts?: Effort[] }[]; pending?: Promise<{ id: string; label: string; efforts?: Effort[] }[]> }
+
+  private async readModels(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
     await this.cleanup
     const bin = await this.locate(id)
     await mkdir(this.root, { recursive: true, mode: 0o700 })
