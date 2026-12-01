@@ -128,7 +128,9 @@ function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
  *    ignored), the clock, and sub-agents that inherit all of this.
  * 2. The permission profile denies the whole filesystem and the network, and approvals never
  *    escalate: a patch is "rejected by the read-only sandbox", and a shell cannot even start.
- * 3. codexAnswer() discards a turn whose events show Codex ran any tool of its own.
+ * 3. codexAnswer() discards a turn whose events show Codex ran a tool of its own. Only a backstop:
+ *    the gpt-6 "code mode" `exec` tool calls its nested tools (apply_patch, MCP resources) without
+ *    any JSONL event, so those rely on layers 1 and 2.
  * Device commands only ever run through the fenced protocol below, in main, through the guard.
  */
 export const codexFlags = [

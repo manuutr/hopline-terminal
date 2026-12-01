@@ -36,9 +36,9 @@ The same guard, audit, timeouts, output caps and secret redaction apply to every
 
 - its own tools are switched off by feature: shell and command runner, plugins, hooks, browsers, computer use, ChatGPT apps (connectors), web search, image tools, goals and agents. Your personal Codex configuration, rules and MCP servers are ignored. A feature name that this Codex version does not know stops the client with an error instead of being skipped: update Codex CLI if that happens;
 - its permission profile denies the whole filesystem and the network, and it never asks for more. The file-edit tool Codex keeps is refused by that sandbox, and a shell cannot start in it;
-- if Codex's output shows it ran any tool of its own anyway (a command, a file change, an MCP or app call, a web search, a sub-agent), the answer is discarded and the panel shows an error.
+- if Codex's output reports a tool of its own anyway (a command, a file change, an MCP or app call, a web search, a sub-agent), the answer is discarded and the panel shows an error. Not every tool use is reported there (newer models call some tools from inside a script), so this is a backstop behind the first two layers.
 
-Codex CLI 0.172.0 was checked against a local stand-in for OpenAI's API: with these settings it offers the model no shell, and its file-edit and resource tools are refused. ChatGPT apps only exist with a real ChatGPT sign-in, so that switch was not part of the check.
+Codex CLI 0.172.0 was checked on Linux against a local stand-in for OpenAI's API: with these settings it offers the model no shell, and its file-edit and resource tools are refused. The macOS and Windows sandboxes, and ChatGPT apps (they only exist with a real ChatGPT sign-in), were not part of that check. Older Codex versions that lack one of the feature names stop with an error: update Codex CLI.
 
 Hopline Terminal encrypts the CLI’s saved account files under the vault key. Each sign-in or question uses a private temporary profile that is removed when the client exits. A session-only vault forgets saved accounts on the next launch. The egress log shows the masked prompt handed to the client. The vendor controls the final network request. A team policy requiring an exact request log disables both account clients. [Team policy](../POLICY.md)
 
