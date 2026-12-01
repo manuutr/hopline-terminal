@@ -74,6 +74,7 @@ function useProgressFinish(connecting: boolean, connected: boolean): boolean {
 export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: boolean; visible: boolean }) {
   const session = useUi((s) => sessionById(s, tab.sessionId))
   const v = useSignals((s) => s[tab.tabId]?.vitals)
+  const paste = useSignals((s) => s[tab.tabId]?.paste)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!visible || (!v?.retryAt && !v?.connectedAt)) return
@@ -101,7 +102,11 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
       <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
     </> : <>
       <span className="shrink-0 font-mono uppercase text-fg-subtle">{session?.protocol}</span>
-      <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>
+      {paste && tab.state === 'connected' ? <>
+        <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
+        <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
+        <Button size="sm" variant="ghost" onClick={() => window.hopline.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
+      </> : <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
         <span className="shrink-0 font-mono tabular-nums" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>

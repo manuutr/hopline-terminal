@@ -223,6 +223,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       } else void window.hopline.scrollback.clear(tab.sessionId).catch(() => {})
     }
     const el = host.current!
+    /** A confirmed paste is going through xterm right now: its text goes to the host as a paste (paced there). */
+    let pasteInFlight = false
     // Measure with the real font, not the fallback. A failed load (it rejects with NetworkError)
     // opens the terminal on the fallback font instead of surfacing as an unhandled rejection.
     void document.fonts.load(`13px ${BUNDLED_FONT}`).catch(() => []).then(async () => {
@@ -431,7 +433,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         if (o.send) {
           lastKeyAt = performance.now()
           ctl.sent(o.send)
-          window.hopline.term.write(tab.tabId, o.send)
+          if (pasteInFlight) window.hopline.term.paste(tab.tabId, o.send)
+          else window.hopline.term.write(tab.tabId, o.send)
         }
         for (const q of o.ask) {
           // Device mentions: the fleet view with this tab's session and the mentioned ones (nothing starts).
@@ -522,6 +525,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           }
         }
         if (e.type !== 'keydown') return true
+        // Esc stops a paced paste after the line being sent (it is not sent to the device then).
+        if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && useSignals.getState()[tab.tabId]?.paste) {
+          e.preventDefault()
+          window.hopline.term.cancelPaste(tab.tabId)
+          return false
+        }
         // → / End accept the ghost text (only while one is shown; otherwise they go to the device).
         if (ac?.keydown(e)) return false
         const mod = e.ctrlKey && e.shiftKey
@@ -608,7 +617,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         // A disruptive or deny-listed line: Enter does not paste by accident.
         defaultCancel: risky
       }).then((ok) => {
-        if (ok && !disposed) term.paste(text)
+        if (!ok || disposed) return
+        // xterm hands the paste to onData synchronously; the host paces it when pacing is on.
+        pasteInFlight = true
+        try {
+          term.paste(text)
+        } finally {
+          pasteInFlight = false
+        }
       })
     }
     // Intercept native paste (Ctrl+V on some platforms, middle click) to confirm multi-line pastes.
