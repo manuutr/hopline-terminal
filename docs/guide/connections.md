@@ -66,6 +66,25 @@ Choose **Serial console** as the protocol, then the **Serial port** (with **Resc
 
 Quick connect takes serial URLs too: `serial:///dev/ttyUSB0?baud=115200`.
 
+### XMODEM and YMODEM
+
+To load an image onto a device that only has ROMMON or a bootloader, send it over the console itself. This works on Telnet, SSH and raw TCP tabs too, for example through a console server.
+
+1. Start the receive on the device first. On a Cisco router in ROMMON that is `xmodem -c flash:c2900-universalk9-mz.SPA.157-3.M8.bin` (add `-y` for YMODEM). The device prints a line of `C` (or NAK) characters while it waits.
+2. In Hopline Terminal choose **Send file with XMODEM…**, **Send file with XMODEM-1K…** or **Send file with YMODEM…** from the tab menu (**XMODEM / YMODEM**) or the command palette, then pick the file.
+
+To copy a file off a device, start the send on the device, then choose **Receive with XMODEM…** or **Receive with YMODEM…**. The file goes to the Files download folder (you pick it the first time) under a name that is never already taken.
+
+- **XMODEM** sends 128-byte blocks. The device chooses the check: CRC when it asks with `C`, the original 8-bit checksum when it asks with NAK. **XMODEM-1K** sends 1 KiB blocks with CRC, which is faster; a device that only knows checksums gets 128-byte blocks. **YMODEM** also sends the file name and size, so the device stores the exact length.
+- XMODEM has no file length. The last block is padded with SUB (0x1A) bytes, and a received XMODEM file keeps that padding. Use YMODEM when the exact size matters.
+- A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
+- While a transfer runs, a strip under the connection strip shows blocks, bytes, rate and retries. The tab doesn't show or log the device's bytes, the assistant can't use the session, and your keys aren't sent. **Abort** on the strip, or Ctrl-C in the terminal, sends CAN CAN to the device.
+- On Telnet, every 0xFF byte is doubled (IAC escaping) and the CR NUL line-end rules are switched off for the transfer. Hopline Terminal also asks the server for binary mode (RFC 856) and works without it.
+- Software flow control (XON/XOFF) removes bytes from the file, so transfers are refused on a serial session set to it. Use **None** or **RTS/CTS**.
+- A transfer only ever starts from your menu choice, never from what the device prints. ZMODEM is not supported.
+
+Sending a file writes to the device, so sends are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Every send and receive is in the audit log (source `transfer`) with the file name, size, blocks, retries, outcome and checksums. File contents are never logged.
+
 ## Port forwarding
 
 SSH sessions can forward ports, like `ssh -L`, `-R` and `-D`:
@@ -97,7 +116,7 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 - **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete (with an in-app confirmation). Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
 - **Preview file** opens the selected UTF-8 text file up to 256 KiB. Press F3 in the SFTP list to open it. Hopline Terminal masks recognised secrets before showing the text and reads it directly from the SSH connection. Download larger or binary files.
 - **Upload** from the file picker or by dropping files from the desktop onto the list. **Download** to a folder you choose once (Change at any time), or drag a finished download out to the desktop.
-- **The transfer queue** shows progress, speed and time left, with cancel and retry. An SFTP retry resumes where it stopped.
+- **The transfer queue** shows progress, speed and time left, with cancel and retry. An SFTP retry resumes where it stopped. [XMODEM and YMODEM](#xmodem-and-ymodem) transfers show here too; to retry one, start it again on the device first.
 - **If a file exists:** ask (Keep both, Skip, Replace, or Resume a shorter copy), or always keep both, skip or replace. The ask dialog focuses Skip.
 - **Checksums:** every finished transfer shows the MD5 and SHA-256 computed while streaming, and the device's own verify command to copy, such as `verify /md5 flash:x <md5>` on IOS. Hopline Terminal never runs it for you.
 
