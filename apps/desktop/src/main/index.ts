@@ -553,7 +553,9 @@ if (primary) void app.whenReady().then(async () => {
     },
     spawn: spawnTftpHost,
     env: process.env,
-    home: app.getPath('home'),
+    // e2e (dev builds only): a stand-in home inside the test profile, so a run never creates
+    // ~/Hopline TFTP on the real machine (CONTRIBUTING rule 8).
+    home: e2eKeys ? join(app.getPath('userData'), 'e2e-home') : app.getPath('home'),
     userData: app.getPath('userData'),
     allowPort0: e2eKeys,
     broadcast: (status) => broadcast('tftp:event', status),
