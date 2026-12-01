@@ -70,18 +70,20 @@ Bounds on the exception:
 Messages go over a dedicated `MessageChannelMain` port that main sends at fork time. Every message is validated with zod in the host.
 
 - Main → host:
-  - `start {bind: {address}, port, wildcard, allow: string[], folder: {path, dev, ino}, serve, receive, durationMs, graceMs}`
+  - `start {bind, port, wildcard, allow: string[], folder: {path, dev, ino}, receive, durationMs, graceMs}` (serving is always on)
   - `extend {durationMs}`, which carries the new **remaining** duration, never a wall-clock time (B7)
+  - `wind-down {reason}` (a locked screen or vault)
   - `stop {reason}`
   - `ping` every 2 s
 - Host → main:
   - `started {port}`
   - `bind-error {code}`
   - events throttled to 4 per second per transfer: `transfer {id, dir, client, file, bytes, total?, state, sha256?, error?}`
-  - `drops {count, sources}`, aggregated and at most 1 per second
-  - `refused {client, file, why}`
-  - `winding-down`
-  - `stopped {reason}`
+  - `drops {drops: {packets, distinct, overflow, sources}, rateDrops}`, aggregated and at most 1 per second
+  - `refused {client, dir, file, why}`
+  - `winding-down {reason}`
+  - `folder-replaced`
+  - `stopped {reason, drops, rateDrops}`
 
 There is no `allow` message and no `mode` message (B1): changing the allowlist or the modes means stop and start again.
 
@@ -306,7 +308,7 @@ A local attacker who can write to the served folder and race these checks is out
   3. Assert that a second `link()` onto that existing name fails with `EEXIST`.
   4. Remove both.
 
-  If the probe fails, receiving is unavailable for that folder: "This folder's file system can't guarantee that no file is overwritten (a USB stick or network share?)". FAT, exFAT and many SMB shares fail it.
+  If the probe fails, receiving is unavailable for that folder: "This folder's drive can't receive files safely (FAT, exFAT and many network shares). Choose a folder on a local disk, or turn receiving off." FAT, exFAT and many SMB shares fail it.
 - **New files only.**
   - The name must not exist (`lstat` gives `ENOENT`). Otherwise the reply is `ERROR 6`.
   - Data goes to `.hopline-tftp-<32 hex>.hopline-part`, opened `O_CREAT | O_EXCL | O_WRONLY` (plus `O_NOFOLLOW` on POSIX) with mode `0600`.
@@ -477,7 +479,7 @@ Each is noted in docs/BACKLOG.md:
 - canonical addresses, including v4-mapped spellings;
 - engine: options, rollover, Sorcerer's Apprentice, no retransmit before verification, retransmit limits, rate and concurrency limits;
 - stateful engine fuzz. Invariants:
-  - every file access is `join(folder, listed name)`;
+  - the engine only asks the file layer for names that came in a request (the file layer's own tests check every path it touches is `join(folder, listed name)`);
   - packets out ≤ packets in before verification;
   - nothing is ever sent to a non-allowlisted address;
 - lying `tsize`; a file truncated or swapped mid-serve; B8;
@@ -502,14 +504,14 @@ Each is noted in docs/BACKLOG.md:
 **Windows- and macOS-only tests**, marked with `it.runIf` on those platforms:
 
 - Windows: hidden, system and reparse-point exclusion;
-- Windows: an 8.3 alias request is refused;
-- Windows: a case-folded request is refused;
-- Windows: a junction folder is refused;
+- Windows: an 8.3 alias or a case-folded request is refused;
+- Windows: the listing fails closed when PowerShell can't answer;
+- Windows: a junction as the folder is refused;
 - macOS: a case-folded request on a case-insensitive APFS volume is refused.
 
 **Simulator.** IOS gets a TFTP client:
 
-- `copy tftp://<host>[:<port>]/<file> flash:` and `copy flash:<file> tftp://<host>[:<port>]/<file>`;
+- `copy tftp://<host>[:<port>]/<file> flash:`, and `copy flash:<file>` or `copy running-config` to `tftp://<host>[:<port>]/<file>`, to loopback addresses only (anything else times out, as before);
 - IOS-style output (`Accessing tftp://…`, `!!!`, `[OK - n bytes]`, `%Error opening … (Timed out)` or `(No such file or directory)`).
 
 The `:port` form is a simulator convenience; real IOS uses 69.
@@ -517,10 +519,11 @@ The `:port` form is a simulator convenience; real IOS uses 69.
 **E2E (Playwright, simulator):**
 
 - start on loopback with port 0, through the stubbed native confirmation;
-- the sim IOS `copy tftp:` gets the file, and an audit row appears;
-- receiving: `copy flash:x tftp:` lands with mode 0600; a second copy of the same name is refused;
-- the status bar shows the countdown, and Stop works;
-- a cancelled confirmation starts nothing.
+- a cancelled confirmation starts nothing, and a second start is refused;
+- the sim IOS `copy tftp:` gets the file;
+- receiving: `copy running-config tftp:` lands in the folder (mode 0600 and the refusal of an existing name are covered by the file-layer tests on real folders);
+- the status bar shows the countdown and opens the running view with both transfers, and Stop works;
+- the audit log has the start, both transfers and the stop.
 
 ## 11. Docs
 

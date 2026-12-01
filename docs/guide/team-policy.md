@@ -32,6 +32,7 @@ A file at the admin location always wins. Otherwise the `HOPLINE_POLICY` environ
 | `requireEgressLog` | The "what left this machine" log is always on, and a request that cannot be recorded is not sent |
 | `disableUpdates`, `updateChannel` | Turn update checks off, or fix the channel |
 | `disableCrashReports`, `crashReportDsn` | Forbid crash reports, or send them to your own server. A policy can never turn crash reports on for a user |
+| `disableTftpServer`, `disableTftpReceive` | Turn the built-in [TFTP server](connections.md#tftp-server) off, or let it serve but never receive. Read-only mode does not cover it |
 
 A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
