@@ -36,10 +36,12 @@ The four device walkthroughs use reconstructed incidents over loopback SSH. The 
 | Platform | Hopline Terminal 1.5.0 |
 | --- | --- |
 | Windows 10/11 x64 | [Windows installer](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-win-x64.exe) |
+| Windows 11 on Arm | [Windows installer (Arm)](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-win-arm64.exe) |
 | Linux x86-64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-x86_64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-amd64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-x86_64.rpm) |
+| Linux arm64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-arm64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-arm64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-linux-aarch64.rpm) |
 | macOS | [Apple Silicon DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-mac-arm64.dmg) · [Intel DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/Hopline-Terminal-1.5.0-mac-x64.dmg) |
 
-The Mac apps are signed with an Apple Developer ID and notarized. The Windows installer is not signed yet (signing through SignPath Foundation is in progress), and the Linux packages are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
+The Mac apps are signed with an Apple Developer ID and notarized. The Windows installers are not signed yet (signing through SignPath Foundation is in progress), and the Linux packages are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/hopline-terminal/releases/download/v1.5.0/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
 
 Windows code signing will be provided by [SignPath.io](https://about.signpath.io), with a certificate by the [SignPath Foundation](https://signpath.org).
 
