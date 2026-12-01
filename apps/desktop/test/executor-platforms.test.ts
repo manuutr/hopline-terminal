@@ -127,6 +127,8 @@ describe('leave questions after a change (review M3, H2)', () => {
     // runConfig treats the leave as failed and discards with "abort".
     expect(tab.sent).toEqual(['end\r', '\x03'])
     expect(r.status).toBe('error')
-    expect(r.error).toMatch(/not an approved answer for "end"/)
+    expect(r.error).toMatch(/has no approved answer for this command/)
+    // Review M4: the device's question is device text; it is not quoted back to the model.
+    expect(r.error).not.toMatch(/Uncommitted/i)
   })
 })
