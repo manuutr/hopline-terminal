@@ -5,6 +5,9 @@
 ### Fixed
 - **Blurred terminal after long log output.** A long line with double spaces in it, such as FortiOS `execute log display`, was taken for a wide table, so Hopline kept thousands of columns (the "5673 columns · Wrap" chip). The terminal canvas then grew past Chromium's limit and was drawn downscaled, which blurred the text, most visibly after minimizing and restoring the window. Preserved table widths are now capped at 512 columns and at what the canvas can draw at the display scale; anything wider wraps.
 
+### Security
+- Build tooling: cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, command injection on Windows). It is used only by electron-builder at build time and does not ship in the app.
+
 ## 1.4.0 · 2026-11-30
 
 - **Ask Hopline.** Press Ctrl+Shift+L (⌘L on macOS) and a bar opens over the terminal. It already knows the device, its CLI mode, your selection and the last command ("Last: show ip bgp sumary (error)"). The answer streams in a card under the bar. Commands come back as rows: **Insert** types one at the prompt without pressing Enter, and **Run** is offered only for reads the guard allows. A proposed change opens in the assistant panel for approval; the bar never approves. **Continue in panel** shows the same conversation. While it works, the AI colours flow around the pane's edge. Without a tab, it answers general questions. To open it with a double tap of Ctrl (⌘ on macOS), turn on Settings › Assistant › **Double-tap Ctrl to ask**. [Design notes](docs/design/SUMMON.md)
