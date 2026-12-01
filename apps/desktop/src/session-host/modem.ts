@@ -118,9 +118,16 @@ export class TabModem {
     this.tab.setRaw(true)
     try {
       if (this.spec.direction === 'upload') {
-        const p = await sendFile(io, { variant: this.spec.variant, source: this.upload!, name: this.spec.name, signal, onProgress })
+        let p: ModemProgress
+        try {
+          p = await sendFile(io, { variant: this.spec.variant, source: this.upload!, name: this.spec.name, signal, onProgress })
+        } catch (e) {
+          // Main audits what really went to the device, also when the send failed (review 1.5 M6).
+          if (e instanceof ModemError && e.progress) this.progress(e.progress, true)
+          throw e
+        }
         this.progress(p, true)
-        return { blocks: p.blocks, bytes: p.bytes, retries: p.retries }
+        return { blocks: p.blocks, bytes: p.bytes, retries: p.retries, ...(p.written !== undefined ? { written: p.written } : {}) }
       }
       const variant = this.spec.variant === 'ymodem' ? 'ymodem' : 'xmodem'
       const max = this.spec.maxBytes ?? 0

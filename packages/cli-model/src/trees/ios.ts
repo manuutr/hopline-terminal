@@ -136,6 +136,7 @@ const SHOW: Entry[] = [
   R('show device-tracking database ...'),
   R('show monitor [session ...] ...'),
   R('show monitor capture ...'),
+  R('show monitor capture file <file> ...', 'Display a saved capture file'),
   R('show event manager {policy registered|history events} ...'),
   R('show parser {view ...|macro ...}'),
   R('show alias ...'),

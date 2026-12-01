@@ -1,5 +1,6 @@
 import { closeSync, createWriteStream, mkdirSync, openSync, readSync, statSync, type WriteStream } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
+import { eraseBackspaces } from '@shared/cli'
 
 // CSI, OSC and other escape sequences, so log files read like a transcript.
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78DEHMNOZc]/g
@@ -73,8 +74,9 @@ const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
 /** Strip terminal control sequences and apply backspaces, so the log reads like a transcript. */
 export function cleanForLog(text: string): string {
-  let t = text.replace(ANSI, '')
-  while (/[^\x08\n]\x08/.test(t)) t = t.replace(/[^\x08\n]\x08/g, '')
+  // Review 1.5 L9: the shared one-pass backspace loop (the old repeat-until-stable regex was
+  // quadratic on a run of text then as many backspaces, in the process that owns every tab).
+  const t = eraseBackspaces(text.replace(ANSI, ''))
   return t.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
 }
 

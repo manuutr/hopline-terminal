@@ -53,6 +53,8 @@ const SHOW: Entry[] = [
   R('show hsrp [{brief|interface <if>|group <n>}] ...'),
   R('show vrrp [{brief|interface <if>}] ...'),
   R('show install all {status|impact ...}'),
+  // The image named after the kind is a file the command only reads (review 1.5 M11 file-argument rule).
+  R('show install all impact {nxos|kickstart|system|epld} <file> ...'),
   R('show boot ...'),
   R('show license [{usage|host-id|brief}] ...'),
   R('show policy-map ...'),
