@@ -62,9 +62,51 @@ export function rowState(status: StepStatus): RowState {
 /** Blocked and refused steps open with the guard's reason; reads start collapsed. */
 export const startsOpen = (status: StepStatus): boolean => status === 'blocked' || status === 'refused'
 
-/** The quiet line under a finished answer: "Answered in 6.2s · 3 steps". */
-export function runSummary(ms: number, steps: number): string {
-  return `Answered in ${fmtElapsed(ms)}${steps ? ` · ${steps} step${steps === 1 ? '' : 's'}` : ''}`
+/**
+ * The quiet line under a finished answer: "Answered in 10.8s · 1 step · gpt-6.2-sol · medium".
+ * The model is the one the provider reported, else the one selected ("account default" for a
+ * subscription left on its default); the effort only when one was chosen.
+ */
+export function runSummary(ms: number, steps: number, model?: { model: string; effort?: string }): string {
+  const parts = [`Answered in ${fmtElapsed(ms)}`]
+  if (steps) parts.push(`${steps} step${steps === 1 ? '' : 's'}`)
+  if (model) parts.push(model.model || 'account default')
+  if (model?.effort) parts.push(model.effort)
+  return parts.join(' · ')
+}
+
+/** No event from the provider for this long during a request: the status line says so (the run goes on). */
+export const SILENCE_MS = 45_000
+
+/**
+ * The status line while a request is silent: "No response from ChatGPT for 45s". Whole seconds
+ * up to a minute, then whole minutes, so a screen reader hears it change a few times, not every second.
+ */
+export function silenceText(provider: string, quietMs: number): string {
+  const s = Math.floor(quietMs / 1000)
+  const t = s < 60 ? `${s}s` : `${Math.floor(s / 60)}:00`
+  return `No response from ${provider} for ${t}`
+}
+
+/**
+ * Watch a request for silence. `last()` is when anything last arrived (null: no request open).
+ * Calls `onChange` with the quiet time once it passes `limit` (in 15-second steps under a minute,
+ * then per minute) and with null when it ends. Checks once a second; returns the stop function.
+ */
+export function watchSilence(last: () => number | null, onChange: (quietMs: number | null) => void, limit = SILENCE_MS, now: () => number = Date.now): () => void {
+  let shown: number | null = null
+  const tick = () => {
+    const at = last()
+    const quiet = at === null ? 0 : now() - at
+    const step = quiet < limit ? null : quiet < 60_000 ? limit + Math.floor((quiet - limit) / 15_000) * 15_000 : Math.floor(quiet / 60_000) * 60_000
+    if (step !== shown) {
+      shown = step
+      onChange(step)
+    }
+  }
+  tick()
+  const t = setInterval(tick, 1000)
+  return () => clearInterval(t)
 }
 
 /**

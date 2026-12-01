@@ -1,5 +1,6 @@
-import { ChevronRight, CircleAlert, Clock, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { ModelChip, silenceVerb, ThinkingBlock, useSilence } from './RunProgress'
 import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { activeTab, sessionById, useUi } from '../../store'
@@ -10,7 +11,6 @@ import { AiSetup } from './AiSetup'
 import { ScreenQuestions } from './ScreenQuestions'
 import { StreamingAnswer } from './StreamingAnswer'
 import { Markdown } from './Markdown'
-import { providerLabel } from './setup-parts'
 import { ProposalCard } from './ProposalCard'
 import { useAi, type Entry } from './store'
 import { SuggestionList } from './Suggestions'
@@ -28,17 +28,13 @@ import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { useLocks } from '../trust/store'
 
-function Reasoning({ text }: { text: string }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  return (
-    <div>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-1 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:text-fg-muted">
-        <ChevronRight className={cn('size-3 transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />
-        <span>Reasoning</span>
-      </button>
-      {open && <div className="selectable mt-1 whitespace-pre-wrap border-l border-line pl-3 text-xs leading-relaxed text-fg-subtle animate-fade-in">{text}</div>}
-    </div>
-  )
+/**
+ * GitHub Copilot CLI streams no reasoning in prompt mode on most models: until anything arrives the
+ * line names who is being waited for, not a model "thinking".
+ */
+function waitingVerb(verb: string, provider: string | undefined, run: readonly Entry[]): string {
+  if (verb !== 'Thinking' || provider !== 'copilot' || run.some((e) => e.kind === 'assistant' && e.thinking)) return verb
+  return 'Waiting for GitHub Copilot'
 }
 
 /** Main's "nothing connected" error (a race with the renderer's queue): a neutral row, not a danger card. */
@@ -80,7 +76,7 @@ export function AiPanel(): React.JSX.Element {
   const entries = thread?.entries ?? []
   const notConfigured = !!settings && !settings.aiConfigured
   const waiting = !!thread?.waiting
-  const who = settings?.aiConfigured ? providerLabel(settings) : null
+  const silence = useSilence(tab?.tabId)
   const [draggingCapture, setDraggingCapture] = useState(false)
   const captureChat = usePackets((s) => s.chat)
   const captureBusy = usePackets((s) => s.busy)
@@ -130,17 +126,7 @@ export function AiPanel(): React.JSX.Element {
       {draggingCapture && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">Drop a PCAP or PCAPNG</div>}
       <PanelHeader title="Assistant" titleClassName="mr-auto flex-none" className="@container gap-1 px-2">
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><Paperclip /></Button></Tooltip>
-        {who && (
-          <Tooltip label={`${who.title}. Click to change.`}>
-            <button
-              data-testid="ai-provider"
-              onClick={() => openSettings('aiProvider')}
-              className="flex h-6 min-w-0 max-w-32 items-center rounded-md px-1.5 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active"
-            >
-              <span className="truncate">{who.text}</span>
-            </button>
-          </Tooltip>
-        )}
+        {settings?.aiConfigured && <ModelChip settings={settings} />}
         {settings && conversation === 'device' && (
           <Tooltip label={locks.readOnly ? `${READ_ONLY_ON} Managed by policy: your administrator turned it on.` : `${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF} Click to turn it ${settings.aiReadOnly ? 'off' : 'on'}.`}>
             <button
@@ -223,7 +209,7 @@ export function AiPanel(): React.JSX.Element {
                   return (
                     <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-fade-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
                       {(i === 0 || entries[i - 1]?.kind === 'user') && <div className="-mb-1 text-2xs font-medium text-fg-subtle">Assistant</div>}
-                      {e.thinking && <Reasoning text={e.thinking} />}
+                      {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
                     </div>
                   )
@@ -253,12 +239,12 @@ export function AiPanel(): React.JSX.Element {
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
               </div>
             )}
-            {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps)} />}
+            {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
           </div>
           {running && (
             <LiveStatus
               className="border-t border-line px-4"
-              verb={liveVerb(entries.slice(thread?.run?.from ?? 0), session.name)}
+              verb={silence ? silenceVerb(silence) : waitingVerb(liveVerb(entries.slice(thread?.run?.from ?? 0), session.name), thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
               since={thread?.run?.at ?? Date.now()}
               hint={applying ? undefined : 'Esc to stop'}
             />

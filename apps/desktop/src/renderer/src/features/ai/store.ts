@@ -58,16 +58,30 @@ interface Thread {
   runId?: string
   /** F2: asked before any provider was connected; sent as soon as one is. */
   waiting?: { prompt: string; selection?: string; entryId: string }
-  /** When the current run started (the status line's timer) and how many entries came before it. */
-  run?: { at: number; from: number }
+  /**
+   * When the current run started (the status line's timer) and how many entries came before it.
+   * `wait`: a model request is open (main's `turn` start), with the time anything last arrived
+   * from the provider: the "No response from …" notice reads it. `model`: what answers.
+   */
+  run?: { at: number; from: number; wait?: { provider: string; last: number }; model?: RunModel }
   /** Stop was asked before main returned the run id: cancel as soon as it does. */
   stopAsked?: boolean
-  /** The last run that answered without an error: "Answered in 6.2s · 3 steps" after `entryId`. */
-  lastRun?: { ms: number; steps: number; entryId: string }
+  /** The last run that answered without an error: "Answered in 6.2s · 3 steps · gpt-6.2-sol · medium" after `entryId`. */
+  lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
+}
+
+/** The model of a run: reported by the provider when it did, else the one selected ('' for an account's default). */
+export interface RunModel {
+  provider: string
+  model: string
+  effort?: string
+  reported?: boolean
 }
 
 interface AiState {
   byTab: Record<string, Thread>
+  /** Per provider, the model it last reported answering with (the header chip shows it). */
+  reported: Record<string, string>
   /** `display`: the line the thread shows instead of `prompt` (explain intents). */
   ask: (tabId: string, prompt: string, selection?: string, display?: string, opts?: AskOptions) => Promise<void>
   /** Send every question that waited for a provider (called when one gets connected). */
@@ -136,6 +150,7 @@ export const useAi = create<AiState>((set, get) => {
 
   return {
     byTab: {},
+    reported: {},
 
     ask: async (tabId, prompt, selection, display, opts) => {
       const cur = get().byTab[tabId]
@@ -230,6 +245,7 @@ export const useAi = create<AiState>((set, get) => {
         // bar's dot does not stay green after a failure (review P2).
         if (e.error) void useTrust.getState().checkHealth()
       }
+      if (e.type === 'turn' && e.state === 'end' && e.reported && e.model) set((s) => (s.reported[e.provider] === e.model ? s : { reported: { ...s.reported, [e.provider]: e.model } }))
       if (e.type === 'change') {
         // May arrive after the run ended (a confirm from the card): it never marks a run active.
         const { type: _t, runId: _r, tabId: _tab, proposalId, ...u } = e
@@ -241,7 +257,18 @@ export const useAi = create<AiState>((set, get) => {
         const t = e.type === 'done' ? t0 : { ...t0, runId: e.runId, run: t0.run ?? started(t0) }
         const entries = [...t.entries]
         const last = entries.at(-1)
+        // Anything from the provider while a request is open: it is alive.
+        const alive = (x: Thread): Thread => (x.run?.wait ? { ...x, run: { ...x.run, wait: { ...x.run.wait, last: Date.now() } } } : x)
         switch (e.type) {
+          case 'turn': {
+            const run = t.run ?? started(t)!
+            const model: RunModel = { provider: e.provider, model: e.model, ...(e.effort ? { effort: e.effort } : {}), ...(e.reported ? { reported: true } : {}) }
+            return e.state === 'start'
+              ? { ...t, run: { ...run, wait: { provider: e.provider, last: Date.now() }, model: run.model?.provider === e.provider && run.model.reported ? run.model : model } }
+              : { ...t, run: { ...run, wait: undefined, model: e.reported || !run.model?.reported ? model : run.model } }
+          }
+          case 'activity':
+            return alive(t)
           case 'text':
           case 'thinking': {
             const target =
@@ -250,7 +277,7 @@ export const useAi = create<AiState>((set, get) => {
             else target.thinking += e.text
             if (last?.kind === 'assistant') entries[entries.length - 1] = target
             else entries.push(target)
-            return { ...t, entries }
+            return alive({ ...t, entries })
           }
           case 'step': {
             const i = entries.findIndex((x) => x.kind === 'step' && x.id === e.stepId)
@@ -288,7 +315,7 @@ export const useAi = create<AiState>((set, get) => {
             const folded = foldedSteps(entries)
             const lastRun =
               !e.error && t.run && answered
-                ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id }
+                ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id, ...(t.run.model ? { model: t.run.model } : {}) }
                 : undefined
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
             return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun }

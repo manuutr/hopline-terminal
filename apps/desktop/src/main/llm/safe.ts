@@ -57,6 +57,7 @@ export function safeProvider(inner: LlmProvider, opts: { privacy?: NetworkPrivac
     id: inner.id,
     capabilities: inner.capabilities,
     logsWire: inner.logsWire,
+    selection: inner.selection,
     async turn(req: TurnRequest): Promise<TurnResult> {
       let count = 0
       const prepare = (text: string, field?: string) => {
@@ -86,14 +87,18 @@ export function safeProvider(inner: LlmProvider, opts: { privacy?: NetworkPrivac
       const timer = new AbortController()
       const t = setTimeout(() => timer.abort(new LlmTimeoutError(ms)), ms)
       const stream = privacy.displayStream(req.onText)
+      // Reasoning is model output like the answer: the same display rules (placeholders shown as
+      // the user's own names), never fed back to a device.
+      const thoughts = privacy.displayStream(req.onThinking)
       try {
-        return await inner.turn({ ...req, system: privacy.mask(system), messages, onText: stream.write, signal: AbortSignal.any([req.signal, timer.signal]) })
+        return await inner.turn({ ...req, system: privacy.mask(system), messages, onText: stream.write, onThinking: thoughts.write, signal: AbortSignal.any([req.signal, timer.signal]) })
       } catch (e) {
         if (timer.signal.aborted && !req.signal.aborted) throw new LlmTimeoutError(ms)
         throw e
       } finally {
         clearTimeout(t)
         stream.flush()
+        thoughts.flush()
       }
     }
   }

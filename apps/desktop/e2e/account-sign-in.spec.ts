@@ -72,6 +72,7 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
       await composer.press('Enter')
       await expect(page.getByText('The fixture link is up.', { exact: true })).toBeVisible()
       await page.getByTestId('ai-provider').click()
+      await page.getByRole('button', { name: 'Assistant settings' }).click()
       const dialog = page.getByRole('dialog', { name: 'Settings' })
       await dialog.getByRole('button', { name: 'Disconnect account' }).click()
       await expect(dialog.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()

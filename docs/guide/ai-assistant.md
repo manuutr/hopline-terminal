@@ -11,10 +11,10 @@ Choose **Continue in workspace** under a device answer to bring the finding and 
 | Provider | Where prompts go | Models |
 | --- | --- | --- |
 | **Anthropic** | Anthropic's API (cloud) | Claude Opus 5.5 (default, `claude-opus-5-5`), Sonnet 5.5, Haiku 5.5 |
-| **OpenAI** | `api.openai.com` | Defaults to `gpt-5.4-mini`. You can enter another Chat Completions model with function calling. |
-| **Google Gemini** | `generativelanguage.googleapis.com` | Defaults to `gemini-4-hydrogen`. You can enter another Gemini API model with function calling. |
-| **ChatGPT** | OpenAI through the official Codex CLI | Uses the account’s default model. It runs read-only commands itself, one step at a time. |
-| **GitHub Copilot** | GitHub through the official Copilot CLI | Uses the account’s default model. It runs read-only commands itself, one step at a time. |
+| **OpenAI** | `api.openai.com` | Defaults to `gpt-5.4-mini`. Pick another Chat Completions model with function calling from your key's list, or type its ID. |
+| **Google Gemini** | `generativelanguage.googleapis.com` | Defaults to `gemini-4-hydrogen`. Pick another Gemini model with function calling from your key's list, or type its ID. |
+| **ChatGPT** | OpenAI through the official Codex CLI | The account’s default model, or one you pick from the list Codex CLI gives. It runs read-only commands itself, one step at a time. |
+| **GitHub Copilot** | GitHub through the official Copilot CLI | The account’s default model, or a model ID you type (Copilot CLI has no list). It runs read-only commands itself, one step at a time. |
 | **Ollama** | An Ollama server on this machine or one you choose | The models the server reports. The picker shows tool support (or suggest mode) and context size |
 
 Set it up in the assistant panel's **Connect a model** form or in Settings › Assistant ([Getting started › Connect a model](getting-started.md#connect-a-model)). Under the panel header, the trust bar identifies the active cloud provider or Ollama host. Hover over it to see the model and destination. The provider dot shows whether the model answers; click it to check again.
@@ -25,10 +25,33 @@ The same guard, audit, timeouts, output caps and secret redaction apply to every
 - **OpenAI and Gemini.** Each answer appears when the model finishes its turn. Hopline Terminal sends tool results with the call IDs the provider issued. The token meter uses the provider’s reported usage.
 - **Ollama.** The context window follows the model's own length (at least 8,192 tokens, at most 32k). A long conversation drops its oldest exchanges with a note to the model, and a request that still does not fit is refused before sending ("Context too small") rather than trimmed silently. Redirects are reported, never followed. A server that is not on this machine shows a warning; plain `http` to a remote server needs an acknowledgement for that address. Fleet investigations run one device at a time with Ollama by default.
 
+### Model and effort
+
+Click the model chip in the panel header (it reads, for example, **Opus 5.5** or **ChatGPT · gpt-6.2-sol**) to change the model and the effort; the change applies to the next question. Settings › Assistant has the same two controls, under **Model** and **Effort**.
+
+- **Model.** The list comes from the provider when it has one: Anthropic, OpenAI and Gemini list the models your key can use, Codex CLI lists the ChatGPT models it knows, and Ollama lists the server's models. Without a list (no key saved yet, GitHub Copilot) you get Hopline Terminal's short list. **Other model…** takes any model ID: letters, digits and `. _ : / @ + -`, not starting with `-`, so a typed value can never be read as a command-line option. ChatGPT and GitHub Copilot start on **Account default**, the model your plan picks.
+- **Effort.** How long the model thinks before it answers: **Model default**, **Low**, **Medium** or **High**. Lower is faster. **Model default** sends nothing, except for Anthropic, where Hopline Terminal has always sent medium. Hopline Terminal sends it as Anthropic `effort`, OpenAI and Gemini `reasoning_effort`, Codex CLI `model_reasoning_effort` and Copilot CLI `--effort`. For Ollama the control appears only for a model whose server lists "thinking": gpt-oss gets the level itself, other thinking models switch thinking on at any level. A ChatGPT model that does not offer a level shows it greyed out. A model that refuses the effort fails with the provider's error; choose **Model default** to go back.
+
+The chip shows the model that actually answered when the provider says so (Anthropic, OpenAI, Gemini, Ollama, and Copilot CLI's JSON output), otherwise the one selected. Codex CLI does not report the model, so with **Account default** the chip reads **ChatGPT · account default**. The line under each answer names it too: "Answered in 10.8s · 1 step · gpt-6.2-sol · medium".
+
+### While it works
+
+The status line under the conversation starts at once ("Thinking", with the elapsed time ticking) and says what the run is doing: a command on the device, a card waiting for you, the answer being written.
+
+When the model returns its reasoning, it appears as a dimmed **Thinking** block above the answer, open while it streams and folded once the answer starts (click it to open or fold it again). Each step has its own block. Reasoning is model output like the answer: it is shown as plain text, never as HTML, passes the same display rules (masked device names shown as yours), and is never sent to a device. Which providers return it:
+
+- **Anthropic:** a summary of the model's thinking, streamed.
+- **Ollama:** the model's thinking, streamed, for models that think.
+- **ChatGPT:** Codex CLI's reasoning summary for each step, when the step's reasoning finishes (Codex does not stream it in parts).
+- **GitHub Copilot:** the reasoning Copilot CLI writes to its JSON output, when the model returns any. Until something arrives the status line reads "Waiting for GitHub Copilot".
+- **OpenAI and Gemini:** none. Their Chat Completions endpoints return no reasoning text, so the status line and its timer are what you see until the answer arrives.
+
+If a model request sends nothing for 45 seconds, the status line says so: "No response from ChatGPT for 45s · Esc to stop". The run keeps going; press Esc to stop it. Time spent on a device command or waiting for your approval never counts.
+
 ### Using an existing subscription
 
 1. Install the official Codex CLI for ChatGPT or Copilot CLI for GitHub Copilot. The setup panel links to the provider’s installer. The executable must be available to the desktop app: Hopline Terminal looks on the `PATH`, in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, and for Copilot also in the copy `gh copilot` downloads (`~/.local/share/gh/copilot`). Behind a company proxy, the client gets the `HTTPS_PROXY`, `NO_PROXY` and `NODE_EXTRA_CA_CERTS` settings Hopline Terminal was started with. Hopline Terminal has been tested with Codex CLI 0.172.0 and Copilot CLI 1.0.117. [Codex CLI](https://developers.openai.com/codex/cli/) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)
-2. Open **Connect a model**, choose **ChatGPT** or **GitHub Copilot**, then select **Sign in**. Open the verification page, enter the displayed code, and approve access with an eligible account. In Settings, the same controls appear under **Assistant**. GitHub organizations and ChatGPT workspaces can limit access through their own policies.
+2. Open **Connect a model**, choose **ChatGPT** or **GitHub Copilot**, then select **Sign in**. Open the verification page, enter the displayed code, and approve access with an eligible account. The page's address is shown under the code with a **Copy** button: if no browser opens, paste it into any browser, on this machine or another. On Windows Subsystem for Linux, Hopline Terminal opens links in the Windows browser through `wslview` or `explorer.exe`, since `xdg-open` usually finds no browser there. In Settings, the same controls appear under **Assistant**. GitHub organizations and ChatGPT workspaces can limit access through their own policies.
 3. Choose **Use ChatGPT** or **Use GitHub Copilot** in the assistant panel, or **Save** in Settings. With either account the assistant investigates like an API model: it runs read-only commands on the device through the same guard, audit log and approval cards, and proposes changes for your approval. Each step starts the client once and counts as one request to your subscription, so a question that needs five commands uses about six requests. Fleet investigations require an API key or an Ollama model with tool calling.
 4. To remove the connection, open **Settings › Assistant**, select the account, and choose **Disconnect account**. To revoke the provider’s grant, use its account settings.
 

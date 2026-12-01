@@ -55,7 +55,9 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   expect((await page.evaluate(() => window.hopline.settings.get())).aiIntroDismissed).toBe(true)
 
   // Settings → Assistant shows the saved key by its last 4 and tests the stored key.
-  await page.getByTestId('ai-provider').click() // the provider chip opens Settings
+  // The provider chip opens the model picker; its last button opens Settings.
+  await page.getByTestId('ai-provider').click()
+  await page.getByRole('button', { name: 'Assistant settings' }).click()
   const dlg = page.getByRole('dialog', { name: 'Settings' })
   await expect(dlg.getByTestId('api-key-saved')).toHaveText('Saved · ••••wxyz')
   await dlg.getByRole('button', { name: 'Test connection' }).click()
@@ -156,6 +158,7 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await expect(page.getByText('The interface is administratively down.', { exact: true })).toBeVisible()
 
     await page.getByTestId('ai-provider').click()
+    await page.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByTestId('api-key-saved')).toContainText('ndor')
     await settings.getByRole('button', { name: 'Test connection' }).click()
@@ -165,7 +168,12 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await page.getByRole('option', { name: new RegExp(other) }).click()
     await expect(settings.getByLabel(other + ' API key')).toHaveValue('')
     await expect(settings.getByTestId('api-key-saved')).toHaveCount(0)
-    await settings.getByLabel(other + ' model ID').fill('second-model')
+    // The model picker: the vendor's list (none without a key) and "Other model…" for a typed id.
+    await settings.getByRole('combobox', { name: other + ' model', exact: true }).click()
+    await page.getByRole('option', { name: /Other model/ }).click()
+    await settings.getByRole('textbox', { name: other + ' model id' }).fill('second-model')
+    await settings.getByRole('textbox', { name: other + ' model id' }).press('Enter')
+    await expect(settings.getByRole('combobox', { name: other + ' model', exact: true })).toHaveText(/second-model/)
     await settings.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(settings).toHaveCount(0)
     const saved = await page.evaluate(() => window.hopline.settings.get())

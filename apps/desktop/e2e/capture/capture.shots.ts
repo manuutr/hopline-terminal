@@ -521,6 +521,7 @@ test('capture: AI onboarding (F2) and local output filters (F5b)', async ({ hop 
 
   await step(page, 'settings-assistant', async () => {
     await page.getByTestId('ai-provider').click()
+    await page.getByRole('button', { name: 'Assistant settings' }).click()
     await expect(page.getByTestId('api-key-saved')).toBeVisible()
     await page.getByRole('button', { name: 'Test connection' }).click()
     await expect(page.getByRole('dialog', { name: 'Settings' }).getByTestId('ai-connect-status')).toBeVisible()
