@@ -176,13 +176,14 @@ export const OllamaModelName = z.string().trim().min(1).max(200).regex(/^[\w.:/@
 export const AiTestRequest = z
   .object({
     provider: AiProvider,
-    // A model id only (it reaches URLs, request bodies and client arguments).
-    model: z.string().trim().pipe(ModelId),
+    // A model id only (it reaches URLs, request bodies and client arguments); '' is an account's default.
+    model: z.string().trim().pipe(ModelId.or(z.literal(''))),
     key: z.string().trim().min(1).max(512).optional(),
     endpoint: Endpoint.optional(),
     insecureAck: z.boolean().optional()
   })
   .strict()
+  .refine((r) => r.model !== '' || (ACCOUNT_PROVIDERS as readonly string[]).includes(r.provider), { path: ['model'], message: 'Enter a model id.' })
 
 export const SettingsPatch = z
   .object({

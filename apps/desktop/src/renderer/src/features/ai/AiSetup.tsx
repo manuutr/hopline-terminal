@@ -1,5 +1,5 @@
 import { AccountSignIn } from './AccountSignIn'
-import { CLOUD, PROVIDERS, isAccount, isKeyProvider, keyInfo, modelFor, providerAllowed, providerName } from '@shared/providers'
+import { accountModel, CLOUD, PROVIDERS, isAccount, isKeyProvider, keyInfo, modelFor, providerAllowed, providerName } from '@shared/providers'
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { Managed } from '../trust/Managed'
 import { policyName, useLocks, useTrust } from '../trust/store'
@@ -50,7 +50,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
     if (provider === 'ollama' && (!pickLocal || (insecure && !acked))) return
     setState({ kind: 'testing', label: isAccount(provider) ? 'Connecting your account…' : cloud ? 'Checking the key with a minimal request…' : `Loading ${pickLocal} (the first request can take a minute)…` })
     const result = await runCheck(() =>
-      window.hopline.ai.connect(isAccount(provider) ? { provider, model: modelFor(provider) } : cloud ? { provider, model: model.trim(), key: key.trim() || undefined } : { provider, model: pickLocal, endpoint: normalizeEndpoint(endpoint), ...(insecure && acked ? { insecureAck: true } : {}) })
+      window.hopline.ai.connect(isAccount(provider) ? { provider, model: accountModel(provider, settings) } : cloud ? { provider, model: model.trim(), key: key.trim() || undefined } : { provider, model: pickLocal, endpoint: normalizeEndpoint(endpoint), ...(insecure && acked ? { insecureAck: true } : {}) })
     )
     setState({ kind: 'done', result })
     if (result.settings) {
