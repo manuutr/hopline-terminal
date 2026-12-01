@@ -198,7 +198,8 @@ describe('sender against receiver', () => {
     const r = await roundTrip('xmodem', 'xmodem', data)
     expect(r.got.subarray(0, data.length)).toEqual(data)
     expect(r.recv.blocks).toBe(301)
-  })
+    // 301 lock-step blocks: well under a second locally, but over 5 s on a hosted Windows runner.
+  }, 30_000)
 
   it('an empty file: EOT straight away (YMODEM still sends block 0 with size 0)', async () => {
     const r = await roundTrip('ymodem', 'ymodem', new Uint8Array(0))
