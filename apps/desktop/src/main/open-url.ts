@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { accessSync, constants, readFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { posix } from 'node:path'
 import { shell } from 'electron'
 
 /**
@@ -35,11 +35,14 @@ export function isWsl(e: UrlEnv): boolean {
   return e.platform === 'linux' && (!!e.env.WSL_DISTRO_NAME || !!e.env.WSL_INTEROP || /microsoft|wsl/i.test(e.procVersion))
 }
 
-/** First executable `name` on the PATH (absolute directories only), else null. */
+/**
+ * First executable `name` on the PATH (absolute directories only), else null. POSIX paths always:
+ * this only runs on Linux under WSL, and must not take the host's separators (tests run on Windows too).
+ */
 function onPath(name: string, e: UrlEnv): string | null {
-  for (const dir of (e.env.PATH ?? '').split(delimiter)) {
+  for (const dir of (e.env.PATH ?? '').split(posix.delimiter)) {
     if (!dir.startsWith('/')) continue
-    const p = join(dir, name)
+    const p = posix.join(dir, name)
     if (e.executable(p)) return p
   }
   return null
@@ -76,8 +79,20 @@ function start(file: string, args: string[]): Promise<boolean> {
   })
 }
 
-/** Open an http(s) URL (already validated and confirmed by the caller) in the user's browser. */
+/**
+ * Open an http(s) URL in the user's browser. The caller validates and confirms it; this checks
+ * again, so no other scheme (file:, ms-settings:, a UNC path) ever reaches an opener, and hands
+ * each opener the parsed, normalized URL (spaces and quotes percent-encoded) as one argument.
+ */
 export async function openUrl(url: string, e: UrlEnv = hostUrlEnv(), run: (file: string, args: string[]) => Promise<boolean> = start, fallback: (url: string) => Promise<void> = (u) => shell.openExternal(u)): Promise<void> {
-  for (const [file, args] of urlOpeners(url, e)) if (await run(file, args)) return
-  await fallback(url)
+  let href: string
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error()
+    href = u.href
+  } catch {
+    throw new Error('Only http and https links can be opened.')
+  }
+  for (const [file, args] of urlOpeners(href, e)) if (await run(file, args)) return
+  await fallback(href)
 }

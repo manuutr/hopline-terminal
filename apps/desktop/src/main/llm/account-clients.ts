@@ -72,13 +72,16 @@ export interface ClientProcess {
 export type Serve = (bin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }) => ClientProcess
 
 /** Start the official client as a server: no shell, its own process group, at most 16 MiB of output. */
-const serve: Serve = (bin, args, { cwd, env }) => {
+export const serve: Serve = (bin, args, { cwd, env }) => {
   const child: ChildProcessWithoutNullStreams = spawn(bin, args, { cwd, env, shell: false, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
   const lines: ((line: string) => void)[] = [], errs: ((chunk: string) => void)[] = []
-  let buf = '', size = 0
+  let buf = '', size = 0, stopped = false
+  // Past either cap nothing more is read: what follows could be the tail of an oversized message.
+  const stop = () => { stopped = true; buf = ''; killTree(child) }
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    if (stopped) return
     size += chunk.length
-    if (size > 16 * 1024 * 1024) return killTree(child)
+    if (size > 16 * 1024 * 1024) return stop()
     buf += chunk
     let nl: number
     while ((nl = buf.indexOf('\n')) >= 0) {
@@ -86,7 +89,9 @@ const serve: Serve = (bin, args, { cwd, env }) => {
       buf = buf.slice(nl + 1)
       if (line) for (const cb of lines) cb(line)
     }
-    if (buf.length > 4 * 1024 * 1024) buf = ''
+    // One message over 4 MiB: stop the client (like the 16 MiB cap). Dropping it and reading on
+    // could take the rest of an oversized message for a message of its own.
+    if (buf.length > 4 * 1024 * 1024) stop()
   })
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => { for (const cb of errs) cb(chunk) })
   child.stdin.on('error', () => {})
@@ -242,6 +247,15 @@ export function codexAnswer(out: string): { answer: string; usage?: TurnResult['
 }
 /** app-server item types that are only text; anything else means Codex used a tool of its own. */
 const CODEX_SERVER_TEXT_ITEMS = new Set(['userMessage', 'agentMessage', 'reasoning', 'plan', 'contextCompaction'])
+/**
+ * Raw Responses API item types (`rawResponseItem/completed`) that are only text or bookkeeping
+ * (`additional_tools` is the tool list Codex sends the model). Anything else is the model calling
+ * a tool. Codex answers a call to a tool it does not offer with "unsupported call" and no item
+ * event, and its code-mode `exec` tool runs nested tools without one (both checked against Codex
+ * CLI 0.172.0), so the raw items are the only place such an attempt shows: the turn is discarded,
+ * failing closed on any type not listed here.
+ */
+const CODEX_RAW_TEXT_ITEMS = new Set(['message', 'additional_tools', 'agent_message', 'reasoning', 'compaction', 'compaction_trigger', 'context_compaction', 'configuration_update'])
 const CODEX_OWN_TOOL = 'Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.'
 
 /**
@@ -274,10 +288,16 @@ export class AnswerStream {
   }
 }
 
-/** A turn failure from Codex, cut to one plain line (it comes from the provider, not from us). */
-function codexError(message: unknown): string {
-  const text = typeof message === 'string' ? stripVTControlCharacters(message).replace(/\s+/g, ' ').trim().slice(0, 300) : ''
-  return text ? `Codex: ${text}` : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
+/**
+ * A turn failure from Codex as one of a few fixed messages. The provider's own text is only read
+ * to pick one, never shown: it can echo the prompt, device output, a URL or a credential.
+ */
+export function codexError(message: unknown): string {
+  const text = typeof message === 'string' ? message.toLowerCase() : ''
+  if (/usage limit|rate.?limit|quota|too many requests|\b429\b/.test(text)) return 'Codex: your ChatGPT plan has reached its usage limit. Try again later.'
+  if (/\b401\b|unauthori[sz]ed|not (logged|signed) in|(log ?in|sign ?in) (required|expired)|(refresh|access) token|authenticat/.test(text)) return 'Codex: the ChatGPT sign-in is no longer valid. Disconnect and sign in again.'
+  if (/model\b.{0,80}\b(not (found|supported|available)|does not exist|unknown|unsupported)|(unknown|unsupported|invalid) model/.test(text)) return 'Codex: the selected model is not available to this account. Pick another model, or use the account default.'
+  return 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
 }
 
 /**
@@ -336,17 +356,23 @@ export function codexTurn(proc: ClientProcess, o: {
         return
       }
       if (m.id !== undefined) {
-        // A request from the server: nothing is approved or answered here.
+        // A request from the server, whatever its name: nothing is approved or answered here, and
+        // the turn ends (fail closed: a request Hopline does not know of may be Codex acting).
         proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
-        if (/approval|tool|elicitation|permissions/i.test(method)) finish(new Error(CODEX_OWN_TOOL))
-        return
+        return finish(new Error(CODEX_OWN_TOOL))
       }
+      // Codex's own tools end the turn on any thread (a sub-agent's included), so these checks
+      // come before the thread filter below.
+      if (method === 'rawResponseItem/completed') {
+        const raw = p['item'] && typeof p['item'] === 'object' ? (p['item'] as { type?: unknown }).type : undefined
+        return typeof raw === 'string' && CODEX_RAW_TEXT_ITEMS.has(raw) ? undefined : finish(new Error(CODEX_OWN_TOOL))
+      }
+      if ((method === 'item/started' || method === 'item/completed') && it && !CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
       if (p['threadId'] !== undefined && threadId && p['threadId'] !== threadId) return
       switch (method) {
         case 'item/started':
         case 'item/completed':
           if (!it) return
-          if (!CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
           if (method === 'item/completed' && it.type === 'agentMessage' && typeof it.text === 'string') parts.set(it.id, it.text)
           // A summary that arrived without deltas (older clients) still reaches the panel, once.
           if (method === 'item/completed' && it.type === 'reasoning' && Array.isArray(it.summary))
@@ -386,10 +412,11 @@ export function codexTurn(proc: ClientProcess, o: {
       : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.')))
 
     void (async () => {
-      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: false } })
+      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: true } })
       proc.write(JSON.stringify({ method: 'initialized' }))
       const started = await request('thread/start', {
-        ephemeral: true, approvalPolicy: 'never', cwd: o.cwd,
+        // Raw Responses items (an experimental opt-in) show a tool call Codex refuses silently.
+        ephemeral: true, approvalPolicy: 'never', cwd: o.cwd, experimentalRawEvents: true,
         ...(o.selection.model ? { model: o.selection.model } : {})
       }) as { thread?: { id?: unknown }; model?: unknown }
       if (typeof started?.thread?.id !== 'string') throw new Error('Codex returned an unreadable response.')
@@ -775,6 +802,25 @@ export class AccountClients {
    */
   async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
     if (id !== 'chatgpt' || this.closed) return []
+    // One client process at a time, and the list reused for a minute: the renderer can ask often
+    // (the model menu, Settings), and each ask would otherwise start Codex.
+    const cached = this.modelList
+    if (cached && (cached.pending || Date.now() - cached.at < 60_000)) return cached.pending ?? cached.value
+    const pending = this.readModels(id)
+    this.modelList = { at: Date.now(), value: [], pending }
+    try {
+      const value = await pending
+      this.modelList = { at: Date.now(), value }
+      return value
+    } catch (e) {
+      this.modelList = undefined
+      throw e
+    }
+  }
+
+  private modelList?: { at: number; value: { id: string; label: string; efforts?: Effort[] }[]; pending?: Promise<{ id: string; label: string; efforts?: Effort[] }[]> }
+
+  private async readModels(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
     await this.cleanup
     const bin = await this.locate(id)
     await mkdir(this.root, { recursive: true, mode: 0o700 })

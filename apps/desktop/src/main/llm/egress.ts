@@ -39,6 +39,12 @@ export function egressProvider(inner: LlmProvider, d: { log: EgressLog | null; r
       }
       const beforeSend = async (body: unknown) => {
         await req.beforeSend?.(body)
+        // The adapter sends again within one turn (a refused setting, a fallback endpoint): the
+        // previous request failed, so its row is finished as an error before the next is written.
+        if (id !== null) {
+          d.log?.finish(id, { status: 'error', durationMs: now() - t0, attempts })
+          id = null
+        }
         t0 = now()
         if (!d.log) return
         let error: Error | undefined
