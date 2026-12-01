@@ -82,7 +82,35 @@ export class TelnetTransport extends TcpTransport implements Transport {
 
   write(data: Buffer | string): void {
     const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : data
-    this.send(this.encoder.encode(buf, { binary: this.options.enabled('local', OPT.BINARY), newline: this.newline }))
+    this.send(this.encoder.encode(buf, { binary: this.rawMode || this.options.enabled('local', OPT.BINARY), newline: this.newline }))
+  }
+
+  /** A file transfer runs (see `setRawMode`). */
+  private rawMode = false
+  /** BINARY was off on each side before the transfer and we asked for it: turned off again afterwards. */
+  private binaryAsked = { local: false, remote: false }
+
+  /**
+   * File transfer mode (XMODEM/YMODEM): bytes go out with only IAC doubled (no CR NUL or CR LF
+   * filler) and come in without CR NUL stripping, whether or not the server agrees to
+   * TRANSMIT-BINARY (RFC 856). BINARY is asked for in both directions all the same, so a terminal
+   * server in between passes 8-bit data untouched; afterwards it is turned off again if it was off
+   * before, so Enter goes out as it did.
+   */
+  setRawMode(on: boolean): void {
+    if (on === this.rawMode) return
+    this.rawMode = on
+    this.parser.raw = on
+    this.encoder.reset()
+    if (on) {
+      this.binaryAsked = { local: !this.options.enabled('local', OPT.BINARY), remote: !this.options.enabled('remote', OPT.BINARY) }
+      if (this.binaryAsked.local) this.options.enable('local', OPT.BINARY)
+      if (this.binaryAsked.remote) this.options.enable('remote', OPT.BINARY)
+    } else {
+      if (this.binaryAsked.local) this.options.disable('local', OPT.BINARY)
+      if (this.binaryAsked.remote) this.options.disable('remote', OPT.BINARY)
+      this.binaryAsked = { local: false, remote: false }
+    }
   }
 
   resize(size: TermSize): void {
