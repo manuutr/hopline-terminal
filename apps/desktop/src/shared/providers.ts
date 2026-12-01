@@ -43,7 +43,8 @@ export const EFFORT_LABELS: Record<EffortChoice, string> = { default: 'Model def
  * Models offered before (or without) a live list. ChatGPT's are the visible entries of Codex CLI
  * 0.172's catalog (`codex debug models`); the live list replaces them when the client can give one.
  * GitHub Copilot CLI has no list command: its entries are models GitHub's supported-models page
- * documents for Copilot, in the CLI's dotted id form (ids are case-insensitive; your plan and
+ * documents for Copilot, written as dotted ids. GitHub documents display names, not CLI ids, so
+ * these ids are not confirmed against the CLI (it takes ids case-insensitively; your plan and
  * organization decide which ones answer). Gemini's are the ids its API documentation shows.
  */
 export const CURATED_MODELS: Record<typeof PROVIDERS[number], readonly { id: string; label: string }[]> = {

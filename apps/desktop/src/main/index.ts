@@ -559,7 +559,7 @@ if (primary) void app.whenReady().then(async () => {
   // e2e hook (dev builds only): lets tests crash the session host from the main process.
   if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineHost?: SessionHostClient }).__hoplineHost = term
   // e2e (dev builds only): a local fake Anthropic API, so a key pasted in a test never leaves the machine.
-  // Development builds log each client event's type (never its text): [codex-event], [copilot-event].
+  // Development builds log each client event's type (never its text): [provider-event] chatgpt|copilot.
   const accounts = new AccountClients(join(app.getPath('userData'), 'provider-accounts'), settings, undefined, undefined, undefined, app.isPackaged ? undefined : (line) => console.log(line))
   // ...and [provider-event] for the API providers (Anthropic, OpenAI, Gemini, Ollama).
   if (!app.isPackaged) setProviderEventLog((line) => console.log(line))

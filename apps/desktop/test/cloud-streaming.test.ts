@@ -33,7 +33,7 @@ describe('OpenAI Responses API (streamed)', () => {
     const r = await new OpenAIResponsesProvider('k', 'gpt-6-luna', send, 'high').turn(req)
     expect(seen).toEqual(['think:Checking ', 'think:carrier', 'think:\n\n', 'think:Then the peer', 'text:Gi1/1 ', 'text:lost carrier.'])
     expect(r).toMatchObject({ stop: 'end', model: 'gpt-6-luna-2026', message: { parts: [{ type: 'text', text: 'Gi1/1 lost carrier.' }] }, usage: { inputTokens: 13, outputTokens: 7 } })
-    expect(body(send)).toMatchObject({ model: 'gpt-6-luna', stream: true, store: false, reasoning: { effort: 'high', summary: 'auto' } })
+    expect(body(send)).toMatchObject({ model: 'gpt-6-luna', stream: true, store: false, reasoning: { effort: 'high', summary: 'detailed' } })
     expect(lines).toContain('[provider-event] openai response.reasoning_summary_text.delta')
     expect(lines).toContain('[provider-event] openai response.output_text.delta')
     // Type only: never the streamed text.
@@ -49,14 +49,28 @@ describe('OpenAI Responses API (streamed)', () => {
     expect(seen).toEqual(['text:Up.'])
   })
 
-  it('retries once without reasoning when the model refuses it', async () => {
+  it('steps down the reasoning settings a model refuses, and keeps the one that works', async () => {
+    const refuse = () => Response.json({ error: { message: 'Unsupported parameter: reasoning' } }, { status: 400 })
     const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ error: { message: 'Unsupported parameter: reasoning' } }, { status: 400 }))
+      .mockResolvedValueOnce(refuse())
+      .mockResolvedValueOnce(refuse())
+      .mockResolvedValueOnce(refuse())
       .mockResolvedValueOnce(openaiStream({ text: ['Up.'] }))
-    const { req } = recorder()
-    expect(await new OpenAIResponsesProvider('k', 'my-model', send).turn(req)).toMatchObject({ stop: 'end' })
-    expect(body(send, 0).reasoning).toEqual({ summary: 'auto' })
-    expect(body(send, 1).reasoning).toBeUndefined()
+      .mockResolvedValueOnce(openaiStream({ text: ['Still up.'] }))
+    const p = new OpenAIResponsesProvider('k', 'my-model', send, 'low')
+    expect(await p.turn(recorder().req)).toMatchObject({ stop: 'end' })
+    await p.turn(recorder().req)
+    expect(send.mock.calls.map((_, i) => body(send, i).reasoning)).toEqual([
+      { summary: 'detailed', effort: 'low' }, { summary: 'auto', effort: 'low' }, { summary: 'auto' }, undefined, undefined
+    ])
+  })
+
+  it('a model without reasoning is asked once, and its 400 names the effort fix', async () => {
+    const refuse = () => Response.json({ error: { message: 'bad effort' } }, { status: 400 })
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(refuse()).mockResolvedValueOnce(refuse())
+    // A model without reasoning: one attempt, and the error says how to go back.
+    await expect(new OpenAIResponsesProvider('k', 'gpt-4.1', send, 'high').turn(recorder().req)).rejects.toThrow(/choose Model default under Effort/)
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to Chat Completions where /v1/responses does not exist', async () => {
@@ -92,7 +106,7 @@ describe('Gemini native API (streamed)', () => {
     const r = await new GeminiProvider('k', 'gemini-4-hydrogen', send, 'high').turn(req)
     expect(seen).toEqual(['think:**Checking carrier**\n', 'think:The peer is down.', 'text:Gi1/1 ', 'text:lost carrier.'])
     expect(r).toMatchObject({ stop: 'end', model: 'gemini-4-hydrogen-001', usage: { inputTokens: 13, outputTokens: 7 }, message: { parts: [{ type: 'text', text: 'Gi1/1 lost carrier.' }] } })
-    expect(body(send).generationConfig.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel: 'high' })
+    expect(body(send).generationConfig.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel: 'HIGH' })
     expect(send.mock.calls[0]![1]!.headers).toMatchObject({ 'x-goog-api-key': 'k' })
     expect(lines).toContain('[provider-event] gemini thought')
     expect(lines).toContain('[provider-event] gemini text')
@@ -110,6 +124,15 @@ describe('Gemini native API (streamed)', () => {
     expect(body(send, 0).generationConfig.thinkingConfig).toBeDefined()
     expect(body(send, 1).generationConfig.thinkingConfig).toBeUndefined()
     expect(seen).toEqual(['text:Up.'])
+    // A refused level keeps the thoughts: the next try drops only the level.
+    const levels = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT' } }, { status: 400 }))
+      .mockResolvedValueOnce(geminiStream({ thoughts: ['Hmm.'], text: ['Up.'] }))
+    const r2 = recorder()
+    await new GeminiProvider('k', 'gemini-3.8-flash', levels, 'low').turn(r2.req)
+    expect(body(levels, 0).generationConfig.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel: 'LOW' })
+    expect(body(levels, 1).generationConfig.thinkingConfig).toEqual({ includeThoughts: true })
+    expect(r2.seen).toEqual(['think:Hmm.', 'text:Up.'])
   })
 
   it('keeps tool schemas in the subset Gemini takes and lists only generateContent models', async () => {

@@ -39,7 +39,7 @@ export function geminiSchema(schema: unknown): unknown {
 export function geminiThinking(model: string, effort?: Effort): Record<string, unknown> {
   const legacy = /^gemini-(1|2)[.-]/.test(model)
   if (!effort) return { includeThoughts: true }
-  return legacy ? { includeThoughts: true, thinkingBudget: { low: 1024, medium: 8192, high: 24576 }[effort] } : { includeThoughts: true, thinkingLevel: effort }
+  return legacy ? { includeThoughts: true, thinkingBudget: { low: 1024, medium: 8192, high: 24576 }[effort] } : { includeThoughts: true, thinkingLevel: effort.toUpperCase() }
 }
 
 /** The conversation as Gemini contents: calls carry their thought signatures back; results name their call. */
@@ -144,31 +144,37 @@ export class GeminiProvider implements LlmProvider {
     return out
   }
 
+  /**
+   * The thinking settings to try, best first: thoughts with the effort, thoughts alone, none.
+   * A model that refuses one (HTTP 400: a level it lacks, or no thinking at all) is asked again
+   * with the next; the one that works is kept for later turns.
+   */
+  private ladder: (Record<string, unknown> | null)[] | null = null
+
   async turn(req: TurnRequest): Promise<TurnResult> {
-    try {
-      return await this.stream(req, 16_384, true)
-    } catch (e) {
-      // A model without thinking refuses thinkingConfig (HTTP 400): once more without it.
-      if (e instanceof CloudError && e.code === 'other' && /HTTP 400/.test(e.message)) {
-        try {
-          return await this.stream(req, 16_384, false)
-        } catch (again) {
-          if (this.effort && again instanceof CloudError && again.code === 'other') throw new CloudError('other', `${again.message} The model may not take an effort setting: choose Model default under Effort.`)
-          throw again
+    let ladder = (this.ladder ??= this.effort ? [geminiThinking(this.model, this.effort), { includeThoughts: true }, null] : [{ includeThoughts: true }, null])
+    for (;;) {
+      try {
+        return await this.stream(req, 16_384, ladder[0] ?? null)
+      } catch (e) {
+        const refused = e instanceof CloudError && e.code === 'other' && /HTTP 400/.test(e.message)
+        if (!refused || ladder.length < 2) {
+          if (refused && this.effort) throw new CloudError('other', `${(e as Error).message} The model may not take an effort setting: choose Model default under Effort.`)
+          throw e
         }
+        ladder = this.ladder = ladder.slice(1)
       }
-      throw e
     }
   }
 
-  private async stream(req: TurnRequest, outputLimit: number, thinking: boolean): Promise<TurnResult> {
+  private async stream(req: TurnRequest, outputLimit: number, thinking: Record<string, unknown> | null): Promise<TurnResult> {
     if (!isModelId(this.model) || this.model.includes('/')) throw new CloudError('model_not_found', 'Enter a model ID.')
     const fitted = fitContext(req.system, req.messages, req.tools, this.capabilities.maxContext)
     const body = {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: contents(fitted.messages),
       ...(req.tools.length ? { tools: [{ functionDeclarations: req.tools.map((t) => ({ name: t.name, description: t.description, parameters: geminiSchema(t.inputSchema) })) }] } : {}),
-      generationConfig: { maxOutputTokens: outputLimit, ...(thinking ? { thinkingConfig: geminiThinking(this.model, this.effort) } : {}) }
+      generationConfig: { maxOutputTokens: outputLimit, ...(thinking ? { thinkingConfig: thinking } : {}) }
     }
     await req.beforeSend?.(body)
     req.signal.throwIfAborted()
@@ -233,7 +239,7 @@ export class GeminiProvider implements LlmProvider {
         tools: [{ name: 'connection_check', description: 'Acknowledge the connection test.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }],
         signal: AbortSignal.timeout(30_000), onText: () => {}, onThinking: () => {},
         beforeSend: (body) => onSend({ method: 'POST', path: `/v1beta/models/${this.model}:streamGenerateContent`, body })
-      }, 1024, false)
+      }, 1024, null)
       if (!result.message.parts.some((p) => p.type === 'tool_call' && !p.invalid && p.name === 'connection_check')) {
         return { ok: false, code: 'no_tools', message: 'This model did not complete the function-calling check. Choose a model that supports tools.' }
       }

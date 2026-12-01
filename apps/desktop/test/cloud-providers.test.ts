@@ -71,7 +71,7 @@ it.each(['openai', 'gemini'] as const)('%s connects, masks and logs the exact tw
     expect(JSON.stringify(body)).not.toMatch(/edge-dc1|Private customer handoff|private-vendor-key/)
     if (vendor === 'openai') {
       expect(String(url)).toBe('https://api.openai.com/v1/responses')
-      expect(body).toMatchObject({ stream: true, store: false, reasoning: { summary: 'auto' } })
+      expect(body).toMatchObject({ stream: true, store: false, reasoning: { summary: 'detailed' } })
       expect(body.input.at(-1)).toMatchObject({ type: 'function_call_output', call_id: 'call_1', output: expect.stringContaining('Gi1/1 is down') })
       expect(body.input.at(-2)).toMatchObject({ type: 'function_call', call_id: 'call_1', name: 'read_status' })
     } else {

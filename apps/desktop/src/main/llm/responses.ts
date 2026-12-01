@@ -54,6 +54,8 @@ export class OpenAIResponsesProvider implements LlmProvider {
   readonly capabilities = { tools: true, maxContext: 64_000 }
   readonly selection: { model: string; effort?: Effort }
   private chat: ChatCompletionsProvider | null = null
+  /** This endpoint has no /v1/responses: every later turn goes to Chat Completions. */
+  private noResponses = false
 
   constructor(private readonly key: string, private readonly model: string, private readonly send: typeof fetch = fetch, private readonly effort?: Effort) {
     this.selection = { model, ...(effort ? { effort } : {}) }
@@ -71,33 +73,40 @@ export class OpenAIResponsesProvider implements LlmProvider {
     return this.fallback().listModels()
   }
 
+  /**
+   * The reasoning settings to try, best first: a detailed summary with the effort, then the
+   * default summary, then the summary without the effort, then none. A model that refuses one
+   * (HTTP 400) is asked again with the next; the one that works is kept for later turns.
+   */
+  private ladder: (Record<string, string> | null)[] | null = null
+
   async turn(req: TurnRequest): Promise<TurnResult> {
-    if (this.chat) return this.chat.turn(req)
-    const reasons = openaiReasons(this.model)
-    try {
-      return await this.stream(req, 16_384, reasons)
-    } catch (e) {
-      if (!(e instanceof CloudError)) throw e
-      // No /v1/responses here: the Chat Completions endpoint, for the rest of this provider's life.
-      if (e.code === 'model_not_found' && (e as CloudError & { path?: string }).path === 'responses') {
-        const health = await this.fallback().health()
-        if (health.ok) return this.fallback().turn(req)
-        this.chat = null
-      }
-      // A model the rule took for a reasoning model refuses `reasoning`: once more without it.
-      if (reasons && e.code === 'other' && /HTTP 400/.test(e.message)) {
-        try {
-          return await this.stream(req, 16_384, false)
-        } catch (again) {
-          if (this.effort && again instanceof CloudError && again.code === 'other') throw new CloudError('other', `${again.message} The model may not take an effort setting: choose Model default under Effort.`)
-          throw again
+    if (this.noResponses) return this.fallback().turn(req)
+    const effort: Record<string, string> = this.effort ? { effort: this.effort } : {}
+    let ladder = (this.ladder ??= openaiReasons(this.model)
+      ? [{ summary: 'detailed', ...effort }, { summary: 'auto', ...effort }, ...(this.effort ? [{ summary: 'auto' }] : []), null]
+      : [null])
+    for (;;) {
+      try {
+        return await this.stream(req, 16_384, ladder[0] ?? null)
+      } catch (e) {
+        if (!(e instanceof CloudError)) throw e
+        // No /v1/responses here: Chat Completions, for the rest of this provider's life.
+        if (e.code === 'model_not_found' && (e as CloudError & { path?: string }).path === 'responses' && (await this.fallback().health()).ok) {
+          this.noResponses = true
+          return this.fallback().turn(req)
         }
+        const refused = e.code === 'other' && /HTTP 400/.test(e.message)
+        if (!refused || ladder.length < 2) {
+          if (refused && this.effort) throw new CloudError('other', `${e.message} The model may not take an effort setting: choose Model default under Effort.`)
+          throw e
+        }
+        ladder = this.ladder = ladder.slice(1)
       }
-      throw e
     }
   }
 
-  private async stream(req: TurnRequest, outputLimit: number, reasons: boolean): Promise<TurnResult> {
+  private async stream(req: TurnRequest, outputLimit: number, reasoning: Record<string, string> | null): Promise<TurnResult> {
     const fitted = fitContext(req.system, req.messages, req.tools, this.capabilities.maxContext)
     const body = {
       model: this.model,
@@ -106,7 +115,7 @@ export class OpenAIResponsesProvider implements LlmProvider {
       store: false,
       stream: true,
       max_output_tokens: outputLimit,
-      ...(reasons ? { reasoning: { summary: 'auto', ...(this.effort ? { effort: this.effort } : {}) } } : {}),
+      ...(reasoning ? { reasoning } : {}),
       ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: t.inputSchema, strict: false })) } : {})
     }
     await req.beforeSend?.(body)
@@ -197,7 +206,7 @@ export class OpenAIResponsesProvider implements LlmProvider {
         tools: [{ name: 'connection_check', description: 'Acknowledge the connection test.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }],
         signal: AbortSignal.timeout(30_000), onText: () => {}, onThinking: () => {},
         beforeSend: (body) => onSend({ method: 'POST', path: '/v1/responses', body })
-      }, 1024, false)
+      }, 1024, null)
       if (!result.message.parts.some((p) => p.type === 'tool_call' && !p.invalid && p.name === 'connection_check')) {
         return { ok: false, code: 'no_tools', message: 'This model did not complete the function-calling check. Choose a model that supports tools.' }
       }

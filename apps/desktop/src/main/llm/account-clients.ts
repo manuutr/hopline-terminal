@@ -326,7 +326,7 @@ export function codexTurn(proc: ClientProcess, o: {
       const method = typeof m.method === 'string' ? m.method : ''
       const p = m.params && typeof m.params === 'object' ? m.params : {}
       const it = item(p['item'])
-      o.debug?.(`[codex-event] ${method ? method.slice(0, 80) : 'response'}${it ? ' ' + it.type.slice(0, 40) : ''}`)
+      o.debug?.(`[provider-event] chatgpt ${method ? method.slice(0, 80) : 'response'}${it ? ' ' + it.type.slice(0, 40) : ''}`)
       if (!method) {
         if (typeof m.id === 'number') pending.get(m.id)?.(m)
         return
@@ -466,7 +466,7 @@ export class JsonlProgress {
     if (!event || typeof event !== 'object') return
     const e = event as { type?: unknown; item?: { id?: unknown; type?: unknown; text?: unknown }; data?: Record<string, unknown> }
     // Development builds: what the client really sends, by type only (never its text).
-    this.on.debug?.(`[${this.id === 'chatgpt' ? 'codex' : 'copilot'}-event] ${typeof e.type === 'string' ? e.type.slice(0, 80) : '?'}${typeof e.item?.type === 'string' ? ' ' + e.item.type.slice(0, 40) : ''}`)
+    this.on.debug?.(`[provider-event] ${this.id} ${typeof e.type === 'string' ? e.type.slice(0, 80) : '?'}${typeof e.item?.type === 'string' ? ' ' + e.item.type.slice(0, 40) : ''}`)
     if (this.id === 'chatgpt') {
       if (typeof e.type === 'string' && e.type.startsWith('item.') && e.item?.type === 'reasoning' && typeof e.item.text === 'string') {
         this.grow(typeof e.item.id === 'string' ? e.item.id : 'reasoning', e.item.text)

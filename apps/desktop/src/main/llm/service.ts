@@ -313,7 +313,7 @@ export class AiService {
     try {
       if (isAccount(provider)) {
         const live = provider === 'chatgpt' ? await this.opts.accounts?.models(provider) : undefined
-        return live?.length ? { source: 'live', models: clean(live) } : fallback(provider === 'copilot' ? 'Models GitHub documents for Copilot; your plan decides which answer. Copilot CLI has no list command, so type any other id it takes.' : 'Codex CLI did not list its models.')
+        return live?.length ? { source: 'live', models: clean(live) } : fallback(provider === 'copilot' ? 'Models GitHub documents for Copilot, not confirmed by the CLI (it has no list command); your plan decides which answer. Type any other id it takes.' : 'Codex CLI did not list its models.')
       }
       const key = await this.settings.apiKey(provider).catch(() => undefined)
       if (!key) return fallback('Save an API key to see the models your account can use.')

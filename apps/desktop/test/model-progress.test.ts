@@ -185,8 +185,8 @@ describe('subscription turns stream progress', () => {
       expect(call.sent[2]!['params']).toMatchObject({ ephemeral: true, approvalPolicy: 'never', model: 'gpt-6.2-sol' })
       expect(call.sent[3]!['params']).toMatchObject({ effort: 'medium', summary: 'detailed' })
       // Diagnostics name the event and item types, never the text.
-      expect(debug).toContain('[codex-event] item/reasoning/summaryTextDelta')
-      expect(debug).toContain('[codex-event] item/started reasoning')
+      expect(debug).toContain('[provider-event] chatgpt item/reasoning/summaryTextDelta')
+      expect(debug).toContain('[provider-event] chatgpt item/started reasoning')
       expect(debug.join('\n')).not.toMatch(/err-disabled|Reading/)
     } finally {
       accounts.close()

@@ -89,6 +89,9 @@ export async function readSse(response: Response, on: (data: unknown, event: str
       }
     }
     if (buf.trim()) flush(buf)
+  } catch (e) {
+    await reader.cancel().catch(() => {})
+    throw e
   } finally {
     signal.removeEventListener('abort', abort)
     reader.releaseLock()
