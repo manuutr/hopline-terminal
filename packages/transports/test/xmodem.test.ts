@@ -24,7 +24,7 @@ import {
 } from '../src/xmodem'
 
 /** Short timeouts so failure paths run in milliseconds. */
-const FAST = { start: 1500, ack: 400, ask: 60, askTries: 25, byte: 80 }
+const FAST = { start: 1500, ack: 400, ask: 60, askTries: 25, byte: 80, quiet: 40 }
 
 const source = (data: Uint8Array): ModemSource => {
   let pos = 0
@@ -530,5 +530,92 @@ describe('receive limits and hostile headers', () => {
     const q = new ByteQueue()
     const io: ModemIO = { input: q, write: (d) => d[0] === CRC_REQUEST && void setTimeout(() => q.push(frameBlock(3, new Uint8Array(128), true)), 0) }
     await expect(receiveFile(io, { variant: 'xmodem', sink: { write: () => {} }, maxBytes: 1000, timeouts: FAST })).rejects.toMatchObject({ code: 'protocol' })
+  })
+})
+
+/**
+ * Security review 1.5 M6: Send started while the device is at a CLI prompt. A `C` or NAK inside
+ * device text is not a start request, and an ACK byte inside an echo is not an acknowledgement:
+ * no data block (file text typed at the prompt) goes out.
+ */
+describe('sender facing a CLI, not a receiver (review 1.5 M6)', () => {
+  const T = { start: 700, ack: 150, ask: 60, askTries: 3, byte: 40 }
+  const text = (s: string) => new TextEncoder().encode(s)
+  const fileOf = (s: string): ModemSource => source(text(s))
+  const dataBlocks = (wire: Uint8Array[]) => wire.filter((w) => (w[0] === SOH || w[0] === STX) && w.length > 100)
+
+  it('prompt text containing C: no block, a timeout', async () => {
+    const input = new ByteQueue()
+    const wire: Uint8Array[] = []
+    const p = sendFile({ input, write: (d) => void wire.push(d) }, { variant: 'xmodem', source: fileOf('configure terminal\r\nno router ospf 1\r\nend\r\n'), timeouts: T })
+    input.push(text('\r\n%SYS-5-CONFIG_I: Configured from console by admin\r\nrouter#'))
+    await expect(p).rejects.toMatchObject({ code: 'timeout' })
+    expect(dataBlocks(wire)).toEqual([])
+  })
+
+  it('a NAK (Ctrl-U) or C inside text, or text right after it, starts nothing', async () => {
+    for (const noise of [Uint8Array.of(0x61, NAK, 0x62), Uint8Array.of(CRC_REQUEST, 0x6f, 0x6e), text('router#C\r\n'), text('ACCESS-LIST\r\nrouter#')]) {
+      const input = new ByteQueue()
+      const wire: Uint8Array[] = []
+      const p = sendFile({ input, write: (d) => void wire.push(d) }, { variant: 'xmodem-1k', source: fileOf('reload\r\ny\r\n'), timeouts: T, maxRetries: 1 })
+      input.push(noise)
+      await expect(p).rejects.toMatchObject({ code: 'timeout' })
+      expect(dataBlocks(wire)).toEqual([])
+    }
+  })
+
+  it('YMODEM: "Cisco" does not send block 0', async () => {
+    const input = new ByteQueue()
+    const wire: Uint8Array[] = []
+    const p = sendFile({ input, write: (d) => void wire.push(d) }, { variant: 'ymodem', source: fileOf('reload\r\n'), name: 'a.cfg', timeouts: T, maxRetries: 1 })
+    input.push(text('Cisco'))
+    await expect(p).rejects.toMatchObject({ code: 'timeout' })
+    expect(wire.filter((w) => w[0] === SOH)).toEqual([])
+  })
+
+  it('an echoing peer at a prompt: no data block is written', async () => {
+    const input = new ByteQueue()
+    const wire: Uint8Array[] = []
+    // 0x06 in the file: an echoed block used to count as its own ACK and the whole file walked out.
+    const file = ('\x7fELF\x06\r\nreload\r\n' + 'z'.repeat(128)).slice(0, 128).repeat(4)
+    const echo = (d: Uint8Array) => {
+      wire.push(d)
+      if (d[0] !== CAN) setTimeout(() => input.push(d.slice()), 0)
+    }
+    const p = sendFile({ input, write: echo }, { variant: 'xmodem', source: fileOf(file), timeouts: T })
+    input.push(text('Console> '))
+    await expect(p).rejects.toMatchObject({ code: 'timeout' })
+    expect(dataBlocks(wire)).toEqual([])
+  })
+
+  it('an echoing peer after a real start request: an echoed 0x06 is no ACK, the send fails and says what it wrote', async () => {
+    const input = new ByteQueue()
+    const wire: Uint8Array[] = []
+    const file = ('\x7fELF\x06\r\n' + 'z'.repeat(128)).slice(0, 128).repeat(4)
+    const echo = (d: Uint8Array) => {
+      wire.push(d)
+      if (d[0] !== CAN) setTimeout(() => input.push(d.slice()), 0)
+    }
+    const p = sendFile({ input, write: echo }, { variant: 'xmodem', source: fileOf(file), timeouts: T, maxRetries: 2 })
+    input.push(Uint8Array.of(CRC_REQUEST))
+    const err = await p.catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ModemError)
+    expect((err as ModemError).code).toBe('retries')
+    // Block 1 only (never block 2): nothing past the first block went out.
+    expect(dataBlocks(wire).map((w) => w[1])).toEqual([1, 1, 1])
+    expect((err as ModemError).progress).toMatchObject({ blocks: 0, bytes: 0, written: 3 * 133 })
+  })
+
+  it('a receiver whose first C follows its banner starts on its next, lone C', async () => {
+    const { tx, rx } = link()
+    const data = testFile(300)
+    const got: number[] = []
+    tx.input.push(text('Ready to receive file x.bin. Start the send on your terminal now.\r\nC'))
+    const [sent] = await Promise.all([
+      sendFile(tx, { variant: 'xmodem', source: source(data), timeouts: FAST }),
+      receiveFile(rx, { variant: 'xmodem', sink: { write: (d) => void got.push(...d) }, maxBytes: 1 << 20, timeouts: FAST })
+    ])
+    expect(Uint8Array.from(got).subarray(0, 300)).toEqual(data)
+    expect(sent.written).toBe(3 * 133 + 1)
   })
 })

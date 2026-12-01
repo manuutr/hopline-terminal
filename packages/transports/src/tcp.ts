@@ -4,7 +4,7 @@
  */
 import { EventEmitter } from 'node:events'
 import { createConnection, type Socket } from 'node:net'
-import { TransportError, type TermSize, type TransportErrorCode, type TransportKind } from './types'
+import { TransportError, type PeerAddresses, type TermSize, type TransportErrorCode, type TransportKind } from './types'
 
 export interface TcpOptions {
   host: string
@@ -52,6 +52,12 @@ export abstract class TcpTransport extends EventEmitter {
 
   constructor(protected readonly tcp: TcpOptions) {
     super()
+  }
+
+  peerAddresses(): PeerAddresses | null {
+    const s = this.socket
+    if (this.state !== 'open' || !s) return null
+    return { local: s.localAddress ?? null, remote: s.remoteAddress ?? null }
   }
 
   connect(): Promise<void> {

@@ -3,6 +3,7 @@ import type { AgentEvent, FrameState, HoplineApi, PasteProgress, PlatformEvent, 
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
+import type { TftpStatus } from '@shared/tftp'
 import type { FleetEvent } from '@shared/fleet'
 import type { DeepLink } from '@shared/settings-registry'
 import type { UpdateStatus } from '@shared/privacy'
@@ -290,6 +291,17 @@ const api: HoplineApi = {
     stop: (tabId, id) => inv('forward:stop', { tabId, id }),
     remove: (tabId, id) => inv('forward:remove', { tabId, id }),
     onEvent: (cb) => on<[ForwardEvent]>('forward:event', cb)
+  },
+  tftp: {
+    interfaces: () => inv('tftp:interfaces'),
+    peer: (tabId) => inv('tftp:peer', tabId),
+    folder: () => inv('tftp:folder'),
+    chooseFolder: () => inv('tftp:chooseFolder'),
+    start: (req) => inv('tftp:start', req),
+    extend: () => inv('tftp:extend'),
+    stop: () => inv('tftp:stop'),
+    status: () => inv('tftp:status'),
+    onEvent: (cb) => on<[TftpStatus]>('tftp:event', cb)
   },
   backups: {
     list: (sessionId) => inv('backups:list', sessionId ? { sessionId } : {}),

@@ -53,6 +53,7 @@ flowchart LR
 | **Renderer** | Untrusted (sandboxed) | UI, xterm, output highlighting, autocomplete UI, inline `@ai` capture. Never sees secrets. Can only *ask* main to do privileged things |
 | **Main** | Trusted | Window lifecycle, IPC validation, settings, vault (decrypts secrets), DB, **guard (policy decision point)**, agent loop and LLM calls, audit, auto-update, crash-reporter consent |
 | **Session host** | Trusted, isolated | All network/serial I/O, session logging, keep-alive/reconnect, the agent **executor** (it sees the byte stream). It enforces the guard a second time for every non-user write |
+| **tftp-host** | Trusted, isolated, short-lived | One TFTP server run (§2.5): forked by main after its own confirmation, a minimal environment (no secrets), exits when main's port closes, its ping stops or the time is up |
 
 > **Decision D1: move transports into an Electron `utilityProcess` ("session host").**
 > Today SSH runs in main. A dedicated process:
@@ -124,6 +125,16 @@ Unknown stays `auto`, and both main and the host default-deny every AI command o
 - *Audit* uses the existing columns (no migration): source `transfer`, command `sftp|scp put|get <remote path>`, kind = direction, decision executed / cancelled / error, bytes, reason `sha256 … md5 …; <local name>`.
 - *Forwards* live in the host (`transports/forward.ts`, `Forwards` per tab). `attach(link)` on each connection, `detach()` on close: local and dynamic listeners stay bound across a reconnect (they refuse while down), remote forwards are requested again. Saved forwards (`options.ssh.forwards`) start on the first connect only when bound to loopback (`isLoopbackBind` in `transports/bind.ts`: 127/8, `::1` in any spelling, `localhost`); every other bind only starts by hand. Background connections (`OpenSpec.background`) get no forwards at all. Forwards added live are also remembered by main (`ForwardService`) and restored after a host restart. Main audits every start, stop and failure, including saved forwards the host starts on connect (seen in its `fwd-state` stream). Local listeners bind `listenHost(bindHost)`: brackets removed, `localhost` as `127.0.0.1`, so the address the loopback check approved is the one bound. Main and the host decide which saved forwards start on their own with the same `startsOnConnect` predicate. A remote (-R) forward bound to the server's loopback is still reachable by every user and process on that server (a jump host, for example); treat it as exposed to that machine. Notices (`forward L …: listening`) are held while the agent owns the terminal or the device is mid-line and still sending (up to 3 s), then written above the current line, which is drawn again.
 
+### 2.5 TFTP server
+
+Design and review: [design/TFTP.md](design/TFTP.md). The protocol engine (`packages/transports/src/tftp/`) is pure: codec, names, canonical IPv4 addresses and a state machine over injected sockets, clock and files. Each run is its own `utilityProcess` (`src/tftp-host/`), forked by main (`main/tftp/`) with only `PATH`, `LANG` and, on Windows, the system folder variables, and driven over a dedicated `MessagePort`.
+
+- *Main decides.* The renderer sends an interface and address, a port, the allowlist, receive on or off and the minutes; never a path. Main finds the pair in a fresh `os.networkInterfaces()`, re-checks its own in-memory folder (root, home, Hopline's data, links, `ino` 0), lists it, probes `link()` when receiving, then shows its own `dialog.showMessageBox` with Cancel as the default. One run at a time, a pending confirmation included. The macOS wildcard bind needs a single-use token main minted after `EACCES` for that exact address and port.
+- *The gate first.* Every datagram's source is canonicalised to 4 bytes (scope stripped, IPv4-mapped spellings accepted) and dropped unless allowed, before any parsing; drops are counted in a bounded table. Transfer sockets are `connect()`ed to the peer. No retransmission before the peer's first ACK or DATA, so one request gets at most one packet.
+- *Files.* A name is served only if it equals, byte for byte, an entry of a `readdir` snapshot (refreshed at most once a second on a miss), so 8.3 aliases and case folding can't reach another file. Regular files with one link only, `O_NOFOLLOW`, bigint `dev`/`ino` checked against the listing and the pinned folder. Uploads write `.hopline-tftp-<random>.hopline-part` (`wx`, 0600), `fsync`, then `link()` (never replaces); received names are never served in the same run. Windows hidden, system and reparse-point entries are excluded through PowerShell, failing closed.
+- *Lifetime.* Both processes time with `performance.now()`; main adds a wall-clock check every 5 s and on resume. Deadline and lock events wind down (request socket closed, in-flight transfers get 30 minutes); stop, quit, the last window, sleep and shutdown end it now. Main sends `stop`, kills after 3 s and SIGKILLs 2 s later.
+- *Audit* source `tftp`: start, extend, stop (with drops), each transfer (SHA-256, blksize) and up to 50 refusals per run; wire text is reduced to printable ASCII first.
+
 ## 3. IPC
 
 **(current)** `ipcMain.handle(channel, zodSchema, fn)`. Each handler validates its payload with zod before the function runs. The preload exposes only typed functions (`window.hopline.*`), never `ipcRenderer` itself.
@@ -138,6 +149,7 @@ Target surface, grouped by namespace. Each namespace is one file in `src/main/ip
 | `term` | open(tabId, sessionId, dims, oneTimeSecret?), close, reconnect, port handoff (`postMessage` with a `MessagePort`) |
 | `transfer` | open(tabId) → mode, op (list/stat/mkdir/rename/remove), pickUpload, uploadDropped (preload-resolved paths), download, downloadDir, chooseDownloadDir, resolve(token, choice), cancel, retry, clear, list, reveal, dragOut (send), event (`transfer:event`) |
 | `forward` | list, add, start, stop, remove, event (`forward:event`) |
+| `tftp` | interfaces, peer(tabId), folder, chooseFolder (main's dialog), start (main's confirmation), extend, stop, status, event (`tftp:event`). No path field anywhere |
 | `agent` | run, cancel, decide(proposalId, approve, lines), reset, scope.set, event (`agent:event`) |
 | `multi` | info, resolve(targets), preview(mode, targets, command, perPlatform) → previewId, start(previewId, confirmConfig, concurrency) → runId, cancel(runId), event (`multi:event`) |
 | `backups` | **(current)** list(sessionId?), take(sessionIds), get(id) → redacted text, live(sessionId) → redacted, not stored, remove, export(id, includeSecrets) via main's save dialog, schedules/saveSchedule/removeSchedule, retention/setRetention, `backups:changed` (event). No restore channel |
@@ -226,6 +238,7 @@ erDiagram
 | Audit integrity | Tampering, gaps, secrets at rest | Append-only triggers log every attempt. Copy CSV exports redacted commands and reasons. A vault-derived HMAC correlates original commands when the key is available. Startup redacts older rows once per ruleset version. |
 | Device output | Escape-sequence attacks (OSC 52 clipboard read, title spoofing), terminal DoS | xterm with clipboard read disabled; OSC 52 write only with opt-in; flow control; output caps |
 | Update channel | Malicious update | Signed builds; electron-updater signature verification; HTTPS only |
+| TFTP server | Files read or planted by anyone on the segment, a forged start, amplification, outliving the app | Explicit start confirmed in main; allowlist gate before parsing (spoofable: the guide says so); byte-exact listing match, no links, identity checks; new files only, never served back; caps; no retransmit before verification; time box enforced in both processes; `disableTftpServer` / `disableTftpReceive` policy keys |
 | Crash reports | Secret leakage | Opt-in; scrubbing with the shared redaction ruleset plus crash-specific rules; no minidump upload by default |
 
 ### 5.2 Prompt-injection posture
@@ -538,6 +551,7 @@ Everything a device prints is attacker-controlled: the banner/MOTD, interface de
 | E2E | Playwright `_electron` | Real app against an in-process simulator; reads the terminal via the `__hoplineTest` hook. Covers connect, splits, palette, import, AI flows (scripted provider via a test-only env), approvals, settings |
 | Performance | Playwright plus the bench hook | Startup time, flood throughput, memory with 20 tabs; thresholds in CI |
 | Security | vitest plus a review checklist | IPC fuzz (invalid payloads), guard bypass corpus, prompt-injection scenarios (hostile simulator with an obedient model, §6.7), secret-leak tests (secrets never in renderer state, logs or prompts) |
+| TFTP | vitest, loopback sockets, a forked process | Codec fuzz, name containment under `path.posix` and `path.win32`, a stateful engine fuzz (no reply to unallowed sources, no amplification before verification), real-socket gate, every way a run ends (port free, process gone, SIGKILLed parent), clock jumps, IPC abuse, audit sanitising; Windows and macOS file tests run on those OSes only. e2e drives the simulated IOS `copy tftp:` |
 | Scenario eval | vitest plus the simulator | Fault catalogue × vendors on the real agents ([EVALS.md](EVALS.md)): scripted baseline in CI, live model run on demand (`npm run eval`) |
 
 CI (GitHub Actions) runs typecheck, unit, build and e2e under xvfb on Linux on every push and pull request. Release builds run on native macOS, Windows and Linux runners with signing.

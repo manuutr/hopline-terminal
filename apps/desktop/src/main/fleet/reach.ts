@@ -1,4 +1,5 @@
-import { isIpLiteral, PROBE_CAPS, probeOf, type ProbeInfo } from '@hopline/cli-model'
+import { isIpLiteral, PROBE_CAPS, probeOf, resolve, type ProbeInfo } from '@hopline/cli-model'
+import { classify } from '@hopline/guard'
 import type { SessionPlatform } from '@shared/types'
 import { isModelled } from '@shared/cli'
 
@@ -29,10 +30,25 @@ function probe(command: string, platform: SessionPlatform): ProbeInfo | null {
 
 const bare = (t: string) => t.replace(/^\[(.*)\]$/, '$1')
 
-/** For the single-device agent: why this probe needs the user's click (a name target), or null. */
+/**
+ * Review M11: a name in a read that is not a probe (Junos `show host <name>`, a dotted name an open
+ * `...` show swallowed) can also be a DNS query. Null when the line names no host.
+ */
+function lookupName(command: string, platform: SessionPlatform): string | null {
+  if (!isModelled(platform)) return null
+  // The guard's own normal form: a leading `do`/`run` removed, as the line is sent.
+  return resolve(platform, 'exec', classify(command, platform).command).names[0] ?? null
+}
+
+const lookupReason = (name: string) => `"${name}" looks like a host name; the device may look it up in DNS, which can carry data out of the network`
+
+/** For the single-device agent: why this read needs the user's click (a name target), or null. */
 export function agentReach(command: string, platform: SessionPlatform): string | null {
   const p = probe(command, platform)
-  if (!p) return null
+  if (!p) {
+    const n = lookupName(command, platform)
+    return n ? lookupReason(n) : null
+  }
   const name = p.targets.find((t) => !isIpLiteral(t))
   return name ? `${p.verb} to a name ("${name}") makes the device look it up in DNS, which can carry data out of the network` : null
 }
@@ -40,7 +56,10 @@ export function agentReach(command: string, platform: SessionPlatform): string |
 /** For a fleet worker: the refusal reason, or null if the command is not a probe or passes. */
 export function reachRefusal(command: string, platform: SessionPlatform, known: (ip: string) => boolean): string | null {
   const p = probe(command, platform)
-  if (!p) return null
+  if (!p) {
+    const n = lookupName(command, platform)
+    return n ? `${lookupReason(n)}: a fleet worker does not run it` : null
+  }
   if (p.problems.length) return `${p.verb} outside the fleet limits: ${p.problems.join('; ')}`
   if (!p.targets.length) return `${p.verb} needs a target address here: a fleet worker can't use the interactive form`
   for (const t of p.targets) {

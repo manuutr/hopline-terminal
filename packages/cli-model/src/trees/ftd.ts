@@ -14,7 +14,12 @@ const EXEC: Entry[] = [
   R('show interface ip brief ...'),
   C('show dns lookup ...', undefined, { reason: 'an explicit DNS lookup needs approval' }),
   C('show tech-support ...', undefined, { reason: 'show tech-support is very long and CPU-heavy; run it only with approval' }),
-  R('packet-tracer input <word> {tcp|udp|icmp|rawip|sctp} ...', 'Simulate a packet through the policy (read-only)'),
+  // Review M11: `transmit` puts the simulated packet on the wire and `persist` keeps the trace, so
+  // only the enumerated forms are reads; any other option (transmit, persist, fqdn, user …) needs approval.
+  C('packet-tracer ...', 'Simulate a packet through the policy', { reason: 'packet-tracer options Hopline Terminal does not model can put the packet on the wire (transmit) or keep tracing (persist)' }),
+  R('packet-tracer input <word> {tcp|udp|sctp} <addr> <word> <addr> <word> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),
+  R('packet-tracer input <word> icmp <addr> <n> <n> [<n>] <addr> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),
+  R('packet-tracer input <word> rawip <addr> <n> <addr> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),
   R('ping [{system}] <host> ...'),
   R('traceroute [{system}] <host> ...'),
   ...['expert', 'sudo', 'crashinfo', 'install', 'reboot', 'restart', 'shutdown', 'restore', 'upgrade', 'cluster', 'failover', 'capture-traffic', 'file', 'dir', 'copy', 'delete'].map((h) =>

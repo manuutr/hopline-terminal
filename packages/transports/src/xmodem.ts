@@ -106,6 +106,9 @@ export function parseYmodemHeader(data: Uint8Array): { name: string; size?: numb
 export type ModemErrorCode = 'cancelled' | 'remote-cancel' | 'timeout' | 'retries' | 'protocol' | 'too-large' | 'io'
 
 export class ModemError extends Error {
+  /** How far the transfer got before it failed (set by the sender). */
+  progress?: ModemProgress
+
   constructor(
     readonly code: ModemErrorCode,
     message: string
@@ -149,6 +152,36 @@ export class ByteQueue {
       at += c.length
     }
     return out
+  }
+
+  /** True as soon as a byte is buffered, false after `ms` without one. Takes nothing. */
+  wait(ms: number, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return Promise.reject(cancelled())
+    if (this.peek() !== null) return Promise.resolve(true)
+    return new Promise((resolve, reject) => {
+      const done = (v: boolean, e?: Error) => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        this.waiter = null
+        if (e) reject(e)
+        else resolve(v)
+      }
+      const onAbort = () => done(false, cancelled())
+      const timer = setTimeout(() => done(false), Math.max(0, ms))
+      signal?.addEventListener('abort', onAbort, { once: true })
+      this.waiter = () => {
+        if (this.peek() !== null) done(true)
+      }
+    })
+  }
+
+  /** The next buffered byte without taking it, or null when nothing is buffered. */
+  peek(): number | null {
+    for (let i = 0, h = this.head; i < this.chunks.length; i++, h = 0) {
+      const c = this.chunks[i]!
+      if (h < c.length) return c[h]!
+    }
+    return null
   }
 
   /** Drop everything buffered. */
@@ -208,9 +241,15 @@ export interface ModemTimeouts {
   askTries: number
   /** Most time between two bytes of one block. */
   byte: number
+  /**
+   * Sender: silence that must surround a start request (`C` or NAK) for it to count, or the time a
+   * run of start requests must span when the receiver asks faster than that. A `C` inside device
+   * text (`%SYS-5-CONFIG_I: Configured …`) is never one (review 1.5 M6).
+   */
+  quiet: number
 }
 
-export const DEFAULT_TIMEOUTS: ModemTimeouts = { start: 60_000, ack: 10_000, ask: 3_000, askTries: 20, byte: 1_000 }
+export const DEFAULT_TIMEOUTS: ModemTimeouts = { start: 60_000, ack: 10_000, ask: 3_000, askTries: 20, byte: 1_000, quiet: 200 }
 export const MAX_RETRIES = 10
 
 export interface ModemProgress {
@@ -222,6 +261,8 @@ export interface ModemProgress {
   retries: number
   /** The file size, when known (send; YMODEM receive). */
   total?: number
+  /** Send: bytes actually written to the device (frames and resends included). */
+  written?: number
 }
 
 interface Common {
@@ -267,11 +308,12 @@ export interface ReceiveResult extends ModemProgress {
 const ABORT = Uint8Array.of(CAN, CAN)
 
 /** Run `fn`; on any failure except the peer's own cancel, send CAN CAN so the device stops too. */
-async function guarded<T>(io: ModemIO, fn: () => Promise<T>): Promise<T> {
+async function guarded<T>(io: ModemIO, progress: ModemProgress | undefined, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
   } catch (e) {
     const err = e instanceof ModemError ? e : new ModemError('io', e instanceof Error ? e.message : String(e))
+    if (progress) err.progress = { ...progress }
     if (err.code !== 'remote-cancel') {
       try {
         io.write(ABORT)
@@ -289,16 +331,41 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
   const t = { ...DEFAULT_TIMEOUTS, ...opts.timeouts }
   const maxRetries = opts.maxRetries ?? MAX_RETRIES
   const { signal, source } = opts
-  const p: ModemProgress = { blocks: 0, bytes: 0, retries: 0, total: source.size }
-  const read = (ms: number) => io.input.read(ms, signal)
+  const p: ModemProgress = { blocks: 0, bytes: 0, retries: 0, total: source.size, written: 0 }
   const report = () => opts.onProgress?.({ ...p })
   const ymodem = opts.variant === 'ymodem'
+  /** When the last byte from the device arrived, and which byte it was (review 1.5 M6). */
+  let lastAt = -Infinity
+  let last: number | null = null
+  /** The previous byte was an ACK this sender accepted (a YMODEM receiver sends ACK and `C` back to back). */
+  let afterAck = false
+  /** The last start request seen was clean before (see waitStart). */
+  let lastClean = false
+  const read = async (ms: number): Promise<number | null> => {
+    const b = await io.input.read(ms, signal)
+    if (b !== null) {
+      afterAck = false
+      last = b
+      lastAt = Date.now()
+    }
+    return b
+  }
+  const write = (d: Uint8Array) => {
+    io.write(d)
+    p.written! += d.length
+  }
 
-  /** The receiver's NAK or `C`. CAN CAN is its abort; anything else (prompt text, echo) is skipped. */
+  /**
+   * The receiver's NAK or `C`. CAN CAN is its abort. A start request only counts when it stands
+   * alone: a run of that byte with silence (or the receiver's own ACK) before it, and either
+   * silence for `quiet` after it, or the run going on for `quiet` (a receiver that asks faster).
+   * A `C` or NAK inside device text (prompt, syslog, echo) is skipped (review 1.5 M6).
+   */
   const waitStart = async (ms: number, what: string): Promise<'crc' | 'sum'> => {
     const until = Date.now() + ms
     let cans = 0
     for (;;) {
+      const before = { at: lastAt, byte: last, ack: afterAck }
       const b = await read(until - Date.now())
       if (b === null) throw new ModemError('timeout', what)
       if (b === CAN) {
@@ -306,45 +373,83 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
         continue
       }
       cans = 0
-      if (b === CRC_REQUEST) return 'crc'
-      if (b === NAK) return 'sum'
-    }
-  }
-
-  /**
-   * Wait for the answer to a block or EOT. A `C` here is the receiver's start request still in
-   * flight, not a NAK: resending on it would make the receiver ACK the block twice and put every
-   * later ACK one block behind. A receiver that really lost the block times out and NAKs.
-   */
-  const waitAck = async (ms = t.ack): Promise<boolean> => {
-    const until = Date.now() + ms
-    for (;;) {
-      const left = until - Date.now()
-      const b = left > 0 ? await read(left) : null
-      if (b === null) return false
-      if (b === ACK) return true
-      if (b === NAK) return false
-      if (b === CAN) {
-        const b2 = await read(t.byte)
-        if (b2 === CAN) throw new ModemError('remote-cancel', 'The device cancelled the transfer')
+      if (b !== CRC_REQUEST && b !== NAK) continue
+      // Clean before: nothing yet, silence, the receiver's ACK, or its own previous clean request
+      // (an XMODEM receiver switching from `C` to NAK after three tries).
+      const clean = before.ack || before.byte === null || lastAt - before.at >= t.quiet || ((before.byte === CRC_REQUEST || before.byte === NAK) && lastClean)
+      lastClean = clean
+      if (!clean) continue
+      // A clean run of this start byte: wait for silence, or for the run to last `quiet`.
+      const runStart = lastAt
+      for (;;) {
+        if (Date.now() - runStart >= t.quiet) return b === CRC_REQUEST ? 'crc' : 'sum'
+        const left = until - Date.now()
+        if (left <= 0) throw new ModemError('timeout', what)
+        if (!(await io.input.wait(Math.min(t.quiet, left), signal))) {
+          if (left < t.quiet) throw new ModemError('timeout', what)
+          return b === CRC_REQUEST ? 'crc' : 'sum'
+        }
+        // Something followed: the same request again continues the run, anything else ends it
+        // (and is read by the outer loop).
+        if (io.input.peek() !== b) break
+        await read(0)
       }
     }
   }
 
+  /**
+   * Wait for the answer to a block or EOT. Only a lone ACK or NAK counts: one with no other device
+   * bytes since the frame went out, and nothing after it but a `C` (the YMODEM receiver's next
+   * request). A device that echoes the frame back, or prints text, never acknowledges it (review
+   * 1.5 M6). A `C` here is the receiver's start request still in flight, not a NAK: resending on it
+   * would make the receiver ACK the block twice and put every later ACK one block behind.
+   */
+  const waitAck = async (ms = t.ack, tail = false): Promise<boolean> => {
+    const until = Date.now() + ms
+    let noise = false
+    for (;;) {
+      const left = until - Date.now()
+      const b = left > 0 ? await read(left) : null
+      if (b === null) return false
+      if (b === CAN) {
+        const b2 = await read(t.byte)
+        if (b2 === CAN) throw new ModemError('remote-cancel', 'The device cancelled the transfer')
+        noise = true
+        continue
+      }
+      if (b === CRC_REQUEST) continue
+      if (b !== ACK && b !== NAK) {
+        noise = true
+        continue
+      }
+      // After the last frame (EOT) the device may print its completion text right behind the ACK.
+      const next = io.input.peek()
+      if (noise || (!tail && next !== null && next !== CRC_REQUEST)) {
+        noise = true
+        continue
+      }
+      if (b === NAK) return false
+      afterAck = true
+      return true
+    }
+  }
+
   /** `free`: answers that are part of the protocol, not errors (a YMODEM receiver NAKs the first EOT). */
-  const sendFrame = async (frame: Uint8Array, what: string, free = 0, retries = maxRetries, ms = t.ack): Promise<void> => {
+  const sendFrame = async (frame: Uint8Array, what: string, free = 0, retries = maxRetries, ms = t.ack, tail = false): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
       if (attempt > retries + free) throw new ModemError('retries', `${what}: no ACK after ${retries} retries`)
       if (attempt > free) {
         p.retries++
         report()
       }
-      io.write(frame)
-      if (await waitAck(ms)) return
+      // Whatever the device sent before this frame is not its answer to it.
+      io.input.clear()
+      write(frame)
+      if (await waitAck(ms, tail)) return
     }
   }
 
-  return guarded(io, async () => {
+  return guarded(io, p, async () => {
     const mode = await waitStart(t.start, `The device did not ask for the file (no NAK or C within ${Math.round(t.start / 1000)} s). Start the receive on the device first.`)
     if (ymodem && mode !== 'crc') throw new ModemError('protocol', 'The device asked for XMODEM checksum blocks, not YMODEM. Use Send with XMODEM instead.')
     const crc = mode === 'crc'
@@ -386,14 +491,14 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
       report()
     }
     // End of file: EOT until ACKed (YMODEM receivers NAK the first one on purpose).
-    await sendFrame(Uint8Array.of(EOT), 'End of file', ymodem ? 1 : 0)
+    await sendFrame(Uint8Array.of(EOT), 'End of file', ymodem ? 1 : 0, maxRetries, t.ack, true)
     if (ymodem) {
       // End of batch: an empty block 0. The file is complete either way, so a receiver that
       // stops listening here is not an error, and this step is kept short (one retry, 3 s): the
       // `C` it waits for may be a letter of the device's own "Download Complete" text.
       try {
         await waitStart(Math.min(t.ack, 3_000), 'end of batch')
-        await sendFrame(frameBlock(0, ymodemHeader('', 0), true), 'End of batch', 0, 1, Math.min(t.ack, 3_000))
+        await sendFrame(frameBlock(0, ymodemHeader('', 0), true), 'End of batch', 0, 1, Math.min(t.ack, 3_000), true)
       } catch (e) {
         if (e instanceof ModemError && e.code === 'cancelled') throw e
       }
@@ -440,7 +545,7 @@ export async function receiveFile(io: ModemIO, opts: ReceiveOptions): Promise<Re
     return { seq, data }
   }
 
-  return guarded(io, async () => {
+  return guarded(io, undefined, async () => {
     let crc = true
     let expected = ymodem ? 0 : 1
     let started = false
