@@ -36,6 +36,8 @@ A file at the admin location always wins. Otherwise the `HOPLINE_POLICY` environ
 
 A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
+A policy with an unknown key fails closed, so deploy one that uses `disableTftpServer` or `disableTftpReceive` only once every machine runs 1.5 or later.
+
 Blocked commands apply to everything Hopline Terminal sends for the user (the assistant, suggest mode, fleet workers, snippets, send to many, multi-device runs, config backups and the auto-detect probe), never to what the user types. Blocking one command that prints the configuration blocks the platform's other ways of printing it too (`show running-config`, `show startup-config`, `show configuration` …).
 
 ## Example

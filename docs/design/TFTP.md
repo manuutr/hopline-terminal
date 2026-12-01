@@ -239,7 +239,7 @@ Transfer sockets are `connect()`ed to the peer's `address:port` (the TID), so th
   - any other IPv6 address is "not IPv4", which means drop.
 
   The 4 bytes are compared, never strings.
-- The bind is IPv4 (`udp4`), so mapped forms do not occur in practice. The canonicaliser covers them anyway, and a test sends each spelling.
+- The bind is IPv4 (`udp4`), so mapped forms do not occur in practice. The canonicaliser covers them anyway: the engine tests send each spelling through the gate, and the real-socket test checks the gate on loopback with plain IPv4 (a `udp4` socket never reports a mapped source).
 
 ### 5.4 What the allowlist is not
 
@@ -364,7 +364,7 @@ Source `tftp` is added to the `AuditRow['source']` union. The `audit.source` col
 | Transfer | `tftp get <file>` / `tftp put <file>` | `read` / `write` | `executed`, `error`, `cancelled`, `timeout` | client | `sha256 …; blksize N`, or the error; bytes; duration |
 | Refused | `tftp get <file>` | `read` / `write` | `refused` | client | `not found`, `invalid name`, `exists`, `too large`, `receiving is off`, `busy` |
 
-- **Sanitising.** File names from the wire and ERROR text from the peer are untrusted. Before they reach the audit row, the window or a CSV, every byte outside `0x20`–`0x7E` becomes `?`, and the text is truncated (names to 128 characters, peer messages to 120). `AuditLog.append` redacts as usual. CSV export already quotes fields, and a test covers a name beginning with `=`.
+- **Sanitising.** File names from the wire and ERROR text from the peer are untrusted. Before they reach the audit row, the window or a CSV, every byte outside `0x20`–`0x7E` becomes `?`, and the text is truncated (names to 128 characters, peer messages to 120). `AuditLog.append` redacts as usual. CSV export already quotes fields. No TFTP cell can start a spreadsheet formula: every field begins with fixed text (`tftp get …`, an address, a fixed reason), and a test sends a name beginning with `=` and checks every field.
 - **Flood resistance.** Drops are counted, never one row each. Refusals are capped at 50 rows per run, and the rest are counted into the stop row.
 
 ## 8. Robustness
