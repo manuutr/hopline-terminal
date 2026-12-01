@@ -82,6 +82,19 @@ function fallbackParams(model: string): { betas?: ['server-side-fallback-2026-07
   return /^claude-(opus-5(-5)?|sonnet-5-5|fable-5(-[12])?)$/.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}
 }
 
+/**
+ * Models the adapter can drive: it always sends adaptive thinking and `output_config.effort`,
+ * which Claude 5 and later and Opus/Sonnet 4.6 to 4.8 take. Older models (Haiku 4.5, Sonnet 4.5,
+ * Opus 4.5) refuse adaptive thinking with a 400, so the live list leaves them out.
+ */
+export function anthropicDrivable(id: string): boolean {
+  const m = /^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d+))?(?:-|$)/.exec(id)
+  if (!m) return false
+  const major = Number(m[2]), minor = Number(m[3] ?? 0)
+  if (major >= 5) return true
+  return major === 4 && minor >= 6 && minor < 100 && m[1] !== 'haiku'
+}
+
 export const anthropicLabel = (model: string): string => ANTHROPIC_MODELS.find((m) => m.id === model)?.label ?? model
 
 export class AnthropicProvider implements LlmProvider {

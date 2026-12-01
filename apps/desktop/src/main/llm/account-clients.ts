@@ -516,28 +516,20 @@ export class AccountClients {
   }
 
   /**
-   * The models Codex CLI offers (`codex debug models`): signed in, the client refreshes its catalog
-   * for the account; otherwise its bundled one, with no network. Ids that fail MODEL_ID_RE are
-   * dropped. Copilot CLI has no list command.
+   * The models Codex CLI knows (`codex debug models --bundled`): the catalog shipped with the
+   * installed client, read offline in a throwaway profile, so it never waits behind a question or
+   * touches the saved sign-in. Ids that fail MODEL_ID_RE are dropped. Copilot CLI has no list command.
    */
   async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
     if (id !== 'chatgpt' || this.closed) return []
-    const signal = AbortSignal.timeout(20_000)
-    const read = (ctx: { bin: string; cwd: string; env: NodeJS.ProcessEnv }, args: string[]) => this.run(ctx.bin, args, { ...ctx, signal })
-    let out: string
-    if (this.settings.get().connectedAccounts?.[id]) {
-      out = await this.exclusive(id, () => this.withProfile(id, false, signal, ctx => read(ctx, ['debug', 'models', '-c', 'cli_auth_credentials_store="file"', '-c', 'forced_login_method="chatgpt"'])))
-    } else {
-      await this.cleanup
-      const bin = await this.locate(id)
-      await mkdir(this.root, { recursive: true, mode: 0o700 })
-      const profile = await mkdtemp(join(this.root, 'run-'))
-      try {
-        await mkdir(join(profile, 'client'), { mode: 0o700 })
-        out = await read({ bin, cwd: profile, env: environment(id, profile) }, ['debug', 'models', '--bundled'])
-      } finally { await rm(profile, { force: true, recursive: true }) }
-    }
-    return codexModels(out)
+    await this.cleanup
+    const bin = await this.locate(id)
+    await mkdir(this.root, { recursive: true, mode: 0o700 })
+    const profile = await mkdtemp(join(this.root, 'run-'))
+    try {
+      await mkdir(join(profile, 'client'), { mode: 0o700 })
+      return codexModels(await this.run(bin, ['debug', 'models', '--bundled'], { cwd: profile, env: environment(id, profile), signal: AbortSignal.timeout(20_000) }))
+    } finally { await rm(profile, { force: true, recursive: true }) }
   }
 
   adapter(id: AccountProvider, selection: AccountSelection = { model: '' }): LlmProvider {

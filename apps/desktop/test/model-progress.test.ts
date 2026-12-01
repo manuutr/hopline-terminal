@@ -8,7 +8,8 @@ import type { Settings } from '@shared/types'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { AccountClients, accountArgs, codexFlags, codexModels, CLIENT_MAX_THINKING, JsonlProgress, TOOL_FENCE } from '../src/main/llm/account-clients'
-import { AnthropicProvider } from '../src/main/llm/anthropic'
+import { anthropicDrivable, AnthropicProvider } from '../src/main/llm/anthropic'
+import { AiService } from '../src/main/llm/service'
 import { ChatCompletionsProvider } from '../src/main/llm/chat-completions'
 import { ollamaThink, OllamaProvider } from '../src/main/llm/ollama'
 import { safeProvider } from '../src/main/llm/safe'
@@ -379,6 +380,36 @@ describe('opening URLs under WSL', () => {
     expect(fallback).toHaveBeenCalledWith(url)
     await openUrl(url, env(), async () => { throw new Error('not called') }, fallback)
     expect(fallback).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('model list rules', () => {
+  it('lists only Anthropic models the adapter can drive (adaptive thinking and effort)', () => {
+    for (const id of ['claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5', 'claude-opus-4-6', 'claude-sonnet-4-8']) expect(anthropicDrivable(id), id).toBe(true)
+    for (const id of ['claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-opus-4-5-20251101', 'claude-3-7-sonnet-latest', 'claude-sonnet-4-20250514', 'gpt-5']) expect(anthropicDrivable(id), id).toBe(false)
+  })
+
+  it('Local only: no model list is fetched for a cloud provider or an account', async () => {
+    const apiKey = vi.fn(async () => 'sk-ant-good-0000')
+    const s = { aiProvider: 'anthropic', aiModel: 'claude-opus-5-5', ollamaEndpoint: 'http://127.0.0.1:11434', ollamaModel: 'qwen3:8b', aiLocalOnly: true } as Settings
+    const settings = { get: () => ({ ...s, aiConfigured: true }), apiKey } as unknown as SettingsService
+    const accounts = { models: vi.fn(async () => []) } as unknown as AccountClients
+    const ai = new AiService(settings, { accounts })
+    for (const p of ['anthropic', 'openai', 'chatgpt'] as const) {
+      const r = await ai.models(p)
+      expect(r.source).toBe('curated')
+      expect(r.note).toMatch(/^Local only:/)
+    }
+    expect(apiKey).not.toHaveBeenCalled()
+    expect(accounts.models).not.toHaveBeenCalled()
+  })
+
+  it('a refused reasoning_effort names the Effort setting', async () => {
+    const send = vi.fn<typeof fetch>(async () => Response.json({ error: { message: 'Unsupported parameter' } }, { status: 400 }))
+    await expect(new ChatCompletionsProvider('openai', 'k', 'gpt-4o', send, 'high').turn(req())).rejects.toThrow(/choose Model default under Effort/)
+    const plain = await new ChatCompletionsProvider('openai', 'k', 'gpt-4o', send).turn(req()).catch((e: Error) => e.message)
+    expect(plain).toMatch(/HTTP 400/)
+    expect(plain).not.toMatch(/Effort/)
   })
 })
 

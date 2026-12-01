@@ -149,7 +149,15 @@ export class ChatCompletionsProvider implements LlmProvider {
     await req.beforeSend?.(body)
     req.signal.throwIfAborted()
     req.onAttempt?.()
-    const parsed = replySchema.safeParse(await this.request('/chat/completions', req.signal, body))
+    let raw: unknown
+    try {
+      raw = await this.request('/chat/completions', req.signal, body)
+    } catch (e) {
+      // A model without reasoning refuses `reasoning_effort` (HTTP 400): say which setting to change.
+      if (effort && e instanceof CloudError && e.code === 'other') throw new CloudError('other', `${e.message} The model may not take an effort setting: choose Model default under Effort.`)
+      throw e
+    }
+    const parsed = replySchema.safeParse(raw)
     if (!parsed.success) throw new CloudError('other', 'The provider returned an unreadable response.')
     const { choices, usage, model } = parsed.data
     const { message, finish_reason: finish } = choices[0]!
