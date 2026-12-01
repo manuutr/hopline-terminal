@@ -267,7 +267,7 @@ describe('line errors', () => {
     const r = await roundTrip('xmodem-1k', 'xmodem', data, (c, n) => {
       if (n === 1 && c.length > 100) {
         const bad = Uint8Array.from(c)
-        bad[50] ^= 0x10
+        bad[50] = bad[50]! ^ 0x10
         return bad
       }
       return c
