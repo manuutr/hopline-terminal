@@ -1,6 +1,7 @@
 import type { ILink, Terminal } from '@xterm/xterm'
 import { networkTargets, type NetworkTarget } from '../../lib/highlight'
 import { isLinkClick } from '../../lib/links'
+import { MAX_TABLE_COLS } from './wide'
 
 /** Inspect rendered rows only. Rejoin soft wraps before measuring aligned, fixed-width columns. */
 export function tableWidth(term: Terminal, start: number, end: number, known = 0): number {
@@ -29,7 +30,7 @@ export function tableWidth(term: Terminal, start: number, end: number, known = 0
         while (endCell && !row.getCell(endCell - 1)?.getChars()) endCell--
         columns += endCell ? endCell - 1 + (row.getCell(endCell - 1)?.getWidth() ?? 1) : 0
       }
-    } while (buf.getLine(y)?.isWrapped && columns < 4096)
+    } while (buf.getLine(y)?.isWrapped && columns <= MAX_TABLE_COLS)
     if (columns > width && /\S {2,}\S.*? {2,}\S/.test(text)) width = columns
   }
   return width

@@ -29,6 +29,7 @@ import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
 import { CommandHistory, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
+import { preservedCols } from './wide'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { terminals } from '../../lib/terminals'
 import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
@@ -188,7 +189,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // Reflow is synchronous in xterm. Keep deep scrollback at its existing width when a
       // dock opens. The same Wrap control lets the operator explicitly request a full reflow.
       if (term.buffer.active.type === 'normal' && term.buffer.active.length >= 25_000 && dims.cols < term.cols) historyCols = Math.max(historyCols, term.cols)
-      const preserved = Math.max(tableCols, historyCols)
+      const preserved = preservedCols(tableCols, historyCols, cellWidth, window.devicePixelRatio)
       const overflow = term.buffer.active.type === 'normal' && preserved > dims.cols
       const cols = overflow && !wrap.current ? preserved : dims.cols
       term.element.style.width = cols > dims.cols ? Math.ceil(cols * cellWidth + 16) + 'px' : ''
