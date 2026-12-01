@@ -1,8 +1,9 @@
 name: CI
+# Only main runs CI (hosted minutes are costly). Branches and pull requests are checked locally
+# before merge: npm run typecheck, npm test and npm run e2e (CONTRIBUTING.md).
 on:
   push:
-    branches: [main, 'ci/**']
-  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # Review M7 (Phase 8): the token can only read, whatever the repository default is.

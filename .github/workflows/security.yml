@@ -1,6 +1,6 @@
 name: Repository security
+# Main only, like CI: pull requests are checked locally.
 on:
-  pull_request:
   push:
     branches: [main]
   schedule:
