@@ -103,6 +103,20 @@ export type TftpStatus =
       quiet: boolean
     }
 
+/** window.hopline.tftp: no call names a path (the folder is main's own). */
+export interface TftpApi {
+  interfaces(): Promise<TftpInterface[]>
+  /** The active tab's direct addresses, when the calling window owns it. */
+  peer(tabId: string): Promise<TftpPeer | null>
+  folder(): Promise<TftpFolderView>
+  chooseFolder(): Promise<TftpFolderView>
+  start(req: TftpStartRequest): Promise<TftpStartResult>
+  extend(): Promise<{ ok: boolean; error?: string }>
+  stop(): Promise<void>
+  status(): Promise<TftpStatus>
+  onEvent(cb: (s: TftpStatus) => void): () => void
+}
+
 /** Main → tftp-host (validated with zod in the host). */
 export type MainToTftpHost =
   | {

@@ -1,7 +1,7 @@
 import { AccountClients } from './llm/account-clients'
 import { app, BrowserWindow, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { release } from 'node:os'
+import { networkInterfaces, release } from 'node:os'
 import { join } from 'node:path'
 import type { VaultInfo } from '@shared/types'
 import { AuditLog } from './db/audit'
@@ -40,6 +40,9 @@ import { PacketWorkspace } from './packets/workspace'
 import { packetsHandlers } from './ipc/packets'
 import { registerAll } from './ipc'
 import { registerFilesIpc } from './ipc/files'
+import { registerTftpIpc } from './ipc/tftp'
+import { spawnTftpHost } from './tftp/process'
+import { TftpService } from './tftp/service'
 import { registerBackupIpc } from './ipc/backups'
 import { BackupService } from './backups/service'
 import { BackupStore } from './backups/store'
@@ -528,6 +531,53 @@ if (primary) void app.whenReady().then(async () => {
   // SFTP/SCP and port forwards (Phase 4): local files only through main, every transfer audited.
   const files = registerFilesIpc({ host: term, audit, readOnly: () => !!settings.get().aiReadOnly })
   term.onReopened = (tabId) => files.forwards.restore(tabId)
+  // The TFTP server (docs/design/TFTP.md): main-owned folder and confirmation, its own process per run.
+  const tftp = new TftpService<WebContents>({
+    platform: process.platform,
+    interfaces: () => networkInterfaces(),
+    ownsTab: (tabId, wc) => !!term.owned(tabId, wc),
+    peerOf: (tabId) => term.request((id) => ({ t: 'peer', id, tabId })),
+    audit,
+    locks: () => policy.locks,
+    confirm: async (wc, message, detail, ok) => {
+      const opts = { type: 'warning' as const, buttons: [ok, 'Cancel'], defaultId: 1, cancelId: 1, message, detail }
+      const win = BrowserWindow.fromWebContents(wc)
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+      return r.response === 0
+    },
+    pickFolder: async (wc, defaultPath) => {
+      const opts = { title: 'Choose the folder to serve over TFTP', defaultPath, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+      const win = BrowserWindow.fromWebContents(wc)
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+      return r.canceled ? null : (r.filePaths[0] ?? null)
+    },
+    spawn: spawnTftpHost,
+    env: process.env,
+    home: app.getPath('home'),
+    userData: app.getPath('userData'),
+    allowPort0: e2eKeys,
+    broadcast: (status) => broadcast('tftp:event', status),
+    screenLocked: () => {
+      try {
+        return powerMonitor.getSystemIdleState(60) === 'locked'
+      } catch {
+        return false
+      }
+    },
+    clock: { now: () => performance.now(), wall: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout) }
+  })
+  registerTftpIpc(tftp)
+  // Sleep and shutdown end a run at once; a locked screen or vault winds it down (§ 3.4). Wired
+  // directly: a keychain-mode vault never locks.
+  powerMonitor.on('suspend', () => tftp.stop('the computer went to sleep'))
+  powerMonitor.on('shutdown', () => tftp.stop('the computer is shutting down'))
+  powerMonitor.on('resume', () => {
+    tftp.check('resume')
+    tftp.stop('the computer resumed from sleep')
+  })
+  powerMonitor.on('lock-screen', () => tftp.windDown('screen locked'))
+  vault.on('change', (info: VaultInfo) => info.locked && tftp.windDown('vault locked'))
+  app.on('window-all-closed', () => tftp.stop('the last window closed'))
   term.onClosed = (tabId) => files.forwards.forget(tabId)
   // Config backups: guarded reads on a connected tab, or on a background connection (stored credentials
   // only, always closed) like a multi-device run; encrypted history, schedules while the app runs.
@@ -745,6 +795,7 @@ if (primary) void app.whenReady().then(async () => {
     // Fleet runs first: their lanes send Ctrl-C and close their background tabs while the host is up.
     fleet?.cancelAll()
     agent.dispose()
+    tftp.stop('Hopline Terminal quit')
     term.shutdown()
     backups.stop()
     sync.stop()
