@@ -33,7 +33,7 @@ describe('liveVerb (status line, LIVENESS-AI.md feature 11)', () => {
     expect(liveVerb([step('show clock', 'running', 'read'), user()], 'R1')).toBe('Thinking')
   })
   it('writes while answer text streams', () => {
-    expect(liveVerb([user(), step('show clock', 'ok', 'read'), said('BGP is')], 'R1')).toBe('Writing')
+    expect(liveVerb([user(), step('show clock', 'ok', 'read'), said('BGP is')], 'R1')).toBe('Writing the answer')
   })
   it('waits for the user on a pending card or an applied change', () => {
     expect(liveVerb([user(), card('pending')], 'R1')).toBe('Waiting for approval')

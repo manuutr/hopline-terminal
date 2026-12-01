@@ -4,7 +4,7 @@ import { providerName } from '@shared/providers'
 import type { Settings } from '@shared/types'
 import { cn, PopoverTrigger, Tooltip } from '../../design'
 import { ModelMenu, modelShort } from './ModelMenu'
-import { silenceText, watchSilence } from './status'
+import { nextPhase, silenceText, watchSilence, type PhaseClock } from './status'
 import { useAi } from './store'
 
 /**
@@ -31,13 +31,23 @@ export function ThinkingBlock({ text, live }: { text: string; live: boolean }): 
         <ChevronRight className={cn('size-3 transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />
         <span>{live ? 'Thinking…' : 'Thinking'}</span>
       </button>
-      {open && (
+      {open && text && (
         <div ref={body} className="selectable mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap border-l border-line pl-3 text-xs leading-relaxed text-fg-subtle animate-fade-in">
           {text}
         </div>
       )}
     </div>
   )
+}
+
+/**
+ * When the current phase began ("Thinking", "Running show version on R1", "Writing the answer"):
+ * the status line's timer counts the phase, not the whole run, so a long wait reads as one.
+ */
+export function usePhaseSince(phase: string, runAt: number): number {
+  const ref = useRef<PhaseClock>({ phase, at: runAt, run: runAt })
+  ref.current = nextPhase(ref.current, phase, runAt, Date.now())
+  return ref.current.at
 }
 
 /**

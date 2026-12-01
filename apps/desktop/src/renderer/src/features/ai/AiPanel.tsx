@@ -1,6 +1,6 @@
 import { CircleAlert, Clock, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { ModelChip, silenceVerb, ThinkingBlock, useSilence } from './RunProgress'
+import { ModelChip, silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { activeTab, sessionById, useUi } from '../../store'
@@ -88,6 +88,10 @@ export function AiPanel(): React.JSX.Element {
   const locks = useLocks()
   const folded = foldedSteps(entries)
   const lastRun = thread?.lastRun
+  // The status line's phase and its own timer (usePhaseSince).
+  const phase = liveVerb(entries.slice(thread?.run?.from ?? 0), session?.name)
+  const phaseSince = usePhaseSince(phase, thread?.run?.at ?? 0)
+  const last = entries.at(-1)
   // Follow the conversation while the reader is at the bottom; asking something (or coming back to
   // this conversation) goes back to the bottom. A reply never moves a view scrolled up to read.
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id
@@ -234,6 +238,12 @@ export function AiPanel(): React.JSX.Element {
                   )
               }
             })}
+            {/* From the first moment of a model request: a Thinking block that fills in when reasoning arrives (gone if none does). */}
+            {running && thread?.run?.wait && !(last?.kind === 'assistant' && (last.text || last.thinking)) && phase === 'Thinking' && (
+              <div className="animate-fade-in">
+                <ThinkingBlock text="" live />
+              </div>
+            )}
             {waiting && (
               <div data-testid="ai-waiting" className="flex items-center gap-2 px-1 text-xs text-fg-muted animate-fade-in">
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
@@ -244,8 +254,8 @@ export function AiPanel(): React.JSX.Element {
           {running && (
             <LiveStatus
               className="border-t border-line px-4"
-              verb={silence ? silenceVerb(silence) : waitingVerb(liveVerb(entries.slice(thread?.run?.from ?? 0), session.name), thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
-              since={thread?.run?.at ?? Date.now()}
+              verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
+              since={phaseSince}
               hint={applying ? undefined : 'Esc to stop'}
             />
           )}

@@ -37,17 +37,18 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
       }, 40)
       return
     }
-    fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(args))
-    process.stdin.resume()
-    process.stdin.on('end', () => {
-      const out = e => process.stdout.write(JSON.stringify(e) + '\\n')
-      out({ type: 'thread.started', thread_id: 't' })
-      out({ type: 'turn.started' })
-      out({ type: 'item.completed', item: { id: 'r1', type: 'reasoning', text: '**Reading the interface table**\\n\\nGi1/0/1 shows err-disabled.' } })
-      setTimeout(() => {
-        out({ type: 'item.completed', item: { id: 'm', type: 'agent_message', text: 'Gi1/0/1 is err-disabled by port security.' } })
-        out({ type: 'turn.completed', usage: { input_tokens: 70, output_tokens: 12 } })
-      }, 1500)
+    // Codex app-server: the reasoning summary streams in deltas, slowly enough to watch, then the answer.
+    require(${JSON.stringify(join(__dirname, 'codex-app-server.cjs'))})(async ({ params, args, emit, done }) => {
+      fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ args, turn: params }))
+      const wait = ms => new Promise(r => setTimeout(r, ms))
+      emit('item/started', { item: { id: 'r1', type: 'reasoning', summary: [], content: [] } })
+      for (const d of ['**Reading the interface table**', '\\n\\nGi1/0/1 shows ', 'err-disabled.']) { emit('item/reasoning/summaryTextDelta', { itemId: 'r1', delta: d, summaryIndex: 0 }); await wait(500) }
+      emit('item/completed', { item: { id: 'r1', type: 'reasoning', summary: [], content: [] } })
+      await wait(800)
+      for (const d of ['Gi1/0/1 is err-disabled ', 'by port security.']) { emit('item/agentMessage/delta', { itemId: 'm', delta: d }); await wait(300) }
+      emit('item/completed', { item: { id: 'm', type: 'agentMessage', text: 'Gi1/0/1 is err-disabled by port security.' } })
+      emit('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 70, outputTokens: 12 } } })
+      done()
     })
   `)
   try {
@@ -123,11 +124,12 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await expect(page.getByText('Gi1/0/1 is err-disabled by port security.', { exact: true })).toBeVisible()
     await expect(thinking.getByRole('button', { name: 'Thinking' })).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId('ai-run-summary')).toHaveText(/^Answered in \d+(\.\d)?s · gpt-6\.2-sol · low$/)
-    const args = JSON.parse(readFileSync(argsFile, 'utf8')) as string[]
-    expect(args).toContain('--model=gpt-6.2-sol')
-    expect(args).toContain('model_reasoning_effort="low"')
-    expect(args).toContain('--ignore-user-config')
-    expect(args.at(-1)).toBe('-')
+    // The app-server with the lockdown; the model is data in thread/start, the effort and a detailed summary in turn/start.
+    const { args, turn } = JSON.parse(readFileSync(argsFile, 'utf8')) as { args: string[]; turn: Record<string, unknown> }
+    expect(args[0]).toBe('app-server')
+    expect(args).toContain('approval_policy="never"')
+    expect(args.join(' ')).not.toContain('gpt-6.2-sol')
+    expect(turn).toMatchObject({ effort: 'low', summary: 'detailed' })
     // Folded reasoning opens again on a click.
     await thinking.getByRole('button', { name: 'Thinking' }).click()
     await expect(thinking).toContainText('Reading the interface table')

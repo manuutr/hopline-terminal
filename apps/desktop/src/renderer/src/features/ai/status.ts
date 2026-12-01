@@ -7,6 +7,18 @@ import { waitingForDecision } from './fold'
  * features 11 to 13). No store or DOM imports, so they are unit-tested directly.
  */
 
+export interface PhaseClock { phase: string; at: number; run: number }
+
+/**
+ * The status line's phase clock: a new run starts its first phase at the run's start, a new phase
+ * ("Thinking" → "Reading show version on R1" → "Writing the answer") starts now, else no change.
+ */
+export function nextPhase(prev: PhaseClock, phase: string, runAt: number, now: number): PhaseClock {
+  if (prev.run !== runAt) return { phase, at: runAt, run: runAt }
+  if (prev.phase !== phase) return { phase, at: now, run: runAt }
+  return prev
+}
+
 /**
  * What the run is doing right now, in the order that matters to the engineer: a card waiting for
  * them, a command on the device, the answer being written, otherwise thinking.
@@ -22,7 +34,7 @@ export function liveVerb(entries: readonly Entry[], device?: string): string {
     if (e.kind === 'step' && e.status === 'running') return `${e.cmdKind === 'read' || !e.cmdKind ? 'Reading' : 'Running'} ${e.command}${device ? ` on ${device}` : ''}`
   }
   const last = entries.at(-1)
-  if (last?.kind === 'assistant' && last.text) return 'Writing'
+  if (last?.kind === 'assistant' && last.text) return 'Writing the answer'
   return 'Thinking'
 }
 

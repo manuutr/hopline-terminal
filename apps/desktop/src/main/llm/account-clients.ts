@@ -15,19 +15,22 @@ type Execute = (bin: string, args: string[], opts: Options) => Promise<string>
 const verificationUrls = { chatgpt: 'https://auth.openai.com/codex/device', copilot: 'https://github.com/login/device' }
 const loginLimit = 15 * 60_000
 
+/** Stop a client and everything it started (its own process group; taskkill /t on Windows). */
+function killTree(child: ChildProcessWithoutNullStreams): void {
+  if (!child.pid) return
+  try {
+    if (process.platform === 'win32') {
+      spawn(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill())
+    } else process.kill(-child.pid, 'SIGKILL')
+  } catch { child.kill() }
+}
+
 /** Run the official executable directly. Only the parsed answer or a fixed error can leave main. */
 const execute: Execute = (bin, args, { cwd, env, signal, input, onOutput }) => new Promise((resolve, reject) => {
   signal.throwIfAborted()
   const child: ChildProcessWithoutNullStreams = spawn(bin, args, { cwd, env, shell: false, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
   let text = '', size = 0, oversized = false
-  const stop = () => {
-    if (!child.pid) return
-    try {
-      if (process.platform === 'win32') {
-        spawn(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill())
-      } else process.kill(-child.pid, 'SIGKILL')
-    } catch { child.kill() }
-  }
+  const stop = () => killTree(child)
   signal.addEventListener('abort', stop, { once: true })
   const read = (data: string, stdout: boolean) => {
     size += Buffer.byteLength(data)
@@ -54,6 +57,52 @@ const execute: Execute = (bin, args, { cwd, env, signal, input, onOutput }) => n
     else resolve(text)
   })
 })
+
+/** A long-running client spoken to line by line (Codex `app-server`, JSON-RPC over stdio). */
+export interface ClientProcess {
+  write(line: string): void
+  /** Close stdin: the server finishes and exits. */
+  end(): void
+  kill(): void
+  onLine(cb: (line: string) => void): void
+  onStderr(cb: (chunk: string) => void): void
+  /** The exit code; null when the client could not start or was killed. */
+  exited: Promise<number | null>
+}
+export type Serve = (bin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }) => ClientProcess
+
+/** Start the official client as a server: no shell, its own process group, at most 16 MiB of output. */
+const serve: Serve = (bin, args, { cwd, env }) => {
+  const child: ChildProcessWithoutNullStreams = spawn(bin, args, { cwd, env, shell: false, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
+  const lines: ((line: string) => void)[] = [], errs: ((chunk: string) => void)[] = []
+  let buf = '', size = 0
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    size += chunk.length
+    if (size > 16 * 1024 * 1024) return killTree(child)
+    buf += chunk
+    let nl: number
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim()
+      buf = buf.slice(nl + 1)
+      if (line) for (const cb of lines) cb(line)
+    }
+    if (buf.length > 4 * 1024 * 1024) buf = ''
+  })
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => { for (const cb of errs) cb(chunk) })
+  child.stdin.on('error', () => {})
+  const exited = new Promise<number | null>(resolve => {
+    child.once('error', () => resolve(null))
+    child.once('close', code => resolve(code))
+  })
+  return {
+    write: line => { if (child.stdin.writable) child.stdin.write(line + '\n') },
+    end: () => child.stdin.end(),
+    kill: () => killTree(child),
+    onLine: cb => { lines.push(cb) },
+    onStderr: cb => { errs.push(cb) },
+    exited
+  }
+}
 
 /**
  * Where an official client may be, in order: the PATH, the usual install folders, then (Copilot) the
@@ -133,18 +182,32 @@ function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
  *    any JSONL event, so those rely on layers 1 and 2.
  * Device commands only ever run through the fenced protocol below, in main, through the guard.
  */
-export const codexFlags = [
-  'exec', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--json',
+const codexLockdown = [
   '-c', 'default_permissions="hopline"', '-c', 'permissions.hopline.filesystem={":root"="deny"}',
   '-c', 'permissions.hopline.network.enabled=false', '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
   '-c', 'tools.experimental_request_user_input.enabled=false', '-c', 'include_environment_context=false',
   '-c', 'cli_auth_credentials_store="file"', '-c', 'project_doc_max_bytes=0', '-c', 'forced_login_method="chatgpt"',
   ...['shell_tool','unified_exec','plugins','hooks','browser_use','image_generation','view_image','goals','multi_agent','multi_agent_v2',
     'apps','computer_use','browser_use_external'].flatMap(f => ['--disable', f]),
-  ...['in_app_browser','tool_suggest','skill_search','remote_plugin','skill_mcp_dependency_install','workspace_dependencies','memories']
-    .flatMap(f => ['-c', `features.${f}=false`]),
-  '-'
+  ...['in_app_browser','tool_suggest','skill_search','remote_plugin','skill_mcp_dependency_install','workspace_dependencies','memories','remote_control']
+    .flatMap(f => ['-c', `features.${f}=false`])
 ]
+
+/** `codex exec` with the lockdown (kept for reference and tests; turns use the app-server below). */
+export const codexFlags = ['exec', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--json', ...codexLockdown, '-']
+
+/**
+ * `codex app-server` (JSON-RPC over stdio, checked against Codex CLI 0.172.0) with the same
+ * lockdown: every `-c` and `--disable` above. It streams reasoning summaries and the answer as
+ * deltas, which `exec --json` never does (it emits a reasoning item once, complete, and drops an
+ * empty one). The exec-only flags have equivalents: the thread is started `ephemeral` with approval
+ * "never" (codexTurn); there is no git check; and `--ignore-user-config` / `--ignore-rules` only
+ * skip `config.toml` and `rules/` in CODEX_HOME, which the throwaway profile never contains (only
+ * `auth.json` is written there). The sandbox is never passed per thread: that would replace the
+ * hopline permission profile. "detailed" asks for a reasoning summary (auto|concise|detailed|none);
+ * the catalog's default for most models is none.
+ */
+export const codexServerFlags = ['app-server', '--listen', 'stdio://', ...codexLockdown, '-c', 'model_reasoning_summary="detailed"']
 
 /** Codex `--json` item types that are only text: anything else means Codex used a tool of its own. */
 const CODEX_TEXT_ITEMS = new Set(['agent_message', 'reasoning', 'error', 'todo_list'])
@@ -173,6 +236,170 @@ export function codexAnswer(out: string): { answer: string; usage?: TurnResult['
   if (!complete) throw new Error('Codex did not finish its answer.')
   return { answer, usage }
 }
+/** app-server item types that are only text; anything else means Codex used a tool of its own. */
+const CODEX_SERVER_TEXT_ITEMS = new Set(['userMessage', 'agentMessage', 'reasoning', 'plan', 'contextCompaction'])
+const CODEX_OWN_TOOL = 'Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.'
+
+/**
+ * The answer as it streams, up to the tool block: text before a `hopline-tool-calls` fence is shown
+ * as it arrives, the block never is. A tail that could still become the fence, and surrounding
+ * whitespace, wait for the next delta, so what was shown is always a prefix of the trimmed text
+ * parseToolReply keeps (the adapter then sends only the rest).
+ */
+export class AnswerStream {
+  private full = ''
+  shown = ''
+  constructor(private readonly emit: (text: string) => void) {}
+
+  push(delta: string): void {
+    this.full += delta
+    const fence = '```' + TOOL_FENCE
+    const at = this.full.indexOf(fence)
+    let safe = at >= 0 ? at : this.full.length
+    if (at < 0) for (let k = Math.min(fence.length - 1, safe); k > 0; k--) if (this.full.endsWith(fence.slice(0, k))) { safe -= k; break }
+    const visible = this.full.slice(0, safe).trim()
+    if (visible.length > this.shown.length && visible.startsWith(this.shown)) {
+      this.emit(visible.slice(this.shown.length))
+      this.shown = visible
+    }
+  }
+
+  /** The final text to show: only what has not been shown yet (nothing if it no longer matches). */
+  rest(final: string): string {
+    return final.startsWith(this.shown) ? final.slice(this.shown.length) : ''
+  }
+}
+
+/** A turn failure from Codex, cut to one plain line (it comes from the provider, not from us). */
+function codexError(message: unknown): string {
+  const text = typeof message === 'string' ? stripVTControlCharacters(message).replace(/\s+/g, ' ').trim().slice(0, 300) : ''
+  return text ? `Codex: ${text}` : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.'
+}
+
+/**
+ * One turn over Codex app-server's JSON-RPC: initialize, an ephemeral thread with approval "never"
+ * (the model, if chosen, as data), a turn with the prompt, the effort and a detailed reasoning
+ * summary. Reasoning summary deltas go to `thinking`, answer deltas to `answer` (up to the tool
+ * block), every event counts as activity. A tool item of Codex's own, or any request from the
+ * server (approvals, user input, dynamic tools), ends the turn: device work only goes through
+ * Hopline Terminal's tools. Returns the joined answer, usage and the model the server named.
+ */
+export function codexTurn(proc: ClientProcess, o: {
+  cwd: string; prompt: string; selection: AccountSelection; signal: AbortSignal
+  progress: JsonlProgress; answer: AnswerStream; activity: () => void; debug?: (line: string) => void
+}): Promise<{ answer: string; usage?: TurnResult['usage']; model?: string }> {
+  return new Promise((resolve, reject) => {
+    let next = 1, done = false, threadId = '', turnId = '', model: string | undefined, usage: TurnResult['usage']
+    const pending = new Map<number, (r: { result?: unknown; error?: { message?: unknown } }) => void>()
+    const parts = new Map<string, string>()
+    let lastAnswerItem = ''
+    const finish = (err: Error | null) => {
+      if (done) return
+      done = true
+      o.signal.removeEventListener('abort', onAbort)
+      if (err) {
+        proc.kill()
+        return reject(err)
+      }
+      const answer = [...parts.values()].map(t => t.trim()).filter(Boolean).join('\n\n')
+      resolve({ answer, usage, ...(model ? { model } : {}) })
+    }
+    const onAbort = () => finish(new Error('The request was cancelled or timed out.'))
+    o.signal.addEventListener('abort', onAbort, { once: true })
+    const request = (method: string, params: unknown) => new Promise<unknown>((ok, fail) => {
+      const id = next++
+      pending.set(id, r => r.error ? fail(new Error(codexError(r.error.message))) : ok(r.result))
+      proc.write(JSON.stringify({ id, method, params }))
+    })
+    const item = (it: unknown): { id: string; type: string; text?: unknown; summary?: unknown } | null =>
+      it && typeof it === 'object' && typeof (it as { type?: unknown }).type === 'string'
+        ? { ...(it as { type: string }), id: String((it as { id?: unknown }).id ?? '') }
+        : null
+
+    proc.onStderr(() => o.activity())
+    proc.onLine(line => {
+      if (done) return
+      o.activity()
+      let m: { id?: unknown; method?: unknown; params?: Record<string, unknown>; result?: unknown; error?: { message?: unknown } }
+      try { m = JSON.parse(line) } catch { return }
+      if (!m || typeof m !== 'object') return
+      const method = typeof m.method === 'string' ? m.method : ''
+      const p = m.params && typeof m.params === 'object' ? m.params : {}
+      const it = item(p['item'])
+      o.debug?.(`[codex-event] ${method ? method.slice(0, 80) : 'response'}${it ? ' ' + it.type.slice(0, 40) : ''}`)
+      if (!method) {
+        if (typeof m.id === 'number') pending.get(m.id)?.(m)
+        return
+      }
+      if (m.id !== undefined) {
+        // A request from the server: nothing is approved or answered here.
+        proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
+        if (/approval|tool|elicitation|permissions/i.test(method)) finish(new Error(CODEX_OWN_TOOL))
+        return
+      }
+      if (p['threadId'] !== undefined && threadId && p['threadId'] !== threadId) return
+      switch (method) {
+        case 'item/started':
+        case 'item/completed':
+          if (!it) return
+          if (!CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
+          if (method === 'item/completed' && it.type === 'agentMessage' && typeof it.text === 'string') parts.set(it.id, it.text)
+          // A summary that arrived without deltas (older clients) still reaches the panel, once.
+          if (method === 'item/completed' && it.type === 'reasoning' && Array.isArray(it.summary))
+            it.summary.forEach((t: unknown, i: number) => { if (typeof t === 'string' && !o.progress.has(`${it.id}:${i}`)) o.progress.reasoning(`${it.id}:${i}`, t) })
+          return
+        case 'item/reasoning/summaryTextDelta':
+          if (typeof p['delta'] === 'string') o.progress.reasoningDelta(`${String(p['itemId'])}:${Number(p['summaryIndex']) || 0}`, p['delta'])
+          return
+        case 'item/agentMessage/delta': {
+          if (typeof p['delta'] !== 'string') return
+          const key = String(p['itemId'])
+          if (lastAnswerItem && key !== lastAnswerItem) o.answer.push('\n\n')
+          lastAnswerItem = key
+          parts.set(key, (parts.get(key) ?? '') + p['delta'])
+          o.answer.push(p['delta'])
+          return
+        }
+        case 'thread/tokenUsage/updated': {
+          const t = (p['tokenUsage'] as { total?: { inputTokens?: unknown; outputTokens?: unknown } } | undefined)?.total
+          if (Number.isSafeInteger(t?.inputTokens) && Number.isSafeInteger(t?.outputTokens)) usage = { inputTokens: t!.inputTokens as number, outputTokens: t!.outputTokens as number }
+          return
+        }
+        case 'model/rerouted':
+          if (typeof p['toModel'] === 'string' && isModelId(p['toModel'])) model = p['toModel']
+          return
+        case 'turn/completed': {
+          const turn = p['turn'] as { id?: unknown; status?: unknown; error?: { message?: unknown } | null } | undefined
+          if (turnId && turn?.id !== undefined && turn.id !== turnId) return
+          if (turn?.status === 'completed') return finish(null)
+          if (turn?.status === 'interrupted') return finish(new Error('The request was cancelled or timed out.'))
+          return finish(new Error(codexError(turn?.error?.message)))
+        }
+      }
+    })
+    void proc.exited.then(code => finish(new Error(code === null
+      ? 'The provider client could not start. Check its installation.'
+      : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.')))
+
+    void (async () => {
+      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: false } })
+      proc.write(JSON.stringify({ method: 'initialized' }))
+      const started = await request('thread/start', {
+        ephemeral: true, approvalPolicy: 'never', cwd: o.cwd,
+        ...(o.selection.model ? { model: o.selection.model } : {})
+      }) as { thread?: { id?: unknown }; model?: unknown }
+      if (typeof started?.thread?.id !== 'string') throw new Error('Codex returned an unreadable response.')
+      threadId = started.thread.id
+      if (typeof started.model === 'string' && isModelId(started.model)) model = started.model
+      const turn = await request('turn/start', {
+        threadId, input: [{ type: 'text', text: o.prompt, text_elements: [] }],
+        summary: 'detailed', ...(o.selection.effort ? { effort: o.selection.effort } : {})
+      }) as { turn?: { id?: unknown } }
+      if (typeof turn?.turn?.id === 'string') turnId = turn.turn.id
+    })().catch((e: unknown) => finish(e instanceof Error ? e : new Error(String(e))))
+  })
+}
+
 /** What the user picked for a subscription client: '' model is the account's default. */
 export interface AccountSelection { model: string; effort?: Effort }
 
@@ -186,16 +413,8 @@ export function accountArgs(id: AccountProvider, sel: AccountSelection, usageFil
   if (sel.model && !isModelId(sel.model)) throw new Error('The selected model name is not valid. Pick another in Assistant settings.')
   if (sel.effort !== undefined && !(EFFORTS as readonly string[]).includes(sel.effort)) throw new Error('The selected effort is not valid.')
   const model = sel.model ? [`--model=${sel.model}`] : []
-  if (id === 'chatgpt') {
-    // codexFlags ends with '-' (the prompt on stdin): options go before it.
-    return [
-      ...codexFlags.slice(0, -1), ...model,
-      ...(sel.effort ? ['-c', `model_reasoning_effort="${sel.effort}"`] : []),
-      // The catalog's models default to no reasoning summary; ask for one so the panel can show it.
-      '-c', 'model_reasoning_summary="auto"',
-      '-'
-    ]
-  }
+  // ChatGPT: the model and effort go in the JSON-RPC requests (thread/start, turn/start), as data.
+  if (id === 'chatgpt') return [...codexServerFlags]
   return [...copilotFlags, ...model, ...(sel.effort ? [`--effort=${sel.effort}`] : []), '--usage-output-file', usageFile]
 }
 
@@ -219,7 +438,14 @@ export class JsonlProgress {
   private total = 0
   model: string | undefined
 
-  constructor(private readonly id: AccountProvider, private readonly on: { activity: () => void; thinking: (text: string) => void }) {}
+  constructor(private readonly id: AccountProvider, private readonly on: { activity: () => void; thinking: (text: string) => void; debug?: (line: string) => void }) {}
+
+  /** A reasoning text that arrived whole (or grew): what it added goes to the panel. */
+  reasoning(key: string, text: string): void { this.grow(key, text) }
+  /** A reasoning delta. */
+  reasoningDelta(key: string, delta: string): void { this.grow(key, (this.texts.get(key) ?? '') + delta) }
+  /** Whether this reasoning part already showed something (so a completed item does not repeat it). */
+  has(key: string): boolean { return this.texts.has(key) }
 
   push(chunk: string): void {
     this.buf += chunk
@@ -239,6 +465,8 @@ export class JsonlProgress {
     try { event = JSON.parse(line) } catch { return }
     if (!event || typeof event !== 'object') return
     const e = event as { type?: unknown; item?: { id?: unknown; type?: unknown; text?: unknown }; data?: Record<string, unknown> }
+    // Development builds: what the client really sends, by type only (never its text).
+    this.on.debug?.(`[${this.id === 'chatgpt' ? 'codex' : 'copilot'}-event] ${typeof e.type === 'string' ? e.type.slice(0, 80) : '?'}${typeof e.item?.type === 'string' ? ' ' + e.item.type.slice(0, 40) : ''}`)
     if (this.id === 'chatgpt') {
       if (typeof e.type === 'string' && e.type.startsWith('item.') && e.item?.type === 'reasoning' && typeof e.item.text === 'string') {
         this.grow(typeof e.item.id === 'string' ? e.item.id : 'reasoning', e.item.text)
@@ -405,7 +633,15 @@ export class AccountClients {
   private running = new Map<AccountProvider, Set<AbortController>>()
   private readonly cleanup: Promise<void>
 
-  constructor(private readonly root: string, private readonly settings: SettingsService, private readonly run = execute, private readonly locate = findClient) {
+  constructor(
+    private readonly root: string,
+    private readonly settings: SettingsService,
+    private readonly run = execute,
+    private readonly locate = findClient,
+    private readonly server: Serve = serve,
+    /** Development builds: one line per client event, by type only (never its text). */
+    private readonly debug?: (line: string) => void
+  ) {
     // A hard process exit can interrupt finally. Only remove our private run directories.
     this.cleanup = readdir(root, { withFileTypes: true }).then(async entries => {
       await Promise.all(entries.filter(e => e.isDirectory() && /^run-[A-Za-z0-9]{6}$/.test(e.name)).map(e => rm(join(root, e.name), { recursive: true, force: true })))
@@ -550,31 +786,47 @@ export class AccountClients {
           const tools = ACCOUNTS[id].tools ? req.tools : []
           const { messages } = fitContext(req.system, req.messages, tools, ACCOUNTS[id].tools ? 64_000 : 32_000)
           const prompt = clientPrompt(req.system, tools, messages)
-          const progress = new JsonlProgress(id, { activity: () => req.onActivity?.(), thinking: (t) => req.onThinking(t) })
+          const progress = new JsonlProgress(id, { activity: () => req.onActivity?.(), thinking: (t) => req.onThinking(t), debug: this.debug })
+          const stream = new AnswerStream((t) => req.onText(t))
+          let reported: string | undefined
           const { out, counts } = await this.withProfile(id, false, signal, async ctx => {
             await req.beforeSend?.({ client: ACCOUNTS[id].client, prompt })
             signal.throwIfAborted()
             req.onAttempt?.()
             const usageFile = join(ctx.cwd, 'usage.json')
             const args = accountArgs(id, selection, usageFile)
+            if (id === 'chatgpt') {
+              // Codex: the app-server, so reasoning and the answer stream as they are written.
+              const proc = this.server(ctx.bin, args, ctx)
+              try {
+                const r = await codexTurn(proc, { cwd: ctx.cwd, prompt, selection, signal, progress, answer: stream, activity: () => req.onActivity?.(), debug: this.debug })
+                reported = r.model
+                // Let it exit (and save a refreshed sign-in) before the profile is read back.
+                proc.end()
+                await Promise.race([proc.exited, new Promise(ok => setTimeout(ok, 5000))])
+                return { out: r.answer, counts: r.usage }
+              } finally { proc.kill() }
+            }
             const out = await this.run(ctx.bin, args, { ...ctx, input: prompt, signal, onOutput: (chunk, stdout) => {
               if (stdout) progress.push(chunk)
               else req.onActivity?.()
             } })
             return { out, counts: id === 'copilot' ? await copilotUsage(usageFile) : undefined }
           })
-          let answer = out.trim(), usage: TurnResult['usage'] = counts
+          let answer = out.trim()
+          const usage: TurnResult['usage'] = counts
           if (id === 'copilot') answer = copilotAnswer(out)
-          if (id === 'chatgpt') ({ answer, usage } = codexAnswer(out))
           if (!answer) throw new Error('The provider returned an empty answer.')
+          const model = reported ?? progress.model
           const called = tools.length ? parseToolReply(answer, tools) : null
           if (called) {
-            if (called.text) req.onText(called.text + '\n')
+            if (called.text) req.onText(stream.rest(called.text) + '\n')
             const parts: Part[] = [...(called.text ? [{ type: 'text' as const, text: called.text }] : []), ...called.calls]
-            return { message: { role: 'assistant', parts }, stop: 'tool_use', usage, ...(progress.model ? { model: progress.model } : {}) }
+            return { message: { role: 'assistant', parts }, stop: 'tool_use', usage, ...(model ? { model } : {}) }
           }
-          req.onText(answer)
-          return { message: { role: 'assistant', parts: [{ type: 'text', text: answer }] }, stop: 'end', usage, ...(progress.model ? { model: progress.model } : {}) }
+          const rest = stream.rest(answer)
+          if (rest) req.onText(rest)
+          return { message: { role: 'assistant', parts: [{ type: 'text', text: answer }] }, stop: 'end', usage, ...(model ? { model } : {}) }
         } finally {
           active.delete(abort)
         }

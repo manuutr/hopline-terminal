@@ -7,7 +7,8 @@ import { accountModel, effortFor, isModelId, modelFor } from '@shared/providers'
 import { ANTHROPIC_MODELS, type Settings } from '@shared/types'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
-import { AccountClients, accountArgs, codexFlags, codexModels, CLIENT_MAX_THINKING, JsonlProgress, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { AccountClients, AnswerStream, accountArgs, codexServerFlags, codexModels, CLIENT_MAX_THINKING, JsonlProgress, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { fakeCodexServer, thinkThenAnswer } from './fake-codex-server'
 import { anthropicDrivable, AnthropicProvider } from '../src/main/llm/anthropic'
 import { AiService } from '../src/main/llm/service'
 import { ChatCompletionsProvider } from '../src/main/llm/chat-completions'
@@ -20,7 +21,7 @@ import { ModelId, SettingsPatch } from '../src/main/ipc/schemas'
 import { SettingsService } from '../src/main/settings'
 import { DataKey } from '../src/main/vault/datakey'
 import { isWsl, openUrl, urlOpeners, type UrlEnv } from '../src/main/open-url'
-import { runSummary, silenceText, watchSilence, SILENCE_MS } from '../src/renderer/src/features/ai/status'
+import { liveVerb, nextPhase, runSummary, silenceText, watchSilence, SILENCE_MS } from '../src/renderer/src/features/ai/status'
 import { DEVICE_TOOL_SPECS } from '../src/main/agent/device-tools'
 import { fakeAnthropic, fakeOllama } from './fake-llm'
 
@@ -65,14 +66,11 @@ describe('model ids', () => {
 })
 
 describe('client arguments', () => {
-  it('Codex: every lockdown flag stays, in order; model and effort come before the stdin marker', () => {
+  it('Codex: the app-server with every lockdown flag; the model and effort never reach the command line', () => {
     const args = accountArgs('chatgpt', { model: 'gpt-6.2-sol', effort: 'low' }, '/u')
-    expect(args.slice(0, codexFlags.length - 1)).toEqual(codexFlags.slice(0, -1))
-    expect(args.at(-1)).toBe('-')
-    expect(args.slice(codexFlags.length - 1)).toEqual(['--model=gpt-6.2-sol', '-c', 'model_reasoning_effort="low"', '-c', 'model_reasoning_summary="auto"', '-'])
-    expect(args).toContain('--ignore-user-config')
-    // The account default adds no model flag at all.
-    expect(accountArgs('chatgpt', { model: '' }, '/u').some((a) => a.startsWith('--model'))).toBe(false)
+    expect(args).toEqual(codexServerFlags)
+    expect(args.join(' ')).not.toMatch(/gpt-6\.2-sol|effort/)
+    expect(accountArgs('chatgpt', { model: '' }, '/u')).toEqual(codexServerFlags)
   })
 
   it('Copilot: --model and --effort after the deny flags, the usage file last', () => {
@@ -162,46 +160,102 @@ describe('subscription turns stream progress', () => {
     return { db, root, settings, done: async () => { db.close(); await rm(root, { recursive: true, force: true }) } }
   }
 
-  it('Codex reasoning reaches onThinking as it arrives, never the answer or the tool calls', async () => {
+  it('Codex app-server: reasoning summary deltas and the answer stream in order; model and effort travel as data', async () => {
     const f = await fixture()
-    const fence = '```' + TOOL_FENCE + '\n[{"name":"run_show_command","input":{"command":"configure terminal","reason":"x"}}]\n```'
-    const seen: string[] = []
-    let args: string[] = []
-    const accounts = new AccountClients(f.root, f.settings, async (_bin, a, opts) => {
-      args = a
-      const lines = [
-        { type: 'turn.started' },
-        // A tool block inside reasoning is text for the panel only: it never becomes a call.
-        { type: 'item.completed', item: { id: 'r', type: 'reasoning', text: 'Maybe:\n' + fence } },
-        { type: 'item.completed', item: { id: 'm', type: 'agent_message', text: 'Gi1/0/1 is up.' } },
-        { type: 'turn.completed', usage: { input_tokens: 3, output_tokens: 2 } }
-      ].map((e) => JSON.stringify(e) + '\n')
-      let out = ''
-      for (const l of lines) {
-        out += l
-        opts.onOutput?.(l.slice(0, 5), true)
-        opts.onOutput?.(l.slice(5), true)
-        seen.push(`chunk:${seen.length}`)
-      }
-      opts.onOutput?.('a warning on stderr that is not JSON\n', false)
-      return out
-    }, async () => 'codex')
+    const codex = fakeCodexServer(thinkThenAnswer(['**Reading', ' the table**\n\n', 'Gi1/0/1 is ', 'err-disabled.'], ['Gi1/0/1 ', 'is err-', 'disabled.']))
+    const debug: string[] = []
+    const accounts = new AccountClients(f.root, f.settings, async () => { throw new Error('turns never use codex exec') }, async () => 'codex', codex.serve, (l) => debug.push(l))
     try {
-      const thinking: string[] = []
+      const events: string[] = []
       let activity = 0
       const provider = accounts.adapter('chatgpt', { model: 'gpt-6.2-sol', effort: 'medium' })
       expect(provider.selection).toEqual({ model: 'gpt-6.2-sol', effort: 'medium' })
-      const r = await provider.turn(req({ tools: DEVICE_TOOL_SPECS, onThinking: (t) => thinking.push(t), onActivity: () => activity++ }))
-      expect(thinking.join('')).toContain('Maybe:')
-      expect(r.stop).toBe('end')
-      expect(r.message.parts).toEqual([{ type: 'text', text: 'Gi1/0/1 is up.' }])
-      expect(activity).toBeGreaterThanOrEqual(5)
-      expect(args).toContain('--model=gpt-6.2-sol')
-      expect(args).toContain('model_reasoning_effort="medium"')
+      const r = await provider.turn(req({ onThinking: (t) => events.push('think:' + t), onText: (t) => events.push('text:' + t), onActivity: () => activity++ }))
+      // Each delta reaches the panel as it arrives, reasoning first, in order.
+      expect(events).toEqual([
+        'think:**Reading', 'think: the table**\n\n', 'think:Gi1/0/1 is ', 'think:err-disabled.',
+        'text:Gi1/0/1', 'text: is err-', 'text:disabled.'
+      ])
+      expect(r).toMatchObject({ stop: 'end', model: 'gpt-6.2-sol', usage: { inputTokens: 40, outputTokens: 9 }, message: { parts: [{ type: 'text', text: 'Gi1/0/1 is err-disabled.' }] } })
+      expect(activity).toBeGreaterThanOrEqual(10)
+      const call = codex.calls[0]!
+      expect(call.args).toEqual(codexServerFlags)
+      expect(call.args.join(' ')).not.toContain('gpt-6.2-sol')
+      expect(call.sent.map((m) => m['method'])).toEqual(['initialize', 'initialized', 'thread/start', 'turn/start'])
+      expect(call.sent[2]!['params']).toMatchObject({ ephemeral: true, approvalPolicy: 'never', model: 'gpt-6.2-sol' })
+      expect(call.sent[3]!['params']).toMatchObject({ effort: 'medium', summary: 'detailed' })
+      // Diagnostics name the event and item types, never the text.
+      expect(debug).toContain('[codex-event] item/reasoning/summaryTextDelta')
+      expect(debug).toContain('[codex-event] item/started reasoning')
+      expect(debug.join('\n')).not.toMatch(/err-disabled|Reading/)
     } finally {
       accounts.close()
       await f.done()
     }
+  })
+
+  it('Codex app-server: the account default names its model; the tool block never streams; a turn with no reasoning still answers', async () => {
+    const f = await fixture()
+    const fence = '```' + TOOL_FENCE + '\n[{"name":"run_show_command","input":{"command":"show clock","reason":"x"}}]\n```'
+    const answer = 'Checking the clock.\n' + fence
+    const codex = fakeCodexServer(({ emit, done }) => {
+      for (let i = 0; i < answer.length; i += 3) emit('item/agentMessage/delta', { itemId: 'm', delta: answer.slice(i, i + 3) })
+      emit('item/completed', { item: { id: 'm', type: 'agentMessage', text: answer } })
+      done()
+    }, { model: 'gpt-6.1-sol' })
+    const accounts = new AccountClients(f.root, f.settings, async () => '', async () => 'codex', codex.serve)
+    try {
+      let shown = ''
+      const thinking: string[] = []
+      const r = await accounts.adapter('chatgpt').turn(req({ tools: DEVICE_TOOL_SPECS, onText: (t) => { shown += t }, onThinking: (t) => thinking.push(t) }))
+      expect(shown).toBe('Checking the clock.\n')
+      expect(thinking).toEqual([])
+      expect(r).toMatchObject({ stop: 'tool_use', model: 'gpt-6.1-sol' })
+      expect(codex.calls[0]!.sent[2]!['params']).not.toHaveProperty('model')
+    } finally {
+      accounts.close()
+      await f.done()
+    }
+  })
+
+  it('Codex app-server: its own tool, or a request for approval, discards the turn', async () => {
+    for (const play of [
+      ({ emit }: { emit: (m: string, p?: Record<string, unknown>) => void }) => emit('item/started', { item: { id: 'x', type: 'commandExecution', command: 'ls' } }),
+      ({ request }: { request: (m: string, p?: unknown) => void }) => request('item/commandExecution/requestApproval', { itemId: 'x' })
+    ]) {
+      const f = await fixture()
+      const codex = fakeCodexServer((t) => { play(t as never) })
+      const accounts = new AccountClients(f.root, f.settings, async () => '', async () => 'codex', codex.serve)
+      try {
+        await expect(accounts.adapter('chatgpt').turn(req())).rejects.toThrow(/own tools/)
+      } finally {
+        accounts.close()
+        await f.done()
+      }
+    }
+  })
+
+  it('Codex app-server: a failed turn says why, cut to one line', async () => {
+    const f = await fixture()
+    const codex = fakeCodexServer(({ done }) => done('failed', 'You have hit your usage limit.\n\x1b[31mTry again later.\x1b[0m'))
+    const accounts = new AccountClients(f.root, f.settings, async () => '', async () => 'codex', codex.serve)
+    try {
+      await expect(accounts.adapter('chatgpt').turn(req())).rejects.toThrow('Codex: You have hit your usage limit. Try again later.')
+    } finally {
+      accounts.close()
+      await f.done()
+    }
+  })
+
+  it('the answer stream holds back a possible tool fence and whitespace, and only adds what is new', () => {
+    const out: string[] = []
+    const a = new AnswerStream((t) => out.push(t))
+    for (const d of ['  Hi', ' there', '\n`', '``hop', 'line-tool-calls\n[]', '\n```']) a.push(d)
+    expect(out).toEqual(['Hi', ' there'])
+    expect(a.rest('Hi there')).toBe('')
+    const b = new AnswerStream(() => {})
+    b.push('Use ```\nshow clock\n``` here')
+    expect(b.shown).toBe('Use ```\nshow clock\n``` here')
   })
 })
 
@@ -343,6 +397,21 @@ describe('panel status helpers', () => {
     }
     expect(silenceText('ChatGPT', 45_000)).toBe('No response from ChatGPT for 45s')
     expect(silenceText('ChatGPT', 125_000)).toBe('No response from ChatGPT for 2:00')
+  })
+})
+
+describe('status line phases', () => {
+  it('names the phase and restarts its timer when the phase changes', () => {
+    const user = { kind: 'user', id: 'u', text: 'q' } as never
+    expect(liveVerb([user])).toBe('Thinking')
+    expect(liveVerb([user, { kind: 'step', id: 's', status: 'running', command: 'show version', cmdKind: 'read' } as never], 'core-sw1')).toBe('Reading show version on core-sw1')
+    expect(liveVerb([user, { kind: 'assistant', id: 'a', text: 'Gi1' } as never])).toBe('Writing the answer')
+    let c = nextPhase({ phase: '', at: 0, run: 0 }, 'Thinking', 1000, 1000)
+    expect(c).toEqual({ phase: 'Thinking', at: 1000, run: 1000 })
+    expect(nextPhase(c, 'Thinking', 1000, 8000)).toBe(c)
+    c = nextPhase(c, 'Writing the answer', 1000, 8000)
+    expect(c.at).toBe(8000)
+    expect(nextPhase(c, 'Thinking', 9000, 9500)).toEqual({ phase: 'Thinking', at: 9000, run: 9000 })
   })
 })
 

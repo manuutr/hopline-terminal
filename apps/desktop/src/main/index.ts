@@ -558,7 +558,8 @@ if (primary) void app.whenReady().then(async () => {
   // e2e hook (dev builds only): lets tests crash the session host from the main process.
   if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineHost?: SessionHostClient }).__hoplineHost = term
   // e2e (dev builds only): a local fake Anthropic API, so a key pasted in a test never leaves the machine.
-  const accounts = new AccountClients(join(app.getPath('userData'), 'provider-accounts'), settings)
+  // Development builds log each client event's type (never its text): [codex-event], [copilot-event].
+  const accounts = new AccountClients(join(app.getPath('userData'), 'provider-accounts'), settings, undefined, undefined, undefined, app.isPackaged ? undefined : (line) => console.log(line))
   vault.on('change', () => { if (vault.info().locked) accounts.interrupt() })
   app.once('will-quit', () => accounts.close())
   const ai = new AiService(settings, { accounts, vaultLocked: () => vault.info().locked, anthropicBaseURL: e2eKeys ? (process.env['HOPLINE_E2E_ANTHROPIC_URL'] ?? 'http://127.0.0.1:9') : undefined, policy, egress })
