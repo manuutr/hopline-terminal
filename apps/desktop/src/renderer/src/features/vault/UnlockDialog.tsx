@@ -9,6 +9,17 @@ import { useUi } from '@/store'
 /** Open the unlock dialog (status bar, settings, or main asking for a stored secret). */
 export const openUnlock = (): void => void window.dispatchEvent(new Event('hopline:unlock'))
 
+/**
+ * After the user declined to unlock while a saved layout opens, its other terminals would each ask
+ * main for a stored secret and the dialog would come back once per pane. Until `until`, such
+ * requests are declined at once (the device then prompts as usual). Only the layout opener sets it.
+ */
+let quietUntil = 0
+export const quietUnlockRequests = (until: number): void => void (quietUntil = until)
+
+/** Fired when the unlock dialog closes, unlocked or not. */
+export const UNLOCK_CLOSED = 'hopline:unlock-closed'
+
 const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 /**
@@ -29,6 +40,7 @@ export function UnlockDialog(): React.JSX.Element | null {
     const show = () => setOpen(true)
     window.addEventListener('hopline:unlock', show)
     const off = window.hopline.vault.onUnlockRequest(() => {
+      if (Date.now() < quietUntil) return void window.hopline.vault.skipUnlock()
       setRequested(true)
       setOpen(true)
     })
@@ -54,6 +66,7 @@ export function UnlockDialog(): React.JSX.Element | null {
     setError(null)
     if (requested) void window.hopline.vault.skipUnlock()
     setRequested(false)
+    window.dispatchEvent(new Event(UNLOCK_CLOSED))
   }
   const submit = async () => {
     if (!pw || busy) return

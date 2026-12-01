@@ -54,6 +54,7 @@ const DEFAULTS: Record<string, string> = {
   keepAliveSec: '30 s',
   filesOnConnect: 'Off',
   autoReconnect: 'On',
+  reopenLastLayout: 'Off',
   logDir: '`Documents/Hopline/logs`',
   logTemplate: '`%S_%Y-%M-%D_%h-%m-%s.log`',
   logTimestamps: 'Off',

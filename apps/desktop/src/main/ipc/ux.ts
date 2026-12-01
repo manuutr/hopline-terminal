@@ -1,7 +1,7 @@
 import { open, writeFile } from 'node:fs/promises'
 import { parseThemeFile, themeFileLimit } from '@shared/theme-file'
 import type { SimulatorLab } from '../lab'
-import { CustomThemeSchema, CustomThemes, Onboarding, OverrideStoreSchema, type UxStore } from '../ux'
+import { CustomThemeSchema, CustomThemes, LayoutStoreSchema, Onboarding, OverrideStoreSchema, type UxStore } from '../ux'
 import { handler as h, registerAll, type Handler } from '.'
 
 const none = { parse: (): undefined => undefined }
@@ -13,13 +13,23 @@ export interface UxPickers {
   saveTheme(defaultName: string): Promise<string | null>
 }
 
-/** Onboarding, per-host overrides, custom themes and the bundled lab. Exported for the IPC contract test. */
-export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'info'> | undefined, pickers: UxPickers): Record<string, Handler> {
+/** Onboarding, per-host overrides, custom themes, saved layouts and the bundled lab. Exported for the IPC contract test. */
+export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'info'> | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean } = {}): Record<string, Handler> {
+  // "Reopen last layout on launch" is answered once per app run: the first window gets it, a
+  // window opened later (or a reload) starts empty.
+  let launchAnswered = false
   return {
     'ux:onboarding:get': h(none, () => store.onboarding()),
     'ux:onboarding:set': h(Onboarding, (s) => store.setOnboarding(s)),
     'ux:overrides:get': h(none, () => store.overrides()),
     'ux:overrides:set': h(OverrideStoreSchema, (s) => store.setOverrides(s)),
+    'ux:layouts:get': h(none, () => store.layouts()),
+    'ux:layouts:set': h(LayoutStoreSchema, (s) => store.setLayouts(s)),
+    'ux:layouts:launch': h(none, () => {
+      if (launchAnswered) return null
+      launchAnswered = true
+      return opts.reopenLastLayout?.() ? store.lastLayout() : null
+    }),
     'ux:themes:get': h(none, () => store.themes()),
     'ux:themes:set': h(CustomThemes, (list) => store.setThemes(list)),
     /** Pick a file in main's own dialog and parse it; nothing is saved until the user keeps it. */
@@ -56,6 +66,6 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
   }
 }
 
-export function registerUxIpc(store: UxStore, lab: SimulatorLab | undefined, pickers: UxPickers): void {
-  registerAll(uxHandlers(store, lab, pickers))
+export function registerUxIpc(store: UxStore, lab: SimulatorLab | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean } = {}): void {
+  registerAll(uxHandlers(store, lab, pickers, opts))
 }

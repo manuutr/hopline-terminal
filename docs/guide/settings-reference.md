@@ -57,6 +57,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Keep-alive** | SSH keep-alive interval. 0 disables. A session or folder can override it. | 30 s | `keepAliveSec`<br>`hopline://settings/connections/keepAliveSec` |
 | **Open Files on SSH connect** | Show the remote file browser when the active SSH session connects. The terminal keeps keyboard focus. | Off | `filesOnConnect`<br>`hopline://settings/connections/filesOnConnect` |
 | **Auto-reconnect** | Retry with backoff when a session drops (not on auth or host-key errors). | On | `autoReconnect`<br>`hopline://settings/connections/autoReconnect` |
+| **Reopen last layout on launch** | When the app starts, open the layout you saved or opened last. Its tabs connect one after another, the active one first. | Off | `reopenLastLayout`<br>`hopline://settings/connections/reopenLastLayout` |
 | **Known hosts** | SSH host keys you trust, and import from OpenSSH. | — | `knownHosts`<br>`hopline://settings/connections/knownHosts` |
 
 ### Connections › Logging
@@ -138,6 +139,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-58 settings in 13 sections.
+59 settings in 13 sections.
 
 <!-- /generated:settings -->

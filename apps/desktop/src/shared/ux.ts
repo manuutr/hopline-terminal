@@ -173,3 +173,52 @@ export interface CustomTheme {
 
 export const CUSTOM_PREFIX = 'custom-'
 export const isCustomThemeId = (id: string): boolean => id.startsWith(CUSTOM_PREFIX)
+
+// ------------------------------------------------------------------ saved layouts
+
+/**
+ * One tab's split tree as stored: a pane names a saved session (or null, an empty "Connect to…"
+ * pane), a split its direction, child sizes in percent and children. Same shape as the renderer's
+ * `SerializedNode` (lib/layout.ts). Quick-connect sessions are never stored.
+ */
+export type LayoutTree = { pane: string | null } | { split: 'row' | 'column'; sizes: number[]; children: LayoutTree[] }
+
+export interface SavedLayoutTab {
+  tree: LayoutTree
+  /** The focused pane, as an index into the tree's panes in reading order. */
+  focus: number
+}
+
+/** A named set of tabs, splits and the saved session in each pane ("Layouts" in the UI). */
+export interface SavedLayout {
+  id: string
+  name: string
+  savedAt: number
+  tabs: SavedLayoutTab[]
+  /** The tab that was active, as an index into `tabs`. */
+  active: number
+  /** Session names when saved, so a session deleted since can still be named in the "skipped" note. */
+  names: Record<string, string>
+}
+
+export interface LayoutStore {
+  /** The layout opened or saved last: "Update layout" and "Reopen last layout on launch" use it. */
+  lastId: string | null
+  items: SavedLayout[]
+}
+
+export const LAYOUTS_DEFAULT: LayoutStore = { lastId: null, items: [] }
+
+export const LAYOUT_LIMITS = { layouts: 100, tabs: 32, panes: 32, depth: 8, children: 16, name: 80 } as const
+
+/** Quick-connect session ids (main's EphemeralSessions): never stored in a layout. */
+export const isQuickSessionId = (id: string): boolean => id.startsWith('quick-')
+
+/** Panes of a stored tree in reading order. */
+export function treePanes(t: LayoutTree): (string | null)[] {
+  return 'pane' in t ? [t.pane] : t.children.flatMap(treePanes)
+}
+
+export function treeDepth(t: LayoutTree): number {
+  return 'pane' in t ? 1 : 1 + Math.max(0, ...t.children.map(treeDepth))
+}

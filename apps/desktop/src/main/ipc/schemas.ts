@@ -201,6 +201,7 @@ export const SettingsPatch = z
     termScrollback: z.number().int().min(500).max(200_000),
     termTheme: z.string().regex(/^[a-z0-9-]{1,40}$/),
     termRestoreScrollback: z.boolean(),
+    reopenLastLayout: z.boolean(),
     termScreenReader: z.boolean(),
     a11yOfferAnswered: z.boolean(),
     notifyApprovals: z.boolean(),

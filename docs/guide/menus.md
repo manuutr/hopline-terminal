@@ -16,6 +16,8 @@ Menu items display your current shortcuts. Checkmarks show the active tab and se
 | Tab | Rename, duplicate or reconnect the tab. Close other tabs or tabs to its right. Hopline Terminal asks before closing live sessions. |
 | Saved session | Connect, open in a split, edit or duplicate the session, change overrides, back up its configuration or delete it. |
 
+**View → Layouts** opens, saves and updates saved layouts: the open tabs, their splits and the session in each pane. See [Layouts](terminal.md#layouts).
+
 **File → Open recent** lists up to ten recently connected saved sessions. **Clear recent** clears that list and keeps the saved sessions. The Window menu lists open tabs. On macOS the Dock menu also offers recent sessions, and packaged Windows builds show them in the taskbar jump list.
 
 **Help → Workspace tour** walks through the session list, terminal, assistant and packet attachment button. You can exit with Escape and replay the tour at any time.

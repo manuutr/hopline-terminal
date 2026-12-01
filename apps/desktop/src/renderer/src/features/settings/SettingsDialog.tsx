@@ -416,6 +416,9 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="autoReconnect" label="Auto-reconnect" hint="Retry with backoff when a session drops (not on auth or host-key errors).">
                   <Toggle label="Auto-reconnect" checked={form.autoReconnect} onChange={(v) => up('autoReconnect', v)} />
                 </Row>
+                <Row k="reopenLastLayout" label="Reopen last layout on launch" hint="When the app starts, open the layout you saved or opened last. Its tabs connect one after another, the active one first.">
+                  <Toggle label="Reopen last layout on launch" checked={form.reopenLastLayout} onChange={(v) => up('reopenLastLayout', v)} />
+                </Row>
                 <Row k="filesOnConnect" label="Open Files on SSH connect" hint="Show the remote file browser when the active SSH session connects. The terminal keeps keyboard focus.">
                   <Toggle label="Open Files on SSH connect" checked={form.filesOnConnect} onChange={(v) => up('filesOnConnect', v)} />
                 </Row>

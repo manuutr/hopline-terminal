@@ -1,4 +1,5 @@
 import { useDrafts } from '../ai/drafts'
+import { connectTurn } from '../../lib/connect-gate'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { appendTerminalSelection } from '../workspace/store'
@@ -567,6 +568,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           }
         }
       }
+      if (disposed) return
+      // A tab from a saved layout waits for its turn, so a layout does not log in everywhere at once.
+      await connectTurn(tab.tabId)
       if (disposed) return
       ctl.live = true
       dirty = false
