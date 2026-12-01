@@ -13,6 +13,7 @@ import { ForwardService } from '../files/forwards'
 import { TransferService, type FilesHost } from '../files/service'
 import { handler as h, registerAll, type Handler } from '.'
 import { trustedSender } from './sender'
+import { MODEM_NAMES } from '@shared/files'
 
 const tabId = z.string().min(1).max(80)
 /** Remote paths: no NUL or line breaks (SCP puts them on a command line). */
@@ -62,6 +63,8 @@ export const FilesSchemas = {
     .object({ tabId, items: z.array(z.object({ path: remotePath, size: z.number().int().min(0).optional() }).strict()).min(1).max(500), policy })
     .strict(),
   resolve: z.object({ token: z.string().uuid(), choice: z.enum(['overwrite', 'rename', 'skip', 'resume']) }).strict(),
+  modemSend: z.object({ tabId, protocol: z.enum(['xmodem', 'xmodem-1k', 'ymodem']) }).strict(),
+  modemReceive: z.object({ tabId, protocol: z.enum(['xmodem', 'ymodem']) }).strict(),
   id: z.string().uuid(),
   forwardList: tabId,
   forwardAdd: z
@@ -125,6 +128,15 @@ export function filesHandlers(deps: FilesIpcDeps, services?: { transfers?: Trans
       if (r.canceled || !r.filePaths.length) return null
       return transfers.upload(tabId, e.sender, r.filePaths, { remoteDir, remotePath }, policy)
     }),
+    // XMODEM/YMODEM over the tab's own connection: the file is picked here, never named by the page.
+    'transfer:modemSend': h(S.modemSend, async ({ tabId, protocol }, e) => {
+      const opts = { title: `Choose the file to send with ${MODEM_NAMES[protocol]}`, properties: ['openFile'] as 'openFile'[] }
+      const win = winOf(e.sender)
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+      if (r.canceled || !r.filePaths[0]) return null
+      return transfers.modemSend(tabId, e.sender, r.filePaths[0], protocol)
+    }),
+    'transfer:modemReceive': h(S.modemReceive, ({ tabId, protocol }, e) => transfers.modemReceive(tabId, e.sender, protocol)),
     'transfer:uploadDropped': h(S.uploadDropped, ({ tabId, remoteDir, policy, paths }, e) => transfers.upload(tabId, e.sender, paths, { remoteDir }, policy)),
     'transfer:download': h(S.download, ({ tabId, items, policy }, e) => transfers.download(tabId, e.sender, items, policy)),
     'transfer:downloadDir': h({ parse: () => undefined }, (_x, e) => transfers.downloadDir(e.sender)),

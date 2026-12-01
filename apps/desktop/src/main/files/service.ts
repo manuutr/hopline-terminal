@@ -17,8 +17,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { CAPTURE_BYTES } from '@shared/packets'
 import { basename } from 'node:path'
 import type { WebContents } from 'electron'
-import type { ConflictChoice, Direction, FilePreview, FilesInfo, FilesOp, OverwritePolicy, QueueResult, RemoteEntry, TransferConflict, TransferEvent, TransferItem } from '@shared/files'
-import { remoteBase, remoteJoin, remoteParent, rootsFor, verifyCommand } from '@shared/files'
+import type { ConflictChoice, Direction, FilePreview, FilesInfo, FilesOp, ModemProtocol, OverwritePolicy, QueueResult, RemoteEntry, TransferConflict, TransferEvent, TransferItem } from '@shared/files'
+import { isModem, MODEM_MAX_BYTES, MODEM_NAMES, remoteBase, remoteJoin, remoteParent, rootsFor, verifyCommand } from '@shared/files'
+import type { ModemResult } from '@shared/host-protocol'
 import type { HostToMain, MainToHost } from '@shared/host-protocol'
 import type { Session } from '@shared/types'
 import type { AuditEntry } from '../db/audit'
@@ -76,6 +77,8 @@ interface Job {
   /** The final local path (completed downloads, for drag-out and reveal). */
   finalPath?: string
   capture?: boolean
+  /** XMODEM/YMODEM: what the host reported (a refused second file in the batch). */
+  modem?: ModemResult
   ctrl?: { cancelled: boolean; wake?: () => void; acked: number; unacked: number }
   lastEmit?: number
   speedAt?: { t: number; done: number }
@@ -104,7 +107,7 @@ export class TransferService {
 
   constructor(private readonly deps: FilesDeps) {
     deps.host.onHostMessage((m) => {
-      if (m.t === 'xfer-data' || m.t === 'xfer-ack' || m.t === 'xfer-meta') this.routes.get(m.xferId)?.(m)
+      if (m.t === 'xfer-data' || m.t === 'xfer-ack' || m.t === 'xfer-meta' || m.t === 'xfer-progress') this.routes.get(m.xferId)?.(m)
     })
   }
 
@@ -187,6 +190,50 @@ export class TransferService {
     if (!st.isDirectory()) throw new Error('That is not a folder')
     this.dirs.set(wc, d)
     return basename(d) || d
+  }
+
+  // ------------------------------------------------------------------ XMODEM / YMODEM
+
+  /** Any open tab of this window (XMODEM/YMODEM work on serial, Telnet, SSH and raw TCP alike). */
+  private anyTab(tabId: string, sender: WebContents) {
+    const t = this.deps.host.owned(tabId, sender)
+    if (!t) throw new Error('That tab is not open')
+    return t
+  }
+
+  private modemItem(tabId: string, s: Session, direction: Direction, protocol: ModemProtocol, localName: string, size: number): TransferItem {
+    return { id: randomUUID(), tabId, sessionName: s.name, direction, protocol, remotePath: `${MODEM_NAMES[protocol]} on ${s.name}`, localName, size, done: 0, speed: 0, state: 'queued' }
+  }
+
+  /**
+   * Send a local file (the user picked it in main's dialog) over the tab's connection. Uploading is
+   * a write to the device: refused, and audited, while read-only mode is on.
+   */
+  async modemSend(tabId: string, sender: WebContents, path: string, protocol: ModemProtocol): Promise<TransferItem> {
+    const t = this.anyTab(tabId, sender)
+    const src = await checkUploadSource(path)
+    if (this.deps.readOnly?.()) {
+      const reason = 'read-only mode is on (Settings › Assistant › Read-only mode), so nothing is sent'
+      this.deps.audit.append({ sessionId: t.session.ephemeral ? null : t.session.id, sessionName: t.session.name, host: t.session.host, source: 'transfer', command: `${protocol} send ${src.name}`, kind: 'upload', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
+      throw new Error(`Upload refused: ${reason}`)
+    }
+    if (!src.ok) throw new Error(`${src.name} ${src.reason}`)
+    const item = this.modemItem(tabId, t.session, 'upload', protocol, src.name, src.size)
+    this.enqueue(this.job(item, t.wc, t.session, { source: path }))
+    return { ...item }
+  }
+
+  /** Receive a file over the tab's connection into the download folder (asked for when not chosen yet). */
+  async modemReceive(tabId: string, sender: WebContents, protocol: 'xmodem' | 'ymodem'): Promise<TransferItem | null> {
+    const t = this.anyTab(tabId, sender)
+    if (!this.dirs.get(t.wc) && !(await this.chooseDownloadDir(t.wc))) return null
+    const dir = this.dirs.get(t.wc)!
+    // XMODEM sends no name: one from the session and the time. YMODEM's block 0 renames it.
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+    const name = safeLocalName(`${t.session.name}-${protocol}-${stamp}.bin`)
+    const item = this.modemItem(tabId, t.session, 'download', protocol, name, 0)
+    this.enqueue(this.job(item, t.wc, t.session, { dir, name }))
+    return { ...item }
   }
 
   // ------------------------------------------------------------------ queueing
@@ -471,6 +518,8 @@ export class TransferService {
   async retry(sender: WebContents, id: string): Promise<void> {
     const j = this.jobs.get(id)
     if (!j || j.wc !== sender || (j.item.state !== 'error' && j.item.state !== 'cancelled')) return
+    // The device side has to be started again by hand first: the user starts a new transfer.
+    if (isModem(j.item.protocol)) throw new Error('Start the transfer on the device again, then send or receive from the tab menu')
     if (!this.deps.host.owned(j.item.tabId, sender)) throw new Error('The tab for this transfer is closed')
     j.offset = undefined
     if (j.item.protocol === 'sftp') {
@@ -560,12 +609,13 @@ export class TransferService {
       // Checked again when the job starts: a queued, retried, resumed or conflict-resolved upload
       // must not slip past read-only mode turned on after it was queued (review Low 5).
       if (it.direction === 'upload' && this.deps.readOnly?.()) throw new Error(LATE_READ_ONLY)
-      if (it.direction === 'upload') await this.runUpload(j, md5, sha)
+      if (isModem(it.protocol)) await this.runModem(j, it.protocol, md5, sha)
+      else if (it.direction === 'upload') await this.runUpload(j, md5, sha)
       else await this.runDownload(j, md5, sha)
       it.state = 'done'
       it.md5 = md5.digest('hex')
       it.sha256 = sha.digest('hex')
-      if (it.direction === 'upload') it.verify = verifyCommand(j.platform, it.remotePath, it.md5)
+      if (it.direction === 'upload' && !isModem(it.protocol)) it.verify = verifyCommand(j.platform, it.remotePath, it.md5)
       else it.draggable = true
     } catch (e) {
       it.state = j.ctrl.cancelled ? 'cancelled' : 'error'
@@ -584,13 +634,14 @@ export class TransferService {
     const verb = it.direction === 'upload' ? 'put' : 'get'
     const hash = it.sha256 ? `sha256 ${it.sha256} md5 ${it.md5}` : ''
     const local = `local ${it.localName}`
-    const reason = it.state === 'done' ? `${hash}; ${local}${it.resumedFrom ? `; resumed at ${it.resumedFrom}` : ''}` : it.state === 'cancelled' ? `cancelled by the user; ${local}` : `${it.error ?? 'failed'}; ${local}`
+    const modem = isModem(it.protocol) ? `; ${it.size} bytes, ${it.blocks ?? 0} blocks, ${it.retries ?? 0} retries${j.modem?.moreFiles ? '; further files in the batch refused' : ''}` : ''
+    const reason = (it.state === 'done' ? `${hash}; ${local}${it.resumedFrom ? `; resumed at ${it.resumedFrom}` : ''}` : it.state === 'cancelled' ? `cancelled by the user; ${local}` : `${it.error ?? 'failed'}; ${local}`) + modem
     this.deps.audit.append({
       sessionId: j.sessionId,
       sessionName: it.sessionName,
       host: j.host,
       source: 'transfer',
-      command: `${it.protocol} ${verb} ${it.remotePath}`,
+      command: isModem(it.protocol) ? `${it.protocol} ${it.direction === 'upload' ? 'send' : 'receive'} ${it.localName}` : `${it.protocol} ${verb} ${it.remotePath}`,
       kind: it.direction,
       decision: it.state === 'done' ? 'executed' : it.state === 'cancelled' ? 'cancelled' : it.error === LATE_READ_ONLY ? 'refused' : 'error',
       reason,
@@ -667,6 +718,131 @@ export class TransferService {
       this.progress(j, st.size)
     } finally {
       await fh.close()
+    }
+  }
+
+  /**
+   * XMODEM/YMODEM on the tab's own connection. Upload: the file streams to the host under the ack
+   * window (the host acks what the engine took). Download: bytes go to a part file, capped at
+   * MODEM_MAX_BYTES, which moves to a free name when complete (never over an existing file).
+   */
+  private async runModem(j: Job, protocol: ModemProtocol, md5: Hash, sha: Hash): Promise<void> {
+    const it = j.item
+    const ctrl = j.ctrl!
+    const onProgress = (m: HostToMain) => {
+      if (m.t !== 'xfer-progress') return
+      it.blocks = m.blocks
+      it.retries = m.retries
+      this.progress(j, m.bytes)
+    }
+    if (it.direction === 'upload') {
+      const NOFOLLOW = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0
+      const fh = await fs.open(j.source!, constants.O_RDONLY | NOFOLLOW)
+      try {
+        const st = await fh.stat()
+        if (!st.isFile()) throw new Error('Not a regular file')
+        it.size = st.size
+        this.routes.set(it.id, (m) => {
+          if (m.t === 'xfer-ack') {
+            ctrl.unacked -= m.n
+            ctrl.wake?.()
+          } else onProgress(m)
+        })
+        const done = this.deps.host.request<ModemResult>((id) => ({ t: 'modem', id, tabId: it.tabId, spec: { xferId: it.id, direction: 'upload', variant: protocol, name: it.localName, size: st.size } }))
+        let failed: unknown = null
+        done.catch((e: unknown) => {
+          failed = e
+          ctrl.wake?.()
+        })
+        let pos = 0
+        while (pos < st.size && !ctrl.cancelled && !failed) {
+          const buf = Buffer.allocUnsafe(Math.min(CHUNK, st.size - pos))
+          const { bytesRead } = await fh.read(buf, 0, buf.length, pos)
+          if (!bytesRead) throw new Error('The local file shrank during the upload')
+          const piece = buf.subarray(0, bytesRead)
+          md5.update(piece)
+          sha.update(piece)
+          pos += bytesRead
+          ctrl.unacked += bytesRead
+          this.deps.host.send({ t: 'xfer-data', xferId: it.id, d: piece })
+          while (ctrl.unacked > WINDOW && !ctrl.cancelled && !failed) await new Promise<void>((r) => (ctrl.wake = r))
+          ctrl.wake = undefined
+        }
+        if (!ctrl.cancelled && !failed) this.deps.host.send({ t: 'xfer-end', xferId: it.id })
+        j.modem = await done
+        if (ctrl.cancelled) throw new Error('cancelled')
+        it.blocks = j.modem.blocks
+        it.retries = j.modem.retries
+        this.progress(j, st.size)
+      } finally {
+        this.routes.delete(it.id)
+        await fh.close()
+      }
+      return
+    }
+    const dir = j.dir!
+    const part = childPath(dir, (await freeName(dir, j.name!)) + PART_SUFFIX)
+    const fh = await openPart(part, false)
+    let ok = false
+    let written = 0
+    let writing: Promise<void> = Promise.resolve()
+    let writeErr: unknown = null
+    const stop = (e: unknown) => {
+      writeErr ??= e
+      this.deps.host.send({ t: 'xfer-cancel', xferId: it.id })
+    }
+    const tooLarge = () => new Error(`The file is larger than the ${MODEM_MAX_BYTES / 1024 / 1024} MiB limit`)
+    try {
+      this.routes.set(it.id, (m) => {
+        if (m.t === 'xfer-meta') {
+          // YMODEM block 0 is device input: the name only ever becomes a safe name in this folder.
+          j.name = safeLocalName(m.name)
+          it.localName = j.name
+          it.size = m.size
+          if (m.size > MODEM_MAX_BYTES) stop(tooLarge())
+          this.emit(j, true)
+          return
+        }
+        if (m.t !== 'xfer-data') return onProgress(m)
+        if (writeErr) return
+        const d = Buffer.from(m.d.buffer, m.d.byteOffset, m.d.byteLength)
+        if (written + d.length > MODEM_MAX_BYTES) return stop(tooLarge())
+        md5.update(d)
+        sha.update(d)
+        written += d.length
+        writing = writing.then(async () => {
+          if (writeErr || ctrl.cancelled) return
+          try {
+            await fh.writeFile(d)
+          } catch (e) {
+            stop(e)
+          }
+        })
+      })
+      try {
+        j.modem = await this.deps.host.request<ModemResult>((id) => ({ t: 'modem', id, tabId: it.tabId, spec: { xferId: it.id, direction: 'download', variant: protocol === 'ymodem' ? 'ymodem' : 'xmodem', maxBytes: MODEM_MAX_BYTES } }))
+      } finally {
+        this.routes.delete(it.id)
+        await writing
+        if (writeErr) throw writeErr
+      }
+      if (ctrl.cancelled) throw new Error('cancelled')
+      await fh.sync().catch(() => {})
+      await fh.close()
+      const final = await commitPart(dir, part, j.name!, false)
+      j.finalPath = childPath(dir, final)
+      it.localName = final
+      it.size = written
+      it.blocks = j.modem.blocks
+      it.retries = j.modem.retries
+      it.draggable = true
+      ok = true
+      this.progress(j, written)
+    } finally {
+      if (!ok) {
+        await fh.close().catch(() => {})
+        await fs.unlink(part).catch(() => {})
+      }
     }
   }
 

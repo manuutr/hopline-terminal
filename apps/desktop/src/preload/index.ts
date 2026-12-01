@@ -256,6 +256,8 @@ const api: HoplineApi = {
       return inv('transfer:uploadDropped', { ...req, paths })
     },
     download: (req) => inv('transfer:download', req),
+    modemSend: (req) => inv('transfer:modemSend', req),
+    modemReceive: (req) => inv('transfer:modemReceive', req),
     downloadDir: () => inv('transfer:downloadDir'),
     chooseDownloadDir: () => inv('transfer:chooseDownloadDir'),
     resolve: (token, choice) => inv('transfer:resolve', { token, choice }),
