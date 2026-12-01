@@ -91,9 +91,9 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
         hint="Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides."
       >
         <div className="space-y-1.5">
-          <div className="divide-y divide-line" role="list" aria-label="Highlight rule sets">
+          <ul className="divide-y divide-line" aria-label="Highlight rule sets">
             {sets.map((s) => (
-              <div key={s.id} role="listitem" data-rule-set={s.id} className="flex h-8 items-center gap-2">
+              <li key={s.id} data-rule-set={s.id} className="flex h-8 items-center gap-2">
                 <Toggle label={`Use ${s.name}`} checked={inUse(s.id)} onChange={(v) => use(s.id, v)} />
                 <span className={cn('min-w-0 flex-1 truncate text-sm', editing === s.id ? 'text-fg' : 'text-fg-muted')}>{s.name}</span>
                 {s.id === NETWORK_SET_ID && <Badge>built-in</Badge>}
@@ -101,9 +101,9 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
                 <Button size="sm" variant="ghost" aria-pressed={editing === s.id} disabled={editing === s.id} onClick={() => setEditing(s.id)} aria-label={`${s.id === NETWORK_SET_ID ? 'View' : 'Edit'} ${s.name}`}>
                   {s.id === NETWORK_SET_ID ? 'View' : 'Edit'}
                 </Button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => void addSet({ id: newId('set-'), name: 'New rules', rules: [blankRule()] })}>
               New set
@@ -309,7 +309,7 @@ function PreviewRow({ rules, form }: { rules: HighlightRule[]; form: Settings })
     <Row label="Preview" hint="Type a line from your devices to try the rules.">
       <div className="space-y-1.5">
         <Input aria-label="Preview text" value={sample} onChange={(e) => setSample(e.target.value)} className="font-mono text-xs" />
-        <output data-rule-preview aria-label="Highlighted preview" className="block overflow-x-auto whitespace-pre rounded-md border border-line px-3 py-2" style={{ background: t.background, color: t.foreground, fontFamily: font, fontSize: form.termFontSize }}>
+        <output data-rule-preview aria-label="Highlighted preview" tabIndex={0} className="block overflow-x-auto whitespace-pre rounded-md border border-line px-3 py-2" style={{ background: t.background, color: t.foreground, fontFamily: font, fontSize: form.termFontSize }}>
           {runs.map((x, i) => (
             <span key={i} style={{ color: x.fg ? t[x.fg] : undefined, background: x.bg ? t[x.bg] : undefined, fontWeight: x.bold ? 700 : undefined, textDecoration: x.underline ? 'underline' : undefined }}>
               {x.text}

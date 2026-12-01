@@ -58,18 +58,16 @@ export const CustomThemes = z.array(CustomThemeSchema).max(64)
 
 // Highlight rules: every pattern goes through the same validator as the editor, here in main, so a
 // renderer or an imported file can never store a pattern that could hang the paint path.
-const RuleBody = z
-  .object({
-    pattern: z.string().min(1).max(LIMITS.pattern),
-    match: z.enum(MATCH_TYPES),
-    caseSensitive: z.boolean(),
-    fg: z.enum(PALETTE_SLOTS).nullable(),
-    bg: z.enum(PALETTE_SLOTS).nullable(),
-    bold: z.boolean(),
-    underline: z.boolean(),
-    enabled: z.boolean()
-  })
-  .strict()
+const RuleBody = z.strictObject({
+  pattern: z.string().min(1).max(LIMITS.pattern),
+  match: z.enum(MATCH_TYPES),
+  caseSensitive: z.boolean(),
+  fg: z.enum(PALETTE_SLOTS).nullable(),
+  bg: z.enum(PALETTE_SLOTS).nullable(),
+  bold: z.boolean(),
+  underline: z.boolean(),
+  enabled: z.boolean()
+})
 const validPattern = (r: { pattern: string; match: (typeof MATCH_TYPES)[number] }, ctx: z.RefinementCtx) => {
   const why = checkPattern(r.pattern, r.match)
   if (why) ctx.addIssue({ code: 'custom', message: why, path: ['pattern'] })
@@ -77,30 +75,26 @@ const validPattern = (r: { pattern: string; match: (typeof MATCH_TYPES)[number] 
 const RuleSchema = RuleBody.extend({ id: Id }).superRefine(validPattern)
 const RuleSetName = z.string().trim().min(1).max(60)
 
-export const HighlightRuleSetSchema = z
-  .object({
-    id: z.string().regex(SET_ID).refine((id) => id !== NETWORK_SET_ID, 'That id is reserved for the built-in set'),
-    name: RuleSetName,
-    rules: z.array(RuleSchema).max(LIMITS.rules)
-  })
-  .strict()
+export const HighlightRuleSetSchema = z.strictObject({
+  id: z.string().regex(SET_ID).refine((id) => id !== NETWORK_SET_ID, 'That id is reserved for the built-in set'),
+  name: RuleSetName,
+  rules: z.array(RuleSchema).max(LIMITS.rules)
+})
 export const HighlightRuleSets = z.array(HighlightRuleSetSchema).max(LIMITS.sets)
 /** What may be exported: the engineer's sets or the built-in one. */
 export const ExportRuleSets = z
-  .array(z.object({ id: z.string().regex(SET_ID), name: RuleSetName, rules: z.array(RuleSchema).max(LIMITS.rules) }).strict())
+  .array(z.strictObject({ id: z.string().regex(SET_ID), name: RuleSetName, rules: z.array(RuleSchema).max(LIMITS.rules) }))
   .min(1)
   .max(LIMITS.sets)
 
 /** An exported rules file (shared/highlight-rules.ts RulesFile). */
-export const RulesFileSchema = z
-  .object({
-    hoplineHighlightRules: z.literal(1),
-    sets: z
-      .array(z.object({ name: RuleSetName, rules: z.array(RuleBody.superRefine(validPattern)).max(LIMITS.rules) }).strict())
-      .min(1)
-      .max(LIMITS.sets)
-  })
-  .strict()
+export const RulesFileSchema = z.strictObject({
+  hoplineHighlightRules: z.literal(1),
+  sets: z
+    .array(z.strictObject({ name: RuleSetName, rules: z.array(RuleBody.superRefine(validPattern)).max(LIMITS.rules) }))
+    .min(1)
+    .max(LIMITS.sets)
+})
 
 export const RULES_FILE_MAX_BYTES = 256 * 1024
 

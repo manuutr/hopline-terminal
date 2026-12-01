@@ -38,7 +38,10 @@ type Values = Required<HostOverrides>
 
 const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[], ruleSets: { id: string; name: string }[]): string => {
   if (typeof v === 'boolean') return v ? 'On' : 'Off'
-  if (k === 'termHighlightSets') return ruleSets.filter((s) => (v as string[]).includes(s.id)).map((s) => s.name).join(', ') || 'None'
+  if (k === 'termHighlightSets') {
+    const ids = new Set(v as string[])
+    return ruleSets.filter((s) => ids.has(s.id)).map((s) => s.name).join(', ') || 'None'
+  }
   if (k === 'termTheme') return themes.find((t) => t.id === v)?.label ?? String(v)
   if (k === 'termFontFamily') return (v as string) || 'JetBrains Mono (bundled)'
   if (k === 'keepAliveSec') return v === 0 ? 'Off' : `${v} s`
@@ -124,10 +127,11 @@ export function OverridesDialog(): React.JSX.Element | null {
         )
       case 'termHighlightSets': {
         const picked = v as string[]
+        const pickedIds = new Set(picked)
         return (
           <div role="group" aria-label="Highlight rules override" className="flex flex-wrap gap-1">
             {ruleSets.map((s) => {
-              const on = picked.includes(s.id)
+              const on = pickedIds.has(s.id)
               return (
                 <Button key={s.id} size="sm" variant={on ? 'secondary' : 'ghost'} aria-pressed={on} className={cn(!on && 'text-fg-subtle')} onClick={() => put('termHighlightSets', on ? picked.filter((x) => x !== s.id) : [...picked, s.id])}>
                   {s.name}
