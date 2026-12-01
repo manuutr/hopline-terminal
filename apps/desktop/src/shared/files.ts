@@ -64,13 +64,22 @@ export type Direction = 'upload' | 'download'
 export type OverwritePolicy = 'ask' | 'skip' | 'overwrite' | 'rename'
 export type TransferState = 'queued' | 'running' | 'done' | 'error' | 'cancelled' | 'skipped'
 
+/** XMODEM/YMODEM over the terminal connection itself (serial consoles, ROMMON, bootloaders). */
+export type ModemProtocol = 'xmodem' | 'xmodem-1k' | 'ymodem'
+export const MODEM_PROTOCOLS: readonly ModemProtocol[] = ['xmodem', 'xmodem-1k', 'ymodem']
+export const isModem = (p: TransferItem['protocol']): p is ModemProtocol => (MODEM_PROTOCOLS as readonly string[]).includes(p)
+export const MODEM_NAMES: Record<ModemProtocol, string> = { xmodem: 'XMODEM', 'xmodem-1k': 'XMODEM-1K', ymodem: 'YMODEM' }
+/** Largest file an XMODEM/YMODEM receive accepts. */
+export const MODEM_MAX_BYTES = 256 * 1024 * 1024
+
 /** One transfer as the renderer sees it (no local path: only the file name). */
 export interface TransferItem {
   id: string
   tabId: string
   sessionName: string
   direction: Direction
-  protocol: 'sftp' | 'scp'
+  protocol: 'sftp' | 'scp' | ModemProtocol
+  /** SFTP/SCP: the device path. XMODEM/YMODEM: the session the file goes over (there is no path). */
   remotePath: string
   /** The local file's name (never its folder). */
   localName: string
@@ -91,6 +100,9 @@ export interface TransferItem {
   verify?: string
   /** The completed download can be dragged out to the OS. */
   draggable?: boolean
+  /** XMODEM/YMODEM: blocks acknowledged, and NAKs or timeouts so far. */
+  blocks?: number
+  retries?: number
 }
 
 /** A name that already exists where the file would go: the user picks what to do. */
@@ -190,6 +202,13 @@ export interface TransferApi {
   uploadDropped(req: { tabId: string; remoteDir: string; policy: OverwritePolicy }, files: File[]): Promise<QueueResult>
   /** Download remote files into the download folder (asked for the first time). */
   download(req: { tabId: string; items: { path: string; size?: number }[]; policy: OverwritePolicy }): Promise<QueueResult | null>
+  /**
+   * XMODEM/YMODEM over the tab's own connection: pick a local file with the OS dialog and send it
+   * (the device must already be waiting, e.g. `xmodem -c` in ROMMON). Null when the dialog was cancelled.
+   */
+  modemSend(req: { tabId: string; protocol: ModemProtocol }): Promise<TransferItem | null>
+  /** XMODEM/YMODEM receive into the download folder (asked for the first time). Null when no folder was chosen. */
+  modemReceive(req: { tabId: string; protocol: 'xmodem' | 'ymodem' }): Promise<TransferItem | null>
   /** The current download folder's display name, or null when none is chosen yet. */
   downloadDir(): Promise<string | null>
   /** Pick another download folder. */

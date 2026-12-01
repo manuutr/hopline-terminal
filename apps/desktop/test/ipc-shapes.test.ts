@@ -223,7 +223,7 @@ beforeAll(async () => {
   // Trust UX: the egress log holds one request recorded the way llm/egress.ts records it.
   const egress = new EgressLog(db, vault.key)
   await egress.record({ provider: 'anthropic', model: 'claude-opus-5-5', destination: 'api.anthropic.com', source: 'agent', sessionName: 'r1', runId: 'run-1', body: { model: 'claude-opus-5-5', messages: [{ role: 'user', content: 'show version' }] } })
-  handlers = { ...handlers, ...trustHandlers({ egress, policy: PolicyService.none(), saveFile: async () => join(dir, 'egress.jsonl') }) }
+  handlers = { ...handlers, ...trustHandlers({ egress, policy: PolicyService.none(), audit: new AuditLog(db), saveFile: async (name) => join(dir, name.startsWith('hopline-audit-') ? name : 'egress.jsonl') }) }
   // Phase 7: updates (no updater in a test: a dev build never checks) and crash reports (a stub transport).
   const crash = new CrashReporting({ settings: () => settings.get(), locks: () => NO_LOCKS, known: () => [], version: '0.7.0', builtInDsn: '', fetch: async () => ({ status: 200, headers: { get: () => null } }), dumpsDir: () => join(dir, 'dumps'), confirm: async () => true })
   const updates = new UpdateService({ backend: () => { throw new Error('no updater in tests') }, settings: () => settings.get(), locks: () => NO_LOCKS, version: '0.7.0', mode: () => 'auto', openSessions: () => 0, emit: () => {}, releaseUrl: () => null, dev: true, installOnQuit: false })
@@ -237,7 +237,7 @@ beforeAll(async () => {
   }
 })
 
-const CRED_KEYS = ['hasPassphrase', 'hasSecret', 'id', 'keyEncrypted', 'keyFingerprint', 'keyType', 'kind', 'name', 'usedBy', 'username']
+const CRED_KEYS = ['from1Password', 'hasPassphrase', 'hasSecret', 'id', 'keyEncrypted', 'keyFingerprint', 'keyType', 'kind', 'name', 'usedBy', 'username']
 
 describe('IPC never returns secrets', () => {
   it('credential handlers return metadata only, in exactly the CredentialInfo shape', async () => {
@@ -266,12 +266,33 @@ describe('IPC never returns secrets', () => {
     expect(list).toHaveLength(4)
     for (const c of list) expect(Object.keys(c).sort()).toEqual(CRED_KEYS)
     expect(list.find((c) => c.id === pw.id)?.usedBy).toBe(1)
+
+    // A 1Password profile: main keeps the reference (not a secret) and reads nothing until a connect or a test.
+    const op = await call<CredentialInfo>('credentials:save', { name: 'From 1Password', username: 'ops', kind: 'password', secretRef: 'op://Lab/Core switch/password' })
+    expect(Object.keys(op).sort()).toEqual(CRED_KEYS)
+    expect(op).toMatchObject({ kind: 'password', hasSecret: true, from1Password: true, keyType: null })
+    expect(await call('credentials:reference', op.id)).toBe('op://Lab/Core switch/password')
+    expect(await call('credentials:reference', pw.id)).toBeNull()
+    // No `op` in tests: the test reports why, never a value.
+    const t = await call<{ ok: boolean; message?: string }>('credentials:test1Password', 'op://Lab/Core switch/password')
+    expect(t).toMatchObject({ ok: false, message: expect.stringMatching(/not installed/) })
+    await call('credentials:remove', op.id)
   })
 
   it('the renderer cannot smuggle a path or a secret field back out', () => {
     // Strict schemas refuse unknown fields (P8 I1): there is no way to ask for "secret" in a list or a path in a pick.
     expect(() => handlers['credentials:save']!.schema.parse({ name: 'x', username: '', kind: 'password', path: '/etc/shadow' })).toThrow()
     expect(() => handlers['credentials:save']!.schema.parse({ name: 'x', username: '', kind: 'password', keyToken: '../../id_rsa' })).toThrow()
+    // A 1Password reference is validated, fits password profiles only, and a typed password can't pose as one.
+    for (const bad of [
+      { name: 'x', username: '', kind: 'password', secretRef: '--account=evil' },
+      { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c; id' },
+      { name: 'x', username: '', kind: 'key', secretRef: 'op://a/b/c' },
+      { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c', secret: 'pw' },
+      { name: 'x', username: '', kind: 'password', secret: '\u0000hopline-1password:op://a/b/c' }
+    ])
+      expect(() => handlers['credentials:save']!.schema.parse(bad), JSON.stringify(bad)).toThrow()
+    expect(() => handlers['credentials:test1Password']!.schema.parse('-h')).toThrow()
   })
 
   it('vault, export, import and sync results carry no secret', async () => {
@@ -340,6 +361,8 @@ describe('IPC never returns secrets', () => {
     await call('knownHosts:list')
     await call('knownHosts:remove', { host: '10.0.0.1', port: 22 })
     await call('audit:list', 50)
+    await call('audit:verify')
+    await call('audit:export', 'jsonl')
     const creds = await call<CredentialInfo[]>('credentials:list')
     await call('credentials:remove', creds.find((c) => c.kind === 'prompt')!.id)
     await call('sessions:removeFolder', folder.id)

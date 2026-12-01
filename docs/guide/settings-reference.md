@@ -43,6 +43,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`hopline://settings/assistant/ollamaEndpoint` |
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`hopline://settings/assistant/aiConnection` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`hopline://settings/assistant/aiReadOnly` |
+| **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`hopline://settings/assistant/aiLocalOnly` |
 | **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Hopline. Nothing is sent to the device. | — | `summonDoubleTap`<br>`hopline://settings/assistant/summonDoubleTap` |
 | **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`hopline://settings/assistant/inlineHints` |
 | **Run budget** | Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum. | 200,000 tokens | `aiRunTokenBudget`<br>`hopline://settings/assistant/aiRunTokenBudget` |
@@ -82,8 +83,17 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Restore history** | Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security. | On | `termRestoreScrollback`<br>`hopline://settings/terminal/termRestoreScrollback` |
 | **Scrollback** | Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines). | 20,000 lines | `termScrollback`<br>`hopline://settings/terminal/termScrollback` |
 | **Output highlighting** | Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain. | On | `termHighlight`<br>`hopline://settings/terminal/termHighlight` |
+| **Highlight rules** | Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides. | My rules | `termHighlightSets`<br>`hopline://settings/terminal/termHighlightSets` |
 | **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`hopline://settings/terminal/termScreenReader` |
 | **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`hopline://settings/terminal/termAutocomplete` |
+
+### Terminal › Paste
+
+| Setting | What it does | Default | Key and deep link |
+| --- | --- | --- | --- |
+| **Line delay** | Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it. | 0 ms (off) | `pasteLineDelayMs`<br>`hopline://settings/paste/pasteLineDelayMs` |
+| **Character delay** | Wait between characters of a multi-line paste. Single keystrokes are never delayed. | 0 ms (off) | `pasteCharDelayMs`<br>`hopline://settings/paste/pasteCharDelayMs` |
+| **Wait for the prompt between lines** | Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway. | Off | `pasteWaitPrompt`<br>`hopline://settings/paste/pasteWaitPrompt` |
 
 ### Themes and fonts
 
@@ -139,6 +149,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-59 settings in 13 sections.
+64 settings in 14 sections.
 
 <!-- /generated:settings -->

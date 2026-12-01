@@ -26,11 +26,14 @@ A file at the admin location always wins. Otherwise the `HOPLINE_POLICY` environ
 | `blockedCommands` | Extra commands to refuse, for `all` platforms or per platform. They add to the built-in deny-list and never allow anything |
 | `allowedProviders` | A list of allowed provider IDs. Choose from `anthropic`, `openai`, `gemini`, `ollama`, `chatgpt`, and `copilot`. An empty list turns off the assistant. |
 | `allowedOllamaEndpoints` | The Ollama servers that may be used |
+| `assistantLocalOnly` | `true` keeps the assistant on each user's own machine: only Ollama at `localhost`, `127.0.0.0/8` or `::1`. Cloud providers, account clients and remote Ollama servers are refused, and the status bar shows **Local only** |
 | `fleet.maxConcurrency`, `fleet.maxTokenBudget` | Caps for fleet investigations |
 | `maxRunTokenBudget` | Cap for the assistant's per-question budget |
 | `requireEgressLog` | The "what left this machine" log is always on, and a request that cannot be recorded is not sent |
 | `disableUpdates`, `updateChannel` | Turn update checks off, or fix the channel |
 | `disableCrashReports`, `crashReportDsn` | Forbid crash reports, or send them to your own server. A policy can never turn crash reports on for a user |
+
+A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
 Blocked commands apply to everything Hopline Terminal sends for the user (the assistant, suggest mode, fleet workers, snippets, send to many, multi-device runs, config backups and the auto-detect probe), never to what the user types. Blocking one command that prints the configuration blocks the platform's other ways of printing it too (`show running-config`, `show startup-config`, `show configuration` …).
 

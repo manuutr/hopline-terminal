@@ -14,6 +14,16 @@ export interface PolicyLocks {
   allowedProviders: PolicyProvider[] | null
   /** Ollama servers allowed (exact origins); null: any. */
   allowedOllamaEndpoints: string[] | null
+  /**
+   * The assistant may only use on-device models (Ollama at a loopback address; shared/local-only.ts).
+   * True when the policy sets `assistantLocalOnly`, or when its provider rules already allow nothing
+   * else (Ollama only, every allowed server loopback). The status bar shows "Local only".
+   */
+  assistantLocalOnly: boolean
+  /** The built-in TFTP server cannot be started (docs/design/TFTP.md § 8). */
+  tftpDisabled: boolean
+  /** The TFTP server may serve files but never receive them. */
+  tftpReceiveDisabled: boolean
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -32,10 +42,6 @@ export interface PolicyLocks {
   crashReportsDisabled: boolean
   /** Crash reports, when a user opts in, go to this DSN (a self-hosted Sentry or GlitchTip); null: the user's or the built-in one. */
   crashReportDsn: string | null
-  /** The built-in TFTP server cannot be started (docs/design/TFTP.md § 8). */
-  tftpDisabled: boolean
-  /** The TFTP server may serve files but never receive them. */
-  tftpReceiveDisabled: boolean
 }
 
 export type UpdateChannel = 'stable' | 'beta'
@@ -50,6 +56,9 @@ export const NO_LOCKS: PolicyLocks = {
   readOnly: false,
   allowedProviders: null,
   allowedOllamaEndpoints: null,
+  assistantLocalOnly: false,
+  tftpDisabled: false,
+  tftpReceiveDisabled: false,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,
@@ -59,9 +68,7 @@ export const NO_LOCKS: PolicyLocks = {
   updatesDisabled: false,
   updateChannel: null,
   crashReportsDisabled: false,
-  crashReportDsn: null,
-  tftpDisabled: false,
-  tftpReceiveDisabled: false
+  crashReportDsn: null
 }
 
 export const MANAGED_BY_POLICY = 'Managed by policy'

@@ -1,6 +1,6 @@
 import { SESSION_PLATFORMS } from '@hopline/guard'
 import Database from 'better-sqlite3'
-import { redactAuditLog } from './audit'
+import { chainExistingAuditRows, redactAuditLog } from './audit'
 
 export type DB = Database.Database
 
@@ -10,6 +10,9 @@ export const LAB_NOTE = 'The bundled simulator lab. Password: admin.'
 const OLD_LAB_NOTE = 'Run `npm run sim` first.'
 
 const ADD_AUDIT_HMAC = `ALTER TABLE audit ADD COLUMN command_hmac TEXT;`
+/** 1.5: the audit hash chain. `migrate` chains the existing rows right after this step (genesis). */
+const ADD_AUDIT_CHAIN = `ALTER TABLE audit ADD COLUMN prev_hash TEXT;
+   ALTER TABLE audit ADD COLUMN row_hash TEXT;`
 const UPDATE_LAB_NOTE = `UPDATE sessions SET notes = '${LAB_NOTE}' WHERE notes = '${OLD_LAB_NOTE}';`
 
 /** Applied in order; `user_version` is the number applied so far. Append only, never edit a shipped entry. */
@@ -175,7 +178,11 @@ export const MIGRATIONS: string[] = [
   // Phase 8 review M5: commands are stored redacted; this keyed hash (HMAC-SHA256 under a key derived
   // from the data key) of the original line lets rows be correlated without keeping the secret.
   // NULL while the vault is locked and for rows written before this column (see db/audit.ts).
-  ADD_AUDIT_HMAC
+  ADD_AUDIT_HMAC,
+  // 1.5: tamper-evident audit log. Each row links to the previous one by hash (db/audit.ts). Rows
+  // already there are chained once, in id order, in this step's transaction: they are protected
+  // from the upgrade on, not from when they were written.
+  ADD_AUDIT_CHAIN
 ]
 
 export function openDb(file: string): DB {
@@ -202,6 +209,8 @@ export function migrate(db: DB, target = MIGRATIONS.length): void {
       // A profile from that branch still needs the note update at this step.
       if (step === ADD_AUDIT_HMAC && db.prepare("SELECT 1 FROM pragma_table_info('audit') WHERE name = 'command_hmac'").get()) db.exec(UPDATE_LAB_NOTE)
       else db.exec(step)
+      // Needs code, not SQL: hash every existing row (drops and restores the UPDATE trigger itself).
+      if (step === ADD_AUDIT_CHAIN) chainExistingAuditRows(db)
       const broken = db.pragma('foreign_key_check') as unknown[]
       // Report, don't brick startup over rows that were already dangling before this migration.
       if (broken.length) console.warn(`[hopline] ${broken.length} dangling foreign key(s) after migration ${v + 1}`)
