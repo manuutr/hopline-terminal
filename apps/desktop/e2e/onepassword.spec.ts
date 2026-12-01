@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { MOD, expect, test, waitForWorkspace } from './fixtures'
+import { MOD, expect, stubDialogs, test, waitForWorkspace } from './fixtures'
 
 /**
  * A credential profile that reads its password from 1Password. The `op` here is a fake in a temp
@@ -117,5 +117,55 @@ test('a profile reads its password from 1Password at connect time; the value nev
   })
   expect(rendererState).not.toContain(SECRET)
   expect(filesContaining(dir, SECRET)).toEqual([])
-  expect(readFileSync(join(opDir, 'runs'), 'utf8')).toContain(`read ${REF}`)
+  const reads = () => readFileSync(join(opDir, 'runs'), 'utf8').split('\n').filter((l) => l === `read ${REF}`).length
+  // One read for Test, one for the connect.
+  expect(reads()).toBe(2)
+
+  // The session host kept nothing: a reconnect reads 1Password again, through main.
+  await page.locator('.xterm').first().click()
+  await page.keyboard.type('exit\r')
+  await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
+  await page.keyboard.type('\r')
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await expect(page.locator('[role=dialog] input[type=password]')).toHaveCount(0)
+  expect(reads()).toBe(3)
+})
+
+test('a reference 1Password does not know leaves the tab down with why; fixing it and reconnecting signs in', async ({ hop }) => {
+  const { page, app } = hop
+  await openCredentials(page)
+  await page.getByRole('button', { name: 'Add profile' }).click()
+  const dlg = page.getByRole('dialog', { name: 'New credential profile' })
+  await dlg.getByLabel('Profile name').fill('Wrong item')
+  await dlg.getByLabel('Username').fill('admin')
+  await dlg.getByRole('radio', { name: 'From 1Password' }).click()
+  await dlg.getByLabel('1Password reference').fill('op://Lab/Nope/password')
+  await dlg.getByRole('button', { name: 'Add profile' }).click()
+  await expect(dlg).toBeHidden()
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click()
+
+  await page.getByRole('button', { name: 'New session' }).click()
+  const s = page.getByRole('dialog', { name: 'New session' })
+  await s.getByPlaceholder('core-sw1').fill('wrong-sw')
+  await s.getByPlaceholder('10.0.0.1 or hostname').fill('127.0.0.1')
+  await s.locator('input[type=number]').first().fill(String(sim.port))
+  await s.locator('select').filter({ hasText: 'Ask for password on connect' }).selectOption({ label: 'Wrong item (admin · 1Password)' })
+  await s.getByRole('button', { name: 'Add session' }).click()
+  await expect(s).toBeHidden()
+  await page.getByText('wrong-sw', { exact: true }).first().dblclick()
+  const strip = page.getByRole('status').filter({ hasText: 'Disconnected' })
+  await expect(strip).toContainText('Wrong item: 1Password could not find that item or field')
+
+  // Point the profile at the right item. Sessions use it, so main asks first (answered yes here).
+  await stubDialogs(app, {})
+  await openCredentials(page)
+  await page.locator('[data-credential="Wrong item"]').getByRole('button', { name: /Edit/ }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit Wrong item' })
+  await expect(edit.getByLabel('1Password reference')).toHaveValue('op://Lab/Nope/password')
+  await edit.getByLabel('1Password reference').fill(REF)
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toBeHidden()
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await strip.getByRole('button', { name: /Reconnect/ }).click()
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
 })
