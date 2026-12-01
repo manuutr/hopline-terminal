@@ -25,6 +25,12 @@ The same guard, audit, timeouts, output caps and secret redaction apply to every
 - **OpenAI and Gemini.** Each answer appears when the model finishes its turn. Hopline Terminal sends tool results with the call IDs the provider issued. The token meter uses the provider’s reported usage.
 - **Ollama.** The context window follows the model's own length (at least 8,192 tokens, at most 32k). A long conversation drops its oldest exchanges with a note to the model, and a request that still does not fit is refused before sending ("Context too small") rather than trimmed silently. Redirects are reported, never followed. A server that is not on this machine shows a warning; plain `http` to a remote server needs an acknowledgement for that address. Fleet investigations run one device at a time with Ollama by default.
 
+### Local only
+
+Settings › Assistant › **Keep the assistant on this machine** limits the assistant to a model running on your own computer: Ollama at `localhost`, `127.0.0.0/8` or `::1`. Every other provider, the account clients and any Ollama server elsewhere (a GPU box on your network included) is refused by Hopline Terminal's main process, before anything is sent, with a message that says why. Turning it on during a run stops the run's next request.
+
+While it is on, the status bar shows a quiet **Local only**; hover over it for what it means and who set it, click it to open the setting. A [team policy](team-policy.md) can lock it on with `assistantLocalOnly`, or by allowing only Ollama at loopback addresses.
+
 ### Using an existing subscription
 
 1. Install the official Codex CLI for ChatGPT or Copilot CLI for GitHub Copilot. The setup panel links to the provider’s installer. The executable must be available to the desktop app: Hopline Terminal looks on the `PATH`, in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, and for Copilot also in the copy `gh copilot` downloads (`~/.local/share/gh/copilot`). Behind a company proxy, the client gets the `HTTPS_PROXY`, `NO_PROXY` and `NODE_EXTRA_CA_CERTS` settings Hopline Terminal was started with. Hopline Terminal has been tested with Codex CLI 0.172.0 and Copilot CLI 1.0.117. [Codex CLI](https://developers.openai.com/codex/cli/) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)

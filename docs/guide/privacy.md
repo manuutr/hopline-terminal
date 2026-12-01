@@ -29,7 +29,7 @@ With ChatGPT or GitHub Copilot, the local official client receives a masked prom
 
 With request logging enabled, **What left this machine** shows the masked request body sent to a direct API or Ollama, or the prompt handed to the official subscription client. Entries identify the provider, model, destination, time, session and run, with token counts when available. Local log metadata still identifies the real session, so review an export before sharing it. Headers and the API key are never recorded. The log is encrypted on this machine with the vault's key, keeps at most 5,000 requests or 64 MB, and is on by default. [View and export the request log](ai-assistant.md#what-left-this-machine)
 
-What a provider does with a request is governed by its own terms. To keep inference on this machine, choose a loopback Ollama endpoint and a model that runs locally.
+What a provider does with a request is governed by its own terms. To keep inference on this machine, choose a loopback Ollama endpoint and a model that runs locally, and turn on Settings › Assistant › **Keep the assistant on this machine**. With it on, main refuses every cloud provider, account client and Ollama server that is not at `localhost`, `127.0.0.0/8` or `::1`, and the status bar shows **Local only**. A [team policy](team-policy.md) can lock it on (`assistantLocalOnly`).
 
 ## Crash reports
 
