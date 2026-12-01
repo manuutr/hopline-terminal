@@ -70,7 +70,9 @@ describe('AgentLoop (scripted provider, stub tools)', () => {
     const end = await l.run('question', ctx())
     expect(end).toEqual({ type: 'done', runId: 'r1' })
     expect(provider.results(1)).toEqual(['one', 'two'])
-    expect(events.map((e) => e.type)).toEqual(['text', 'thinking', 'done'])
+    expect(events.filter((e) => e.type !== 'turn').map((e) => e.type)).toEqual(['text', 'thinking', 'done'])
+    // Each model request is bracketed by turn start and end (the panel's silence watch runs in between).
+    expect(events.flatMap((e) => (e.type === 'turn' ? [e.state] : []))).toEqual(['start', 'end', 'start', 'end'])
     expect(dones(events)).toHaveLength(1)
     expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
     expect(provider.seen[0]!.messages[0]!.parts).toEqual([{ type: 'text', text: 'question' }])

@@ -55,7 +55,9 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   expect((await page.evaluate(() => window.hopline.settings.get())).aiIntroDismissed).toBe(true)
 
   // Settings → Assistant shows the saved key by its last 4 and tests the stored key.
-  await page.getByTestId('ai-provider').click() // the provider chip opens Settings
+  // The provider chip opens the model picker; its last button opens Settings.
+  await page.getByTestId('ai-provider').click()
+  await page.getByRole('button', { name: 'Assistant settings' }).click()
   const dlg = page.getByRole('dialog', { name: 'Settings' })
   await expect(dlg.getByTestId('api-key-saved')).toHaveText('Saved · ••••wxyz')
   await dlg.getByRole('button', { name: 'Test connection' }).click()
@@ -129,14 +131,32 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
           if (target.hostname === '127.0.0.1') return original(url, init)
           throw new Error('Unexpected external host in test')
         }
-        if (init?.method === 'GET') return Response.json({ id: 'lab-model' })
+        const gemini = expectedHost.startsWith('generativelanguage')
+        const headers = new Headers(init?.headers)
+        const key = gemini ? headers.get('x-goog-api-key') : headers.get('Authorization')?.replace(/^Bearer /, '')
+        if (key !== 'demo-key-for-this-vendor') throw new Error('Wrong account')
+        if (init?.method === 'GET') {
+          if (/\/models$/.test(target.pathname)) return Response.json(gemini ? { models: [] } : { data: [] })
+          return Response.json(gemini ? { name: 'models/lab-model' } : { id: 'lab-model' })
+        }
         const body = JSON.parse(String(init?.body))
-        if (body.model !== 'lab-model' || new Headers(init?.headers).get('Authorization') !== 'Bearer demo-key-for-this-vendor') throw new Error('Wrong account or model')
-        const check = body.tools?.some((tool: { function: { name: string } }) => tool.function.name === 'connection_check')
-        const message = check
-          ? { tool_calls: [{ id: 'id1', type: 'function', function: { name: 'connection_check', arguments: '{}' } }] }
-          : { content: 'The interface is administratively down.' }
-        return Response.json({ choices: [{ message, finish_reason: check ? 'tool_calls' : 'stop' }] })
+        // OpenAI: the Responses API; Gemini: its native API. Both stream server-sent events.
+        if (gemini ? !target.pathname.endsWith('/models/lab-model:streamGenerateContent') : body.model !== 'lab-model') throw new Error('Wrong model')
+        const names: string[] = gemini ? (body.tools?.[0]?.functionDeclarations ?? []).map((t: { name: string }) => t.name) : (body.tools ?? []).map((t: { name: string }) => t.name)
+        const check = names.includes('connection_check')
+        const events = gemini
+          ? [
+              ...(check ? [] : [{ candidates: [{ content: { parts: [{ text: 'Reading the interface state.', thought: true }] } }] }]),
+              { candidates: [{ content: { parts: [check ? { functionCall: { name: 'connection_check', args: {} } } : { text: 'The interface is administratively down.' }] }, finishReason: 'STOP' }] }
+            ].map((e) => 'data: ' + JSON.stringify(e) + '\r\n\r\n')
+          : [
+              ...(check ? [] : [{ type: 'response.reasoning_summary_text.delta', item_id: 'rs', summary_index: 0, delta: 'Reading the interface state.' }]),
+              check
+                ? { type: 'response.output_item.done', item: { type: 'function_call', call_id: 'id1', name: 'connection_check', arguments: '{}' } }
+                : { type: 'response.output_text.delta', item_id: 'm', delta: 'The interface is administratively down.' },
+              { type: 'response.completed', response: { status: 'completed', model: 'lab-model' } }
+            ].map((e) => 'event: ' + e.type + '\ndata: ' + JSON.stringify(e) + '\n\n')
+        return new Response(events.join(''), { headers: { 'Content-Type': 'text/event-stream' } })
       }
     }, host)
     await hop.connect('core-sw1')
@@ -154,8 +174,12 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await composer.fill('Explain the interface status')
     await composer.press('Enter')
     await expect(page.getByText('The interface is administratively down.', { exact: true })).toBeVisible()
+    // The model's reasoning streamed into the Thinking block (folded once the answer came).
+    await page.getByTestId('ai-thinking').getByRole('button', { name: 'Thinking' }).click()
+    await expect(page.getByTestId('ai-thinking')).toContainText('Reading the interface state.')
 
     await page.getByTestId('ai-provider').click()
+    await page.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByTestId('api-key-saved')).toContainText('ndor')
     await settings.getByRole('button', { name: 'Test connection' }).click()
@@ -165,7 +189,12 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await page.getByRole('option', { name: new RegExp(other) }).click()
     await expect(settings.getByLabel(other + ' API key')).toHaveValue('')
     await expect(settings.getByTestId('api-key-saved')).toHaveCount(0)
-    await settings.getByLabel(other + ' model ID').fill('second-model')
+    // The model picker: the vendor's list (none without a key) and "Other model…" for a typed id.
+    await settings.getByRole('combobox', { name: other + ' model', exact: true }).click()
+    await page.getByRole('option', { name: /Other model/ }).click()
+    await settings.getByRole('textbox', { name: other + ' model id' }).fill('second-model')
+    await settings.getByRole('textbox', { name: other + ' model id' }).press('Enter')
+    await expect(settings.getByRole('combobox', { name: other + ' model', exact: true })).toHaveText(/second-model/)
     await settings.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(settings).toHaveCount(0)
     const saved = await page.evaluate(() => window.hopline.settings.get())

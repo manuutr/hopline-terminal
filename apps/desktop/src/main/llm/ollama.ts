@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { endpointUrl, isInsecureEndpoint, isLoopbackEndpoint, parseOrigin } from '@shared/ollama'
+import type { Effort } from '@shared/providers'
 import type { AiHealth, AiTestCode, AiTestResult, OllamaModel, OllamaModelsError, OllamaModelsResult } from '@shared/types'
+import { providerEvent } from './cloud-http'
 import { ContextTooSmallError, fitContext } from './context'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, ProviderCapabilities, StopReason, ToolSpec, TurnRequest, TurnResult } from './types'
 
@@ -233,6 +235,16 @@ async function* ndjson(res: Response): AsyncGenerator<unknown> {
   }
 }
 
+/**
+ * Ollama's `think`, only for a model whose /api/show lists "thinking" (any other model refuses the
+ * field) and only when an effort was chosen. gpt-oss takes the level itself; other thinking models
+ * only switch thinking on, so any level means on.
+ */
+export function ollamaThink(model: string, thinking: boolean | undefined, effort: Effort | undefined): boolean | Effort | undefined {
+  if (!thinking || !effort) return undefined
+  return /(^|\/)gpt-oss(:|$)/.test(model) ? effort : true
+}
+
 export class OllamaProvider implements LlmProvider {
   readonly id = PROVIDER
   readonly logsWire = true
@@ -240,13 +252,20 @@ export class OllamaProvider implements LlmProvider {
   /** `num_ctx` as sent (at least OLLAMA_MIN_NUM_CTX). */
   private readonly numCtx: number
 
+  readonly selection: { model: string; effort?: Effort }
+  /** What `think` carries, or undefined to leave it out (see ollamaThink). */
+  private readonly think: boolean | Effort | undefined
+
   constructor(
     private readonly endpoint: string,
     private readonly model: string,
     /** From /api/show (`modelInfo`); without it: tools on, the fallback context. */
-    info: { tools?: boolean | null; numCtx?: number; contextLength?: number | null } = {}
+    info: { tools?: boolean | null; numCtx?: number; contextLength?: number | null; thinking?: boolean } = {},
+    effort?: Effort
   ) {
     checkEndpoint(endpoint)
+    this.think = ollamaThink(model, info.thinking, effort)
+    this.selection = { model, ...(this.think !== undefined && effort ? { effort } : {}) }
     this.numCtx = info.numCtx ?? OLLAMA_NUM_CTX
     // The request is fitted to the model's own window when that is smaller than num_ctx (a 4k
     // model still gets num_ctx 8k, but a server that clamps to 4k must not cut the system prompt).
@@ -270,6 +289,7 @@ export class OllamaProvider implements LlmProvider {
       messages: toWire(req.system, fitted.messages),
       ...(tools.length ? { tools: toWireTools(tools) } : {}),
       stream: true,
+      ...(this.think !== undefined ? { think: this.think } : {}),
       options: { num_ctx: numCtx }
     }
     // The egress log records exactly this body; if it can't (and must), nothing is sent.
@@ -283,7 +303,9 @@ export class OllamaProvider implements LlmProvider {
     const calls: Extract<Part, { type: 'tool_call' }>[] = []
     try {
       for await (const chunk of ndjson(res)) {
+        req.onActivity?.()
         const c = readChunk(chunk)
+        providerEvent('ollama', [c.thinking && 'thinking', c.content && 'content', c.calls.length && 'tool_calls', c.done && 'done'].filter(Boolean).join('+') || 'chunk')
         if (c.thinking && thinking < OLLAMA_MAX_THINKING) {
           const t = c.thinking.slice(0, OLLAMA_MAX_THINKING - thinking)
           thinking += t.length
@@ -313,7 +335,8 @@ export class OllamaProvider implements LlmProvider {
     }
     const parts: Part[] = [...(text ? [{ type: 'text' as const, text }] : []), ...calls]
     const stop: StopReason = calls.length ? 'tool_use' : doneReason === 'length' ? 'max_tokens' : 'end'
-    return { message: { role: 'assistant', parts }, stop, ...(usage.inputTokens || usage.outputTokens ? { usage } : {}) }
+    // Ollama runs the model it was asked for (it has no aliases that switch models).
+    return { message: { role: 'assistant', parts }, stop, model: this.model, ...(usage.inputTokens || usage.outputTokens ? { usage } : {}) }
   }
 }
 
@@ -321,6 +344,8 @@ export class OllamaProvider implements LlmProvider {
 export interface ModelInfo {
   tools: boolean | null
   contextLength: number | null
+  /** /api/show lists "thinking": the model takes `think` (undefined on an old server). */
+  thinking?: boolean
 }
 
 /** Read `capabilities` and `model_info["<general.architecture>.context_length"]` from an /api/show answer. */
@@ -336,7 +361,7 @@ export function readShow(show: unknown): ModelInfo {
     const any = direct ?? Object.entries(mi).find(([k]) => k.endsWith('.context_length'))?.[1]
     if (typeof any === 'number' && Number.isFinite(any) && any > 0) contextLength = Math.floor(any)
   }
-  return { tools, contextLength }
+  return { tools, contextLength, ...(Array.isArray(caps) && caps.includes('thinking') ? { thinking: true } : {}) }
 }
 
 export async function modelInfo(endpoint: string, model: string, signal: AbortSignal = AbortSignal.timeout(DISCOVERY_TIMEOUT_MS)): Promise<ModelInfo> {
@@ -394,7 +419,7 @@ export async function listOllamaModels(endpoint: string): Promise<OllamaModelsRe
         } catch {
           /* old server: capability unknown */
         }
-        return { name: m.name, sizeBytes: m.size, parameterSize: m.details.parameter_size, family: m.details.family, tools: info.tools, contextLength: info.contextLength, numCtx: numCtxFor(info.contextLength) }
+        return { name: m.name, sizeBytes: m.size, parameterSize: m.details.parameter_size, family: m.details.family, tools: info.tools, contextLength: info.contextLength, numCtx: numCtxFor(info.contextLength), ...(info.thinking ? { thinking: true } : {}) }
       })
     )
     // Tool-capable models first: they are the ones the assistant can use.
@@ -468,7 +493,7 @@ export async function ollamaHealth(endpoint: string, model: string): Promise<AiH
     const numCtx = numCtxFor(info.contextLength)
     const window = fitWindow(numCtx, info.contextLength)
     const mode = info.tools === false ? 'suggest mode (no tool calling)' : 'tool calling'
-    return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
+    return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, ...(info.thinking ? { thinking: true } : {}), numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
   } catch (e) {
     const err = e instanceof OllamaError ? e : new OllamaError('other', 'The Ollama check failed.')
     return { ...base, ok: false, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? `Model ${model} is not on the server. Pull it first ("ollama pull ${model}").` : err.message }

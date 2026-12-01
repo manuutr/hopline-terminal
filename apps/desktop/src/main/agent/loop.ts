@@ -2,7 +2,7 @@ import type { AgentEventBody } from '@shared/types'
 import { describeLlmError } from '../llm/anthropic'
 import type { NetworkPrivacy } from '../llm/network-privacy'
 import { safeProvider } from '../llm/safe'
-import type { ChatMessage, LlmProvider, Part, ToolSpec, TurnMeta } from '../llm/types'
+import type { ChatMessage, LlmProvider, Part, ToolSpec, TurnMeta, TurnResult } from '../llm/types'
 
 /**
  * The provider-agnostic agent loop: one conversation, one tool set, one budget, one event stream.
@@ -122,15 +122,33 @@ export class AgentLoop {
       const provider = safeProvider(await this.o.provider(), { privacy: conv.privacy })
       for (let i = 0; i < maxIterations; i++) {
         if (signal.aborted) throw new Error('Cancelled.')
-        const result = await provider.turn({
-          system: this.o.system(),
-          messages: conv.messages,
-          tools: this.o.tools.specs,
-          signal,
-          meta: { ...this.o.meta, runId },
-          onText: (t) => this.o.emit({ type: 'text', runId, text: t }),
-          onThinking: (t) => this.o.emit({ type: 'thinking', runId, text: t })
-        })
+        const chosen = { provider: provider.id, model: provider.selection?.model ?? '', ...(provider.selection?.effort ? { effort: provider.selection.effort } : {}) }
+        this.o.emit({ type: 'turn', runId, state: 'start', ...chosen })
+        let lastActivity = 0
+        let result: TurnResult
+        try {
+          result = await provider.turn({
+            system: this.o.system(),
+            messages: conv.messages,
+            tools: this.o.tools.specs,
+            signal,
+            meta: { ...this.o.meta, runId },
+            onText: (t) => this.o.emit({ type: 'text', runId, text: t }),
+            onThinking: (t) => this.o.emit({ type: 'thinking', runId, text: t }),
+            // At most one a second: the panel only needs to know the request is alive.
+            onActivity: () => {
+              const now = Date.now()
+              if (now - lastActivity < 1000) return
+              lastActivity = now
+              this.o.emit({ type: 'activity', runId })
+            }
+          })
+        } catch (e) {
+          // Ends the silence watch; `done` follows with the error.
+          this.o.emit({ type: 'turn', runId, state: 'end', ...chosen })
+          throw e
+        }
+        this.o.emit({ type: 'turn', runId, state: 'end', ...chosen, ...(result.model ? { model: result.model, reported: true } : {}) })
         conv.messages.push(result.message)
 
         if (result.stop === 'refusal') {

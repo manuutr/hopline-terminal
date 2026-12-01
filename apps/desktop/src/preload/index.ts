@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AgentEvent, FrameState, HoplineApi, PasteProgress, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
+import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
@@ -239,7 +240,8 @@ const api: HoplineApi = {
   workspaceChat: {
     ask: (req) => inv('workspaceChat:ask', req),
     cancel: () => inv('workspaceChat:cancel'),
-    reset: () => inv('workspaceChat:reset')
+    reset: () => inv('workspaceChat:reset'),
+    onProgress: (cb) => on<[ChatProgress]>('workspaceChat:progress', cb)
   },
   packets: {
     openDropped: (file) => inv('packets:drop', webUtils.getPathForFile(file)),
@@ -252,7 +254,8 @@ const api: HoplineApi = {
     finish: () => inv('packets:finish'),
     cancel: () => inv('packets:cancel'),
     close: () => inv('packets:close'),
-    onStage: (cb) => on<[string, boolean]>('packets:stage', cb)
+    onStage: (cb) => on<[string, boolean]>('packets:stage', cb),
+    onProgress: (cb) => on<[ChatProgress]>('packets:progress', cb)
   },
   transfer: {
     open: (tabId) => inv('transfer:open', tabId),
@@ -323,7 +326,8 @@ const api: HoplineApi = {
     test: (req) => inv('ai:test', req),
     connect: (req) => inv('ai:connect', req),
     health: () => inv('ai:health'),
-    ollamaModels: (endpoint) => inv('ai:ollamaModels', endpoint)
+    ollamaModels: (endpoint) => inv('ai:ollamaModels', endpoint),
+    models: (provider) => inv('ai:models', { provider })
   },
   links: { open: (url) => inv('links:open', url) },
   a11y: {

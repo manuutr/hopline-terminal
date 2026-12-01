@@ -6,7 +6,8 @@ import { expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
-import { AccountClients, codexAnswer, codexFlags, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { AccountClients, codexAnswer, codexFlags, codexServerFlags, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { fakeCodexServer } from './fake-codex-server'
 import { DEVICE_TOOL_SPECS } from '../src/main/agent/device-tools'
 import { safeProvider } from '../src/main/llm/safe'
 import { AiService } from '../src/main/llm/service'
@@ -28,7 +29,15 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
   const log = new EgressLog(db, key)
   let authorize!: () => void
   const consent = new Promise<void>(resolve => { authorize = resolve })
-  let received = ''
+  let received = '', codexAuth = ''
+  // ChatGPT turns go through Codex app-server (JSON-RPC); sign-in still runs `codex login`.
+  const codex = fakeCodexServer(async ({ prompt, emit, done }) => {
+    received = prompt
+    codexAuth = await readFile(join(codex.calls.at(-1)!.env.CODEX_HOME!, 'auth.json'), 'utf8')
+    emit('item/completed', { item: { id: 'm', type: 'agentMessage', text: 'The link is down.' } })
+    emit('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 61, outputTokens: 6 } } })
+    done()
+  })
   vi.stubEnv('OPENAI_API_KEY', 'ambient-key')
   vi.stubEnv('GITHUB_TOKEN', 'ambient-token')
   const accounts = new AccountClients(root, settings, async (_bin, args, opts) => {
@@ -45,15 +54,11 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
     }
     expect(await readFile(stateFile, 'utf8')).toBe(secret)
     received = opts.input!
-    if (id === 'chatgpt') {
-      expect(args).toContain('permissions.hopline.filesystem={":root"="deny"}')
-      return '{"type":"item.completed","item":{"type":"agent_message","text":"The link is down."}}\n{"type":"turn.completed","usage":{"input_tokens":61,"output_tokens":6}}'
-    }
     expect(args).toContain('--available-tools=')
     await writeFile(args[args.indexOf('--usage-output-file') + 1]!, JSON.stringify({ modelMetrics: { fixture: { usage: { inputTokens: 61, outputTokens: 6 } } } }))
     await writeFile(join(home, 'session-store.db'), received)
     return JSON.stringify({ type: 'session.start', data: {} }) + '\n' + JSON.stringify({ type: 'assistant.message', data: { content: 'The link is down.' } }) + '\n'
-  }, async () => 'official-test-client')
+  }, async () => 'official-test-client', codex.serve)
   const ai = new AiService(settings, { accounts, egress: log })
   try {
     expect(await ai.account(id, 'start')).toMatchObject({ phase: 'starting' })
@@ -75,6 +80,18 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
     expect(provider.capabilities?.tools).toBe(true)
     expect(provider.capabilities?.fleet).toBe(false)
     expect(result).toMatchObject({ stop: 'end', usage: { inputTokens: 61, outputTokens: 6 } })
+    if (id === 'chatgpt') {
+      const call = codex.calls[0]!
+      expect(call.args).toEqual(codexServerFlags)
+      expect(call.env.OPENAI_API_KEY).toBeUndefined()
+      expect(call.env.GITHUB_TOKEN).toBeUndefined()
+      expect(codexAuth).toBe(secret)
+      // An ephemeral thread with approval "never", and never a sandbox of its own (the hopline profile stays).
+      const start = call.sent.find(m => m['method'] === 'thread/start')!['params'] as Record<string, unknown>
+      expect(start).toMatchObject({ ephemeral: true, approvalPolicy: 'never' })
+      expect(start).not.toHaveProperty('sandbox')
+      expect(start).not.toHaveProperty('model')
+    }
     expect(received).not.toMatch(/dc-west|Payroll transit|ambient-|only-the-vendor/)
     expect(received).toContain('Gi1/2 down')
     const entry = await log.get(log.list()[0]!.id)
@@ -211,18 +228,17 @@ it('ChatGPT: Codex runs locked down, offers the device tools through the protoco
   const settings = new SettingsService(new Repo(db), key)
   await settings.saveAccountProfile('chatgpt', Buffer.from(JSON.stringify({ 'auth.json': '{}' })))
   const prompts: string[] = []
-  const codex = (text: string) => [
-    { type: 'thread.started', thread_id: 't' }, { type: 'turn.started' },
-    { type: 'item.completed', item: { id: 'r', type: 'reasoning', text: 'thinking' } },
-    { type: 'item.completed', item: { id: 'm', type: 'agent_message', text } },
-    { type: 'turn.completed', usage: { input_tokens: 40, output_tokens: 9 } }
-  ].map(e => JSON.stringify(e)).join('\n') + '\n'
   const replies = ['Checking the release.\n' + fence('[{"name":"run_show_command","input":{"command":"show version","reason":"Release"}}]'), 'It runs IOS XE 17.9.4.']
-  const accounts = new AccountClients(root, settings, async (_bin, args, opts) => {
-    expect(args).toEqual(codexFlags)
-    prompts.push(opts.input!)
-    return codex(replies.shift()!)
-  }, async () => 'official-test-client')
+  const codex = fakeCodexServer(({ prompt, emit, done }) => {
+    prompts.push(prompt)
+    const text = replies.shift()!
+    // The answer streams in small pieces, the tool block included.
+    for (let i = 0; i < text.length; i += 7) emit('item/agentMessage/delta', { itemId: 'm', delta: text.slice(i, i + 7) })
+    emit('item/completed', { item: { id: 'm', type: 'agentMessage', text } })
+    emit('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 40, outputTokens: 9 } } })
+    done()
+  })
+  const accounts = new AccountClients(root, settings, async () => { throw new Error('turns never use codex exec') }, async () => 'official-test-client', codex.serve)
   try {
     const provider = accounts.adapter('chatgpt')
     expect(provider.capabilities).toMatchObject({ tools: true, fleet: false, maxContext: 64_000 })
@@ -247,17 +263,24 @@ it('ChatGPT: Codex runs locked down, offers the device tools through the protoco
   } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
 })
 
-it('ChatGPT: Codex starts with its own shell, files, network, browsers, apps and agents switched off', () => {
-  const disabled = codexFlags.flatMap((f, i) => codexFlags[i - 1] === '--disable' ? [f] : [])
+it.each([['exec', codexFlags], ['app-server', codexServerFlags]] as const)('ChatGPT: Codex %s starts with its own shell, files, network, browsers, apps and agents switched off', (mode, flags) => {
+  const disabled = flags.flatMap((f, i) => flags[i - 1] === '--disable' ? [f] : [])
   for (const f of ['shell_tool', 'unified_exec', 'plugins', 'hooks', 'browser_use', 'browser_use_external', 'computer_use', 'apps', 'image_generation', 'view_image', 'goals', 'multi_agent', 'multi_agent_v2']) expect(disabled).toContain(f)
   for (const c of ['default_permissions="hopline"', 'permissions.hopline.filesystem={":root"="deny"}', 'permissions.hopline.network.enabled=false', 'approval_policy="never"', 'web_search="disabled"', 'forced_login_method="chatgpt"']) {
-    expect(codexFlags[codexFlags.indexOf(c) - 1]).toBe('-c')
+    expect(flags[flags.indexOf(c) - 1]).toBe('-c')
   }
-  expect(codexFlags).toContain('--ignore-user-config')
-  expect(codexFlags).toContain('--ephemeral')
-  expect(codexFlags).not.toContain('--dangerously-bypass-approvals-and-sandbox')
-  expect(codexFlags.some(f => /danger-full-access|workspace-write|--sandbox|^-s$|--full-auto|--yolo/.test(f))).toBe(false)
-  expect(codexFlags.at(-1)).toBe('-')
+  expect(flags).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+  expect(flags.some(f => /danger-full-access|workspace-write|--sandbox|^-s$|--full-auto|--yolo/.test(f))).toBe(false)
+  if (mode === 'exec') {
+    expect(flags).toContain('--ignore-user-config')
+    expect(flags).toContain('--ephemeral')
+    expect(flags.at(-1)).toBe('-')
+  } else {
+    // The same lockdown as exec, flag for flag, plus the reasoning summary.
+    expect(flags.slice(0, 3)).toEqual(['app-server', '--listen', 'stdio://'])
+    expect(flags.slice(3, -2)).toEqual(codexFlags.slice(6, -1))
+    expect(flags.slice(-2)).toEqual(['-c', 'model_reasoning_summary="detailed"'])
+  }
 })
 
 it('ChatGPT: a turn in which Codex ran a tool of its own is discarded, not answered', () => {

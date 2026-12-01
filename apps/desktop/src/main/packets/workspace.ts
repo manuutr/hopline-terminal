@@ -5,6 +5,7 @@ import { basename } from 'node:path'
 import { CAPTURE_BYTES, type CaptureSource, type PacketsApi } from '@shared/packets'
 import type { CaptureDownload } from '../files/service'
 import type { Session } from '@shared/types'
+import type { ChatProgress } from '@shared/workspace-chat'
 import type { LlmProvider } from '../llm/types'
 import { writePrivateFile } from '../private-file'
 import type { GuardedRunner } from '../productivity/runner'
@@ -22,6 +23,7 @@ interface Deps {
   runner: GuardedRunner
   owns(tabId: string): boolean
   stage(s: string, canFinish?: boolean): void
+  progress?(e: ChatProgress): void
   provider(): Promise<LlmProvider>
   sessions(): Session[]
 }
@@ -156,7 +158,7 @@ export class PacketWorkspace {
       const trace = id ? this.current(id) : undefined
       const provider = await this.d.provider()
       signal.throwIfAborted()
-      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [])
+      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [], this.d.progress)
       signal.throwIfAborted()
       if (trace) this.history = [...this.history, { question, answer: answer.slice(0, 4000) }].slice(-6)
       return answer
