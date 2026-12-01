@@ -1,0 +1,54 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { openDb } from '../src/main/db'
+import { Repo } from '../src/main/db/repo'
+import { AccountClients } from '../src/main/llm/account-clients'
+import type { TurnRequest } from '../src/main/llm/types'
+import { SettingsService } from '../src/main/settings'
+import { DataKey } from '../src/main/vault/datakey'
+import { fakeCodexServer, type TurnScript } from './fake-codex-server'
+
+vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
+
+/** Security review of PR #47 ("fix first"): each case failed before its fix. */
+
+const req = (over: Partial<TurnRequest> = {}): TurnRequest => ({
+  system: 'Inspect the device.', messages: [{ role: 'user', parts: [{ type: 'text', text: 'Is Gi1/0/1 up?' }] }],
+  tools: [], signal: new AbortController().signal, onText: () => {}, onThinking: () => {}, ...over
+})
+
+async function codexTurnWith(script: TurnScript): Promise<{ result: Promise<unknown>; sent: () => Record<string, unknown>[]; done: () => Promise<void> }> {
+  const db = openDb(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'hopline-hardening-'))
+  const key = new DataKey()
+  key.setKey(randomBytes(32))
+  const settings = new SettingsService(new Repo(db), key)
+  await settings.saveAccountProfile('chatgpt', Buffer.from(JSON.stringify({ 'auth.json': '{}' })))
+  const codex = fakeCodexServer(script)
+  const accounts = new AccountClients(root, settings, async () => '', async () => 'codex', codex.serve)
+  const result = accounts.adapter('chatgpt').turn(req())
+  result.catch(() => {})
+  return {
+    result, sent: () => codex.calls[0]?.sent ?? [],
+    done: async () => { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
+  }
+}
+
+describe('Codex app-server fails closed', () => {
+  // Request names Codex has or may add that do not say "approval", "tool", "elicitation" or "permissions".
+  it.each(['execCommand', 'applyPatch', 'account/chatgptAuthTokens/refresh', 'some/futureRequest'])('a server request (%s) discards the turn', async (method) => {
+    const t = await codexTurnWith(({ request, emit, done }) => {
+      request(method, { threadId: 'thread-1' })
+      emit('item/completed', { item: { id: 'm1', type: 'agentMessage', text: 'Done.' } })
+      done()
+    })
+    try {
+      await expect(t.result).rejects.toThrow(/own tools/)
+      // It was refused, never answered with a result.
+      expect(t.sent().some((m) => m['id'] === 1000 && 'result' in m)).toBe(false)
+    } finally { await t.done() }
+  })
+})

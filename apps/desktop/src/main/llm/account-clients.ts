@@ -336,10 +336,10 @@ export function codexTurn(proc: ClientProcess, o: {
         return
       }
       if (m.id !== undefined) {
-        // A request from the server: nothing is approved or answered here.
+        // A request from the server, whatever its name: nothing is approved or answered here, and
+        // the turn ends (fail closed: a request Hopline does not know of may be Codex acting).
         proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
-        if (/approval|tool|elicitation|permissions/i.test(method)) finish(new Error(CODEX_OWN_TOOL))
-        return
+        return finish(new Error(CODEX_OWN_TOOL))
       }
       if (p['threadId'] !== undefined && threadId && p['threadId'] !== threadId) return
       switch (method) {
