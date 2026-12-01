@@ -35,6 +35,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = (async (...args: unknown[]) => {
         const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { cancelId?: number } | undefined
+        ;(globalThis as { tftpCancelled?: number }).tftpCancelled = ((globalThis as { tftpCancelled?: number }).tftpCancelled ?? 0) + 1
         return { response: o?.cancelId ?? 0, checkboxChecked: false }
       }) as unknown as typeof dialog.showMessageBox
     })
@@ -44,7 +45,10 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await dlg.getByLabel('Port').fill('0')
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
     await dlg.getByRole('button', { name: 'Start', exact: true }).click()
-    // Cancelled in main's box: nothing runs.
+    // Cancelled in main's box: nothing runs. Wait until main has asked: its checks before the box
+    // (listing, link probe) take longer on Windows, and the stub below must not answer this start.
+    await expect.poll(() => app.evaluate(() => (globalThis as { tftpCancelled?: number }).tftpCancelled ?? 0)).toBe(1)
+    await expect(dlg.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
     await expect(page.getByTestId('tftp-status-item')).toHaveCount(0)
     expect(await page.evaluate(() => window.hopline.tftp.status())).toEqual({ state: 'idle' })
 
