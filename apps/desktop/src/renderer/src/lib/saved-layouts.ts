@@ -3,7 +3,7 @@
  * them. Pure functions (no React, no store, no IPC) so they are unit tested. Storage and
  * validation live in main (main/ux.ts); the store applies the plan (store.ts `openLayout`).
  */
-import { treePanes, type LayoutTree, type SavedLayout, type SavedLayoutTab } from '@shared/ux'
+import { LAYOUT_LIMITS, treeDepth, treePanes, type LayoutTree, type SavedLayout, type SavedLayoutTab } from '@shared/ux'
 import { normalizeSizes, type LayoutNode, type SerializedNode } from './layout'
 
 /** What a terminal tab points at when a layout is captured. */
@@ -81,6 +81,19 @@ export function captureLayout(input: CaptureInput): Capture {
     tabs.push(t)
   })
   return { tabs, active, names, skipped }
+}
+
+/** Why a capture is over main's limits (a plain sentence), or undefined when it fits. */
+export function tooLarge(c: Pick<Capture, 'tabs'>): string | undefined {
+  const L = LAYOUT_LIMITS
+  if (c.tabs.length > L.tabs) return `A layout holds up to ${L.tabs} tabs; this window has ${c.tabs.length} with saved sessions.`
+  const wide = (t: LayoutTree): boolean => !('pane' in t) && (t.children.length > L.children || t.children.some(wide))
+  for (const t of c.tabs) {
+    if (treePanes(t.tree).length > L.panes) return `A tab in a layout holds up to ${L.panes} panes.`
+    if (treeDepth(t.tree) > L.depth) return `Splits in a layout nest up to ${L.depth} levels deep.`
+    if (wide(t.tree)) return `A split in a layout holds up to ${L.children} panes side by side.`
+  }
+  return undefined
 }
 
 export interface OpenPlan {

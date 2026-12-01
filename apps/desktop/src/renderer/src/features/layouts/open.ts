@@ -99,8 +99,7 @@ export async function openSavedLayout(layout: SavedLayout): Promise<void> {
     toast(`Cannot open layout ${layout.name}`, { description: 'None of its sessions exist any more.' })
     return
   }
-  const st = useLayouts.getState()
-  if (st.lastId !== layout.id && st.items.some((l) => l.id === layout.id)) void st.write({ lastId: layout.id, items: st.items })
+  if (useLayouts.getState().lastId !== layout.id) void useLayouts.getState().write((cur) => (cur.items.some((l) => l.id === layout.id) ? { ...cur, lastId: layout.id } : null))
   const groups = ui.openLayout(plan.tabs, plan.active, holdConnect)
   const order = connectOrder(groups, Math.min(plan.active, groups.length - 1))
   const sessionIds = [...new Set(order.map((id) => useUi.getState().tabs.find((t) => t.tabId === id)?.sessionId).filter((x): x is string => !!x))]
