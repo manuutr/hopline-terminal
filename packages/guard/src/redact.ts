@@ -437,7 +437,9 @@ export const REDACT_RULES: readonly RedactRule[] = [
     2,
     { gate: /snmp/i }
   ),
-  R('junos-snmp-community', 'Junos hierarchical `community X {`.', /^(\s*(?:set\s+snmp\s+)?community\s+)("?)(?!<redacted>)([^\s;{"]+)\2/gm, 3, { gate: /community/i }),
+  // Separators are `[ \t]`: with `\s`, `^\s*` under `m` restarted on every blank line and ran
+  // across all of them, quadratic on hostile output (review 1.5 M12).
+  R('junos-snmp-community', 'Junos hierarchical `community X {`.', /^([ \t]*(?:set[ \t]+snmp[ \t]+)?community[ \t]+)("?)(?!<redacted>)([^\s;{"]+)\2/gm, 3, { gate: /community/i }),
   R(
     'snmpv3-auth',
     'SNMPv3 `auth|priv md5|sha|aes|des X` (IOS, NX-OS, EOS).',
