@@ -117,15 +117,62 @@ function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
   }
 }
 
-const codexFlags = [
+/**
+ * Codex CLI has no "no tools" switch like Copilot's `--available-tools=`, so it is locked down in
+ * three layers (checked against Codex CLI 0.172.0 with a local fake Responses API; docs/guide/ai-assistant.md):
+ * 1. Its tools are switched off by feature: shell, exec, plugins, hooks, browsers, computer use,
+ *    ChatGPT apps (connectors), images, goals, agents. `--disable` refuses an unknown name, so a
+ *    renamed feature stops the client (fails closed) instead of leaving the tool on; `-c
+ *    features.x=false` is ignored when unknown and only adds belt and braces. What a model still
+ *    sees is apply_patch (writes refused below), MCP resource listing (no servers: user config is
+ *    ignored), the clock, and sub-agents that inherit all of this.
+ * 2. The permission profile denies the whole filesystem and the network, and approvals never
+ *    escalate: a patch is "rejected by the read-only sandbox", and a shell cannot even start.
+ * 3. codexAnswer() discards a turn whose events show Codex ran a tool of its own. Only a backstop:
+ *    the gpt-6 "code mode" `exec` tool calls its nested tools (apply_patch, MCP resources) without
+ *    any JSONL event, so those rely on layers 1 and 2.
+ * Device commands only ever run through the fenced protocol below, in main, through the guard.
+ */
+export const codexFlags = [
   'exec', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--json',
   '-c', 'default_permissions="hopline"', '-c', 'permissions.hopline.filesystem={":root"="deny"}',
   '-c', 'permissions.hopline.network.enabled=false', '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
   '-c', 'tools.experimental_request_user_input.enabled=false', '-c', 'include_environment_context=false',
   '-c', 'cli_auth_credentials_store="file"', '-c', 'project_doc_max_bytes=0', '-c', 'forced_login_method="chatgpt"',
-  ...['shell_tool','unified_exec','plugins','hooks','browser_use','image_generation','view_image','goals','multi_agent','multi_agent_v2'].flatMap(f => ['--disable', f]),
+  ...['shell_tool','unified_exec','plugins','hooks','browser_use','image_generation','view_image','goals','multi_agent','multi_agent_v2',
+    'apps','computer_use','browser_use_external'].flatMap(f => ['--disable', f]),
+  ...['in_app_browser','tool_suggest','skill_search','remote_plugin','skill_mcp_dependency_install','workspace_dependencies','memories']
+    .flatMap(f => ['-c', `features.${f}=false`]),
   '-'
 ]
+
+/** Codex `--json` item types that are only text: anything else means Codex used a tool of its own. */
+const CODEX_TEXT_ITEMS = new Set(['agent_message', 'reasoning', 'error', 'todo_list'])
+
+/**
+ * The final agent message and usage of Codex CLI's JSONL output (`exec --json`). A turn in which
+ * Codex ran a tool of its own (a command, a file change, an MCP or app call, a web search, a
+ * sub-agent) is discarded: device work only goes through Hopline Terminal's tools.
+ */
+export function codexAnswer(out: string): { answer: string; usage?: TurnResult['usage'] } {
+  let answer = '', usage: TurnResult['usage'], complete = false
+  for (const line of out.split('\n')) {
+    if (!line.trim()) continue
+    let event
+    try { event = JSON.parse(line) } catch { throw new Error('Codex returned an unreadable response.') }
+    if (typeof event?.type === 'string' && event.type.startsWith('item.')) {
+      const kind = event.item?.type
+      if (typeof kind !== 'string' || !CODEX_TEXT_ITEMS.has(kind)) throw new Error('Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.')
+    }
+    if (event?.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') answer = event.item.text
+    if (event?.type === 'turn.completed') {
+      complete = true
+      if (Number.isSafeInteger(event.usage?.input_tokens) && Number.isSafeInteger(event.usage?.output_tokens)) usage = { inputTokens: event.usage.input_tokens, outputTokens: event.usage.output_tokens }
+    }
+  }
+  if (!complete) throw new Error('Codex did not finish its answer.')
+  return { answer, usage }
+}
 const copilotFlags = [
   '--silent', '--stream', 'off', '--no-auto-update', '--no-custom-instructions', '--no-ask-user',
   '--disable-builtin-mcps', '--available-tools=', '--deny-tool=shell', '--deny-tool=write', '--deny-tool=read', '--sync-session=off', '--log-level', 'none',
@@ -164,7 +211,7 @@ async function copilotUsage(file: string): Promise<TurnResult['usage']> {
 
 /**
  * Tool calls for the subscription clients. The official CLI runs with every tool of its own denied
- * (copilotFlags), so it cannot reach a device or this machine. Instead the model asks Hopline
+ * (copilotFlags, codexFlags), so it cannot reach a device or this machine. Instead the model asks Hopline
  * Terminal to run a tool by answering with one fenced block in a fixed format; the adapter turns
  * that block into ordinary tool calls, and the agent loop runs them exactly like an API model's:
  * through the guard, the audit log, the approval cards and the per-turn limits. The next turn sends
@@ -387,20 +434,7 @@ export class AccountClients {
           })
           let answer = out.trim(), usage: TurnResult['usage'] = counts
           if (id === 'copilot') answer = copilotAnswer(out)
-          if (id === 'chatgpt') {
-            answer = ''
-            let complete = false
-            for (const line of out.split('\n').filter(Boolean)) {
-              let event
-              try { event = JSON.parse(line) } catch { throw new Error('Codex returned an unreadable response.') }
-              if (event.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') answer = event.item.text
-              if (event.type === 'turn.completed') {
-                complete = true
-                if (Number.isSafeInteger(event.usage?.input_tokens) && Number.isSafeInteger(event.usage?.output_tokens)) usage = { inputTokens: event.usage.input_tokens, outputTokens: event.usage.output_tokens }
-              }
-            }
-            if (!complete) throw new Error('Codex did not finish its answer.')
-          }
+          if (id === 'chatgpt') ({ answer, usage } = codexAnswer(out))
           if (!answer) throw new Error('The provider returned an empty answer.')
           const called = tools.length ? parseToolReply(answer, tools) : null
           if (called) {

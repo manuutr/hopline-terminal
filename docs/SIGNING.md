@@ -44,8 +44,8 @@ How it works: electron-builder calls `apps/desktop/scripts/signpath-sign.cjs` fo
 Why `SIGNPATH_PUBLISHER` is required (Phase 6–8 review, H1): electron-updater verifies a downloaded installer's Authenticode signature only against `publisherName` in the app's `resources/app-update.yml`. With a custom sign hook electron-builder cannot read the publisher from a certificate, so without this secret the file would have no `publisherName` and every update would install without a signature check. The config refuses to build in that case, and the release workflow fails a signed Windows build whose `app-update.yml` lacks `publisherName`. To find the CN: open a SignPath-signed `.exe` › Properties › Digital Signatures › Details › View Certificate › Subject `CN=`.
 
 If SignPath Foundation requires its GitHub Action with origin verification instead of the REST API:
-1. Sign the installer with `signpath/github-action-submit-signing-request` after `package (windows)`.
-2. Run `node scripts/release/cli.mjs refresh <dir>`. It rewrites the sha512 and size in `latest.yml` for every changed file. Without this step, updates fail their checksum.
+1. Sign the installers with `signpath/github-action-submit-signing-request` after `package (windows)` and `package (windows-arm64)`.
+2. Run `node scripts/release/cli.mjs merge <dir>` (it folds the arm64 feed into `latest.yml`), then `node scripts/release/cli.mjs refresh <dir>`. It rewrites the sha512 and size in `latest.yml` for every changed file. Without this step, updates fail their checksum.
 3. Still set `SIGNPATH_PUBLISHER` for the package build, even with the other `SIGNPATH_*` secrets unset: the config then writes `publisherName` into `app-update.yml` without signing. Without it the installed app is notify-only and never installs an update itself.
 
 ### Option B: Azure Artifact Signing (formerly Trusted Signing)
@@ -63,6 +63,10 @@ If SignPath Foundation requires its GitHub Action with origin verification inste
    | `AZURE_SIGN_PUBLISHER` | The publisher name exactly as in the certificate (the CN) |
 
 electron-builder signs through `azureSignOptions`, also before `latest.yml` is written.
+
+### Windows on Arm
+
+The arm64 installer is built and signed by its own job, `package (windows-arm64)` on a `windows-11-arm` runner, with the same secrets and the same `publisherName` check. Windows has one update feed name for every arch, so that job uploads its feeds as `latest.yml.arm64` and `beta.yml.arm64`, and the release job runs `node scripts/release/cli.mjs merge`: the arm64 installer joins the `files:` list of `latest.yml` (and `beta.yml`), after the x64 one, which stays the top-level `path`. electron-updater picks the installer whose name contains the running app's arch, so x64 installs keep getting `-win-x64.exe` and Arm installs get `-win-arm64.exe`, the way `latest-mac.yml` serves both Mac builds. An x64 copy running under emulation on an Arm PC stays on x64 until it is reinstalled from the arm64 installer.
 
 ## macOS: Developer ID, hardened runtime, notarization
 
@@ -153,7 +157,7 @@ A user (Settings › Updates & privacy) or a team policy (`crashReportDsn`) can 
 
 Auto-install happens only where the downloaded update's signature is checked before it runs (Phase 6–8 review, M1). Everything else is **notify-only**: Hopline Terminal says a new version exists and links to its release page, and never downloads or installs anything on its own.
 
-On a notify-only build, **Settings › Updates & privacy › Update** downloads the installer this copy came from, on that click only. It checks the file against `SHA256SUMS.txt` from the same release and deletes it on a mismatch, then hands it over: the Windows installer or the macOS disk image opens and Hopline Terminal quits (refused while a session is open), and a Linux AppImage, deb or rpm is put in Downloads and shown in its folder, with the install command in Settings. The user runs it. A download stalled for a minute ends with **Try again**. The file is written by Hopline Terminal itself, not by a browser, so it does not carry the Windows download mark or the macOS quarantine flag, and SmartScreen and Gatekeeper may not warn about the unsigned installer the way they do for a browser download. The checksum catches a broken or truncated download; it is not a signature, because it comes from the same release as the installer. Builds with no matching download (Windows on Arm, Linux on Arm, a Linux package without `resources/package-type`) keep the release-page link. The code is `src/main/update/manual.ts`.
+On a notify-only build, **Settings › Updates & privacy › Update** downloads the installer this copy came from, on that click only. It checks the file against `SHA256SUMS.txt` from the same release and deletes it on a mismatch, then hands it over: the Windows installer or the macOS disk image opens and Hopline Terminal quits (refused while a session is open), and a Linux AppImage, deb or rpm is put in Downloads and shown in its folder, with the install command in Settings. The user runs it. A download stalled for a minute ends with **Try again**. The file is written by Hopline Terminal itself, not by a browser, so it does not carry the Windows download mark or the macOS quarantine flag, and SmartScreen and Gatekeeper may not warn about the unsigned installer the way they do for a browser download. The checksum catches a broken or truncated download; it is not a signature, because it comes from the same release as the installer. x64 and arm64 builds each fetch their own file (`-win-arm64.exe`, `-linux-arm64.AppImage`, `-linux-arm64.deb`, `-linux-aarch64.rpm` on Arm). Builds with no matching download (another CPU, a Linux package without `resources/package-type`) keep the release-page link. The code is `src/main/update/manual.ts`.
 
 | Build | Updates |
 | --- | --- |

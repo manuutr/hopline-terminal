@@ -12,6 +12,8 @@
     "dist:win": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --win nsis --x64",
     "dist:linux": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage --x64",
     "dist:linux:all": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage deb rpm --x64",
+    "dist:win:arm64": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --win nsis --arm64",
+    "dist:linux:all:arm64": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage deb rpm --arm64",
     "dist:mac": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --mac",
     "e2e": "playwright test"
   },

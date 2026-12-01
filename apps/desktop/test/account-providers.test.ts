@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
-import { AccountClients, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
+import { AccountClients, codexAnswer, codexFlags, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
 import { DEVICE_TOOL_SPECS } from '../src/main/agent/device-tools'
 import { safeProvider } from '../src/main/llm/safe'
 import { AiService } from '../src/main/llm/service'
@@ -72,7 +72,7 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
       messages: [{ role: 'user', parts: [{ type: 'text', text: 'dc-west#show interface\nPort Description: Payroll transit\nGi1/2 down' }] }],
       onText: () => {}, onThinking: () => {}
     })
-    expect(provider.capabilities?.tools).toBe(id === 'copilot')
+    expect(provider.capabilities?.tools).toBe(true)
     expect(provider.capabilities?.fleet).toBe(false)
     expect(result).toMatchObject({ stop: 'end', usage: { inputTokens: 61, outputTokens: 6 } })
     expect(received).not.toMatch(/dc-west|Payroll transit|ambient-|only-the-vendor/)
@@ -172,6 +172,79 @@ it('Copilot: offers the device tools, returns the calls, and sends results back 
     expect(conv[1].parts.at(-1)).toMatchObject({ call: id, tool: 'run_show_command' })
     expect(conv[2].parts[0]).toEqual({ result_of: id, result: 'Version: FortiGate v7.4.13' })
   } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
+})
+
+it('ChatGPT: Codex runs locked down, offers the device tools through the protocol, and sends results back', async () => {
+  const db = openDb(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'hopline-account-codex-tools-'))
+  const key = new DataKey()
+  key.setKey(randomBytes(32))
+  const settings = new SettingsService(new Repo(db), key)
+  await settings.saveAccountProfile('chatgpt', Buffer.from(JSON.stringify({ 'auth.json': '{}' })))
+  const prompts: string[] = []
+  const codex = (text: string) => [
+    { type: 'thread.started', thread_id: 't' }, { type: 'turn.started' },
+    { type: 'item.completed', item: { id: 'r', type: 'reasoning', text: 'thinking' } },
+    { type: 'item.completed', item: { id: 'm', type: 'agent_message', text } },
+    { type: 'turn.completed', usage: { input_tokens: 40, output_tokens: 9 } }
+  ].map(e => JSON.stringify(e)).join('\n') + '\n'
+  const replies = ['Checking the release.\n' + fence('[{"name":"run_show_command","input":{"command":"show version","reason":"Release"}}]'), 'It runs IOS XE 17.9.4.']
+  const accounts = new AccountClients(root, settings, async (_bin, args, opts) => {
+    expect(args).toEqual(codexFlags)
+    prompts.push(opts.input!)
+    return codex(replies.shift()!)
+  }, async () => 'official-test-client')
+  try {
+    const provider = accounts.adapter('chatgpt')
+    expect(provider.capabilities).toMatchObject({ tools: true, fleet: false, maxContext: 64_000 })
+    const base = { system: 'Inspect the device', signal: new AbortController().signal, tools: DEVICE_TOOL_SPECS, onThinking: () => {} }
+    let shown = ''
+    const first = await provider.turn({ ...base, onText: t => { shown += t }, messages: [{ role: 'user', parts: [{ type: 'text', text: 'What does it run?' }] }] })
+    expect(first).toMatchObject({ stop: 'tool_use', usage: { inputTokens: 40, outputTokens: 9 } })
+    expect(shown).toBe('Checking the release.\n')
+    const call = first.message.parts.find(p => p.type === 'tool_call') as { id: string; name: string; input: unknown; invalid?: string }
+    expect(call).toMatchObject({ name: 'run_show_command', input: { command: 'show version' } })
+    expect(call.invalid).toBeUndefined()
+    // The brief comes first in plain text: the device tools, and an explicit "your own tools are off".
+    expect(prompts[0]).toMatch(/^You are running inside Hopline Terminal, not as a coding agent\./)
+    expect(prompts[0]).toContain('TOOLS (JSON)')
+    const second = await provider.turn({ ...base, onText: () => {}, messages: [
+      { role: 'user', parts: [{ type: 'text', text: 'What does it run?' }] },
+      first.message,
+      { role: 'user', parts: [{ type: 'tool_result', id: call.id, content: 'Cisco IOS XE Software, Version 17.09.04' }] }
+    ] })
+    expect(second).toMatchObject({ stop: 'end', message: { parts: [{ type: 'text', text: 'It runs IOS XE 17.9.4.' }] } })
+    expect(prompts[1]).toContain(JSON.stringify({ result_of: call.id, result: 'Cisco IOS XE Software, Version 17.09.04' }))
+  } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
+})
+
+it('ChatGPT: Codex starts with its own shell, files, network, browsers, apps and agents switched off', () => {
+  const disabled = codexFlags.flatMap((f, i) => codexFlags[i - 1] === '--disable' ? [f] : [])
+  for (const f of ['shell_tool', 'unified_exec', 'plugins', 'hooks', 'browser_use', 'browser_use_external', 'computer_use', 'apps', 'image_generation', 'view_image', 'goals', 'multi_agent', 'multi_agent_v2']) expect(disabled).toContain(f)
+  for (const c of ['default_permissions="hopline"', 'permissions.hopline.filesystem={":root"="deny"}', 'permissions.hopline.network.enabled=false', 'approval_policy="never"', 'web_search="disabled"', 'forced_login_method="chatgpt"']) {
+    expect(codexFlags[codexFlags.indexOf(c) - 1]).toBe('-c')
+  }
+  expect(codexFlags).toContain('--ignore-user-config')
+  expect(codexFlags).toContain('--ephemeral')
+  expect(codexFlags).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+  expect(codexFlags.some(f => /danger-full-access|workspace-write|--sandbox|^-s$|--full-auto|--yolo/.test(f))).toBe(false)
+  expect(codexFlags.at(-1)).toBe('-')
+})
+
+it('ChatGPT: a turn in which Codex ran a tool of its own is discarded, not answered', () => {
+  const ok = [{ type: 'item.completed', item: { type: 'agent_message', text: 'Fine.' } }, { type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 2 } }]
+  const out = (events: unknown[]) => events.map(e => JSON.stringify(e)).join('\n')
+  expect(codexAnswer(out(ok))).toEqual({ answer: 'Fine.', usage: { inputTokens: 1, outputTokens: 2 } })
+  // Text-only items pass: reasoning, a plan, Codex's own warnings.
+  expect(codexAnswer(out([{ type: 'item.completed', item: { type: 'error', message: 'Model metadata not found' } }, { type: 'item.updated', item: { type: 'todo_list', items: [] } }, ...ok])).answer).toBe('Fine.')
+  for (const kind of ['command_execution', 'file_change', 'mcp_tool_call', 'web_search', 'collab_tool_call', 'something_new']) {
+    for (const phase of ['item.started', 'item.completed']) {
+      expect(() => codexAnswer(out([{ type: phase, item: { id: 'x', type: kind } }, ...ok])), `${phase} ${kind}`).toThrow(/own tools/)
+    }
+  }
+  expect(() => codexAnswer(out([{ type: 'item.started', item: {} }, ...ok]))).toThrow(/own tools/)
+  expect(() => codexAnswer(out([ok[0]!]))).toThrow(/did not finish/)
+  expect(() => codexAnswer('not json')).toThrow(/unreadable/)
 })
 
 it('finds the Copilot CLI that `gh copilot` downloaded into GitHub CLI’s data folder', async () => {
