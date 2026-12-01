@@ -176,12 +176,14 @@ export const OllamaModelName = z.string().trim().min(1).max(200).regex(/^[\w.:/@
 export const AiTestRequest = z
   .object({
     provider: AiProvider,
-    model: z.string().trim().min(1).max(200),
+    // A model id only (it reaches URLs, request bodies and client arguments); '' is an account's default.
+    model: z.string().trim().pipe(ModelId.or(z.literal(''))),
     key: z.string().trim().min(1).max(512).optional(),
     endpoint: Endpoint.optional(),
     insecureAck: z.boolean().optional()
   })
   .strict()
+  .refine((r) => r.model !== '' || (ACCOUNT_PROVIDERS as readonly string[]).includes(r.provider), { path: ['model'], message: 'Enter a model id.' })
 
 export const SettingsPatch = z
   .object({
@@ -192,9 +194,9 @@ export const SettingsPatch = z
     aiReadOnly: z.boolean(),
     aiLocalOnly: z.boolean(),
     aiProvider: AiProvider,
-    openaiModel: z.string().trim().min(1).max(200),
-    geminiModel: z.string().trim().min(1).max(200),
-    aiModel: z.string().min(1).max(100),
+    openaiModel: z.string().trim().pipe(ModelId),
+    geminiModel: z.string().trim().pipe(ModelId),
+    aiModel: ModelId,
     accountModels: z.object({ chatgpt: ModelId.or(z.literal('')), copilot: ModelId.or(z.literal('')) }).partial().strict(),
     aiEffort: z.object(Object.fromEntries(PROVIDERS.map((p) => [p, EffortChoice])) as Record<(typeof PROVIDERS)[number], typeof EffortChoice>).partial().strict(),
     ollamaEndpoint: Endpoint,

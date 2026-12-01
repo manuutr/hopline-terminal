@@ -147,6 +147,9 @@ function expire(entries: Entry[], why: keyof typeof CLOSED_TEXT, id?: string): E
   return entries.map((e) => (e.kind === 'proposal' && e.state === 'pending' && (id === undefined || e.id === id) ? { ...e, state: 'expired', closed: CLOSED_TEXT[why] } : e))
 }
 
+/** Reasoning text kept per answer in the panel (main caps it per turn too; a long run has many turns). */
+export const MAX_PANEL_THINKING = 200_000
+
 export const useAi = create<AiState>((set, get) => {
   const patch = (tabId: string, f: (t: Thread) => Thread) =>
     set((s) => ({ byTab: { ...s.byTab, [tabId]: f(s.byTab[tabId] ?? { entries: [] }) } }))
@@ -308,7 +311,7 @@ export const useAi = create<AiState>((set, get) => {
             const target =
               last?.kind === 'assistant' ? { ...last } : ({ kind: 'assistant', id: uid(), text: '', thinking: '' } as Extract<Entry, { kind: 'assistant' }>)
             if (e.type === 'text') target.text += e.text
-            else target.thinking += e.text
+            else if (target.thinking.length < MAX_PANEL_THINKING) target.thinking += e.text.slice(0, MAX_PANEL_THINKING - target.thinking.length)
             if (last?.kind === 'assistant') entries[entries.length - 1] = target
             else entries.push(target)
             return alive({ ...t, entries })

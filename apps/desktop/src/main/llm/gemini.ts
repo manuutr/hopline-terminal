@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { CLOUD, isModelId, type Effort } from '@shared/providers'
 import type { AiTestResult } from '@shared/types'
-import { CloudError, failure, httpError, providerEvent, readJson, readSse } from './cloud-http'
+import { CloudError, failure, httpError, namesSetting, providerEvent, readJson, readSse, settingRung } from './cloud-http'
 import { fitContext } from './context'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 
@@ -149,20 +149,23 @@ export class GeminiProvider implements LlmProvider {
    * A model that refuses one (HTTP 400: a level it lacks, or no thinking at all) is asked again
    * with the next; the one that works is kept for later turns.
    */
-  private ladder: (Record<string, unknown> | null)[] | null = null
-
   async turn(req: TurnRequest): Promise<TurnResult> {
-    let ladder = (this.ladder ??= this.effort ? [geminiThinking(this.model, this.effort), { includeThoughts: true }, null] : [{ includeThoughts: true }, null])
+    const all = this.effort ? [geminiThinking(this.model, this.effort), { includeThoughts: true }, null] : [{ includeThoughts: true }, null]
+    const key = `gemini\0${this.model}\0${this.effort ?? ''}`
+    let ladder = all.slice(Math.min(settingRung.get(key), all.length - 1))
     for (;;) {
       try {
-        return await this.stream(req, 16_384, ladder[0] ?? null)
+        const r = await this.stream(req, 16_384, ladder[0] ?? null)
+        // The setting that worked is remembered for this model, once it has worked.
+        if (ladder.length < all.length) settingRung.set(key, all.length - ladder.length)
+        return r
       } catch (e) {
-        const refused = e instanceof CloudError && e.code === 'other' && /HTTP 400/.test(e.message)
+        const refused = e instanceof CloudError && e.setting
         if (!refused || ladder.length < 2) {
           if (refused && this.effort) throw new CloudError('other', `${(e as Error).message} The model may not take an effort setting: choose Model default under Effort.`)
           throw e
         }
-        ladder = this.ladder = ladder.slice(1)
+        ladder = ladder.slice(1)
       }
     }
   }
@@ -183,7 +186,12 @@ export class GeminiProvider implements LlmProvider {
       method: 'POST', headers: { 'x-goog-api-key': this.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       redirect: 'error', signal: req.signal, body: JSON.stringify(body)
     })
-    if (!r.ok) throw httpError(r, await readJson(r), HOST)
+    if (!r.ok) {
+      const data = await readJson(r)
+      const err = httpError(r, data, HOST)
+      if (r.status === 400 && thinking && namesSetting(data, /thinking[ _]?(config|level|budget)|include[ _]?thoughts/i)) err.setting = true
+      throw err
+    }
     const st: { text: string; finish: string; blocked: boolean; model?: string; usage?: TurnResult['usage']; calls: Extract<Part, { type: 'tool_call' }>[]; chunks: number } = { text: '', finish: '', blocked: false, calls: [], chunks: 0 }
     await readSse(r, (data) => {
       const c = chunkSchema.safeParse(data)
@@ -216,7 +224,9 @@ export class GeminiProvider implements LlmProvider {
       const u = c.data.usageMetadata
       if (u?.promptTokenCount !== undefined) st.usage = { inputTokens: u.promptTokenCount, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) }
     }, req.signal)
-    if (!st.chunks) throw new CloudError('other', 'The provider ended the answer early.')
+    // A stream cut before its finishReason (a dropped connection) is incomplete: neither its calls
+    // nor its text are acted on. A prompt blocked outright has no candidate to finish.
+    if (!st.chunks || (!st.finish && !st.blocked)) throw new CloudError('other', 'The provider ended the answer early.')
     const refused = st.blocked || ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'].includes(st.finish)
     const truncated = st.finish === 'MAX_TOKENS'
     if (st.finish === 'MALFORMED_FUNCTION_CALL') throw new CloudError('other', 'The model sent a malformed tool call. Ask again, or choose another model.')
@@ -224,7 +234,7 @@ export class GeminiProvider implements LlmProvider {
     const parts: Part[] = [...(st.text ? [{ type: 'text' as const, text: st.text }] : []), ...(toolTurn ? st.calls : [])]
     return {
       message: { role: 'assistant', parts },
-      stop: refused ? 'refusal' : truncated ? 'max_tokens' : toolTurn ? 'tool_use' : st.finish === 'STOP' || !st.finish ? 'end' : 'other',
+      stop: refused ? 'refusal' : truncated ? 'max_tokens' : toolTurn ? 'tool_use' : st.finish === 'STOP' ? 'end' : 'other',
       ...(refused ? { detail: 'The provider declined this request.' } : {}),
       ...(st.model ? { model: st.model } : {}),
       ...(st.usage ? { usage: st.usage } : {})
