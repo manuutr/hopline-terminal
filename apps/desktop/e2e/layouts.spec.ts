@@ -30,6 +30,16 @@ const unlockDialog = (page: Page) => page.getByRole('dialog', { name: 'Unlock Ho
 const devicePassword = (page: Page) => page.locator('[role=dialog]').filter({ hasNot: page.getByText('Master password', { exact: true }) }).locator('input[type=password]')
 const seedPorts = () => `${ios.port},${eos.port},1`
 
+const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
+
+async function saveAs(page: Page, name: string) {
+  await runCommand(page, 'Save layout as')
+  const prompt = page.getByRole('dialog', { name: 'Save layout as' })
+  await prompt.getByRole('textbox').fill(name)
+  await prompt.getByRole('textbox').press('Enter')
+  await expect(toast(page, `Saved layout ${name}`)).toBeVisible()
+}
+
 async function runCommand(page: Page, title: string) {
   await page.keyboard.press(`${MOD}+K`)
   const input = page.getByRole('combobox', { name: 'Command palette' })
@@ -54,11 +64,14 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await expect(set).toBeHidden()
     await page.getByRole('button', { name: 'Close', exact: true }).last().click()
 
-    // core-sw1 on the left, dist-eos1 split to the right (focused).
+    // Save core-sw1 alone as "Core" from the palette.
     await showSessions(page)
     await treeRow(page, 'core-sw1').first().dblclick()
     const core = await tabIdOf(page, 0)
     await expect.poll(() => textOf(page, core)).toMatch(/core-sw1#\s*$/)
+    await saveAs(page, 'Core')
+
+    // Split right with dist-eos1 (focused), then update "Core" with the current tabs.
     await page.locator('.xterm').first().click()
     await page.keyboard.press(`${MOD}+D`)
     const launcher = page.locator('[data-launcher] input')
@@ -68,19 +81,30 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await expect.poll(() => tabIdOf(page, 1)).not.toBe('')
     const dist = await tabIdOf(page, 1)
     await expect.poll(() => textOf(page, dist)).toMatch(/dist-eos1[#>]\s*$/)
+    await runCommand(page, 'Update layout Core with current')
+    await expect(toast(page, 'Updated layout Core')).toBeVisible()
+    await saveAs(page, 'Scratch')
 
-    // Nothing to update yet; save it under a name from the palette.
-    await runCommand(page, 'Save layout as')
-    const prompt = page.getByRole('dialog', { name: 'Save layout as' })
-    await prompt.getByRole('textbox').fill('Core pair')
-    await prompt.getByRole('textbox').press('Enter')
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Saved layout Core pair' })).toBeVisible()
-
-    // It is listed with what it holds.
+    // The list: rename one, delete the other (each asks over the list, which stays open).
     await runCommand(page, 'Open layout')
     const dlg = page.getByRole('dialog', { name: 'Layouts' })
-    await expect(dlg.locator('[data-layout="Core pair"]')).toContainText('1 tab · 2 panes')
-    await page.keyboard.press('Escape')
+    await expect(dlg.locator('[data-layout="Core"]')).toContainText('1 tab · 2 panes')
+    await dlg.getByRole('button', { name: 'Rename Core' }).click()
+    const rename = page.getByRole('dialog', { name: 'Rename layout' })
+    await rename.getByRole('textbox').fill('Core pair')
+    await rename.getByRole('textbox').press('Enter')
+    await expect(dlg.locator('[data-layout="Core pair"]')).toBeVisible()
+    await dlg.getByRole('button', { name: 'Delete Scratch' }).click()
+    await page.getByRole('dialog', { name: 'Delete layout Scratch?' }).getByRole('button', { name: 'Delete' }).click()
+    await expect(dlg.locator('[data-layout="Scratch"]')).toHaveCount(0)
+    await expect(dlg).toBeVisible()
+
+    // Opening adds its tab after the open one; nothing is closed.
+    await dlg.getByRole('button', { name: 'Open layout Core pair' }).click()
+    await expect(dlg).toBeHidden()
+    await expect(page.getByRole('tab')).toHaveCount(2)
+    await expect(panes(page)).toHaveCount(2)
+    expect(await textOf(page, core)).toMatch(/core-sw1#\s*$/)
 
     await page.evaluate(() => window.hopline.settings.update({ reopenLastLayout: true }))
   } finally {
@@ -120,8 +144,10 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await expect(unlockDialog(page)).toBeVisible()
     await unlockDialog(page).getByRole('button', { name: 'Not now' }).click()
     await expect(unlockDialog(page)).toBeHidden()
-    for (let answered = 0; answered < 2; answered++) {
+    // The focused pane (dist-eos1) is let through first; core-sw1 waits for its turn.
+    for (const name of ['dist-eos1', 'core-sw1']) {
       await expect(devicePassword(page)).toBeVisible()
+      await expect(page.getByRole('dialog').filter({ has: page.locator('input[type=password]') })).toContainText(name)
       await expect(unlockDialog(page)).toBeHidden()
       await devicePassword(page).fill('admin')
       await devicePassword(page).press('Enter')
@@ -143,7 +169,7 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
   const fourth = await launchHopline({ dir, seedPorts: seedPorts() })
   try {
     const { page } = fourth
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Skipped dist-eos1' })).toBeVisible()
+    await expect(toast(page, 'Skipped dist-eos1')).toBeVisible()
     await expect(panes(page)).toHaveCount(1)
     await unlockDialog(page).getByLabel('Master password').fill(MASTER)
     await unlockDialog(page).getByLabel('Master password').press('Enter')

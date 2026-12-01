@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { uxHandlers } from '../src/main/ipc/ux'
 import { LayoutStoreSchema, UxStore } from '../src/main/ux'
 import { pane, type LayoutNode } from '../src/renderer/src/lib/layout'
-import { captureLayout, connectOrder, layoutSummary, nameList, planOpen, type PaneSession } from '../src/renderer/src/lib/saved-layouts'
+import { captureLayout, connectOrder, layoutSummary, nameList, planOpen, tooLarge, type PaneSession } from '../src/renderer/src/lib/saved-layouts'
 import type { LayoutStore, SavedLayout } from '@shared/ux'
 
 const split = (dir: 'row' | 'column', children: LayoutNode[], sizes = children.map(() => 100 / children.length)): LayoutNode => ({ type: 'split', id: 's' + Math.random(), dir, children, sizes })
@@ -34,6 +34,13 @@ describe('capturing a window as a layout', () => {
     // The active tab had nothing to keep: the nearest earlier kept tab becomes active.
     expect(c.active).toBe(0)
     expect(c.names).toEqual({ core: 'core-sw1', eos: 'dist-eos1', junos: 'edge-mx1' })
+  })
+
+  it('explains a window over the stored limits in plain words before main would refuse it', () => {
+    const wide = { split: 'row' as const, sizes: Array(17).fill(100 / 17), children: Array.from({ length: 17 }, () => ({ pane: null })) }
+    expect(tooLarge({ tabs: [{ tree: wide, focus: 0 }] })).toMatch(/up to 16 panes side by side/)
+    expect(tooLarge({ tabs: Array.from({ length: 33 }, () => ({ tree: { pane: 'a' }, focus: 0 })) })).toMatch(/up to 32 tabs/)
+    expect(tooLarge({ tabs: [{ tree: { pane: 'a' }, focus: 0 }] })).toBeUndefined()
   })
 
   it('has nothing to save when only quick connect tabs are open', () => {
