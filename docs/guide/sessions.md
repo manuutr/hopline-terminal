@@ -47,7 +47,7 @@ The platform starts as Auto-detect. **Save as session** in the tab menu keeps it
 - **MobaXterm**: an `.mxtsessions` or `.mobaconf` export, or the bookmarks in `MobaXterm.ini`;
 - **PuTTY**: a `.reg` export of its sessions;
 - **ssh_config**: your OpenSSH config. `Host` entries become sessions and `ProxyJump` becomes a jump host chain; port forwards are kept in the notes only;
-- **CSV**: one row per device. Headers are matched loosely: `ip`, `host`, `hostname` or `address` for the address; `name`, `device` or `label` for the name; `port`, `protocol`, `username`, `folder` (or `site`, `group`), `platform` (or `os`), `tags`, `notes`, `baud`;
+- **CSV**: one row per device. Headers are matched loosely: `ip`, `host`, `hostname` or `address` for the address; `name`, `device` or `label` for the name; `port`, `protocol`, `username`, `folder` (or `site`, `group`), `platform` (or `os`), `tags`, `notes`, `baud`. An address written as `host:port` or `[2001:db8::1]:port` is split into host and port; a port column, when filled, wins;
 - **NetBox or Nautobot**: from the API, with a token kept in the vault.
 
 ![The import review](img/import-review.png)
@@ -109,7 +109,7 @@ Right-click a session or folder › **Overrides…** (also **Overrides for this 
 
 ![The overrides dialog](img/overrides-dialog.png)
 
-You can set: terminal theme, font, font size, line height, cursor, output highlighting, autocomplete, keep-alive, auto-reconnect, and (folders only) log to file.
+You can set: terminal theme, font, font size, line height, cursor, output highlighting, [highlight rule sets](terminal.md#your-own-highlight-rules), autocomplete, keep-alive, auto-reconnect, and (folders only) log to file.
 
 - A folder's values apply to everything below it, unless a nearer folder or the session sets its own. The dialog shows where each inherited value comes from.
 - Terminal settings apply to open tabs at once; connection settings on the next connect.

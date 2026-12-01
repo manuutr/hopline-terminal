@@ -277,6 +277,8 @@ export interface Settings {
   autoReconnect: boolean
   /** Color interfaces, addresses, states and errors in terminal output (display only). */
   termHighlight: boolean
+  /** Highlight rule sets in use (ids, shared/highlight-rules.ts). Painted only while termHighlight is on. */
+  termHighlightSets: string[]
   /** Ghost-text completion and command hints at the device prompt (cli-model, never sends anything itself). */
   termAutocomplete: boolean
   /** Extra font family tried before the bundled JetBrains Mono. Empty: bundled font. */
@@ -895,6 +897,15 @@ export interface HoplineApi {
       import(): Promise<import('./theme-file').ThemeDraft | null>
       /** Main's save dialog; false when cancelled. */
       export(t: import('./ux').CustomTheme): Promise<boolean>
+    }
+    /** Highlight rule sets (shared/highlight-rules.ts); patterns are validated in main on every write. */
+    rules: {
+      get(): Promise<import('./highlight-rules').HighlightRuleSet[]>
+      set(list: import('./highlight-rules').HighlightRuleSet[]): Promise<import('./highlight-rules').HighlightRuleSet[]>
+      /** Main's file picker, then validate; new ids, nothing stored. Null when cancelled. */
+      import(): Promise<import('./highlight-rules').HighlightRuleSet[] | null>
+      /** Main's save dialog; false when cancelled. */
+      export(sets: import('./highlight-rules').HighlightRuleSet[]): Promise<boolean>
     }
     /** `hopline://settings/<section>/<key>` from the OS, validated in main. */
     onDeepLink(cb: (link: import('./settings-registry').DeepLink) => void): () => void

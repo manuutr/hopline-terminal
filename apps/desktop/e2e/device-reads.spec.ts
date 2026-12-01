@@ -65,3 +65,32 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
   expect(rows.length).toBeGreaterThanOrEqual(8)
   expect(rows.every((r) => r.kind === 'read')).toBe(true)
 })
+
+test('change check on a large routing table compares route counts per protocol', async ({ hop }) => {
+  const { page } = hop
+  // A BGP feed large enough that `show ip route` is past what Hopline Terminal keeps (64 KB).
+  const peer = hop.sims.ios.device.bgp.find((n) => n.upSince !== undefined)!
+  const saved = peer.routes
+  peer.routes = [...(saved ?? []), ...Array.from({ length: 1600 }, (_, i) => ({ prefix: `172.${16 + (i >> 8)}.${i & 255}.0`, mask: 24 }))]
+  try {
+    await hop.connect('core-sw1')
+    await page.getByRole('button', { name: 'Show the device panel' }).click()
+    const panel = page.getByRole('region', { name: 'Device' })
+    await panel.getByRole('radio', { name: 'Check' }).click()
+    const checks = panel.getByRole('list', { name: 'Checks' })
+    for (const label of ['Interfaces', 'BGP peers', 'OSPF neighbors']) await checks.getByRole('checkbox', { name: label }).uncheck()
+    await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+    await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible({ timeout: 30_000 })
+    await expect(checks.getByRole('listitem').filter({ hasText: 'Routing table' })).toContainText('route counts')
+    await expect(checks).not.toContainText('too large')
+
+    peer.routes = saved
+    await panel.getByRole('button', { name: 'Compare now' }).click()
+    const result = panel.getByRole('region', { name: 'Change check result' })
+    await expect(result.getByRole('list', { name: 'Findings' })).toContainText(/Routes from bgp \d+: \d+ → \d+/, { timeout: 30_000 })
+    await expect(result.locator('details').filter({ hasText: 'Routing table' }).first()).toContainText('route counts per protocol')
+    await axeCheck(page, 'device panel: route counts')
+  } finally {
+    peer.routes = saved
+  }
+})

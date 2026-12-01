@@ -209,6 +209,23 @@ export function showRoute(d: Device): string {
   ].join('\n')
 }
 
+/** `show route summary`: the IOS layout (classful networks vs subnets), from the same RIB. */
+export function showRouteSummary(d: Device): string {
+  const rib = asaRib(d)
+  const row = (name: string, rs: AsaRoute[]): string => {
+    const nets = rs.filter((r) => r.mask === 0 || r.mask === 8 || r.mask === 16 || r.mask === 24).length
+    return `${pad(name, 16)}${pad(nets, 12)}${pad(rs.length - nets, 12)}0           ${pad(rs.length * 104, 12)}${rs.length * 296}`
+  }
+  return [
+    'IP routing table maximum-paths is 3',
+    'Route Source    Networks    Subnets     Replicates  Overhead    Memory (bytes)',
+    row('connected', rib.filter((r) => r.code === 'C' || r.code === 'L')),
+    row('static', rib.filter((r) => r.code.startsWith('S'))),
+    row('internal', []),
+    row('Total', rib)
+  ].join('\n')
+}
+
 export function showArp(d: Device): string {
   return d.arp
     .map((a) => ({ a, i: d.interfaces.find((x) => x.name === a.iface) }))

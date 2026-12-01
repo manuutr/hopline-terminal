@@ -28,7 +28,7 @@ export const REDACTED = '<redacted>'
  * Bumped whenever the ruleset changes what it redacts. Stored data that was redacted with an older
  * version (the audit log) is redacted again on startup.
  */
-export const REDACT_RULESET_VERSION = 3
+export const REDACT_RULESET_VERSION = 4
 
 export interface RedactRule {
   /** Stable id (tests and docs refer to it). */
@@ -72,6 +72,8 @@ const NOT_DONE = String.raw`(?!["']?<redacted>)(?![=:])`
  * refuses them as a value; the specific rules below skip over them to the real secret.
  */
 const QUAL = String.raw`(?!(?:address|hostname|manager|operator|port-access|user-name|inside|outside|set|add|remove|print|edit|export|ipv4|ipv6)(?:[ \t]|$))`
+/** Junos `… type md5 value <redacted>`: the secret was taken by its own rule; `type`/`value` are not values. */
+const JUNOS_VALUE_DONE = String.raw`(?!(?:type[ \t]+\S{1,32}[ \t]+)?value[ \t]+["']?<redacted>)`
 /**
  * A secret value: quoted string or a single token (bounded). A `;` or `{` ends the token only when
  * whitespace or the end follows (Junos `password x;`, `community x {`); inside a token
@@ -145,7 +147,7 @@ const R = (id: string, description: string, re: RegExp, secret: number | readonl
 })
 
 // Every complete or truncated PEM/PPK form below needs one of these case-sensitive markers.
-const KEY_BLOCK_MARKER = /PRIVATE KEY-----|Private-(?:Lines|MAC):/
+const KEY_BLOCK_MARKER = /PRIVATE KEY(?: BLOCK)?-----|Private-(?:Lines|MAC):/
 
 export const REDACT_RULES: readonly RedactRule[] = [
   // ---- private keys (multi-line)
@@ -165,6 +167,20 @@ export const REDACT_RULES: readonly RedactRule[] = [
     'A PEM BEGIN line whose END never arrived (the output cap cut it off): redacted to the next BEGIN line or the end of the text.',
     /-----BEGIN ([A-Z0-9 ]*)PRIVATE KEY-----((?:(?!-----END )[\s\S])*?)(?=-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
     2,
+    { replacement: ` ${REDACTED}`, gate: KEY_BLOCK_MARKER }
+  ),
+  R(
+    'pgp-private-key',
+    'OpenPGP armored private key: the headers and body between `BEGIN PGP PRIVATE KEY BLOCK` and its END line.',
+    /-----BEGIN PGP PRIVATE KEY BLOCK-----((?:(?!-----BEGIN )[\s\S])*?)-----END PGP PRIVATE KEY BLOCK-----/g,
+    1,
+    { replacement: ` ${REDACTED} `, gate: KEY_BLOCK_MARKER }
+  ),
+  R(
+    'pgp-private-key-unterminated',
+    'A PGP private key BEGIN line whose END never arrived (the output cap cut it off): redacted to the next BEGIN line or the end of the text.',
+    /-----BEGIN PGP PRIVATE KEY BLOCK-----((?:(?!-----END )[\s\S])*?)(?=-----BEGIN |$)/g,
+    1,
     { replacement: ` ${REDACTED}`, gate: KEY_BLOCK_MARKER }
   ),
   R(
@@ -199,10 +215,17 @@ export const REDACT_RULES: readonly RedactRule[] = [
   R('crypt-hash', 'Unix crypt hashes (`$1$`, `$5$`, `$6$`, `$9$` Junos/Cisco type 9, `$8$`, scrypt `$14$`…).', /\$(?:1|2[aby]?|5|6|7|8|9|10|14|y|sha512|pbkdf2-sha256)\$[^\s"';<]+/g, 0, { gate: /\$/ }),
   R(
     'api-token',
-    'Well-known API token shapes: Anthropic `sk-ant-…`, OpenAI-style `sk-…`, Google `AIza…` and `AQ.…`, GitHub `ghp_…`/`github_pat_…`, Slack `xox?-…`, AWS access key ids `AKIA…`/`ASIA…`, JWTs.',
-    /\bsk-ant-[A-Za-z0-9_-]{8,}|\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}|\bAIza[A-Za-z0-9_-]{35,}|\bAQ\.[A-Za-z0-9_-]{32,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}/g,
+    'Well-known API token shapes: Anthropic `sk-ant-…`, OpenAI-style `sk-…`, Google `AIza…` and `AQ.…`, GitHub `ghp_…`/`github_pat_…`, Slack `xox?-…`, GitLab `glpat-…` (and its other `gl…-` token kinds), AWS access key ids `AKIA…`/`ASIA…`, JWTs.',
+    /\bgl(?:pat|dt|rt|ptt|ft|cbt|imt|oas|soat)-[A-Za-z0-9_.-]{20,}|\bsk-ant-[A-Za-z0-9_-]{8,}|\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}|\bAIza[A-Za-z0-9_-]{35,}|\bAQ\.[A-Za-z0-9_-]{32,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}/g,
     0,
-    { gate: /sk-|AIza|AQ\.|gh[pousr]_|github_pat_|xox|AKIA|ASIA|eyJ/ }
+    { gate: /sk-|AIza|AQ\.|gh[pousr]_|github_pat_|xox|AKIA|ASIA|eyJ|gl[a-z]{1,4}-/ }
+  ),
+  R(
+    'slack-webhook',
+    'Slack incoming webhook and workflow URLs: the path after `hooks.slack.com/services/` (or `/workflows/`, `/triggers/`) is the secret.',
+    /(\bhooks\.slack\.com\/(?:services|workflows|triggers)\/)(?!<redacted>)([A-Za-z0-9_\/-]{8,512})/gi,
+    2,
+    { gate: /hooks\.slack\.com/i }
   ),
   R(
     'url-userinfo',
@@ -330,6 +353,24 @@ export const REDACT_RULES: readonly RedactRule[] = [
     { gate: /username/i }
   ),
   R(
+    'enable-password-spaces',
+    'IOS / ASA `enable password|secret [level N] [type] X` where X may contain spaces; stops before a trailing ASA `level`, `encrypted` or `pbkdf2`.',
+    new RegExp(
+      String.raw`((?<![\w-])enable[ \t]+(?:password|secret)[ \t]+)${types(2)}${NOT_DONE}` +
+        String.raw`(${VAL}(?:[ \t]+(?!(?:level|encrypted|pbkdf2)(?:[ \t]|$))(?!<redacted>)[^\s]{1,4096}){0,16})`,
+      'gi'
+    ),
+    3,
+    { gate: /enable/i }
+  ),
+  R(
+    'junos-key-value',
+    'Junos `authentication-key N [type md5|sha1] value X` (set form and hierarchy, e.g. NTP).',
+    new RegExp(String.raw`(\bauthentication-key[ \t]+\d{1,10}[ \t]+(?:type[ \t]+\S{1,32}[ \t]+)?value[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
+    2,
+    { gate: /authentication-key/i }
+  ),
+  R(
     'ios-key-chain-show',
     'IOS `show key chain`: `key 1 -- text "X"`.',
     new RegExp(String.raw`(\bkey[ \t]+\d{1,10}[ \t]+--[ \t]+text[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
@@ -356,7 +397,7 @@ export const REDACT_RULES: readonly RedactRule[] = [
   R(
     'keyword-secret',
     'A secret-bearing keyword (`SECRET_KEYWORDS`), optional type tokens, then the value. Refuses qualifier words and `=`/`:` as the value.',
-    new RegExp(String.raw`(?<!\bconfig[ \t]+(?:mgmtuser|netuser)[ \t]+)(\b(?:${SECRET_KEYWORDS.join('|')})[ \t]+)` + types(2) + QUAL + NOT_DONE + `(${VAL})`, 'gi'),
+    new RegExp(String.raw`(?<!\bconfig[ \t]+(?:mgmtuser|netuser)[ \t]+)(\b(?:${SECRET_KEYWORDS.join('|')})[ \t]+)` + types(2) + QUAL + JUNOS_VALUE_DONE + NOT_DONE + `(${VAL})`, 'gi'),
     3
   ),
   R(
@@ -491,7 +532,7 @@ function redactIsakmpKeyTable(input: string): RedactResult {
 }
 
 /** The line after a key body: a PEM END line, or a PuTTY .ppk `Private-MAC:` line. */
-const END_LINE = /^[ \t]*(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|Private-MAC:)/
+const END_LINE = /^[ \t]*(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|Private-MAC:)/
 /** A PEM body line (base64) or a PEM header (`Proc-Type: 4,ENCRYPTED`, `DEK-Info: …`). */
 const BODY_LINE = /^[ \t]*(?:[A-Za-z0-9+/=]+|[A-Za-z-]+: \S[^\n]*)[ \t"]*\r?$/
 
@@ -501,7 +542,7 @@ const BODY_LINE = /^[ \t]*(?:[A-Za-z0-9+/=]+|[A-Za-z-]+: \S[^\n]*)[ \t"]*\r?$/
  * each line is looked at once going forward and at most once going back.
  */
 function redactHeadless(input: string): RedactResult {
-  if (!(input.includes('-----END ') && input.includes('PRIVATE KEY-----')) && !input.includes('Private-MAC:')) return { text: input, count: 0 }
+  if (!(input.includes('-----END ') && /PRIVATE KEY(?: BLOCK)?-----/.test(input)) && !input.includes('Private-MAC:')) return { text: input, count: 0 }
   const lines = input.split('\n')
   let count = 0
   let floor = 0

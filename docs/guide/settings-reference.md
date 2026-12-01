@@ -82,6 +82,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Restore history** | Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security. | On | `termRestoreScrollback`<br>`hopline://settings/terminal/termRestoreScrollback` |
 | **Scrollback** | Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines). | 20,000 lines | `termScrollback`<br>`hopline://settings/terminal/termScrollback` |
 | **Output highlighting** | Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain. | On | `termHighlight`<br>`hopline://settings/terminal/termHighlight` |
+| **Highlight rules** | Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides. | My rules | `termHighlightSets`<br>`hopline://settings/terminal/termHighlightSets` |
 | **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`hopline://settings/terminal/termScreenReader` |
 | **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`hopline://settings/terminal/termAutocomplete` |
 
@@ -139,6 +140,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-59 settings in 13 sections.
+60 settings in 13 sections.
 
 <!-- /generated:settings -->

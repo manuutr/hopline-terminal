@@ -586,6 +586,14 @@ if (primary) void app.whenReady().then(async () => {
     saveTheme: async (name) => {
       const r = await dialog.showSaveDialog({ title: 'Export theme', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Hopline Terminal theme', extensions: ['json'] }] })
       return r.canceled ? null : (r.filePath ?? null)
+    },
+    openRules: async () => {
+      const r = await dialog.showOpenDialog({ title: 'Import highlight rules', filters: [{ name: 'Highlight rules', extensions: ['json'] }], properties: ['openFile'] })
+      return r.canceled ? null : (r.filePaths[0] ?? null)
+    },
+    saveRules: async (name) => {
+      const r = await dialog.showSaveDialog({ title: 'Export highlight rules', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Highlight rules', extensions: ['json'] }] })
+      return r.canceled ? null : (r.filePath ?? null)
     }
   }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values

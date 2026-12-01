@@ -5,6 +5,7 @@ import { parseOrigin } from '@shared/ollama'
 import { parseDsn } from '@shared/privacy'
 import { isOpReference, OP_REFERENCE_MAX } from '@shared/onepassword'
 import { SESSION_COLORS } from '@shared/types'
+import { LIMITS, SET_ID } from '@shared/highlight-rules'
 
 /** Every IPC payload from the renderer is validated here before main acts on it. */
 const id = z.string().min(1).max(64)
@@ -202,6 +203,7 @@ export const SettingsPatch = z
     filesOnConnect: z.boolean(),
     autoReconnect: z.boolean(),
     termHighlight: z.boolean(),
+    termHighlightSets: z.array(z.string().regex(SET_ID)).max(LIMITS.sets + 1),
     termAutocomplete: z.boolean(),
     termFontFamily: z.string().max(200).regex(/^[\w\s"',.-]*$/, 'letters, spaces, quotes and commas only'),
     termFontSize: z.number().min(8).max(32),

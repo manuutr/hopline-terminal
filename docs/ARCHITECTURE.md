@@ -291,7 +291,7 @@ interface LlmProvider {
 }
 ```
 
-- **ChatGPT and Copilot accounts.** The official CLI owns device authorization. Main restores its account files from the vault into a temporary profile for each turn. The client receives a masked transcript on stdin and returns suggestions to Hopline. Exact-wire-log policies exclude these adapters because the final HTTP body belongs to the CLI.
+- **ChatGPT and Copilot accounts.** The official CLI owns device authorization. Main restores its account files from the vault into a temporary profile for each turn. The client receives a masked transcript on stdin, with its own tools switched off, and returns an answer or device tool calls in a `hopline-tool-calls` block that main runs through the guard like any API tool call. Exact-wire-log policies exclude these adapters because the final HTTP body belongs to the CLI.
 - **Anthropic.**
   - Default model `claude-opus-5-5`; Sonnet/Haiku are selectable.
   - The API key lives in the vault.
