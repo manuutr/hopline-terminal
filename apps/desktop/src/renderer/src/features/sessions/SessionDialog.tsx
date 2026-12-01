@@ -331,7 +331,7 @@ export function SessionDialog(): React.JSX.Element {
             <option value="">Ask for password on connect</option>
             {credentials.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} ({c.username || 'no user'} · {KIND_LABEL[c.kind].toLowerCase()})
+                {c.name} ({c.username || 'no user'} · {c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()})
               </option>
             ))}
             <option value="__new" disabled={!!vault?.locked}>

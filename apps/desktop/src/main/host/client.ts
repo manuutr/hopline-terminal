@@ -8,9 +8,11 @@ import { policyBlocked } from '@shared/policy-deny'
 import type { Repo, ResolvedCredential } from '../db/repo'
 import { EphemeralSessions } from '../ephemeral'
 import { isLocked } from '../vault/datakey'
+import { OnePassword } from '../secrets/onepassword'
 import { retryMeta, type PromptBroker } from '../prompts'
 import type { SettingsService } from '../settings'
 import { effectiveLogToFile, effectiveSettings, type HostOverrides } from '@shared/ux'
+import { paceOf } from '@shared/paste-pace'
 
 /** What the agent needs from tabs. Implemented here over the session host, and directly in tests. */
 export interface AgentTab {
@@ -68,7 +70,8 @@ let bgSeq = 0
  */
 export function hostEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(?:ANTHROPIC_|OPENAI_|GEMINI_|GOOGLE_API_KEY$)/i.test(k)) out[k] = v
+  // 1Password CLI tokens too: only main runs `op`.
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(?:ANTHROPIC_|OPENAI_|GEMINI_|GOOGLE_API_KEY$|OP_SERVICE_ACCOUNT_TOKEN$|OP_CONNECT_TOKEN$|OP_SESSION_)/i.test(k)) out[k] = v
   return out
 }
 
@@ -108,6 +111,10 @@ export class SessionHostClient implements TabControl {
    * the trust decision is on record (P8 D-L4).
    */
   onBackgroundHostKey: ((tab: AgentTab | null, key: { host: string; port: number; fingerprint: string }) => void) | null = null
+  /** Reads passwords of profiles that keep them in 1Password (index.ts sets the real one). */
+  onePassword = new OnePassword({ candidates: () => [] })
+  /** A connection's password was read from 1Password (index.ts writes an audit row: the reference, never the value). */
+  onCredentialFrom1Password: ((e: { session: Session; target: Session; profile: string; reference: string; background: boolean }) => void) | null = null
   /** Per-host overrides for a session (shared/ux.ts); none when unset. */
   overridesFor: (s: Session) => HostOverrides = () => ({})
   /** Quick-connect sessions: known here (and only here) until saved or their last tab closes. */
@@ -220,6 +227,16 @@ export class SessionHostClient implements TabControl {
         const { retry, ...prompt } = q
         return this.prompts.ask(tab.wc, prompt, { ...meta, ...retryMeta(retry, prompt) })
       }
+      case 'auth': {
+        // The host dropped a 1Password password after the last attempt: read it again for this one.
+        if (!tab) return { error: 'The tab was closed.' }
+        try {
+          const spec = await this.spec(tab)
+          return { auth: spec.auth, jump: (spec.jump ?? []).map((j) => j.auth) }
+        } catch (e) {
+          return { error: e instanceof Error ? e.message : 'The credential could not be read.' }
+        }
+      }
       case 'secret': {
         if (!tab?.wc) return null
         const { retry, ...prompt } = q
@@ -299,7 +316,12 @@ export class SessionHostClient implements TabControl {
     }
   }
 
-  private async authFor(s: Session, typed?: string): Promise<AuthSpec> {
+  /**
+   * `tab`: the connection this is for (the target or one of its jump hosts), for the audit row when
+   * the password comes from 1Password. That password is read now, for this attempt only: the host
+   * drops it after the attempt and asks again (an 'auth' question) before the next one.
+   */
+  private async authFor(s: Session, typed?: string, tab?: OpenTab): Promise<AuthSpec> {
     const auth: AuthSpec = { username: s.username, password: typed, useAgent: s.options.ssh?.useAgent }
     if (s.credentialId) {
       const c = await this.resolve(s.credentialId)
@@ -307,7 +329,17 @@ export class SessionHostClient implements TabControl {
         auth.username = c.username || auth.username
         switch (c.kind) {
           case 'password':
-            auth.password = typed ?? c.secret
+            // Only SSH signs in with it: a Telnet or serial login is typed at the device's own prompt.
+            if (typed === undefined && c.secretRef && s.protocol === 'ssh') {
+              const profile = this.repo.getCredential(s.credentialId)?.name ?? 'credential'
+              try {
+                auth.password = await this.onePassword.read(c.secretRef)
+              } catch (e) {
+                throw new Error(`${profile}: ${e instanceof Error ? e.message : '1Password CLI could not read the secret.'}`)
+              }
+              auth.transient = true
+              if (tab) this.onCredentialFrom1Password?.({ session: s, target: tab.session, profile, reference: c.secretRef, background: !tab.wc })
+            } else auth.password = typed ?? c.secret
             break
           case 'key':
             auth.privateKey = c.secret
@@ -330,13 +362,13 @@ export class SessionHostClient implements TabControl {
     // A folder (or the session) can override keep-alive, auto-reconnect and logging.
     const s: Session = { ...tab.session, logToFile: effectiveLogToFile(tab.session, o) }
     const settings = effectiveSettings(this.settings.get(), o)
-    const auth = await this.authFor(s, tab.password)
+    const auth = await this.authFor(s, tab.password, tab)
     const jump: NonNullable<OpenSpec['jump']> = []
     for (const id of s.protocol === 'ssh' ? (s.options.ssh?.jump ?? []) : []) {
       const j = this.repo.getSession(id)
       if (!j || j.protocol !== 'ssh' || j.id === s.id) throw new Error('A jump host for this session no longer exists or is not an SSH session')
       // The hop signs in as its credential's user, like a target does (P8 D-L2), not the session's.
-      const jAuth = await this.authFor(j)
+      const jAuth = await this.authFor(j, undefined, tab)
       jump.push({ host: j.host, port: j.port, username: jAuth.username, label: j.name, auth: jAuth })
     }
     return {
@@ -350,8 +382,19 @@ export class SessionHostClient implements TabControl {
       settings: {
         keepAliveSec: settings.keepAliveSec,
         autoReconnect: tab.wc ? settings.autoReconnect : false,
-        log: { dir: settings.logDir, template: settings.logTemplate, timestamps: settings.logTimestamps, rotateDaily: settings.logRotateDaily }
+        log: { dir: settings.logDir, template: settings.logTemplate, timestamps: settings.logTimestamps, rotateDaily: settings.logRotateDaily },
+        // Pastes come from a person at a window: a background connection never paces.
+        ...(tab.wc ? { pace: paceOf(settings) } : {})
       }
+    }
+  }
+
+  /** Settings or overrides changed: every open window tab gets its paste pacing again (applies to the next paste). */
+  refreshPace(): void {
+    const all = this.settings.get()
+    for (const tab of this.tabs.values()) {
+      if (!tab.wc) continue
+      this.post({ t: 'pace', tabId: tab.tabId, pace: paceOf(effectiveSettings(all, this.overridesFor(this.fresh(tab)))) })
     }
   }
 

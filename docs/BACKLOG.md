@@ -1,5 +1,6 @@
 # Technical follow-ups
 
+- **SecureCRT keyword highlighting import.** Highlight rule sets import Hopline JSON only. Reading SecureCRT keyword `.ini` files would convert their keywords (and regex keywords, through the same safe-subset validator) into a rule set; a sanitized sample file with its colours is needed.
 - **Session imports.** SecureCRT session imports read connection settings. A sanitized button-bar export and its expected snippet mapping would help extend the importer to saved buttons.
 - **On-device verification.** Real Junos commit-history samples can help validate how Hopline identifies pending and confirmed commits across releases. Include both the command and a sanitized result.
 - **Privacy fixtures.** A partial terminal selection can omit the header identifying a description column. Include the complete command output and the partial selection when reporting an example. Review exported session logs locally before sharing them.
@@ -33,4 +34,5 @@
   - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
   - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
   - `.thinking-dots` in `styles.css` is unused and can go.
+- **External secret stores (1.5).** 1Password (`op read`) is done for a password profile's password ([sessions guide](guide/sessions.md#password-from-1password)). Not done: a key passphrase from 1Password (no column marks it without a schema change), HashiCorp Vault, Delinea Secret Server, and OpenSSH certificates or FIDO (`sk-`) keys, which ssh2 1.17 cannot parse even through an agent.
 - **Ask Hopline voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.

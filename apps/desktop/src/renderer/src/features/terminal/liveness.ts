@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SessionVitals } from '@shared/types'
+import type { PasteProgress, SessionVitals } from '@shared/types'
 import type { IMarker, Terminal } from '@xterm/xterm'
 import { countChunk, newCounters, type OutputCounters } from '../../lib/catchup'
 import { pushSample } from '../../lib/rtt-history'
@@ -9,6 +9,8 @@ interface SessionSignal {
   alert?: { count: number; marker: IMarker; label: string }
   /** The last 60 device echo round trips (ms), oldest first. */
   rtt?: number[]
+  /** A paced paste being sent (connection strip: progress and Cancel); absent when none runs. */
+  paste?: PasteProgress
 }
 export const useSignals = create<Record<string, SessionSignal>>(() => ({}))
 
@@ -32,11 +34,20 @@ function flushVitals() {
     return next
   })
 }
+/** Session vitals and paced-paste progress, per tab. */
 export function wireVitals() {
-  return window.hopline.term.onVitals((id, vitals) => {
+  const offVitals = window.hopline.term.onVitals((id, vitals) => {
     pendingVitals.set(id, vitals)
     if (!vitalsFrame) vitalsFrame = requestAnimationFrame(flushVitals)
   })
+  // One message per line sent: few enough to set the store directly.
+  const offPaste = window.hopline.term.onPaste((id, p) =>
+    useSignals.setState((s) => (p.done ? { [id]: { ...s[id], paste: undefined } } : { [id]: { ...s[id], paste: p } }))
+  )
+  return () => {
+    offVitals()
+    offPaste()
+  }
 }
 
 export function dropSignals(id: string) {

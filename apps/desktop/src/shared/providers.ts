@@ -6,7 +6,7 @@ export const ACCOUNT_PROVIDERS = ['chatgpt', 'copilot'] as const
 export type AccountProvider = typeof ACCOUNT_PROVIDERS[number]
 /** `tools`: the model calls Hopline Terminal's device tools through the client (llm/account-clients.ts), checked live; false: suggest mode. */
 export const ACCOUNTS = {
-  chatgpt: { label: 'ChatGPT', client: 'Codex CLI', tools: false, command: 'codex', destination: 'ChatGPT via Codex', install: 'https://developers.openai.com/codex/cli/' },
+  chatgpt: { label: 'ChatGPT', client: 'Codex CLI', tools: true, command: 'codex', destination: 'ChatGPT via Codex', install: 'https://developers.openai.com/codex/cli/' },
   copilot: { label: 'GitHub Copilot', client: 'Copilot CLI', tools: true, command: 'copilot', destination: 'GitHub Copilot CLI', install: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli' }
 } as const
 export const isAccount = (p: string): p is AccountProvider => p === 'chatgpt' || p === 'copilot'
@@ -42,6 +42,8 @@ export function providerName(id: string): string {
   return cloud ? CLOUD[cloud].label : id
 }
 
-export function providerAllowed(id: typeof PROVIDERS[number], locks: PolicyLocks | null): boolean {
+/** `localOnly`: the user's "Keep the assistant on this machine" (the policy's own is in `locks`); only Ollama can qualify. */
+export function providerAllowed(id: typeof PROVIDERS[number], locks: PolicyLocks | null, localOnly = false): boolean {
+  if ((localOnly || locks?.assistantLocalOnly) && id !== 'ollama') return false
   return !locks || (!locks.aiDisabled && (!locks.allowedProviders || locks.allowedProviders.includes(id)) && !(isAccount(id) && locks.egressLogRequired))
 }

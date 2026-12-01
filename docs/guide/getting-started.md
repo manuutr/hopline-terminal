@@ -6,8 +6,10 @@ Download the build for your OS from the [GitHub Releases page](https://github.co
 
 | OS | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 (x64; Arm runs it under emulation) | `Hopline-Terminal-<version>-win-x64.exe` | Per-user NSIS installer. You can change the install folder. |
-| Linux x86-64 | `Hopline-Terminal-<version>-linux-x86_64.AppImage` or `Hopline-Terminal-<version>-linux-amd64.deb` | Run the AppImage directly or install the Debian package. |
+| Windows 10/11 x64 | `Hopline-Terminal-<version>-win-x64.exe` | Per-user NSIS installer. You can change the install folder. |
+| Windows 11 on Arm | `Hopline-Terminal-<version>-win-arm64.exe` | The same installer, built for Arm. Releases before it shipped only x64, which Windows on Arm runs under emulation. |
+| Linux x86-64 | `Hopline-Terminal-<version>-linux-x86_64.AppImage`, `-linux-amd64.deb` or `-linux-x86_64.rpm` | Run the AppImage directly or install the package. |
+| Linux arm64 | `Hopline-Terminal-<version>-linux-arm64.AppImage`, `-linux-arm64.deb` or `-linux-aarch64.rpm` | The same, built for 64-bit Arm. |
 | macOS | `Hopline-Terminal-<version>-mac-arm64.dmg` (Apple Silicon) or `Hopline-Terminal-<version>-mac-x64.dmg` (Intel) | Open the disk image and drag Hopline Terminal to Applications. |
 
 ### Check the download

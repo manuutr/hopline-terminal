@@ -2,7 +2,7 @@
 // No dependencies, so they run on a bare runner without `npm ci`. The feed files
 // are edited line by line, which keeps the layout electron-builder wrote.
 import { createHash } from 'node:crypto'
-import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** electron-updater feeds: latest.yml, latest-mac.yml, latest-linux.yml, beta*.yml, alpha*.yml. */
@@ -120,9 +120,73 @@ export async function refreshFeeds(dir) {
   return changed
 }
 
+/**
+ * A Windows arm64 build's feeds, renamed by release.yml so they do not overwrite the x64 ones
+ * (`latest.yml.arm64`, `beta.yml.arm64`). Both builds read `latest.yml`: electron-updater has no
+ * per-arch feed name on Windows (it has one on Linux: latest-linux-arm64.yml).
+ */
+const ARCH_PART = /^((?:latest|beta|alpha)(?:-[\w.-]+)?\.yml)\.arm64$/
+
+/** The `files:` list items of a feed, as lines, and the lines around them. */
+function splitFiles(text, name) {
+  const lines = text.replace(/\n*$/, '').split('\n')
+  const start = lines.findIndex((l) => /^files:\s*$/.test(l))
+  if (start < 0) throw new Error(`${name}: no files: list`)
+  let end = start + 1
+  while (end < lines.length && !/^\S/.test(lines[end])) end++
+  return { before: lines.slice(0, start + 1), items: lines.slice(start + 1, end), after: lines.slice(end) }
+}
+
+function topValue(text, key) {
+  const m = new RegExp(`^${key}:\\s*(.+?)\\s*$`, 'm').exec(text)
+  return m ? unquote(m[1]) : null
+}
+
+/**
+ * Merge each `<feed>.yml.arm64` into `<feed>.yml`: the arm64 installer is appended to the x64
+ * feed's `files:` list and the `.arm64` file is removed. The top-level `path`/`sha512` stay the x64
+ * installer's, so updaters that ignore `files:` keep getting what they always got. electron-updater
+ * (NsisUpdater → findFile) picks the `.exe` whose name contains `process.arch`, so an x64 install
+ * gets `-win-x64.exe` and an arm64 install gets `-win-arm64.exe` from the same feed, the way one
+ * latest-mac.yml serves both Mac builds.
+ * @param {string} dir release folder
+ * @returns {string[]} the feeds written
+ */
+export function mergeArchFeeds(dir) {
+  const written = []
+  for (const part of readdirSync(dir).sort()) {
+    const m = ARCH_PART.exec(part)
+    if (!m) continue
+    const target = m[1]
+    const partPath = join(dir, part)
+    const targetPath = join(dir, target)
+    if (!isFile(targetPath)) throw new Error(`${part}: no ${target} to merge into (the x64 build is missing)`)
+    const a = readFileSync(targetPath, 'utf8')
+    const b = readFileSync(partPath, 'utf8')
+    if (topValue(a, 'version') !== topValue(b, 'version')) {
+      throw new Error(`${part}: version ${topValue(b, 'version')} does not match ${target} (${topValue(a, 'version')})`)
+    }
+    const x = splitFiles(a, target)
+    const y = splitFiles(b, part)
+    const urls = (items) => items.map((l) => /^\s*-\s+url:\s*(.+?)\s*$/.exec(l)).filter(Boolean).map((u) => unquote(u[1]))
+    const have = new Set(urls(x.items))
+    const add = urls(y.items)
+    if (!add.length) throw new Error(`${part}: no installer listed`)
+    for (const u of add) {
+      if (have.has(u)) throw new Error(`${part}: ${u} is already in ${target}`)
+      if (!/arm64/.test(u)) throw new Error(`${part}: ${u} is not an arm64 file`)
+    }
+    for (const u of urls(x.items)) if (/arm64/.test(u)) throw new Error(`${target}: ${u} should be in ${part}`)
+    writeFileSync(targetPath, `${[...x.before, ...x.items, ...y.items, ...x.after].join('\n')}\n`)
+    rmSync(partPath)
+    written.push(target)
+  }
+  return written
+}
+
 /** Release artifacts: everything except feeds, checksums, signatures and dotfiles. */
 function isArtifact(name) {
-  return !(FEED.test(name) || name.endsWith('.sha256') || name.endsWith('.asc') || name === 'SHA256SUMS.txt' || name.startsWith('.'))
+  return !(FEED.test(name) || ARCH_PART.test(name) || name.endsWith('.sha256') || name.endsWith('.asc') || name === 'SHA256SUMS.txt' || name.startsWith('.'))
 }
 
 /**

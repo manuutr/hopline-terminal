@@ -46,6 +46,16 @@ Layouts are stored on this machine with the app's other local settings. They are
 - Pasting more than one line asks first, with a preview: each line is sent as a command. The preview marks each line with what the guard makes of it (**config**, **disruptive**, **deny-listed**), following the modes the lines enter (`configure terminal`, `interface …`, `exit`, `end`) from the mode the prompt shows, and counts them above. With a disruptive or deny-listed line, the **Paste** button is red and Cancel has focus, so Enter does not paste by accident. It only informs: Hopline Terminal does not filter what you paste or type yourself.
 
   ![A five-line paste: the shutdown line is marked disruptive](img/paste-preflight.png)
+- **Paste pacing** helps when a device drops characters because text arrives faster than it can read it, often on a console server or an older switch. You can set three things under Settings › Terminal › Paste, or for a session or folder with [overrides](sessions.md#per-host-overrides):
+  - **Line delay**: how long to wait after each line, from 0 to 5,000 ms.
+  - **Character delay**: how long to wait between characters, from 0 to 100 ms.
+  - **Wait for the prompt between lines**: the next line goes when the device shows its prompt again. If no prompt appears within 10 seconds, it goes anyway, for example after a question such as `Destination filename [startup-config]?`. The line delay still applies. Hopline Terminal skips this wait when the session isn't at a prompt it recognises at the moment you paste, such as a Unix shell. That paste uses only the line delay.
+
+  All three are off by default, so a paste is sent at full speed. Pacing applies only to a paste of more than one line, after you confirm it. Single keystrokes are never delayed. The session host does the pacing, so a busy window does not change its timing.
+
+  While a paced paste is running, the connection strip shows how many lines have been sent, for example *Pasting · 3 of 12 lines sent*. To stop it, press Esc or click **Stop paste**: the line being typed finishes, nothing more is sent, and the terminal says how far it got. Ctrl+C stops it at once and is sent to the device as usual. Keys you type during the paste are sent after it. The assistant does not type on that session until the paste ends.
+
+  Run snippets and button bar buttons are not paced. They already send one line at a time and wait for the device's prompt after each one. An insert snippet is always a single line.
 - The terminal's right-click menu has copy, paste, **Explain this output** for a selection, and the block actions for the command under the pointer.
 
 Links (OSC 8 hyperlinks and plain URLs) open with Ctrl+click (⌘-click), after a confirmation that shows the address.
@@ -73,6 +83,22 @@ Turn on **Log session output to a file** on a session (or for a whole folder wit
 ## Output highlighting
 
 **Output highlighting** colours interfaces, IP and MAC addresses, up and down states, errors and syslog severities. It is display-only: logs and copied text stay plain. Under a heavy flood it backs off so output keeps up. Turn it off from Settings, the palette or per host.
+
+### Your own highlight rules
+
+**Settings › Terminal › Highlight rules** adds your own patterns on top of the built-in colours. A rule has a pattern, a match type, a colour from the terminal theme's palette, an optional background, bold, underline and **Match case**. Rules paint after the built-in colours and win where they overlap; between your own rules, the one higher in the list wins. Like the built-in colouring, rules are display-only, stop under a flood, leave output that carries its own colours alone, and are off while **Output highlighting** is off.
+
+- **Whole word** matches the text with nothing joined to it, where `-` counts as part of a word: `disabled` does not match inside `err-disabled`.
+- **Text** matches the text anywhere.
+- **Regex** accepts a safe subset, so no pattern can stall the terminal: characters, classes such as `[0-2]` and `\d`, `^`, `$`, `\b` and groups with `|`. Repeats (`*`, `+`, `?`, `{n,m}`) apply to one character or class, never to a group. Back-references and lookarounds are refused. A pattern may have one open-ended repeat besides one at its very end, and only a short pattern after it; long fixed repeats and many alternatives are refused too. The editor says why a pattern is refused, and nothing is saved until every rule is valid.
+
+Rules only look at the first 512 characters of a line, and a terminal uses at most 64 rules.
+
+Rules come in sets. A fresh install has an empty **My rules** set, turned on. **New set** adds another. The switch beside a set turns it on everywhere when you **Save** Settings; a host or folder can choose its own sets under **Overrides… › Highlight rules** ([overrides](sessions.md#per-host-overrides)). Rule edits save as you make them. The preview line under the editor shows a line of your choice, painted as the terminal would.
+
+The built-in **Network examples** set adds emphasis the built-in colours do not: a red background on severity 0 to 2 syslog messages and `err-disabled`, a yellow background on `%LINK-3-UPDOWN`, and `deny` in bold, underlined red. It is off until you turn it on. **Copy to my sets** makes an editable copy.
+
+**Export…** saves a set as JSON. **Import…** reads such a file, checks every pattern against the same rules and adds the sets turned off.
 
 ## Themes and fonts
 
