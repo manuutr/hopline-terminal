@@ -26,7 +26,8 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await expect(dlg).toBeVisible()
     // The direct SSH tab preselects its own addresses: loopback here.
     await expect(dlg.getByLabel('Allowed devices')).toHaveValue('127.0.0.1')
-    await expect(dlg.getByLabel('Address')).toHaveValue('lo|127.0.0.1')
+    // The loopback interface is lo on Linux, lo0 on macOS and "Loopback Pseudo-Interface 1" on Windows.
+    await expect(dlg.getByLabel('Address')).toHaveValue(/^[^|]+\|127\.0\.0\.1$/)
 
     // The folder comes from main's own dialog (stubbed to the temp folder).
     await stubDialogs(app, { dir: folder })
@@ -38,7 +39,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
       }) as unknown as typeof dialog.showMessageBox
     })
     await dlg.getByRole('button', { name: 'Choose…' }).click()
-    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync(folder))
+    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync.native(folder))
     await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin')
     await dlg.getByLabel('Port').fill('0')
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
