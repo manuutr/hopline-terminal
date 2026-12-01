@@ -28,7 +28,7 @@ export const REDACTED = '<redacted>'
  * Bumped whenever the ruleset changes what it redacts. Stored data that was redacted with an older
  * version (the audit log) is redacted again on startup.
  */
-export const REDACT_RULESET_VERSION = 4
+export const REDACT_RULESET_VERSION = 5
 
 export interface RedactRule {
   /** Stable id (tests and docs refer to it). */
@@ -56,9 +56,10 @@ export interface RedactResult {
  * Encryption type / algorithm / qualifier tokens that sit between a keyword and its secret:
  * `password 7 X`, `set-key ascii 8 X`, `authentication-key 1 md5 X`, `password irreversible-cipher X`,
  * `set password ENC X`, `enable password level 15 X`, `pre-shared-key local 0 X`,
- * `key-string password X` (IOS-XR), `key plaintext X` (AOS-CX), `failover key hex X` (ASA).
+ * `key-string password X` (IOS-XR), `key plaintext X` (AOS-CX), `failover key hex X` (ASA),
+ * `key-string plain X` (VRP), `pre-shared-key hexadecimal X` (Junos).
  */
-const TYPE = String.raw`(?:\d{1,2}|level[ \t]+\d{1,2}|md5|sha\d*|sha-?\d+|hmac-sha-?\d*|hmac-md5|aes\d*|aes-\d+|des\d*|3des|ascii|ascii-text|hex|unencrypted|encrypted|hidden|plain-text|plaintext|text|cleartext|clear|cipher|ciphertext|irreversible-cipher|simple|enc|key|local|remote|password)`
+const TYPE = String.raw`(?:\d{1,2}|level[ \t]+\d{1,2}|md5|sha\d*|sha-?\d+|hmac-sha-?\d*|hmac-md5|aes\d*|aes-\d+|des\d*|3des|ascii|ascii-text|hexadecimal|hex|unencrypted|encrypted|hidden|plain-text|plaintext|plain|text|cleartext|clear|cipher|ciphertext|irreversible-cipher|simple|enc|key|local|remote|password)`
 /**
  * Up to six type tokens, taken atomically (`(?=(…))\N` is the JS spelling of an atomic group): the
  * engine never gives a type word back to the value, so `password irreversible-cipher <redacted>`
@@ -71,7 +72,7 @@ const NOT_DONE = String.raw`(?!["']?<redacted>)(?![=:])`
  * Words that sit between a keyword and its secret but are not the secret. The generic keyword rule
  * refuses them as a value; the specific rules below skip over them to the real secret.
  */
-const QUAL = String.raw`(?!(?:address|hostname|manager|operator|port-access|user-name|inside|outside|set|add|remove|print|edit|export|ipv4|ipv6)(?:[ \t]|$))`
+const QUAL = String.raw`(?!(?:address|hostname|manager|operator|port-access|user-name|inside|outside|set|add|remove|print|edit|export|ipv4|ipv6|peer)(?:[ \t]|$))(?!\d{1,3}(?:\.\d{1,3}){3}[ \t]+["']?<redacted>)`
 /** Junos `… type md5 value <redacted>`: the secret was taken by its own rule; `type`/`value` are not values. */
 const JUNOS_VALUE_DONE = String.raw`(?!(?:type[ \t]+\S{1,32}[ \t]+)?value[ \t]+["']?<redacted>)`
 /**
@@ -125,7 +126,7 @@ export const SECRET_KEYWORDS: readonly string[] = [
   'wpa-personal\\s+key',
   '(?:auth|priv)-pass[\\w-]*',
   '[a-z]+-pwd',
-  '(?:authentication|privacy)-mode(?=\\s+(?:md5|sha|aes|des|3des|hmac))',
+  '(?:authentication|privacy)-mode(?=\\s+(?:md5|sha|aes|des|3des|hmac|simple))',
   'community-string',
   'apikey',
   'api-key',
@@ -203,7 +204,8 @@ export const REDACT_RULES: readonly RedactRule[] = [
   R(
     'xml-secret-element',
     'PAN-OS (and other) XML secret elements (`<phash>`, `<bind-password>`, `<private-key>`…), whatever the value looks like; a value cut off before its closing tag runs to the end of the text.',
-    /(<(phash|password|passwd|passphrase|private-key|key|secret|shared-secret|pre-shared-key|auth-password|priv-password|authpwd|privpwd|community|community-string|api-key|apikey|psk|token|bind-password|bind-pw|auth-key|authentication-key|secret-key)(?:\s[^<>]{0,1024})?>)(?!<redacted>)([^<]+)/gi,
+    // Matched by suffix too (review 1.5 M13): PAN-OS `<snmp-community-string>`, `<radius-secret>`.
+    /(<(?![\w.-]{0,64}public-key[\s>])(?:[\w.-]{0,64}-)?(phash|password|passwd|passphrase|private-key|key|secret|shared-secret|pre-shared-key|auth-password|priv-password|authpwd|privpwd|community|community-string|api-key|apikey|psk|token|bind-password|bind-pw|auth-key|authentication-key|secret-key)(?:\s[^<>]{0,1024})?>)(?!<redacted>)([^<]+)/gi,
     3,
     { gate: /</ }
   ),
@@ -229,8 +231,8 @@ export const REDACT_RULES: readonly RedactRule[] = [
   ),
   R(
     'url-userinfo',
-    'Credentials in a URL: `scp://user:pw@host`, `ftp://`, `tftp://`, `sftp://`, `http(s)://`, any scheme. The user name and host stay.',
-    /(\b[a-z][a-z0-9+.-]{0,15}:\/\/[^\s:@/"'<>]{0,128}:)([^\s@/"'<>]{1,256})(?=@)/gi,
+    'Credentials in a URL: `scp://user:pw@host`, `ftp://`, `tftp://`, `sftp://`, `http(s)://`, any scheme. The user name and host stay. The password runs to the last `@` before the host (it may contain `@`).',
+    /(\b[a-z][a-z0-9+.-]{0,15}:\/\/[^\s:@/"'<>]{0,128}:)([^\s/"'<>]{1,256})(?=@(?=([^\s@/"'<>]{0,255}))\3(?!@))/gi,
     2,
     { gate: /:\/\// }
   ),
@@ -304,6 +306,35 @@ export const REDACT_RULES: readonly RedactRule[] = [
     new RegExp(String.raw`(\b(?:authentication[ \t]+text|nhrp[ \t]+authentication)[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
     2,
     { gate: /authentication/i }
+  ),
+  // Review 1.5 M13: secrets behind qualifier words the generic rule refuses (`peer`, an address).
+  R(
+    'ios-msdp-password',
+    'IOS `ip msdp [vrf V] password peer <ip> [0|7] X`, NX-OS `ip msdp password <ip> X`.',
+    new RegExp(String.raw`(\bmsdp[ \t]+(?:vrf[ \t]+\S{1,64}[ \t]+)?password[ \t]+(?:peer[ \t]+)?\S{1,255}[ \t]+)${types(2)}${NOT_DONE}(${VAL})`, 'gi'),
+    3,
+    { gate: /msdp/i }
+  ),
+  R(
+    'vrp-md5-password-peer',
+    'VRP `md5-password plain|cipher <ip> X` (an address between the type and the secret).',
+    new RegExp(String.raw`(\bmd5-password[ \t]+(?:plain|cipher|simple)[ \t]+\S{1,64}[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
+    2,
+    { gate: /md5-password/i }
+  ),
+  R(
+    'ios-snmp-community-map',
+    'IOS `snmp mib community-map X [context|engineid|security-name|target-list] …`: X is the community.',
+    new RegExp(String.raw`(\bsnmp[ \t]+mib[ \t]+community-map[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
+    2,
+    { gate: /community-map/i }
+  ),
+  R(
+    'nxos-bfd-key',
+    'NX-OS `bfd authentication <type> key-id N key|hex-key X`.',
+    new RegExp(String.raw`(\bbfd[ \t]+authentication[ \t]+\S{1,32}[ \t]+(?:key-id[ \t]+\d{1,10}[ \t]+)?(?:hex-key|key)[ \t]+)${NOT_DONE}(${VAL})`, 'gi'),
+    2,
+    { gate: /bfd/i }
   ),
   R(
     'ospfv3-ipsec-key',
@@ -415,7 +446,8 @@ export const REDACT_RULES: readonly RedactRule[] = [
     { gate: /key/i }
   ),
   // ---- SNMP
-  R('snmp-community', 'IOS / NX-OS / EOS `snmp-server community X`.', new RegExp(String.raw`(\bsnmp-server[ \t]+community[ \t]+)${NOT_DONE}(${VAL})`, 'gi'), 2, { gate: /snmp/i }),
+  // Any abbreviation from `com` (typed lines reach the audit log: `snmp-server comm X RO`).
+  R('snmp-community', 'IOS / NX-OS / EOS `snmp-server community X` (and its abbreviations).', new RegExp(String.raw`(\bsnmp-server[ \t]+com(?:m(?:u(?:n(?:i(?:ty?)?)?)?)?)?[ \t]+)${NOT_DONE}(${VAL})`, 'gi'), 2, { gate: /snmp/i }),
   R(
     'snmp-host-community',
     '`snmp-server host <ip> [traps|informs] [vrf x] [version 1|2c|3 auth|noauth|priv] <community-or-user>`; ASA `snmp-server host <if> <ip> [community] X`.',
