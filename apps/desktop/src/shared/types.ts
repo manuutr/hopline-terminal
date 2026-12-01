@@ -231,6 +231,11 @@ export interface Settings {
   termLigatures: boolean
   /** Global AI read-only switch. When on, the agent can only run read-only commands. */
   aiReadOnly: boolean
+  /**
+   * "Keep the assistant on this machine": only on-device models (Ollama at a loopback address) are
+   * used; main refuses every other provider and endpoint. Forced on by a policy's `assistantLocalOnly`.
+   */
+  aiLocalOnly: boolean
   aiProvider: AiProviderId
   /** Anthropic model id. */
   aiModel: string

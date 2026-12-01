@@ -125,7 +125,7 @@ describe('Verify integrity', () => {
   it('a row recomputed in isolation still breaks at the next row', async () => {
     const { db, audit } = filled(4)
     const r2 = db.prepare('SELECT * FROM audit WHERE id = 2').get() as Record<string, string>
-    const forged = chainHash(r2.prev_hash!, { ...(r2 as never), host: '192.0.2.66' })
+    const forged = chainHash(r2.prev_hash!, { ...r2, host: '192.0.2.66' } as never)
     tamper(db, 'UPDATE audit SET host = ?, row_hash = ? WHERE id = 2', '192.0.2.66', forged)
     expect(await audit.verify()).toMatchObject({ ok: false, brokenId: 3 })
   })

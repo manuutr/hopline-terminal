@@ -43,6 +43,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`hopline://settings/assistant/ollamaEndpoint` |
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`hopline://settings/assistant/aiConnection` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`hopline://settings/assistant/aiReadOnly` |
+| **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`hopline://settings/assistant/aiLocalOnly` |
 | **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Hopline. Nothing is sent to the device. | — | `summonDoubleTap`<br>`hopline://settings/assistant/summonDoubleTap` |
 | **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`hopline://settings/assistant/inlineHints` |
 | **Run budget** | Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum. | 200,000 tokens | `aiRunTokenBudget`<br>`hopline://settings/assistant/aiRunTokenBudget` |
@@ -139,6 +140,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-59 settings in 13 sections.
+60 settings in 13 sections.
 
 <!-- /generated:settings -->

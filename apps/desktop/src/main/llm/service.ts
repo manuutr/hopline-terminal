@@ -2,6 +2,7 @@ import type { AccountClients } from './account-clients'
 import { ACCOUNTS, CLOUD, isAccount, modelFor, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import { ChatCompletionsProvider } from './chat-completions'
 import { INSECURE_ENDPOINT_WARNING, insecureAcked, isInsecureEndpoint, parseOrigin } from '@shared/ollama'
+import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
 import Anthropic from '@anthropic-ai/sdk'
 import type { AiHealth, AiTestRequest, AiTestResult, OllamaModelsResult } from '@shared/types'
 import type { EgressLog } from '../egress/store'
@@ -51,8 +52,16 @@ export class AiService {
     private readonly opts: AiServiceOptions = {}
   ) {}
 
+  /**
+   * Why this provider (and Ollama endpoint) may not be used: the team policy, then local only (the
+   * policy's `assistantLocalOnly` or the user's "Keep the assistant on this machine"). Every way to a
+   * model goes through here: provider(), health(), test(), connect(), account() and ollamaModels().
+   */
   private policyRefusal(provider: AiTestRequest['provider'], endpoint?: string): string | null {
-    return this.opts.policy?.providerRefusal(provider, endpoint) ?? null
+    const policy = this.opts.policy?.providerRefusal(provider, endpoint) ?? null
+    if (policy) return policy
+    const source = localOnlySource(this.opts.policy?.locks, this.settings.get())
+    return source ? localOnlyRefusal(provider, endpoint, source) : null
   }
 
   async account(id: AccountProvider, action: AccountAction): Promise<AccountState> {
@@ -119,7 +128,23 @@ export class AiService {
     }
     const required = !!this.opts.policy?.locks.egressLogRequired
     const log = s.egressLog || required ? (this.opts.egress ?? null) : null
-    return egressProvider(inner, { log, required, target })
+    return this.recheck(egressProvider(inner, { log, required, target }), s.aiProvider, s.aiProvider === 'ollama' ? s.ollamaEndpoint : undefined)
+  }
+
+  /**
+   * A run keeps its provider for many turns: check the rules again before each request, so turning
+   * on "Keep the assistant on this machine" mid-run stops the next request to a cloud model.
+   */
+  private recheck(p: LlmProvider, provider: AiTestRequest['provider'], endpoint: string | undefined): LlmProvider {
+    return {
+      id: p.id,
+      capabilities: p.capabilities,
+      logsWire: p.logsWire,
+      turn: (req) => {
+        const refusal = this.policyRefusal(provider, endpoint)
+        return refusal ? Promise.reject(new Error(refusal)) : p.turn(req)
+      }
+    }
   }
 
   /**

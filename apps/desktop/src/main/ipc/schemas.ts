@@ -174,6 +174,7 @@ export const SettingsPatch = z
     termSmoothCaret: z.boolean(),
     termLigatures: z.boolean(),
     aiReadOnly: z.boolean(),
+    aiLocalOnly: z.boolean(),
     aiProvider: AiProvider,
     openaiModel: z.string().trim().min(1).max(200),
     geminiModel: z.string().trim().min(1).max(200),

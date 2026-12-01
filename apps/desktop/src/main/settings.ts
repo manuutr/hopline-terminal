@@ -2,6 +2,7 @@ import { CLOUD, CLOUD_PROVIDERS, isAccount, providerAllowed, providerName, type 
 import { app } from 'electron'
 import { join } from 'node:path'
 import { insecureAcked, isInsecureEndpoint } from '@shared/ollama'
+import { isOnDevice } from '@shared/local-only'
 import { DEFAULT_OLLAMA_ENDPOINT, type DerivedSettings, type Settings, type SettingsPatch } from '@shared/types'
 import { DEFAULT_LOG_TEMPLATE } from '../session-host/logger'
 import type { Repo, SecretCipher } from './db/repo'
@@ -14,6 +15,7 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   termSmoothCaret: false,
   termLigatures: false,
   aiReadOnly: true,
+  aiLocalOnly: false,
   aiProvider: 'anthropic',
   aiModel: CLOUD.anthropic.defaultModel,
   openaiModel: CLOUD.openai.defaultModel,
@@ -95,6 +97,7 @@ export class SettingsService {
     if (!l) return s
     const out = { ...s }
     if (l.readOnly) out.aiReadOnly = true
+    if (l.assistantLocalOnly) out.aiLocalOnly = true
     if (l.egressLogRequired) out.egressLog = true
     out.aiRunTokenBudget = clampRunBudget(out.aiRunTokenBudget, l.runMaxTokenBudget)
     if (l.updatesDisabled) out.updateAutoCheck = false
@@ -120,8 +123,10 @@ export class SettingsService {
       hasApiKey: cloudKeys.anthropic.saved,
       apiKeyLast4: cloudKeys.anthropic.last4,
       // A remote plain-http server without its acknowledgement is not usable (main refuses it).
-      aiConfigured: !providerAllowed(base.aiProvider, l)
+      aiConfigured: !providerAllowed(base.aiProvider, l, base.aiLocalOnly)
         ? false
+        : base.aiLocalOnly && !isOnDevice(base.aiProvider, base.ollamaEndpoint)
+          ? false
         : base.aiProvider === 'ollama'
           ? !!base.ollamaModel && !!base.ollamaEndpoint && (!isInsecureEndpoint(base.ollamaEndpoint) || insecureAcked(base.ollamaEndpoint, base.ollamaInsecureAck))
           : isAccount(base.aiProvider) ? connectedAccounts[base.aiProvider] : cloudKeys[base.aiProvider].saved
@@ -139,6 +144,10 @@ export class SettingsService {
       if (l.readOnly && p.aiReadOnly !== undefined) {
         if (!p.aiReadOnly) throw new PolicyLockedError('Read-only mode')
         delete p.aiReadOnly
+      }
+      if (l.assistantLocalOnly && p.aiLocalOnly !== undefined) {
+        if (!p.aiLocalOnly) throw new PolicyLockedError('Keep the assistant on this machine')
+        delete p.aiLocalOnly
       }
       if (l.egressLogRequired && p.egressLog !== undefined) {
         if (!p.egressLog) throw new PolicyLockedError('The "what left this machine" log')

@@ -21,7 +21,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
   const vault = useUi((s) => s.vault)
   const locks = useLocks()
   const policy = useTrust((s) => s.policy)
-  const allowed = (p: AiProviderId) => providerAllowed(p, locks)
+  const allowed = (p: AiProviderId) => providerAllowed(p, locks, !!settings?.aiLocalOnly)
   const [provider, setProvider] = useState<AiProviderId>(() => {
     const want = settings?.aiProvider ?? 'anthropic'
     return allowed(want) ? want : PROVIDERS.find(allowed) ?? want

@@ -36,7 +36,7 @@ export function AssistantSection({
 }): React.JSX.Element {
   const [test, setTest] = useState<TestState>({ kind: 'idle' })
   const locks = useLocks()
-  const allowed = (p: AiProviderId) => providerAllowed(p, locks)
+  const allowed = (p: AiProviderId) => providerAllowed(p, locks, form.aiLocalOnly)
   const [replacing, setReplacing] = useState(false)
   const ollama = form.aiProvider === 'ollama'
   const cloud = isKeyProvider(form.aiProvider) ? CLOUD[form.aiProvider] : null
