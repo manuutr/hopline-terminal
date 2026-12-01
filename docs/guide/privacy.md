@@ -11,7 +11,7 @@ Hopline Terminal has no account and no analytics. These features can contact an 
 
 The first-run screen ("Before you start") asks about update checks and crash reports before anything is sent, and you can change both any time in Settings › Updates & privacy. A [team policy](team-policy.md) can turn update checks and crash reports off for everyone, and an invalid policy turns them off too.
 
-Connections to your devices, SFTP transfers and port forwards go where you point them, of course. Folder sync writes to a folder you chose; what happens to it next is up to the tool that syncs that folder.
+Connections to your devices, SFTP transfers and port forwards go where you point them, of course. A credential profile set to read its password from 1Password runs the 1Password CLI (`op read`) on this machine when a session connects; what `op` contacts is between it and your 1Password account. [Password from 1Password](sessions.md#password-from-1password) Folder sync writes to a folder you chose; what happens to it next is up to the tool that syncs that folder.
 
 ## Assistant requests
 
@@ -29,7 +29,7 @@ With ChatGPT or GitHub Copilot, the local official client receives a masked prom
 
 With request logging enabled, **What left this machine** shows the masked request body sent to a direct API or Ollama, or the prompt handed to the official subscription client. Entries identify the provider, model, destination, time, session and run, with token counts when available. Local log metadata still identifies the real session, so review an export before sharing it. Headers and the API key are never recorded. The log is encrypted on this machine with the vault's key, keeps at most 5,000 requests or 64 MB, and is on by default. [View and export the request log](ai-assistant.md#what-left-this-machine)
 
-What a provider does with a request is governed by its own terms. To keep inference on this machine, choose a loopback Ollama endpoint and a model that runs locally.
+What a provider does with a request is governed by its own terms. To keep inference on this machine, choose a loopback Ollama endpoint and a model that runs locally, and turn on Settings › Assistant › **Keep the assistant on this machine**. With it on, main refuses every cloud provider, account client and Ollama server that is not at `localhost`, `127.0.0.0/8` or `::1`, and the status bar shows **Local only**. A [team policy](team-policy.md) can lock it on (`assistantLocalOnly`).
 
 ## Crash reports
 

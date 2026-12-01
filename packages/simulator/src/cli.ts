@@ -6,6 +6,7 @@
  *   node src/cli.ts --scenario bgp-wrong-as apply scenario(s) to every started device
  *   node src/cli.ts topology [--base 2220]  the whole topology lab, with a port table
  *   node src/cli.ts list                    platforms and scenarios
+ *   node src/cli.ts rommon [--port 2399]    a ROMMON console over Telnet with XMODEM/YMODEM (rommon.ts)
  *
  * Environment: SIM_HOST (default 127.0.0.1); SIM_IOS_PORT / SIM_IOS_TELNET_PORT / SIM_EOS_PORT /
  * SIM_EOS_TELNET_PORT keep working for the default pair.
@@ -45,6 +46,11 @@ if (cmd === 'list') {
   console.log('scenarios:')
   for (const s of SCENARIOS) console.log(`  ${s.id.padEnd(20)}${s.title}`)
   process.exit(0)
+} else if (cmd === 'rommon') {
+  const port = Number(flag('port') ?? 2399)
+  const files = new Map([['config.text', new TextEncoder().encode('hostname rommon-lab\r\n!\r\nend\r\n')]])
+  await startTelnetSim({ device: makeDevice('ios'), port, host, log, rommon: { files } })
+  console.log(`[sim] ROMMON console: telnet ${host} ${port} (no login). Try xmodem -c <file>, xmodem -u -y config.text, dir`)
 } else if (cmd === 'topology') {
   const base = Number(flag('base') ?? 2220)
   const lab = buildLab()

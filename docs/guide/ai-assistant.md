@@ -29,10 +29,11 @@ The same guard, audit, timeouts, output caps and secret redaction apply to every
 
 Click the model chip in the panel header (it reads, for example, **Opus 5.5** or **ChatGPT · gpt-6.2-sol**) to change the model and the effort; the change applies to the next question. Settings › Assistant has the same two controls, under **Model** and **Effort**.
 
-- **Model.** The list comes from the provider when it has one: Anthropic, OpenAI and Gemini list the models your key can use, Codex CLI lists the ChatGPT models it knows, and Ollama lists the server's models. Without a list (no key saved yet, GitHub Copilot) you get Hopline Terminal's short list. **Other model…** takes any model ID: letters, digits and `. _ : / @ + -`, not starting with `-`, so a typed value can never be read as a command-line option. ChatGPT and GitHub Copilot start on **Account default**, the model your plan picks.
+- **Model.** The list comes from the provider when it has one: Anthropic, OpenAI and Gemini list the models your key can use (for Anthropic, those that take adaptive thinking and effort: Claude 5 and later, Opus and Sonnet 4.6 and later), Codex CLI lists the ChatGPT models bundled with the installed client (your plan may not offer all of them), and Ollama lists the server's models. Without a list (no key saved yet, GitHub Copilot) you get Hopline Terminal's short list. **Other model…** takes any model ID: letters, digits and `. _ : / @ + -`, not starting with `-`, so a typed value can never be read as a command-line option. ChatGPT and GitHub Copilot start on **Account default**, the model your plan picks.
 - **Effort.** How long the model thinks before it answers: **Model default**, **Low**, **Medium** or **High**. Lower is faster. **Model default** sends nothing, except for Anthropic, where Hopline Terminal has always sent medium. Hopline Terminal sends it as Anthropic `effort`, OpenAI and Gemini `reasoning_effort`, Codex CLI `model_reasoning_effort` and Copilot CLI `--effort`. For Ollama the control appears only for a model whose server lists "thinking": gpt-oss gets the level itself, other thinking models switch thinking on at any level. A ChatGPT model that does not offer a level shows it greyed out. A model that refuses the effort fails with the provider's error; choose **Model default** to go back.
+- **Local only.** While **Keep the assistant on this machine** is on, a refused provider has no chip (the panel shows **Connect a model**), and Hopline Terminal asks no provider other than Ollama at a localhost address for its model list.
 
-The chip shows the model that actually answered when the provider says so (Anthropic, OpenAI, Gemini, Ollama, and Copilot CLI's JSON output), otherwise the one selected. Codex CLI does not report the model, so with **Account default** the chip reads **ChatGPT · account default**. The line under each answer names it too: "Answered in 10.8s · 1 step · gpt-6.2-sol · medium".
+The chip shows the model you selected. With **Account default**, it shows the model GitHub Copilot reported for the last answer, if any; Codex CLI does not report the model, so ChatGPT reads **ChatGPT · account default**. The line under each answer names the model that answered when the provider says so (Anthropic, OpenAI, Gemini, Ollama and, when its JSON output carries it, Copilot CLI), otherwise the one selected: "Answered in 10.8s · 1 step · gpt-6.2-sol · medium".
 
 ### While it works
 
@@ -42,11 +43,17 @@ When the model returns its reasoning, it appears as a dimmed **Thinking** block 
 
 - **Anthropic:** a summary of the model's thinking, streamed.
 - **Ollama:** the model's thinking, streamed, for models that think.
-- **ChatGPT:** Codex CLI's reasoning summary for each step, when the step's reasoning finishes (Codex does not stream it in parts).
-- **GitHub Copilot:** the reasoning Copilot CLI writes to its JSON output, when the model returns any. Until something arrives the status line reads "Waiting for GitHub Copilot".
+- **ChatGPT:** Codex CLI's reasoning summary for each step, when the step's reasoning finishes (Codex does not stream it in parts). Hopline Terminal asks for it with `model_reasoning_summary="auto"`; some models and plans return none.
+- **GitHub Copilot:** the reasoning Copilot CLI writes to its JSON output, when the model returns any. This follows Copilot CLI's documented event format and has not yet been checked against every client version. Until something arrives the status line reads "Waiting for GitHub Copilot".
 - **OpenAI and Gemini:** none. Their Chat Completions endpoints return no reasoning text, so the status line and its timer are what you see until the answer arrives.
 
 If a model request sends nothing for 45 seconds, the status line says so: "No response from ChatGPT for 45s · Esc to stop". The run keeps going; press Esc to stop it. Time spent on a device command or waiting for your approval never counts.
+
+### Local only
+
+Settings › Assistant › **Keep the assistant on this machine** limits the assistant to a model running on your own computer: Ollama at `localhost`, `127.0.0.0/8` or `::1`. Every other provider, the account clients and any Ollama server elsewhere (a GPU box on your network included) is refused by Hopline Terminal's main process, before anything is sent, with a message that says why. Turning it on during a run stops the run's next request.
+
+While it is on, the status bar shows a quiet **Local only**; hover over it for what it means and who set it, click it to open the setting. A [team policy](team-policy.md) can lock it on with `assistantLocalOnly`, or by allowing only Ollama at loopback addresses.
 
 ### Using an existing subscription
 

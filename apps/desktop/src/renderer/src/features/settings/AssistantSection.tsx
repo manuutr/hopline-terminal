@@ -37,7 +37,7 @@ export function AssistantSection({
 }): React.JSX.Element {
   const [test, setTest] = useState<TestState>({ kind: 'idle' })
   const locks = useLocks()
-  const allowed = (p: AiProviderId) => providerAllowed(p, locks)
+  const allowed = (p: AiProviderId) => providerAllowed(p, locks, form.aiLocalOnly)
   const [replacing, setReplacing] = useState(false)
   const ollama = form.aiProvider === 'ollama'
   const cloud = isKeyProvider(form.aiProvider) ? CLOUD[form.aiProvider] : null
@@ -82,8 +82,8 @@ export function AssistantSection({
             reset()
           }}
           options={[
-            ...CLOUD_PROVIDERS.map(value => ({ value, label: value === 'anthropic' ? 'Anthropic (Claude)' : CLOUD[value].label, icon: <Cloud className="size-3.5 text-fg-subtle" />, hint: allowed(value) ? 'cloud' : 'not allowed by policy', disabled: !allowed(value) })),
-            ...ACCOUNT_PROVIDERS.map(value => ({ value, label: providerName(value), hint: 'subscription', disabled: !allowed(value) })),
+            ...CLOUD_PROVIDERS.map(value => ({ value, label: value === 'anthropic' ? 'Anthropic (Claude)' : CLOUD[value].label, icon: <Cloud className="size-3.5 text-fg-subtle" />, hint: allowed(value) ? 'cloud' : providerAllowed(value, locks) ? 'off: local only' : 'not allowed by policy', disabled: !allowed(value) })),
+            ...ACCOUNT_PROVIDERS.map(value => ({ value, label: providerName(value), hint: allowed(value) || !providerAllowed(value, locks) ? 'subscription' : 'off: local only', disabled: !allowed(value) })),
             { value: 'ollama', label: 'Ollama', icon: <HardDrive className="size-3.5 text-fg-subtle" />, hint: allowed('ollama') ? 'your machine or server' : 'not allowed by policy', disabled: !allowed('ollama') }
           ]}
         />

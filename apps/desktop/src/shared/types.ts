@@ -135,6 +135,14 @@ export interface SerialLines {
   error?: string
 }
 
+/** A paced multi-line paste (session-host/pacer.ts): lines sent of total; `done` once it ended. */
+export interface PasteProgress {
+  sent: number
+  total: number
+  done?: boolean
+  cancelled?: boolean
+}
+
 export interface CredentialInfo {
   id: string
   name: string
@@ -143,6 +151,8 @@ export interface CredentialInfo {
   /** A password or private key is stored. */
   hasSecret: boolean
   hasPassphrase: boolean
+  /** Password profiles: the password is read from 1Password on connect (the vault holds only the reference). */
+  from1Password: boolean
   /** Key profiles: "ssh-ed25519", "ssh-rsa"… */
   keyType: string | null
   /** Key profiles: "SHA256:…" of the public key (null when it can only be read with the passphrase). */
@@ -165,6 +175,8 @@ export interface CredentialInput {
   passphrase?: string
   /** A key file picked with credentials.importKey (main read it; the renderer never sees the key). */
   keyToken?: string
+  /** Password profiles: read the password from this 1Password reference (op://Vault/Item/field) on connect, instead of `secret`. */
+  secretRef?: string
 }
 
 /** A private key file main read and parsed. The key itself stays in main behind `token`. */
@@ -231,6 +243,11 @@ export interface Settings {
   termLigatures: boolean
   /** Global AI read-only switch. When on, the agent can only run read-only commands. */
   aiReadOnly: boolean
+  /**
+   * "Keep the assistant on this machine": only on-device models (Ollama at a loopback address) are
+   * used; main refuses every other provider and endpoint. Forced on by a policy's `assistantLocalOnly`.
+   */
+  aiLocalOnly: boolean
   aiProvider: AiProviderId
   /** Anthropic model id. */
   aiModel: string
@@ -277,8 +294,16 @@ export interface Settings {
   autoReconnect: boolean
   /** Color interfaces, addresses, states and errors in terminal output (display only). */
   termHighlight: boolean
+  /** Highlight rule sets in use (ids, shared/highlight-rules.ts). Painted only while termHighlight is on. */
+  termHighlightSets: string[]
   /** Ghost-text completion and command hints at the device prompt (cli-model, never sends anything itself). */
   termAutocomplete: boolean
+  /** Multi-line pastes: wait this long after each line, in ms (0–5000; 0 = off). */
+  pasteLineDelayMs: number
+  /** Multi-line pastes: wait this long between characters, in ms (0–100; 0 = off). */
+  pasteCharDelayMs: number
+  /** Multi-line pastes: send the next line only once the device shows its prompt again. */
+  pasteWaitPrompt: boolean
   /** Extra font family tried before the bundled JetBrains Mono. Empty: bundled font. */
   termFontFamily: string
   termFontSize: number
@@ -587,6 +612,30 @@ export interface AgentRequest {
    * user in ```cli fences, and main classifies them as clickable suggestions (Run for reads only).
    */
   summon?: boolean
+}
+
+/** The one-time chaining of the rows that existed before the chain (the 1.5 upgrade). */
+export interface AuditChainGenesis {
+  /** When the upgrade chained them (ms). */
+  at: number
+  rows: number
+  /** The newest row chained then; rows after it were chained when written. */
+  lastId: number
+}
+
+/** "Verify integrity": the chain recomputed from the first row (main/db/audit.ts). */
+export type AuditVerifyResult =
+  | { ok: true; rows: number; head: string; lastId: number | null; genesis: AuditChainGenesis | null }
+  | { ok: false; rows: number; brokenId: number; problem: string; genesis: AuditChainGenesis | null }
+
+export type AuditExportFormat = 'jsonl' | 'md'
+
+export interface AuditExportResult {
+  /** Null: the save dialog was cancelled. */
+  file: string | null
+  rows: number
+  head: string | null
+  verified: boolean
 }
 
 export interface AuditRow {
@@ -918,6 +967,15 @@ export interface HoplineApi {
       /** Main's save dialog; false when cancelled. */
       export(t: import('./ux').CustomTheme): Promise<boolean>
     }
+    /** Highlight rule sets (shared/highlight-rules.ts); patterns are validated in main on every write. */
+    rules: {
+      get(): Promise<import('./highlight-rules').HighlightRuleSet[]>
+      set(list: import('./highlight-rules').HighlightRuleSet[]): Promise<import('./highlight-rules').HighlightRuleSet[]>
+      /** Main's file picker, then validate; new ids, nothing stored. Null when cancelled. */
+      import(): Promise<import('./highlight-rules').HighlightRuleSet[] | null>
+      /** Main's save dialog; false when cancelled. */
+      export(sets: import('./highlight-rules').HighlightRuleSet[]): Promise<boolean>
+    }
     /** `hopline://settings/<section>/<key>` from the OS, validated in main. */
     onDeepLink(cb: (link: import('./settings-registry').DeepLink) => void): () => void
   }
@@ -973,6 +1031,10 @@ export interface HoplineApi {
     list(): Promise<CredentialInfo[]>
     save(c: CredentialInput): Promise<CredentialInfo>
     replacePasswords(ids: string[], password: string): Promise<number>
+    /** The 1Password reference a password profile reads from (not a secret), or null. Needs the vault unlocked. */
+    reference(id: string): Promise<string | null>
+    /** Main runs `op read` and drops the value: only whether it worked comes back. */
+    test1Password(reference: string): Promise<{ ok: true } | { ok: false; message: string }>
     remove(id: string): Promise<void>
     /** Main shows a file picker, reads and parses the key, and keeps it; null if cancelled. */
     importKey(): Promise<KeyImportInfo | null>
@@ -1037,6 +1099,12 @@ export interface HoplineApi {
   term: {
     open(tabId: string, sessionId: string, cols: number, rows: number, password?: string): Promise<TabInfo>
     write(tabId: string, data: string): void
+    /** A confirmed multi-line paste: the session host paces it when the tab's paste pacing is on. */
+    paste(tabId: string, data: string): void
+    /** Stop a paced paste after the line being sent. */
+    cancelPaste(tabId: string): void
+    /** A paced paste's progress (lines sent of total; `done` when it ended). */
+    onPaste(cb: (tabId: string, p: PasteProgress) => void): () => void
     resize(tabId: string, cols: number, rows: number): void
     /** Flow control: tell the session host `n` characters of output have been rendered. */
     ack(tabId: string, n: number): void
@@ -1113,6 +1181,10 @@ export interface HoplineApi {
   }
   audit: {
     list(limit?: number): Promise<AuditRow[]>
+    /** Recompute the hash chain in main (batched; a large log takes a moment). */
+    verify(): Promise<AuditVerifyResult>
+    /** Verify, then save the whole log through main's save dialog. */
+    exportTo(format: AuditExportFormat): Promise<AuditExportResult>
   }
   workspaceChat: import('./workspace-chat').WorkspaceChatApi
   packets: import('./packets').PacketsApi

@@ -11,13 +11,15 @@ import { allTermThemes } from '../terminal/theme'
 import { ThemeOptions } from '../themes/ThemeOptions'
 import { useThemes } from '../themes/store'
 import { useOverrides } from './store'
+import { allSets } from '@shared/highlight-rules'
+import { useHighlightRules } from '../highlight/store'
 
 /** Which session or folder the dialog edits (null: closed). */
 export const useOverridesDialog = create<{ target: { scope: 'session' | 'folder'; id: string } | null }>(() => ({ target: null }))
 
 export const openOverrides = (scope: 'session' | 'folder', id: string): void => useOverridesDialog.setState({ target: { scope, id } })
 
-type Def = { key: OverrideKey; label: string; group: 'Terminal' | 'Connection'; settingsKey: string }
+type Def = { key: OverrideKey; label: string; group: 'Terminal' | 'Connection' | 'Paste'; settingsKey: string }
 const DEFS: Def[] = [
   { key: 'termTheme', label: 'Theme', group: 'Terminal', settingsKey: 'termTheme' },
   { key: 'termFontFamily', label: 'Font', group: 'Terminal', settingsKey: 'termFontFamily' },
@@ -25,19 +27,28 @@ const DEFS: Def[] = [
   { key: 'termLineHeight', label: 'Line height', group: 'Terminal', settingsKey: 'termFontSize' },
   { key: 'termCursorStyle', label: 'Cursor', group: 'Terminal', settingsKey: 'termCursorStyle' },
   { key: 'termHighlight', label: 'Output highlighting', group: 'Terminal', settingsKey: 'termHighlight' },
+  { key: 'termHighlightSets', label: 'Highlight rules', group: 'Terminal', settingsKey: 'termHighlightSets' },
   { key: 'termAutocomplete', label: 'Autocomplete', group: 'Terminal', settingsKey: 'termAutocomplete' },
   { key: 'keepAliveSec', label: 'Keep-alive', group: 'Connection', settingsKey: 'keepAliveSec' },
   { key: 'autoReconnect', label: 'Auto-reconnect', group: 'Connection', settingsKey: 'autoReconnect' },
-  { key: 'logToFile', label: 'Log to file', group: 'Connection', settingsKey: 'logDir' }
+  { key: 'logToFile', label: 'Log to file', group: 'Connection', settingsKey: 'logDir' },
+  { key: 'pasteLineDelayMs', label: 'Line delay', group: 'Paste', settingsKey: 'pasteLineDelayMs' },
+  { key: 'pasteCharDelayMs', label: 'Character delay', group: 'Paste', settingsKey: 'pasteCharDelayMs' },
+  { key: 'pasteWaitPrompt', label: 'Wait for prompt', group: 'Paste', settingsKey: 'pasteWaitPrompt' }
 ]
 
 type Values = Required<HostOverrides>
 
-const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[]): string => {
+const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[], ruleSets: { id: string; name: string }[]): string => {
   if (typeof v === 'boolean') return v ? 'On' : 'Off'
+  if (k === 'termHighlightSets') {
+    const ids = new Set(v as string[])
+    return ruleSets.filter((s) => ids.has(s.id)).map((s) => s.name).join(', ') || 'None'
+  }
   if (k === 'termTheme') return themes.find((t) => t.id === v)?.label ?? String(v)
   if (k === 'termFontFamily') return (v as string) || 'JetBrains Mono (bundled)'
   if (k === 'keepAliveSec') return v === 0 ? 'Off' : `${v} s`
+  if (k === 'pasteLineDelayMs' || k === 'pasteCharDelayMs') return v === 0 ? 'Off' : `${v} ms`
   if (k === 'termFontSize') return `${v} px`
   if (k === 'termCursorStyle') return String(v)[0]!.toUpperCase() + String(v).slice(1)
   return String(v)
@@ -46,13 +57,15 @@ const show = (k: OverrideKey, v: unknown, themes: { id: string; label: string }[
 /**
  * Per-host overrides for one session or folder: each setting either inherits (from the folders
  * above, or the global Settings) or is set here. A folder's values apply to everything below it.
- * Applied at once to open terminals; keep-alive, auto-reconnect and logging on the next connect.
+ * Applied at once to open terminals (paste pacing from the next paste); keep-alive, auto-reconnect
+ * and logging on the next connect.
  */
 export function OverridesDialog(): React.JSX.Element | null {
   const target = useOverridesDialog((s) => s.target)
   const { sessions, folders, settings } = useUi()
   const store = useOverrides((s) => s.store)
   const custom = useThemes((s) => s.list)
+  const ruleSets = allSets(useHighlightRules((s) => s.list))
   const [draft, setDraft] = useState<HostOverrides>({})
 
   const session = target?.scope === 'session' ? sessions.find((s) => s.id === target.id) : undefined
@@ -104,6 +117,10 @@ export function OverridesDialog(): React.JSX.Element | null {
         return <Input type="number" min={1} max={2} step={0.05} value={v as number} onChange={(e) => put('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height override" />
       case 'keepAliveSec':
         return <Input type="number" min={0} max={3600} value={v as number} onChange={(e) => put('keepAliveSec', Math.min(3600, Math.max(0, Math.round(Number(e.target.value)))))} className="w-20" aria-label="Keep-alive override" />
+      case 'pasteLineDelayMs':
+        return <Input type="number" min={0} max={5000} step={50} value={v as number} onChange={(e) => put('pasteLineDelayMs', Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-20" aria-label="Paste line delay override" />
+      case 'pasteCharDelayMs':
+        return <Input type="number" min={0} max={100} value={v as number} onChange={(e) => put('pasteCharDelayMs', Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-20" aria-label="Paste character delay override" />
       case 'termCursorStyle':
         return (
           <Segmented
@@ -117,6 +134,22 @@ export function OverridesDialog(): React.JSX.Element | null {
             ]}
           />
         )
+      case 'termHighlightSets': {
+        const picked = v as string[]
+        const pickedIds = new Set(picked)
+        return (
+          <div role="group" aria-label="Highlight rules override" className="flex flex-wrap gap-1">
+            {ruleSets.map((s) => {
+              const on = pickedIds.has(s.id)
+              return (
+                <Button key={s.id} size="sm" variant={on ? 'secondary' : 'ghost'} aria-pressed={on} className={cn(!on && 'text-fg-subtle')} onClick={() => put('termHighlightSets', on ? picked.filter((x) => x !== s.id) : [...picked, s.id])}>
+                  {s.name}
+                </Button>
+              )
+            })}
+          </div>
+        )
+      }
       default:
         return <Toggle label={`${DEFS.find((d) => d.key === k)!.label} override`} checked={!!v} onChange={(b) => put(k as 'termHighlight', b)} />
     }
@@ -153,7 +186,7 @@ export function OverridesDialog(): React.JSX.Element | null {
       }
     >
       <div data-overrides={target.scope} className="-mx-1">
-        {(['Terminal', 'Connection'] as const).map((g) => (
+        {(['Terminal', 'Connection', 'Paste'] as const).map((g) => (
           <section key={g} className="pb-2">
             <h3 className="grid grid-cols-[136px_40px_minmax(0,1fr)] gap-x-3 px-1 pb-1 pt-1 text-xs font-medium text-fg-muted">
               <span>{g}</span>
@@ -170,7 +203,7 @@ export function OverridesDialog(): React.JSX.Element | null {
                       control(d.key)
                     ) : (
                       <span className="truncate text-xs text-fg-subtle" data-inherited>
-                        {show(d.key, base(d.key), themes)} <span>· {from(d.key)}</span>
+                        {show(d.key, base(d.key), themes, ruleSets)} <span>· {from(d.key)}</span>
                       </span>
                     )}
                   </div>
@@ -179,7 +212,7 @@ export function OverridesDialog(): React.JSX.Element | null {
           </section>
         ))}
         <p className="px-1 pt-1 text-2xs text-fg-subtle">
-          Terminal settings apply to open tabs at once; connection settings on the next connect. Global values:{' '}
+          Terminal settings apply to open tabs at once, paste settings from the next paste, connection settings on the next connect. Global values:{' '}
           <button type="button" className="text-accent hover:underline" onClick={() => (close(), openSettings('terminal'))}>
             Settings
           </button>

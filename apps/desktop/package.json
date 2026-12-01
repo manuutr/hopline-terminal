@@ -1,7 +1,7 @@
 {
   "name": "@hopline/desktop",
   "private": true,
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Hopline Terminal: SSH/Telnet/Serial client for network engineers with a safety-first AI agent",
   "desktopName": "hopline.desktop",
   "main": "./out/main/index.js",
@@ -63,7 +63,7 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-resizable-panels": "^4.24.1",
+    "react-resizable-panels": "^4.25.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.0.0",
     "tailwindcss": "^4.3.5",

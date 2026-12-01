@@ -58,6 +58,18 @@ const MAX_SB = 4096
 export class TelnetParser {
   /** When the remote sends in BINARY mode, CR NUL is literal data and must not be stripped. */
   binary = false
+  /**
+   * A file transfer (XMODEM/YMODEM) is running: every byte after IAC unescaping is data, BINARY
+   * or not. Kept apart from `binary`, which follows the negotiation.
+   */
+  get raw(): boolean {
+    return this.rawMode
+  }
+  set raw(on: boolean) {
+    this.rawMode = on
+    this.afterCR = false
+  }
+  private rawMode = false
   private state: State = 'data'
   private verb: NegotiationVerb = WILL
   private sbOption = 0
@@ -76,7 +88,7 @@ export class TelnetParser {
         case 'data':
           if (b === IAC) {
             this.state = 'iac'
-          } else if (b === 0 && this.afterCR && !this.binary) {
+          } else if (b === 0 && this.afterCR && !this.binary && !this.rawMode) {
             this.afterCR = false
           } else {
             out.push(b)
@@ -153,6 +165,11 @@ export function encodeData(data: Buffer, opts: { binary?: boolean; newline?: New
  */
 export class TelnetEncoder {
   private afterBareCR = false
+
+  /** Forget a pending bare CR (a mode switch: what follows is not the rest of that line end). */
+  reset(): void {
+    this.afterBareCR = false
+  }
 
   encode(data: Buffer, opts: { binary?: boolean; newline?: NewlineMode } = {}): Buffer {
     const binary = opts.binary ?? false

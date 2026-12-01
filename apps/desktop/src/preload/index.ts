@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AgentEvent, FrameState, HoplineApi, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
+import type { AgentEvent, FrameState, HoplineApi, PasteProgress, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
@@ -24,6 +24,8 @@ const early = new Map<string, unknown[]>()
 const dataListeners = new Set<(tabId: string, data: string) => void>()
 const vitalsListeners = new Set<(tabId: string, sample: SessionVitals) => void>()
 const signalListeners = new Set<(tabId: string, lines: SerialLines) => void>()
+const pasteListeners = new Set<(tabId: string, p: PasteProgress) => void>()
+const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? Math.min(v, 1e9) : 0)
 
 ipcRenderer.on('term:port', (e, msg: { tabId?: unknown }) => {
   const port = e.ports[0]
@@ -39,6 +41,9 @@ ipcRenderer.on('term:port', (e, msg: { tabId?: unknown }) => {
     } else if (m?.t === 'sig') {
       const lines: SerialLines = { dtr: !!m.dtr, rts: !!m.rts, brk: !!m.brk, ...(typeof m.error === 'string' ? { error: m.error.slice(0, 300) } : {}) }
       for (const cb of signalListeners) cb(tabId, lines)
+    } else if (m?.t === 'paste') {
+      const p: PasteProgress = { sent: count(m.sent), total: count(m.total), ...(m.done === true ? { done: true } : {}), ...(m.cancelled === true ? { cancelled: true } : {}) }
+      for (const cb of pasteListeners) cb(tabId, p)
     }
   }
   port.start()
@@ -100,6 +105,8 @@ const api: HoplineApi = {
     replacePasswords: (ids, password) => inv('credentials:replacePasswords', { ids, password }),
     save: (c) => inv('credentials:save', c),
     remove: (id) => inv('credentials:remove', id),
+    reference: (id) => inv('credentials:reference', id),
+    test1Password: (reference) => inv('credentials:test1Password', reference),
     importKey: () => inv('credentials:importKey')
   },
   vault: {
@@ -145,6 +152,12 @@ const api: HoplineApi = {
   term: {
     open: (tabId, sessionId, cols, rows, password) => inv('term:open', { tabId, sessionId, cols, rows, password }),
     write: (tabId, data) => toHost(tabId, { t: 'w', d: data }),
+    paste: (tabId, data) => toHost(tabId, { t: 'p', d: data }),
+    cancelPaste: (tabId) => toHost(tabId, { t: 'pc' }),
+    onPaste: (cb) => {
+      pasteListeners.add(cb)
+      return () => pasteListeners.delete(cb)
+    },
     resize: (tabId, cols, rows) => toHost(tabId, { t: 'r', cols, rows }),
     ack: (tabId, n) => ports.get(tabId)?.postMessage({ t: 'a', n }),
     sendBreak: (tabId) => toHost(tabId, { t: 'b' }),
@@ -183,7 +196,7 @@ const api: HoplineApi = {
     runSuggestion: (suggestionId) => inv('agent:runSuggestion', suggestionId),
     onEvent: (cb) => on<[AgentEvent]>('agent:event', cb)
   },
-  audit: { list: (limit) => inv('audit:list', limit) },
+  audit: { list: (limit) => inv('audit:list', limit), verify: () => inv('audit:verify'), exportTo: (format) => inv('audit:export', format) },
   egress: {
     list: (q) => inv('egress:list', q ?? {}),
     search: (q) => inv('egress:search', q ?? {}),
@@ -256,6 +269,8 @@ const api: HoplineApi = {
       return inv('transfer:uploadDropped', { ...req, paths })
     },
     download: (req) => inv('transfer:download', req),
+    modemSend: (req) => inv('transfer:modemSend', req),
+    modemReceive: (req) => inv('transfer:modemReceive', req),
     downloadDir: () => inv('transfer:downloadDir'),
     chooseDownloadDir: () => inv('transfer:chooseDownloadDir'),
     resolve: (token, choice) => inv('transfer:resolve', { token, choice }),
@@ -355,6 +370,12 @@ const api: HoplineApi = {
       set: (list) => inv('ux:themes:set', list),
       import: () => inv('ux:themes:import'),
       export: (t) => inv('ux:themes:export', t)
+    },
+    rules: {
+      get: () => inv('ux:rules:get'),
+      set: (list) => inv('ux:rules:set', list),
+      import: () => inv('ux:rules:import'),
+      export: (sets) => inv('ux:rules:export', sets)
     },
     onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
   },

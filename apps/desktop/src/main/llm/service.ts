@@ -2,13 +2,14 @@ import type { AccountClients } from './account-clients'
 import { ACCOUNTS, accountModel, CLOUD, CURATED_MODELS, effortFor, isAccount, isModelId, modelFor, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import { ChatCompletionsProvider } from './chat-completions'
 import { INSECURE_ENDPOINT_WARNING, insecureAcked, isInsecureEndpoint, parseOrigin } from '@shared/ollama'
+import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
 import Anthropic from '@anthropic-ai/sdk'
 import { ANTHROPIC_MODELS, type AiHealth, type AiProviderId, type AiTestRequest, type AiTestResult, type ModelChoice, type ModelList, type OllamaModelsResult } from '@shared/types'
 import type { EgressLog } from '../egress/store'
 import type { PolicyService } from '../policy/policy'
 import type { SettingsService } from '../settings'
 import { isLocked } from '../vault/datakey'
-import { anthropicBaseURL, anthropicHostOf, anthropicLabel, AnthropicProvider, classifyAnthropicError, testAnthropic } from './anthropic'
+import { anthropicBaseURL, anthropicDrivable, anthropicHostOf, anthropicLabel, AnthropicProvider, classifyAnthropicError, testAnthropic } from './anthropic'
 import { egressProvider } from './egress'
 import { listOllamaModels, modelInfo, numCtxFor, OllamaError, ollamaHealth, OllamaProvider, testOllama, type ModelInfo } from './ollama'
 import type { CheckRequest, LlmProvider } from './types'
@@ -51,8 +52,16 @@ export class AiService {
     private readonly opts: AiServiceOptions = {}
   ) {}
 
+  /**
+   * Why this provider (and Ollama endpoint) may not be used: the team policy, then local only (the
+   * policy's `assistantLocalOnly` or the user's "Keep the assistant on this machine"). Every way to a
+   * model goes through here: provider(), health(), test(), connect(), account() and ollamaModels().
+   */
   private policyRefusal(provider: AiTestRequest['provider'], endpoint?: string): string | null {
-    return this.opts.policy?.providerRefusal(provider, endpoint) ?? null
+    const policy = this.opts.policy?.providerRefusal(provider, endpoint) ?? null
+    if (policy) return policy
+    const source = localOnlySource(this.opts.policy?.locks, this.settings.get())
+    return source ? localOnlyRefusal(provider, endpoint, source) : null
   }
 
   async account(id: AccountProvider, action: AccountAction): Promise<AccountState> {
@@ -119,7 +128,24 @@ export class AiService {
     }
     const required = !!this.opts.policy?.locks.egressLogRequired
     const log = s.egressLog || required ? (this.opts.egress ?? null) : null
-    return egressProvider(inner, { log, required, target })
+    return this.recheck(egressProvider(inner, { log, required, target }), s.aiProvider, s.aiProvider === 'ollama' ? s.ollamaEndpoint : undefined)
+  }
+
+  /**
+   * A run keeps its provider for many turns: check the rules again before each request, so turning
+   * on "Keep the assistant on this machine" mid-run stops the next request to a cloud model.
+   */
+  private recheck(p: LlmProvider, provider: AiTestRequest['provider'], endpoint: string | undefined): LlmProvider {
+    return {
+      id: p.id,
+      capabilities: p.capabilities,
+      logsWire: p.logsWire,
+      ...(p.selection ? { selection: p.selection } : {}),
+      turn: (req) => {
+        const refusal = this.policyRefusal(provider, endpoint)
+        return refusal ? Promise.reject(new Error(refusal)) : p.turn(req)
+      }
+    }
   }
 
   /**
@@ -271,7 +297,9 @@ export class AiService {
     const curated = (): ModelChoice[] => provider === 'anthropic' ? ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label })) : CURATED_MODELS[provider].map((m) => ({ ...m }))
     const fallback = (note: string): ModelList => ({ source: 'curated', models: curated(), note })
     if (provider === 'ollama') return fallback('Ollama models are listed from the server.')
-    if (this.policyRefusal(provider)) return fallback('Not allowed by the team policy.')
+    // The team policy and Local only: no list is fetched for a provider that may not be used.
+    const refusal = this.policyRefusal(provider)
+    if (refusal) return fallback(refusal)
     const clean = (list: ModelChoice[]): ModelChoice[] => {
       const seen = new Set<string>()
       return list.filter((m) => isModelId(m.id) && !seen.has(m.id) && !!seen.add(m.id)).slice(0, 200).map((m) => ({ ...m, label: m.label.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || m.id }))
@@ -287,7 +315,7 @@ export class AiService {
         const client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: 15_000, baseURL: anthropicBaseURL(this.opts.anthropicBaseURL) })
         const out: ModelChoice[] = []
         for await (const m of client.models.list({ limit: 100 })) {
-          out.push({ id: m.id, label: m.display_name || m.id })
+          if (anthropicDrivable(m.id)) out.push({ id: m.id, label: m.display_name || m.id })
           if (out.length >= 200) break
         }
         return out.length ? { source: 'live', models: clean(out) } : fallback('The API listed no models.')

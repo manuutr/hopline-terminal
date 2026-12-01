@@ -21,7 +21,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
   const vault = useUi((s) => s.vault)
   const locks = useLocks()
   const policy = useTrust((s) => s.policy)
-  const allowed = (p: AiProviderId) => providerAllowed(p, locks)
+  const allowed = (p: AiProviderId) => providerAllowed(p, locks, !!settings?.aiLocalOnly)
   const [provider, setProvider] = useState<AiProviderId>(() => {
     const want = settings?.aiProvider ?? 'anthropic'
     return allowed(want) ? want : PROVIDERS.find(allowed) ?? want
@@ -105,6 +105,11 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
         }))}
       />
       {locks.allowedProviders && <Managed what={`Allowed: ${locks.allowedProviders.join(', ') || 'none'}`} />}
+      {settings?.aiLocalOnly && !locks.assistantLocalOnly && (
+        <p data-testid="ai-local-only" className="text-2xs leading-snug text-fg-muted">
+          Keep the assistant on this machine is on: only Ollama at a localhost address can be used. Turn it off in Settings › Assistant.
+        </p>
+      )}
       <p className="text-2xs leading-snug text-fg-muted">
         Hopline Terminal masks recognized secrets, device names and interface descriptions. Network addresses and free-form notes can still reach the model.
       </p>

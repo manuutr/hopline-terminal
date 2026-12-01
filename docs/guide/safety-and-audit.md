@@ -68,7 +68,7 @@ Read-only mode is **on by default**. While it is on, Hopline Terminal sends only
 
 - the assistant can investigate but cannot propose changes;
 - snippets, the button bar, send to many and multi-device runs send reads only;
-- file uploads are refused;
+- file uploads (SFTP, SCP, XMODEM and YMODEM) are refused;
 - Confirm and Roll back on a change applied before it was turned on are refused.
 
 It does not affect what you type yourself, or port forwards. The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
@@ -109,7 +109,52 @@ The refusal is enforced in three places: in main for every caller, in the signed
 
 The filter matches command, device, decision and approver. **Copy CSV** copies the rows shown. The table is append-only: SQLite triggers refuse updates and deletes.
 
-Commands and reasons are stored redacted, with the same rules as everything else: a password typed into a command line (`snmp-server community …`, `username … secret …`) is never written to disk in clear. Each row also keeps a keyed hash of the original command (HMAC-SHA256 with a key derived from the vault's key), so two rows can be compared without storing the secret; the hash is empty while the vault is locked. Rows written by older versions are redacted once at startup, the only time Hopline Terminal rewrites the table; it happens again only when the redaction rules change.
+Commands and reasons are stored redacted, with the same rules as everything else: a password typed into a command line (`snmp-server community …`, `username … secret …`) is never written to disk in clear. Each row also keeps a keyed hash of the original command (HMAC-SHA256 with a key derived from the vault's key), so two rows can be compared without storing the secret; the hash is empty while the vault is locked. Rows written by older versions are redacted once at startup, the only time Hopline Terminal rewrites the command and reason text; it happens again only when the redaction rules change, and it leaves the hash chain intact. The 1.5 upgrade also writes each existing row's chain hashes, once.
+
+### Integrity: the hash chain
+
+Each row is linked to the one before it. It stores the previous row's hash (`prev_hash`) and its own (`row_hash`), a SHA-256 of the previous hash and the row's fixed fields. The chain is not keyed, so it works while the vault is locked and anyone can check an export without Hopline Terminal.
+
+**Verify integrity** in the audit log recomputes the chain from the first row. Hopline Terminal's main process does the work in batches, so a large log takes a moment but nothing freezes. The result is either:
+
+- **Chain intact**, with the number of rows and the head hash (the newest row's hash; **Copy** copies it), or
+- **Chain broken at row N**, with the reason: the row was changed, a row before it was deleted, or it was written outside Hopline Terminal.
+
+What the chain detects, and what it doesn't:
+
+- It detects a changed time, device, host, source, kind, decision, approver, duration, byte count, fleet run or lane, or a changed command hash, in any row. It also detects a deleted row anywhere except at the end, and rows deleted from the start.
+- It does **not** detect someone who can write the database file and rewrites the whole log, recomputing every hash. It does not detect rows cut from the end either. Against that, the head hash is the real anchor: export the log or copy the head hash, and keep it somewhere else, for example pasted into the change ticket. Later, the row with that hash must still be in a log that verifies.
+- The command and reason text are **not** part of the hash. A new version of the redaction rules rewrites them once at startup (above), and that must not break the chain or the head hashes you saved. The command's keyed hash (the HMAC column, filled when the vault was unlocked as the row was written) is covered, but Verify integrity cannot compare it with the text, which needs the vault's key and the original command. An edit that changes only the text of a command or a reason is not detected.
+- The raw command is never hashed without a key: a short secret could be guessed back from it.
+
+Rows written before Hopline Terminal 1.5 have no hash of their own. The upgrade chains them once, in order, and **Verify integrity** says up to which row that was and when. Those rows are protected from the upgrade on, not from when they were written.
+
+**Export** saves the whole log, not only the rows the filter shows, after verifying it:
+
+- **JSON Lines, with hashes**: one object per row with every column (`ts`, `sessionId`, `sessionName`, `host`, `source`, `command`, `kind`, `decision`, `reason`, `approver`, `durationMs`, `bytes`, `redactions`, `runId`, `lane`, `commandHmac`, `prevHash`, `rowHash`), then a last `{"type":"head", ...}` record with the row count, the last row id, the head hash and whether the chain verified.
+- **Markdown**: the verdict and head hash at the top, then a table, for a ticket or a review.
+
+Both are written readable only by you, and the export itself is audited. That new row chains onto the exported head, so the head in the file stays a point on the live chain.
+
+To check a JSON Lines export without Hopline Terminal, start from 64 zeros and, for each row in order, compute `sha256(prev + "\n" + json)` (hex, UTF-8), where `json` is the compact JSON array `["hopline-audit-chain/v1", ts, sessionId, sessionName, host, source, kind, decision, approver, durationMs, bytes, runId, lane, commandHmac]`. Each result must equal the row's `rowHash`, and the next row's `prevHash`. In Python:
+
+```python
+import hashlib, json, sys
+prev = "0" * 64
+for line in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(line)
+    if r["type"] == "head":
+        print("intact, head", prev, "matches" if r["head"] == prev else "DOES NOT MATCH the head record")
+        break
+    fields = ["hopline-audit-chain/v1"] + [r[k] for k in ("ts", "sessionId", "sessionName", "host", "source", "kind", "decision", "approver", "durationMs", "bytes", "runId", "lane", "commandHmac")]
+    data = prev + "\n" + json.dumps(fields, separators=(",", ":"), ensure_ascii=False)
+    h = hashlib.sha256(data.encode("utf-8")).hexdigest()
+    if r["prevHash"] != prev or r["rowHash"] != h:
+        sys.exit(f"broken at row {r['id']}")
+    prev = h
+```
+
+Hopline Terminal never sends the audit log anywhere by itself (no syslog forwarding): exporting it is always your action.
 
 ## What never leaves the machine
 

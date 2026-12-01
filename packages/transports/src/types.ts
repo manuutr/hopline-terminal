@@ -44,6 +44,12 @@ export interface Transport extends EventEmitter {
   end(): void
   /** Serial: assert BREAK for `ms`. Telnet: send IAC BRK. SSH: send a "break" channel request. */
   sendBreak?(ms?: number): Promise<void>
+  /**
+   * File transfer (XMODEM/YMODEM) on or off. Telnet: escape IAC only, no newline translation, and
+   * ask for TRANSMIT-BINARY. Transports that already move bytes untouched (SSH, serial, raw TCP)
+   * don't implement it.
+   */
+  setRawMode?(on: boolean): void
   /** Serial only: set modem control lines. */
   setSignals?(s: { dtr?: boolean; rts?: boolean }): Promise<void>
 }

@@ -1,9 +1,10 @@
-import { Copy, RefreshCw, ScrollText } from 'lucide-react'
+import { ChevronDown, Copy, Download, Loader2, RefreshCw, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { DropdownMenu as DM } from 'radix-ui'
 import { writeClipboard } from '../../lib/clipboard'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
-import type { AuditRow } from '@shared/types'
-import { Badge, Button, Dialog, EmptyState, Input, LoadError, Loading, useLoad } from '../../design'
+import type { AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
+import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, useLoad } from '../../design'
 import { useUi } from '../../store'
 
 const TONE: Record<AuditRow['decision'], 'ok' | 'warn' | 'danger' | 'neutral'> = {
@@ -39,9 +40,82 @@ function toCsv(rows: AuditRow[]): string {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(c === 'ts' ? new Date(r.ts).toISOString() : r[c])).join(','))].join('\n')
 }
 
+const dateOf = (ts: number) => fmtTime(ts).slice(0, 10)
+
+/** The result of "Verify integrity", in one quiet line under the filter. */
+function VerifyLine({ state }: { state: { busy: true } | { busy: false; result: AuditVerifyResult } }): React.JSX.Element {
+  if (state.busy)
+    return (
+      <span className="flex items-center gap-1.5 text-fg-subtle">
+        <Loader2 className="size-3.5 animate-spin" /> Verifying the chain…
+      </span>
+    )
+  const r = state.result
+  const upgraded = r.genesis ? ` Rows up to ${r.genesis.lastId} were written before the chain and were chained at the upgrade on ${dateOf(r.genesis.at)}.` : ''
+  if (!r.ok)
+    return (
+      <span className="flex items-start gap-1.5 text-danger">
+        <ShieldAlert className="mt-px size-3.5 shrink-0" />
+        <span>
+          Chain broken at row {r.brokenId}: {r.problem}. {r.rows.toLocaleString('en-US')} row{r.rows === 1 ? '' : 's'} before it check out.{upgraded}
+        </span>
+      </span>
+    )
+  return (
+    <span className="flex min-w-0 items-start gap-1.5 text-fg-muted">
+      <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent" />
+      <span className="min-w-0">
+        Chain intact. {r.rows.toLocaleString('en-US')} row{r.rows === 1 ? '' : 's'}, head hash{' '}
+        <span className="selectable break-all font-mono text-fg" data-testid="audit-head">
+          {r.head}
+        </span>
+        .{upgraded}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-5 shrink-0 px-1.5"
+        onClick={() => void writeClipboard(r.head).then(() => toast.success('Head hash copied', { description: 'Keep it outside this machine, for example in a ticket.' }))}
+      >
+        <Copy /> Copy
+      </Button>
+    </span>
+  )
+}
+
 export function AuditDialog(): React.JSX.Element {
   const open = useUi((s) => s.auditOpen)
   const [q, setQ] = useState('')
+  const [verify, setVerify] = useState<{ busy: true } | { busy: false; result: AuditVerifyResult } | null>(null)
+  const [exporting, setExporting] = useState(false)
+  useEffect(() => {
+    if (!open) setVerify(null)
+  }, [open])
+
+  const runVerify = async () => {
+    setVerify({ busy: true })
+    try {
+      setVerify({ busy: false, result: await window.hopline.audit.verify() })
+    } catch (e) {
+      setVerify(null)
+      toast.error('Could not verify the audit log', { description: errorText(e) })
+    }
+  }
+
+  const exportLog = async (format: AuditExportFormat) => {
+    setExporting(true)
+    try {
+      const r = await window.hopline.audit.exportTo(format)
+      if (r.file) {
+        toast.success(`Exported ${r.rows.toLocaleString('en-US')} row${r.rows === 1 ? '' : 's'}`, { description: r.verified ? `${r.file}. Head hash ${r.head?.slice(0, 16)}…` : `${r.file}. The chain is broken: the file says where.` })
+        void list.reload()
+      }
+    } catch (e) {
+      toast.error('Export failed', { description: errorText(e) })
+    } finally {
+      setExporting(false)
+    }
+  }
   const list = useLoad(() => window.hopline.audit.list(2000), [], open)
   const rows: AuditRow[] = list.data ?? []
   const load = list.reload
@@ -57,13 +131,33 @@ export function AuditDialog(): React.JSX.Element {
       open={open}
       onOpenChange={(o) => !o && useUi.getState().set({ auditOpen: false })}
       title="AI audit log"
-      description="Every command Hopline Terminal sent or tried to send for you, including blocked, refused and rejected ones. Append-only."
+      description="Every command Hopline Terminal sent or tried to send for you, including blocked, refused and rejected ones. Append-only, and each row is linked to the one before it by hash."
       className="w-[min(1100px,96vw)]"
       footer={
         <>
           <span className="mr-auto text-2xs text-fg-subtle">
             {shown.length} of {rows.length} entries
           </span>
+          <Button variant="secondary" disabled={!rows.length || (verify?.busy ?? false)} onClick={() => void runVerify()}>
+            <ShieldCheck /> Verify integrity
+          </Button>
+          <DM.Root>
+            <DM.Trigger asChild>
+              <Button variant="secondary" disabled={!rows.length || exporting}>
+                <Download /> Export <ChevronDown />
+              </Button>
+            </DM.Trigger>
+            <DM.Portal>
+              <DM.Content {...menuSurface} align="end" sideOffset={4} className={menuContent}>
+                <DM.Item className={menuItem} onSelect={() => void exportLog('jsonl')}>
+                  <MenuText label="JSON Lines, with hashes…" />
+                </DM.Item>
+                <DM.Item className={menuItem} onSelect={() => void exportLog('md')}>
+                  <MenuText label="Markdown…" />
+                </DM.Item>
+              </DM.Content>
+            </DM.Portal>
+          </DM.Root>
           <Button
             variant="secondary"
             disabled={!shown.length}
@@ -83,6 +177,11 @@ export function AuditDialog(): React.JSX.Element {
           <RefreshCw />
         </Button>
       </div>
+      {verify && (
+        <div className="mb-3 text-xs" data-testid="audit-verify" role="status">
+          <VerifyLine state={verify} />
+        </div>
+      )}
       {list.error ? (
         <LoadError what="the audit log" error={list.error} onRetry={() => void load()} />
       ) : list.loading && !list.data ? (
