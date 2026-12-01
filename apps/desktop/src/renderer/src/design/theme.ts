@@ -1,3 +1,5 @@
+import { viewTransition } from './view-transition'
+
 export type Theme = 'dark' | 'light' | 'contrast'
 /** What the user picked: a theme, or 'system' to follow the OS. */
 export type ThemePref = Theme | 'system'
@@ -25,7 +27,7 @@ export const reducedMotion = (): boolean =>
   (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
 
 /** CSS minification may serialize 200ms as .2s. Web Animations expects milliseconds. */
-export function layoutMotionOptions(element: HTMLElement, easing: '--ease-spring' | '--ease-out'): KeyframeAnimationOptions {
+export function layoutMotionOptions(element: HTMLElement, easing: '--ease-spring' | '--ease-out' | '--ease-out-quint'): KeyframeAnimationOptions {
   const css = getComputedStyle(element)
   const duration = css.getPropertyValue('--dur-base').trim()
   const ms = parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000)
@@ -65,9 +67,8 @@ export function applyTheme(pref: ThemePref, animate = true): void {
     root.style.colorScheme = theme === 'light' ? 'light' : 'dark'
     window.dispatchEvent(new CustomEvent('hopline:theme', { detail: theme }))
   }
-  if (animate && root.dataset.theme && root.dataset.theme !== theme && !reducedMotion() && document.startViewTransition) {
-    document.startViewTransition(paint)
-  } else paint()
+  if (animate && root.dataset.theme && root.dataset.theme !== theme) revealTheme(paint)
+  else paint()
   // 'system': follow the OS when it switches (a scheduled dark mode at dusk).
   following?.()
   following = null
@@ -77,6 +78,40 @@ export function applyTheme(pref: ThemePref, animate = true): void {
     m.addEventListener('change', on)
     following = () => m.removeEventListener('change', on)
   }
+}
+
+// Where the reveal starts: the last pointer press (the swatch just clicked), else the focused control.
+let pressed: { x: number; y: number; at: number } | null = null
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (e) => { pressed = { x: e.clientX, y: e.clientY, at: performance.now() } }, true)
+}
+function revealOrigin(): { x: number; y: number } {
+  if (pressed && performance.now() - pressed.at < 1500) return pressed
+  const focused = document.activeElement
+  if (focused instanceof HTMLElement && focused !== document.body) {
+    const r = focused.getBoundingClientRect()
+    if (r.width) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+  return { x: innerWidth / 2, y: innerHeight / 2 }
+}
+
+/**
+ * The theme change as one View Transition: the new theme grows in a circle from the control that
+ * chose it, 400 ms ease-out-quint, over a still image of the old one. The new image is live, so the
+ * terminal repaints in place. Instant under reduced motion (viewTransition skips).
+ */
+function revealTheme(paint: () => void): void {
+  const { x, y } = revealOrigin()
+  viewTransition('theme', paint, {
+    ready: () => {
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+      const css = getComputedStyle(document.documentElement)
+      document.documentElement.animate(
+        { clipPath: [`circle(8px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 400, easing: css.getPropertyValue('--ease-out-quint').trim() || 'ease-out', pseudoElement: '::view-transition-new(root)' }
+      )
+    }
+  })
 }
 
 export function toggleTheme(): Theme {

@@ -366,7 +366,8 @@ export function OpenConnections(): React.JSX.Element | null {
           <ConnectionRow key={ws.id} ws={ws} index={index} active={ws.id === activeWsId}
             dragging={dragView?.id === ws.id} showIndex={showIndex} onPointerDown={onPointerDown} />
         ))}
-        {dragView?.y !== undefined && <span aria-hidden className="pointer-events-none absolute inset-x-2 z-10 h-px bg-accent" style={{ top: dragView.y }} />}
+        {/* The drop line glides between gaps on the spring (transform only). */}
+        {dragView?.y !== undefined && <span aria-hidden data-drop-line className="pointer-events-none absolute inset-x-2 top-0 z-10 h-px bg-accent transition-transform duration-[var(--dur-fast)] ease-[var(--ease-spring)]" style={{ transform: `translateY(${dragView.y}px)` }} />}
       </div>
     </div>
   )

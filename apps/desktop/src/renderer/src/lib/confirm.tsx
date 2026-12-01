@@ -6,6 +6,7 @@ import { useAi } from '../features/ai/store'
 import { activeWorkspace, useUi } from '../store'
 import { findPane, panes } from './layout'
 import { terminals } from './terminals'
+import { closePaneAnimated } from './pane-motion'
 
 export interface ConfirmOptions {
   /** 'danger' (default) for destructive actions, 'primary' for a plain go-ahead. */
@@ -149,7 +150,8 @@ export async function requestClosePane(paneId: string): Promise<void> {
   const why = liveReason(ids)
   const multi = !!ws && panes(ws.root).length > 1
   if (why && !(await askConfirm(`Close ${titleOf(ids, 'pane')}?`, why, multi ? 'Close pane' : 'Close tab'))) return
-  useUi.getState().closePane(paneId)
+  if (multi) closePaneAnimated(paneId)
+  else useUi.getState().closePane(paneId)
 }
 
 /** Close the focused pane of the active tab (Mod+W). */

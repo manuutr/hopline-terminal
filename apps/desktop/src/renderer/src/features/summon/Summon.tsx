@@ -1,4 +1,5 @@
 import { Check, CircleAlert, Copy, CornerDownLeft, PanelRight, Play, ShieldAlert, X } from 'lucide-react'
+import { viewTransition } from '../../design/view-transition'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PLATFORM_LABELS } from '@hopline/guard'
 import { Button, cn, Kbd, Tooltip } from '../../design'
@@ -127,7 +128,11 @@ function focusProposal(id: string, tries = 30): void {
   })
 }
 
+/** Continue in panel: one View Transition carries the card into the assistant's thread. */
 function openPanel(scope: 'device' | 'workspace', setup = false): void {
+  // Only the card's exit waits for the transition; the store changes now, so a key pressed in the
+  // meantime (Mod+I) sees the panel open. The dock's own transition joins this one (AppShell).
+  viewTransition('handoff', () => closeSummon())
   if (scope === 'workspace') {
     if (setup) useWorkspaceChat.setState({ setupRequest: true })
     showWorkspaceChat()
@@ -136,7 +141,6 @@ function openPanel(scope: 'device' | 'workspace', setup = false): void {
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
   }
-  closeSummon()
 }
 
 function SummonBar(): React.JSX.Element | null {

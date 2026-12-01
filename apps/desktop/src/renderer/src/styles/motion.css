@@ -1,0 +1,97 @@
+/*
+ * Motion (1.4): View Transitions, connection moments, launch. docs/design/PREMIUM-POLISH.md,
+ * "Motion (1.4)". Chrome only: transform, opacity and clip-path. The terminal never animates.
+ */
+
+/* ── View Transitions (design/view-transition.ts sets <html data-vt=kind data-vt-phase>) ── */
+
+/* The terminal area: its old image is a frozen xterm, so it is never shown; the new image is live,
+   unscaled and does not move. Every other part slides above it. */
+:root[data-vt]:not([data-vt=theme]) [data-vt-main] { view-transition-name: hop-main; }
+:root:is([data-vt=panels], [data-vt=handoff]) .assistant-dock[data-shown=true] { view-transition-name: hop-dock; }
+:root:is([data-vt=panels], [data-vt=handoff]) .side-dock[data-shown=true] { view-transition-name: hop-sidebar; }
+:root[data-vt]:not([data-vt=theme])::view-transition-old(root) { display: none; }
+:root[data-vt]:not([data-vt=theme])::view-transition-new(root) { animation: none; }
+::view-transition-group(hop-main) { animation: none; }
+::view-transition-old(hop-main) { display: none; }
+::view-transition-new(hop-main) { animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
+
+/* Dock and sidebar: one move. The panel already has its final width; its contents slide 18 px. */
+::view-transition-group(hop-dock), ::view-transition-group(hop-sidebar) { z-index: 2; animation-duration: var(--dur-base); }
+::view-transition-new(hop-dock):only-child { animation: vt-dock-in var(--dur-base) var(--ease-out-quint) both; }
+::view-transition-old(hop-dock):only-child { animation: vt-dock-out var(--dur-exit) var(--ease-in) both; }
+::view-transition-new(hop-sidebar):only-child { animation: vt-sidebar-in var(--dur-base) var(--ease-out-quint) both; }
+::view-transition-old(hop-sidebar):only-child { animation: vt-sidebar-out var(--dur-exit) var(--ease-in) both; }
+@keyframes vt-dock-in { from { opacity: 0; transform: translateX(18px); } }
+@keyframes vt-dock-out { to { opacity: 0; transform: translateX(18px); } }
+@keyframes vt-sidebar-in { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes vt-sidebar-out { to { opacity: 0; transform: translateX(-18px); } }
+
+/* Continue in panel: the summon card becomes the assistant thread (a clip morph, never stretched). */
+:root[data-vt=handoff][data-vt-phase=old] [data-summon=open] { view-transition-name: hop-handoff; }
+:root[data-vt=handoff][data-vt-phase=new] .assistant-dock[data-shown=true] [data-vt-thread] { view-transition-name: hop-handoff; }
+::view-transition-group(hop-handoff) { z-index: 3; animation-duration: var(--dur-slow); animation-timing-function: var(--ease-out-quint); border-radius: var(--radius-xl); overflow: clip; }
+::view-transition-old(hop-handoff), ::view-transition-new(hop-handoff) { width: 100%; height: 100%; object-fit: none; object-position: left top; }
+::view-transition-old(hop-handoff) { animation: vt-fade-out var(--dur-base) var(--ease-in) both; }
+::view-transition-new(hop-handoff) { animation: vt-fade-in var(--dur-slow) var(--ease-out-quint) both; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+
+/* Panes: zoom is a clip reveal over the live terminal (lib/pane-motion.ts animates the clip); a
+   closing pane fades out in 120 ms above the panes that take its space. */
+::view-transition-group(hop-pane) { z-index: 2; animation: none; }
+::view-transition-old(hop-pane), ::view-transition-new(hop-pane) { animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
+:root[data-vt-zoom=in]::view-transition-old(hop-pane) { display: none; }
+:root[data-vt-zoom=out]::view-transition-new(hop-pane) { display: none; }
+::view-transition-old(hop-pane):only-child { animation: vt-fade-out var(--dur-exit) var(--ease-in) both; }
+
+/* Theme: the new theme is revealed in a circle from the clicked option (design/theme.ts). */
+:root[data-vt=theme]::view-transition-old(root), :root[data-vt=theme]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-vt=theme]::view-transition-new(root) { z-index: 1; }
+
+/* Reduced motion: no transition starts (view-transition.ts); belt and braces for the pseudo-tree. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+[data-reduce-motion]::view-transition-group(*), [data-reduce-motion]::view-transition-old(*), [data-reduce-motion]::view-transition-new(*) { animation: none !important; }
+
+/* ── Connection moments ── */
+
+/* Connected: one expanding 1 px ring that fades, 320 ms. No fill: it ends invisible on its own. */
+[data-burst]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 1px solid var(--c-accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: status-burst var(--dur-slow) var(--ease-out-quint);
+}
+[data-burst=reconnect]::after { border-color: var(--c-ok); }
+@keyframes status-burst { from { opacity: .8; transform: scale(.45); } to { opacity: 0; transform: none; } }
+
+/* The connect bar fills from where the scan was, then fades. */
+.connect-progress[data-done] { animation: progress-done var(--dur-slow) var(--ease-out-quint) forwards; }
+@keyframes progress-done {
+  from { transform: scaleX(.35); opacity: 1; }
+  60% { transform: none; opacity: 1; }
+  to { transform: none; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .connect-progress[data-done], [data-burst]::after { display: none; } }
+[data-reduce-motion] .connect-progress[data-done], [data-reduce-motion] [data-burst]::after { display: none; }
+
+/* ── Launch (AppShell, once per app start) ── title bar, sidebar, terminal area, status bar settle
+   in 40 ms apart, 240 ms each: opacity plus 4 px. The terminal area only fades (its text never
+   moves). `backwards` fill only, so nothing stays filled once it has played. */
+:root[data-launch] [data-titlebar] { animation: launch-in 240ms var(--ease-out-quint) backwards; }
+:root[data-launch] .side-dock { animation: launch-in 240ms var(--ease-out-quint) 40ms backwards; }
+:root[data-launch] [data-vt-main] { animation: launch-fade 240ms var(--ease-out-quint) 80ms backwards; }
+:root[data-launch] [data-statusbar] { animation: launch-up 240ms var(--ease-out-quint) 120ms backwards; }
+@keyframes launch-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes launch-up { from { opacity: 0; transform: translateY(4px); } }
+@keyframes launch-fade { from { opacity: 0; } }

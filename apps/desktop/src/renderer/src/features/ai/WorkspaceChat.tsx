@@ -84,7 +84,7 @@ export function WorkspaceChat() {
   }
   const example = sessions.find((s) => /core/i.test(s.name)) ?? sessions[0]
   return <section aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
-    <div ref={log} role="log" aria-label="Workspace messages" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+    <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
       {!turns.length && <div className="space-y-3 pt-1">
         <h2 className="text-sm font-medium text-fg">What are you troubleshooting?</h2>
         <p className="text-xs leading-relaxed text-fg-muted">Describe a symptom, ask which device to check, or drop a packet capture here.</p>

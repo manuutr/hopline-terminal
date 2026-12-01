@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
 import { Button, Kbd } from '../../design'
 import { notifyError } from '../../lib/connect'
@@ -12,7 +13,7 @@ export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
   const hasSample = sample?.connectedAt && sample.echoRtt !== undefined
   return <span title={hasSample ? 'Device echo round trip, sampled ' + new Date(sample.sampledAt!).toLocaleTimeString() : 'Waiting for a matching device echo at the prompt'} className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
-    <span key={sample?.echoRtt} className="metric-value">{hasSample ? sample.echoRtt + ' ms' : '—'}</span> RTT
+    <Roll value={hasSample ? sample.echoRtt! : '—'}>{hasSample ? sample.echoRtt + ' ms' : '—'}</Roll> RTT
   </span>
 }
 
@@ -45,11 +46,29 @@ export function AlertJump({ tab }: { tab: Tab }) {
     e.stopPropagation()
     useUi.getState().activate(tab.tabId)
     requestAnimationFrame(() => terminals.get(tab.tabId)?.term.scrollToLine(alert.marker.line))
-  }}>{alert.count}</button>
+  }}><Roll value={alert.count} /></button>
 }
 
 export function reconnectTab(tab: Tab) {
   void window.hopline.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
+}
+
+/**
+ * The connect bar completes: once connected it fills to 100 % and fades (320 ms) instead of
+ * vanishing. A timer, not animationend, takes it away, so reduced motion (no animation) is covered.
+ */
+function useProgressFinish(connecting: boolean, connected: boolean): boolean {
+  const was = useRef(connecting)
+  const [finishing, setFinishing] = useState(false)
+  useEffect(() => {
+    const done = was.current && !connecting && connected
+    was.current = connecting
+    if (!done) return
+    setFinishing(true)
+    const timer = setTimeout(() => setFinishing(false), 360)
+    return () => clearTimeout(timer)
+  }, [connecting, connected])
+  return finishing && !connecting
 }
 
 export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: boolean; visible: boolean }) {
@@ -71,6 +90,7 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
     ? 'Authentication failed for ' + (session.username ? session.username + '@' : '') + session.name + '. Check the credentials or the device’s AAA configuration.'
     : tab.detail?.split('; retry in')[0]
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
+  const finishing = useProgressFinish(connecting, tab.state === 'connected')
   return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface px-3 text-2xs text-fg-muted">
     <StatusDot state={tab.state} />
     {lost ? <>
@@ -87,6 +107,6 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
         <span className="shrink-0 font-mono tabular-nums" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>
       </span>
     </>}
-    {connecting && <span aria-hidden className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}
+    {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}
   </div>
 }
