@@ -1,4 +1,4 @@
-import type { AccountAction, AccountProvider, AccountState, CloudProvider } from './providers'
+import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
 import type { CommandPlan, CommandRunResult, Keymap, MultiEvent, MultiPreview, MultiPreviewRequest, MultiStartRequest, ResolvedTarget, Snippet, SnippetInput, TargetSpec } from './productivity'
 import type { BackupResult, BackupRetention, BackupSchedule, BackupScheduleInput, BackupText, BackupVersion } from './backups'
@@ -236,6 +236,10 @@ export interface Settings {
   aiModel: string
   openaiModel?: string
   geminiModel?: string
+  /** The model a subscription client asks for ('' or missing: the account's default). */
+  accountModels?: Partial<Record<AccountProvider, string>>
+  /** Reasoning effort per provider (missing or 'default': the model decides). */
+  aiEffort?: Partial<Record<AiProviderId, EffortChoice>>
   connectedAccounts?: Partial<Record<AccountProvider, boolean>>
   cloudKeys?: Partial<Record<CloudProvider, { saved: boolean; last4: string | null }>>
   /** Derived in main: an Anthropic key is stored (or set in the environment). The key itself never leaves main. */
@@ -381,6 +385,8 @@ export interface OllamaModel {
   contextLength: number | null
   /** The `num_ctx` Hopline will run it with (the context length, capped). */
   numCtx: number
+  /** /api/show lists "thinking": the effort control applies (Ollama's `think`). */
+  thinking?: boolean
 }
 
 /** Health of the connected provider (Trust UX): what answers, and how the model will be used. */
@@ -402,7 +408,18 @@ export interface AiHealth {
   latencyMs?: number
   /** The team policy refuses this provider or server. */
   policy?: string
+  /** Ollama: the model takes `think`. */
+  thinking?: boolean
 }
+
+/** One model a picker offers. `efforts`: the levels the model accepts, when the provider says. */
+export interface ModelChoice {
+  id: string
+  label: string
+  efforts?: Effort[]
+}
+/** `live`: the provider's own list; `curated`: Hopline Terminal's (no list, or it could not be read: `note` says why). */
+export type ModelList = { source: 'live' | 'curated'; models: ModelChoice[]; note?: string }
 
 /**
  * Model discovery. A failure carries one fixed category and a fixed message chosen in main: never
@@ -471,6 +488,15 @@ export type AgentEventBody =
   | { type: 'suggestions'; runId: string; items: AgentSuggestion[] }
   /** The run is on a model without tool calling: it can only suggest commands. */
   | { type: 'mode'; runId: string; suggest: boolean }
+  /**
+   * One model request started or ended. Between the two the panel watches for silence (no event
+   * for 45 s: "No response from …"); a device command or a card waiting for the user never counts.
+   * `model`: the one the provider reported when it did (`reported`), else the one selected ('' for
+   * an account's default). `effort`: the effort sent, when one was chosen.
+   */
+  | { type: 'turn'; runId: string; state: 'start' | 'end'; provider: string; model: string; effort?: Effort; reported?: boolean }
+  /** The provider sent something during a request (a streamed event, a client's progress line): at most once a second. */
+  | { type: 'activity'; runId: string }
 
 /** A command the model proposed in suggest mode, classified by the guard in main. The renderer only sends its id back. */
 export interface AgentSuggestion {
@@ -1123,6 +1149,8 @@ export interface HoplineApi {
     connect(req: AiTestRequest): Promise<AiTestResult>
     /** Models installed on an Ollama server, with tool-calling support. */
     ollamaModels(endpoint: string): Promise<OllamaModelsResult>
+    /** The models a provider offers (its live list when it has one, else Hopline Terminal's curated list). Never Ollama: see ollamaModels. */
+    models(provider: AiProviderId): Promise<ModelList>
     /** Health of the connected provider (no tokens spent). */
     health(): Promise<AiHealth>
   }

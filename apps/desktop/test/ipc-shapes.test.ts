@@ -309,6 +309,8 @@ describe('IPC never returns secrets', () => {
     expect(c).toMatchObject({ ok: true, settings: { aiConfigured: true, apiKeyLast4: '3e7f' } })
     await call('ai:test', { provider: 'anthropic', model: 'claude-opus-5-5' })
     await call('ai:ollamaModels', ollamaUrl)
+    await call('ai:models', { provider: 'anthropic' })
+    expect(() => handlers['ai:models']!.schema.parse({ provider: 'anthropic', extra: 1 })).toThrow()
     expect(() => handlers['ai:ollamaModels']!.schema.parse('file:///etc/passwd')).toThrow()
     expect(() => handlers['ai:ollamaModels']!.schema.parse('http://user:pw@10.0.0.1:11434')).toThrow()
     expect(() => handlers['ai:test']!.schema.parse({ provider: 'unknown-cloud', model: 'x' })).toThrow()

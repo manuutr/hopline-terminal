@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CLOUD } from '@shared/providers'
+import { CLOUD, isModelId, type Effort } from '@shared/providers'
 import type { AiTestCode, AiTestResult } from '@shared/types'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 import { fitContext } from './context'
@@ -22,7 +22,8 @@ const replySchema = z.object({
       tool_calls: z.array(callSchema).max(32).nullish()
     })
   })).min(1),
-  usage: z.object({ prompt_tokens: z.number().int().nonnegative(), completion_tokens: z.number().int().nonnegative() }).optional()
+  usage: z.object({ prompt_tokens: z.number().int().nonnegative(), completion_tokens: z.number().int().nonnegative() }).optional(),
+  model: z.string().max(200).optional()
 })
 
 function history(messages: ChatMessage[], vendor: Vendor) {
@@ -79,7 +80,15 @@ async function readJson(response: Response): Promise<unknown> {
 export class ChatCompletionsProvider implements LlmProvider {
   readonly logsWire = true
   readonly capabilities = { tools: true, maxContext: 64_000 }
-  constructor(readonly id: Vendor, private readonly key: string, private readonly model: string, private readonly send: typeof fetch = fetch) {}
+  readonly selection: { model: string; effort?: Effort }
+  /**
+   * `effort`: sent as `reasoning_effort` (OpenAI reasoning models; Gemini's OpenAI-compatible
+   * endpoint maps it to its thinking level). Only when chosen: a model without reasoning refuses
+   * the field, and the connection check never sends it.
+   */
+  constructor(readonly id: Vendor, private readonly key: string, private readonly model: string, private readonly send: typeof fetch = fetch, private readonly effort?: Effort) {
+    this.selection = { model, ...(effort ? { effort } : {}) }
+  }
 
   private async request(path: string, signal: AbortSignal, body?: unknown): Promise<unknown> {
     const host = CLOUD[this.id].host
@@ -109,16 +118,32 @@ export class ChatCompletionsProvider implements LlmProvider {
     } catch (e) { return failure(e) }
   }
 
-  async turn(req: TurnRequest): Promise<TurnResult> {
-    return this.complete(req, 8192)
+  /**
+   * Chat model ids from GET /models (no prompt, nothing logged). OpenAI lists every model the key
+   * can use, embeddings and audio included: only chat families are kept. Gemini's ids come as
+   * "models/…".
+   */
+  async listModels(): Promise<string[]> {
+    const parsed = z.object({ data: z.array(z.object({ id: z.string().max(200) })).max(2000) }).safeParse(await this.request('/models', AbortSignal.timeout(15_000)))
+    if (!parsed.success) return []
+    const ids = parsed.data.data.map((m) => m.id.replace(/^models\//, ''))
+    const chat = this.id === 'openai'
+      ? ids.filter((id) => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|tts|transcribe|image|embedding|search|instruct)/.test(id))
+      : ids.filter((id) => /^gemini-/.test(id) && !/(embedding|image|tts|live|aqa)/.test(id))
+    return [...new Set(chat)].sort().reverse()
   }
 
-  private async complete(req: TurnRequest, outputLimit: number): Promise<TurnResult> {
+  async turn(req: TurnRequest): Promise<TurnResult> {
+    return this.complete(req, 8192, this.effort)
+  }
+
+  private async complete(req: TurnRequest, outputLimit: number, effort?: Effort): Promise<TurnResult> {
     const fitted = fitContext(req.system, req.messages, req.tools, this.capabilities.maxContext)
     const body = {
       model: this.model,
       messages: [{ role: 'system', content: req.system }, ...history(fitted.messages, this.id)],
       ...(this.id === 'openai' ? { store: false, max_completion_tokens: outputLimit } : { max_tokens: outputLimit }),
+      ...(effort ? { reasoning_effort: effort } : {}),
       ...(req.tools.length ? { tools: req.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) } : {})
     }
     await req.beforeSend?.(body)
@@ -126,7 +151,7 @@ export class ChatCompletionsProvider implements LlmProvider {
     req.onAttempt?.()
     const parsed = replySchema.safeParse(await this.request('/chat/completions', req.signal, body))
     if (!parsed.success) throw new CloudError('other', 'The provider returned an unreadable response.')
-    const { choices, usage } = parsed.data
+    const { choices, usage, model } = parsed.data
     const { message, finish_reason: finish } = choices[0]!
     const parts: Part[] = []
     if (message.content) {
@@ -153,6 +178,7 @@ export class ChatCompletionsProvider implements LlmProvider {
       message: { role: 'assistant', parts },
       stop: refused ? 'refusal' : finish === 'length' ? 'max_tokens' : toolTurn ? 'tool_use' : finish === 'stop' ? 'end' : 'other',
       ...(refused ? { detail: 'The provider declined this request.' } : {}),
+      ...(model && isModelId(model.replace(/^models\//, '')) ? { model: model.replace(/^models\//, '') } : {}),
       ...(usage ? { usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens } } : {})
     }
   }

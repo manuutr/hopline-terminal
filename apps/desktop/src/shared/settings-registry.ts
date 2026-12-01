@@ -58,7 +58,9 @@ export const SETTINGS: readonly SettingDef[] = [
   // Assistant
   { key: 'aiProvider', section: 'assistant', label: 'Provider', keywords: 'ai anthropic openai gemini chatgpt github copilot subscription sign in ollama local model llm' },
   { key: 'apiKey', section: 'assistant', label: 'API key', keywords: 'anthropic openai gemini key token claude' },
-  { key: 'aiModel', section: 'assistant', label: 'Model', keywords: 'claude opus sonnet haiku openai gpt gemini ollama' },
+  { key: 'aiAccount', section: 'assistant', label: 'Account', keywords: 'chatgpt codex github copilot subscription sign in disconnect' },
+  { key: 'aiModel', section: 'assistant', label: 'Model', keywords: 'claude opus sonnet haiku openai gpt gemini ollama chatgpt codex copilot account default' },
+  { key: 'aiEffort', section: 'assistant', label: 'Effort', keywords: 'reasoning thinking effort budget fast slow low medium high think' },
   { key: 'ollamaEndpoint', section: 'assistant', label: 'Ollama server', keywords: 'endpoint url local air-gapped' },
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
   { key: 'aiReadOnly', section: 'assistant', label: 'Read-only mode', keywords: 'safety changes config write allow' },

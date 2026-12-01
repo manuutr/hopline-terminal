@@ -1,4 +1,4 @@
-import { PROVIDERS, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS } from '@shared/providers'
+import { PROVIDERS, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, EFFORTS, MODEL_ID_RE } from '@shared/providers'
 import { SESSION_PLATFORMS } from '@hopline/guard'
 import { z } from 'zod'
 import { parseOrigin } from '@shared/ollama'
@@ -156,6 +156,11 @@ export const Endpoint = z
   .max(300)
   .url()
   .refine((u) => parseOrigin(u) !== null, 'must be an http(s) origin (scheme, host and port) without credentials, path or query')
+/** A model id that becomes a CLI argument or a request field: never a flag (no leading '-'), safe characters only. */
+export const ModelId = z.string().regex(MODEL_ID_RE, 'letters, digits and . _ : / @ + - only, not starting with -')
+export const EffortChoice = z.enum(['default', ...EFFORTS])
+export const ModelListRequest = z.object({ provider: z.enum(PROVIDERS) }).strict()
+
 export const OllamaModelName = z.string().trim().min(1).max(200).regex(/^[\w.:/@-]+$/, 'letters, digits and . : / @ - _ only')
 export const AiTestRequest = z
   .object({
@@ -178,6 +183,8 @@ export const SettingsPatch = z
     openaiModel: z.string().trim().min(1).max(200),
     geminiModel: z.string().trim().min(1).max(200),
     aiModel: z.string().min(1).max(100),
+    accountModels: z.object({ chatgpt: ModelId.or(z.literal('')), copilot: ModelId.or(z.literal('')) }).partial().strict(),
+    aiEffort: z.object(Object.fromEntries(PROVIDERS.map((p) => [p, EffortChoice])) as Record<(typeof PROVIDERS)[number], typeof EffortChoice>).partial().strict(),
     ollamaEndpoint: Endpoint,
     ollamaModel: OllamaModelName.or(z.literal('')),
     ollamaInsecureAck: Endpoint.or(z.literal('')),

@@ -190,7 +190,8 @@ it('ChatGPT: Codex runs locked down, offers the device tools through the protoco
   ].map(e => JSON.stringify(e)).join('\n') + '\n'
   const replies = ['Checking the release.\n' + fence('[{"name":"run_show_command","input":{"command":"show version","reason":"Release"}}]'), 'It runs IOS XE 17.9.4.']
   const accounts = new AccountClients(root, settings, async (_bin, args, opts) => {
-    expect(args).toEqual(codexFlags)
+    // Every lockdown flag, in order, then only the reasoning summary (no model or effort chosen).
+    expect(args).toEqual([...codexFlags.slice(0, -1), '-c', 'model_reasoning_summary="auto"', '-'])
     prompts.push(opts.input!)
     return codex(replies.shift()!)
   }, async () => 'official-test-client')

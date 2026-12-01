@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { isModelId, type Effort } from '@shared/providers'
 import { ANTHROPIC_MODELS, type AiTestCode, type AiTestResult } from '@shared/types'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, StopReason, TurnRequest, TurnResult } from './types'
 
@@ -87,11 +88,16 @@ export class AnthropicProvider implements LlmProvider {
   readonly id = PROVIDER
   readonly logsWire = true
   readonly capabilities = { tools: true, maxContext: 200_000 }
+  readonly selection: { model: string; effort?: Effort }
   constructor(
     private readonly apiKey: string,
     private readonly model: string,
-    private readonly opts: AnthropicClientOptions = {}
-  ) {}
+    private readonly opts: AnthropicClientOptions = {},
+    /** Chosen in Settings; none: medium, as before the choice existed. */
+    private readonly effort?: Effort
+  ) {
+    this.selection = { model, ...(effort ? { effort } : {}) }
+  }
 
   /**
    * A client for one turn whose fetch counts the attempts: the SDK retries (maxRetries 2) happen
@@ -113,7 +119,7 @@ export class AnthropicProvider implements LlmProvider {
         max_tokens: 32000,
         // Opus 5.5: thinking is always on; show a readable summary in the panel.
         thinking: { type: 'adaptive', display: 'summarized' },
-        output_config: { effort: 'medium' },
+        output_config: { effort: this.effort ?? 'medium' },
         // Server-side refusal fallback: route a declined turn to another model by category.
         ...fallbackParams(this.model),
         // Cache the stable prefix (tools + system) across agent iterations.
@@ -136,12 +142,15 @@ export class AnthropicProvider implements LlmProvider {
     const stream = this.clientFor(req).beta.messages.stream(params, { signal: req.signal })
     stream.on('text', (d) => req.onText(d))
     stream.on('thinking', (d) => req.onThinking(d))
+    // Every stream event counts, tool input included (it streams no text).
+    stream.on('streamEvent', () => req.onActivity?.())
 
     const msg = await stream.finalMessage()
     const stop = stopOf(msg.stop_reason)
     return {
       message: { role: 'assistant', parts: fromBlocks(msg.content), native: { provider: PROVIDER, content: msg.content } },
       stop,
+      ...(typeof msg.model === 'string' && isModelId(msg.model) ? { model: msg.model } : {}),
       detail: stop === 'refusal' ? (msg.stop_details?.explanation ?? 'the model declined this request') : undefined,
       usage: {
         inputTokens: msg.usage?.input_tokens ?? 0,

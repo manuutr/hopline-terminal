@@ -4,13 +4,13 @@ import { constants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
+import { ACCOUNTS, EFFORTS, isModelId, type AccountAction, type AccountProvider, type AccountState, type Effort } from '@shared/providers'
 import type { SettingsService } from '../settings'
 import { fitContext } from './context'
 import { randomUUID } from 'node:crypto'
 import type { LlmProvider, Part, ToolSpec, TurnRequest, TurnResult } from './types'
 
-type Options = { cwd: string; env: NodeJS.ProcessEnv; signal: AbortSignal; input?: string; onOutput?: (chunk: string) => void }
+type Options = { cwd: string; env: NodeJS.ProcessEnv; signal: AbortSignal; input?: string; onOutput?: (chunk: string, stdout?: boolean) => void }
 type Execute = (bin: string, args: string[], opts: Options) => Promise<string>
 const verificationUrls = { chatgpt: 'https://auth.openai.com/codex/device', copilot: 'https://github.com/login/device' }
 const loginLimit = 15 * 60_000
@@ -36,8 +36,8 @@ const execute: Execute = (bin, args, { cwd, env, signal, input, onOutput }) => n
       oversized = true
       return
     }
-    if (onOutput) onOutput(data)
-    else if (stdout) text += data
+    if (stdout) text += data
+    onOutput?.(data, stdout)
   }
   child.stdout.setEncoding('utf8').on('data', chunk => read(chunk, true))
   child.stderr.setEncoding('utf8').on('data', chunk => read(chunk, false))
@@ -173,6 +173,116 @@ export function codexAnswer(out: string): { answer: string; usage?: TurnResult['
   if (!complete) throw new Error('Codex did not finish its answer.')
   return { answer, usage }
 }
+/** What the user picked for a subscription client: '' model is the account's default. */
+export interface AccountSelection { model: string; effort?: Effort }
+
+/**
+ * The full argument list for one turn. The model and effort are added to the fixed lockdown flags,
+ * never in place of one: the model is one `--model=<id>` argument (a value that matches MODEL_ID_RE
+ * cannot start with `-`, and in the `=` form it cannot be read as a flag of its own), and the effort
+ * comes only from the fixed list. Anything else refuses the turn before a process starts.
+ */
+export function accountArgs(id: AccountProvider, sel: AccountSelection, usageFile: string): string[] {
+  if (sel.model && !isModelId(sel.model)) throw new Error('The selected model name is not valid. Pick another in Assistant settings.')
+  if (sel.effort !== undefined && !(EFFORTS as readonly string[]).includes(sel.effort)) throw new Error('The selected effort is not valid.')
+  const model = sel.model ? [`--model=${sel.model}`] : []
+  if (id === 'chatgpt') {
+    // codexFlags ends with '-' (the prompt on stdin): options go before it.
+    return [
+      ...codexFlags.slice(0, -1), ...model,
+      ...(sel.effort ? ['-c', `model_reasoning_effort="${sel.effort}"`] : []),
+      // The catalog's models default to no reasoning summary; ask for one so the panel can show it.
+      '-c', 'model_reasoning_summary="auto"',
+      '-'
+    ]
+  }
+  return [...copilotFlags, ...model, ...(sel.effort ? [`--effort=${sel.effort}`] : []), '--usage-output-file', usageFile]
+}
+
+/** Reasoning shown in the panel per turn, at most (like Ollama's OLLAMA_MAX_THINKING). */
+export const CLIENT_MAX_THINKING = 200_000
+
+/**
+ * Reads a client's JSONL output as it arrives (lines can be split across chunks): every complete
+ * line is activity, reasoning text goes to `thinking` as it grows, and the model the client
+ * reports is kept. Reasoning is only ever text for the panel: the answer, tool calls and the
+ * "Codex used its own tool" check come from the whole output afterwards (codexAnswer, copilotAnswer).
+ *
+ * Codex CLI (`exec --json`) emits a reasoning item once, complete (`item.completed`), and never
+ * names the model. Copilot CLI emits `assistant.reasoning` (and, where it streams them,
+ * `assistant.reasoning_delta`), and names the model in `session.start`, `session.model_change`,
+ * `assistant.usage` and `assistant.message`.
+ */
+export class JsonlProgress {
+  private buf = ''
+  private texts = new Map<string, string>()
+  private total = 0
+  model: string | undefined
+
+  constructor(private readonly id: AccountProvider, private readonly on: { activity: () => void; thinking: (text: string) => void }) {}
+
+  push(chunk: string): void {
+    this.buf += chunk
+    let nl: number
+    while ((nl = this.buf.indexOf('\n')) >= 0) {
+      const line = this.buf.slice(0, nl).trim()
+      this.buf = this.buf.slice(nl + 1)
+      if (line) this.line(line)
+    }
+    // A line without an end can't grow without bound (the process is stopped at 2 MiB anyway).
+    if (this.buf.length > 1024 * 1024) this.buf = ''
+  }
+
+  private line(line: string): void {
+    this.on.activity()
+    let event: unknown
+    try { event = JSON.parse(line) } catch { return }
+    if (!event || typeof event !== 'object') return
+    const e = event as { type?: unknown; item?: { id?: unknown; type?: unknown; text?: unknown }; data?: Record<string, unknown> }
+    if (this.id === 'chatgpt') {
+      if (typeof e.type === 'string' && e.type.startsWith('item.') && e.item?.type === 'reasoning' && typeof e.item.text === 'string') {
+        this.grow(typeof e.item.id === 'string' ? e.item.id : 'reasoning', e.item.text)
+      }
+      return
+    }
+    const d = e.data && typeof e.data === 'object' ? e.data : {}
+    const rid = typeof d['reasoningId'] === 'string' ? d['reasoningId'] : 'reasoning'
+    if (e.type === 'assistant.reasoning' && typeof d['content'] === 'string') this.grow(rid, d['content'])
+    else if (e.type === 'assistant.reasoning_delta' && typeof d['deltaContent'] === 'string') this.grow(rid, (this.texts.get(rid) ?? '') + d['deltaContent'])
+    const named = e.type === 'session.start' ? d['selectedModel'] : e.type === 'session.model_change' ? d['newModel'] : e.type === 'assistant.usage' || e.type === 'assistant.message' ? d['model'] : undefined
+    if (typeof named === 'string' && isModelId(named)) this.model = named
+  }
+
+  /** Emit what an item's text added since last time; a new item starts on its own paragraph. */
+  private grow(key: string, text: string): void {
+    const prev = this.texts.get(key)
+    let delta: string
+    if (prev === undefined) delta = (this.total ? '\n\n' : '') + text
+    else if (text.startsWith(prev)) delta = text.slice(prev.length)
+    else return
+    this.texts.set(key, text)
+    const room = CLIENT_MAX_THINKING - this.total
+    if (room <= 0 || !delta) return
+    const out = delta.slice(0, room)
+    this.total += out.length
+    this.on.thinking(out)
+  }
+}
+
+/** The listed models of `codex debug models` (visibility "list"), with the effort levels Hopline Terminal offers. */
+export function codexModels(out: string): { id: string; label: string; efforts?: Effort[] }[] {
+  let data: unknown
+  try { data = JSON.parse(out) } catch { return [] }
+  const models = (data as { models?: unknown })?.models
+  if (!Array.isArray(models)) return []
+  return models.flatMap((m: { slug?: unknown; display_name?: unknown; visibility?: unknown; supported_reasoning_levels?: unknown }) => {
+    if (typeof m?.slug !== 'string' || !isModelId(m.slug) || m.visibility !== 'list') return []
+    const levels: unknown[] = Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels.map((l: { effort?: unknown }) => l?.effort) : []
+    const efforts = EFFORTS.filter(e => levels.includes(e))
+    return [{ id: m.slug, label: typeof m.display_name === 'string' ? m.display_name : m.slug, ...(levels.length ? { efforts } : {}) }]
+  }).slice(0, 100)
+}
+
 const copilotFlags = [
   '--silent', '--stream', 'off', '--no-auto-update', '--no-custom-instructions', '--no-ask-user',
   '--disable-builtin-mcps', '--available-tools=', '--deny-tool=shell', '--deny-tool=write', '--deny-tool=read', '--sync-session=off', '--log-level', 'none',
@@ -405,9 +515,34 @@ export class AccountClients {
     return session.state
   }
 
-  adapter(id: AccountProvider): LlmProvider {
+  /**
+   * The models Codex CLI offers (`codex debug models`): signed in, the client refreshes its catalog
+   * for the account; otherwise its bundled one, with no network. Ids that fail MODEL_ID_RE are
+   * dropped. Copilot CLI has no list command.
+   */
+  async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
+    if (id !== 'chatgpt' || this.closed) return []
+    const signal = AbortSignal.timeout(20_000)
+    const read = (ctx: { bin: string; cwd: string; env: NodeJS.ProcessEnv }, args: string[]) => this.run(ctx.bin, args, { ...ctx, signal })
+    let out: string
+    if (this.settings.get().connectedAccounts?.[id]) {
+      out = await this.exclusive(id, () => this.withProfile(id, false, signal, ctx => read(ctx, ['debug', 'models', '-c', 'cli_auth_credentials_store="file"', '-c', 'forced_login_method="chatgpt"'])))
+    } else {
+      await this.cleanup
+      const bin = await this.locate(id)
+      await mkdir(this.root, { recursive: true, mode: 0o700 })
+      const profile = await mkdtemp(join(this.root, 'run-'))
+      try {
+        await mkdir(join(profile, 'client'), { mode: 0o700 })
+        out = await read({ bin, cwd: profile, env: environment(id, profile) }, ['debug', 'models', '--bundled'])
+      } finally { await rm(profile, { force: true, recursive: true }) }
+    }
+    return codexModels(out)
+  }
+
+  adapter(id: AccountProvider, selection: AccountSelection = { model: '' }): LlmProvider {
     return {
-      id, logsWire: false,
+      id, logsWire: false, selection,
       // Tool calls run one client process per step, one at a time: not for fleet runs (fleet/run.ts).
       capabilities: { tools: ACCOUNTS[id].tools, maxContext: ACCOUNTS[id].tools ? 64_000 : 32_000, fleet: false },
       turn: (req: TurnRequest): Promise<TurnResult> => this.exclusive(id, async () => {
@@ -423,13 +558,17 @@ export class AccountClients {
           const tools = ACCOUNTS[id].tools ? req.tools : []
           const { messages } = fitContext(req.system, req.messages, tools, ACCOUNTS[id].tools ? 64_000 : 32_000)
           const prompt = clientPrompt(req.system, tools, messages)
+          const progress = new JsonlProgress(id, { activity: () => req.onActivity?.(), thinking: (t) => req.onThinking(t) })
           const { out, counts } = await this.withProfile(id, false, signal, async ctx => {
             await req.beforeSend?.({ client: ACCOUNTS[id].client, prompt })
             signal.throwIfAborted()
             req.onAttempt?.()
             const usageFile = join(ctx.cwd, 'usage.json')
-            const args = id === 'chatgpt' ? codexFlags : [...copilotFlags, '--usage-output-file', usageFile]
-            const out = await this.run(ctx.bin, args, { ...ctx, input: prompt, signal })
+            const args = accountArgs(id, selection, usageFile)
+            const out = await this.run(ctx.bin, args, { ...ctx, input: prompt, signal, onOutput: (chunk, stdout) => {
+              if (stdout) progress.push(chunk)
+              else req.onActivity?.()
+            } })
             return { out, counts: id === 'copilot' ? await copilotUsage(usageFile) : undefined }
           })
           let answer = out.trim(), usage: TurnResult['usage'] = counts
@@ -440,10 +579,10 @@ export class AccountClients {
           if (called) {
             if (called.text) req.onText(called.text + '\n')
             const parts: Part[] = [...(called.text ? [{ type: 'text' as const, text: called.text }] : []), ...called.calls]
-            return { message: { role: 'assistant', parts }, stop: 'tool_use', usage }
+            return { message: { role: 'assistant', parts }, stop: 'tool_use', usage, ...(progress.model ? { model: progress.model } : {}) }
           }
           req.onText(answer)
-          return { message: { role: 'assistant', parts: [{ type: 'text', text: answer }] }, stop: 'end', usage }
+          return { message: { role: 'assistant', parts: [{ type: 'text', text: answer }] }, stop: 'end', usage, ...(progress.model ? { model: progress.model } : {}) }
         } finally {
           active.delete(abort)
         }

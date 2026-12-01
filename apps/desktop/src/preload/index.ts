@@ -295,7 +295,8 @@ const api: HoplineApi = {
     test: (req) => inv('ai:test', req),
     connect: (req) => inv('ai:connect', req),
     health: () => inv('ai:health'),
-    ollamaModels: (endpoint) => inv('ai:ollamaModels', endpoint)
+    ollamaModels: (endpoint) => inv('ai:ollamaModels', endpoint),
+    models: (provider) => inv('ai:models', { provider })
   },
   links: { open: (url) => inv('links:open', url) },
   a11y: {

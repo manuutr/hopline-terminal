@@ -25,8 +25,63 @@ export const CLOUD = {
   gemini: { label: 'Gemini', host: 'generativelanguage.googleapis.com', modelField: 'geminiModel', defaultModel: 'gemini-4-hydrogen' }
 } as const
 
+/**
+ * A model id as the user may type or pick it. It ends up as a CLI argument (`codex -m`, `copilot
+ * --model`) and in request bodies, so it can never start with `-` (it would be read as a flag) and
+ * holds no spaces, quotes, `=` or shell characters.
+ */
+export const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/
+export const isModelId = (v: string): boolean => MODEL_ID_RE.test(v)
+
+/** How hard the model thinks. `default`: Hopline Terminal sends nothing and the model decides. */
+export const EFFORTS = ['low', 'medium', 'high'] as const
+export type Effort = typeof EFFORTS[number]
+export type EffortChoice = Effort | 'default'
+export const EFFORT_LABELS: Record<EffortChoice, string> = { default: 'Model default', low: 'Low', medium: 'Medium', high: 'High' }
+
+/**
+ * Models offered before (or without) a live list. ChatGPT's are the visible entries of Codex CLI
+ * 0.172's catalog (`codex debug models`); the live list replaces them when the client can give one.
+ */
+export const CURATED_MODELS: Record<typeof PROVIDERS[number], readonly { id: string; label: string }[]> = {
+  anthropic: [],
+  openai: [{ id: 'gpt-5.4-mini', label: 'gpt-5.4-mini' }],
+  gemini: [{ id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' }],
+  ollama: [],
+  chatgpt: [
+    { id: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' },
+    { id: 'gpt-6.2-astra', label: 'GPT-6.2-Astra' },
+    { id: 'gpt-6.1-sol', label: 'GPT-6.1-Sol' },
+    { id: 'gpt-6-luna', label: 'GPT-6-Luna' },
+    { id: 'gpt-5.5', label: 'GPT-5.5' }
+  ],
+  copilot: []
+}
+
+/** The account model the user picked; '' is the account's own default. */
+export function accountModel(p: AccountProvider, s?: Settings | null): string {
+  const v = s?.accountModels?.[p] ?? ''
+  return isModelId(v) ? v : ''
+}
+
+/** The reasoning effort chosen for a provider, or undefined for the model's own default. */
+export function effortFor(p: typeof PROVIDERS[number], s?: Settings | null): Effort | undefined {
+  const v = s?.aiEffort?.[p]
+  return v && v !== 'default' && (EFFORTS as readonly string[]).includes(v) ? v : undefined
+}
+
+/**
+ * How each provider receives the effort (see its adapter): Anthropic `output_config.effort`,
+ * OpenAI and Gemini `reasoning_effort`, Ollama `think` (models that list "thinking"), Codex CLI
+ * `model_reasoning_effort`, Copilot CLI `--effort`.
+ */
+export const EFFORT_FIELD: Record<typeof PROVIDERS[number], string> = {
+  anthropic: 'output_config.effort', openai: 'reasoning_effort', gemini: 'reasoning_effort', ollama: 'think',
+  chatgpt: 'model_reasoning_effort', copilot: '--effort'
+}
+
 export function modelFor(p: typeof PROVIDERS[number], s?: Settings | null): string {
-  if (isAccount(p)) return 'Account default'
+  if (isAccount(p)) return accountModel(p, s) || 'Account default'
   if (p === 'ollama') return s?.ollamaModel ?? ''
   return s?.[CLOUD[p].modelField] ?? CLOUD[p].defaultModel
 }

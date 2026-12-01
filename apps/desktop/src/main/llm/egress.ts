@@ -26,6 +26,7 @@ export function egressProvider(inner: LlmProvider, d: { log: EgressLog | null; r
   return {
     id: inner.id,
     capabilities: inner.capabilities,
+    selection: inner.selection,
     logsWire: true,
     async turn(req: TurnRequest): Promise<TurnResult> {
       if (d.required && (!d.log || !inner.logsWire)) throw new Error(`${NOT_LOGGED} (the log is not available).`)
