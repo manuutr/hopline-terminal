@@ -87,8 +87,18 @@ export class Vault extends EventEmitter {
    * Every master-password check goes through here. After FREE_TRIES wrong passwords in a row, each
    * further one makes the next try wait (1 s, doubling, at most 5 min), kept in main: a compromised
    * renderer can't guess online faster than that (P8 C-L6). A right password resets the count.
+   * Checks run one at a time (review L1): parallel calls would all pass the wait check before the
+   * first wrong password was counted.
    */
-  private async unwrapChecked(w: WrappedKey, password: string): Promise<Buffer> {
+  private unwrapChecked(w: WrappedKey, password: string): Promise<Buffer> {
+    const run = this.checking.then(() => this.unwrapOnce(w, password))
+    // A rejected check must not stop the ones queued behind it.
+    this.checking = run.catch(() => {})
+    return run
+  }
+  private checking: Promise<unknown> = Promise.resolve()
+
+  private async unwrapOnce(w: WrappedKey, password: string): Promise<Buffer> {
     const wait = this.blockedUntil - this.now()
     if (wait > 0) throw new Error(`Too many wrong master passwords. Try again in ${Math.ceil(wait / 1000)} s.`)
     try {
