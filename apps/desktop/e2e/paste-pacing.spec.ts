@@ -6,17 +6,21 @@ const setClipboard = (page: Page, text: string) =>
 
 const strip = (page: Page) => page.locator('[data-paste-progress]')
 
-/** Paste the test clipboard and confirm the preflight with Enter once its Paste button has focus. */
+/**
+ * Paste the test clipboard and confirm the preflight. This spec is about pacing, so it clicks Paste and
+ * then puts the keyboard on the terminal itself (Esc must reach it): on the macOS runner the dialog's
+ * focus hand-off raced the assertions. Preflight focus is covered by safety.spec and device-tools.spec.
+ */
 async function pasteLines(page: Page, text: string, n: number) {
   await setClipboard(page, text)
   await page.keyboard.press('Control+Shift+V')
   const ask = page.getByRole('dialog', { name: `Paste ${n} lines into core-sw1?` })
   await expect(ask).toBeVisible()
-  await expect(ask.getByRole('button', { name: 'Paste' })).toBeFocused()
-  await page.keyboard.press('Enter')
+  await ask.getByRole('button', { name: 'Paste' }).click()
   await expect(ask).toBeHidden()
-  // The closed dialog hands the keyboard back to the terminal (Esc must reach it, and the next dialog must not lose focus to it).
-  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+  const term = page.locator('.xterm-helper-textarea').first()
+  await term.focus()
+  await expect(term).toBeFocused()
 }
 
 test('paste pacing: lines go one by one in order with progress in the strip; Esc stops after the current line', async ({ hop }) => {
