@@ -36,3 +36,11 @@
   - `.thinking-dots` in `styles.css` is unused and can go.
 - **External secret stores (1.5).** 1Password (`op read`) is done for a password profile's password ([sessions guide](guide/sessions.md#password-from-1password)). Not done: a key passphrase from 1Password (no column marks it without a schema change), HashiCorp Vault, Delinea Secret Server, and OpenSSH certificates or FIDO (`sk-`) keys, which ssh2 1.17 cannot parse even through an agent.
 - **Ask Hopline voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.
+- **TFTP server follow-ups (1.5).** Cut from v1 by the security review of [design/TFTP.md](design/TFTP.md):
+  - IPv6 (the server is `udp4` only; an IPv6 peer gives no preselection).
+  - Changing the allowlist or the receive setting while a run is going, and a one-click **Allow** on a dropped source. Today you stop and start again.
+  - Adjustable caps (fixed at 256 MB per file and 1 GB per run).
+  - The RFC 2349 `timeout` option and RFC 7440 `windowsize` (both ignored), netascii, subfolders.
+  - Fix snippets in the dialog for Linux port 69 (`sysctl`, nftables, ufw, firewalld). They are in the guide only.
+  - A File menu item, a Files panel entry, a default key and desktop notifications. Today it is in the palette and the status bar only.
+  - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.

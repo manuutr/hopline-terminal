@@ -30,9 +30,12 @@ If the file cannot be read, is not valid JSON or text, has an unknown key (a typ
 - Hopline Terminal sends no command at all: the assistant, snippets, send-to-many, multi-device runs, config backups and auto-detect are refused (`blocked by team policy (the policy file is invalid …)`), because the broken file may have meant to block some of them. What a user types into the terminal is not affected;
 - the assistant and fleet investigations are off (no request is sent to any model; Ollama discovery is refused too);
 - update checks stop and crash reports cannot be turned on: nothing leaves the machine on its own, in case the file was meant for an air-gapped network;
+- the TFTP server cannot be started (and could not receive files);
 - a red banner across the window names the file and the first problem found.
 
 Fix the file and restart Hopline Terminal.
+
+**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later.
 
 ## Keys
 
@@ -56,6 +59,8 @@ All keys except `version` are optional. Anything not set stays the user's choice
 | `updateChannel` | `"stable"` or `"beta"` | Fixes the update channel. |
 | `disableCrashReports` | boolean | `true`: crash reports cannot be turned on. A policy can never turn them on for a user: they are always the user's opt-in. |
 | `crashReportDsn` | Sentry DSN | Where crash reports go when a user opts in, e.g. your self-hosted GlitchTip (`https://<public key>@glitchtip.example.net/3`). A DSN with a secret key is refused. |
+| `disableTftpServer` | boolean | `true`: the built-in [TFTP server](guide/connections.md#tftp-server) cannot be started. The palette entry says it is turned off by your team policy, and main refuses a start. Read-only mode does not gate the TFTP server, so a locked-down fleet should set this key. |
+| `disableTftpReceive` | boolean | `true`: the TFTP server may serve files but never receive them. The receive switch shows "Managed by policy". Implied by `disableTftpServer`. |
 
 ### Blocked commands
 

@@ -305,6 +305,8 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
     }
     case 'pace':
       return tabs.get(m.tabId)?.setPace(m.pace)
+    case 'peer':
+      return ok(m.id, tabs.get(m.tabId)?.peer() ?? null)
     case 'shutdown':
       for (const t of tabs.values()) t.dispose()
       tabs.clear()
