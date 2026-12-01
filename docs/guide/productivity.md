@@ -88,7 +88,7 @@ Hopline Terminal never pushes a configuration back to a device: there is no rest
 
 Use the bottom-right grip to resize the multi-device results viewer horizontally and vertically. Focus the grip to use the arrow keys, Home for the default size or End for maximum size. The terminal’s docked table has a top-edge grip.
 
-Hopline Terminal bundles a TextFSM engine and 358 ntc-templates, covering Cisco IOS and IOS-XE, NX-OS, IOS-XR, ASA, WLC and SG first, then EOS, Junos, PAN-OS, FortiOS, AOS-CX and VRP. When a command block's output parses, the block toolbar offers **Show as table** (`Mod+Alt+T`):
+Hopline Terminal bundles a TextFSM engine and 358 ntc-templates, covering Cisco IOS and IOS-XE, NX-OS, IOS-XR, ASA, WLC and SG first, then EOS, Junos, PAN-OS, FortiOS, AOS-CX and VRP. The command can be typed in any case and in any abbreviation the device accepts (`sh cdp nei`, `SH INV`). When a command block's output parses, the block toolbar offers **Show as table** (`Mod+Alt+T`):
 
 - sort and filter rows, choose columns, copy as CSV or TSV;
 - **changed since last run** highlights new rows, changed cells (with the old value) and removed rows, compared with the previous run of the same command on the same session.
