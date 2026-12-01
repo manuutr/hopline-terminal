@@ -530,7 +530,7 @@ if (primary) void app.whenReady().then(async () => {
   term.onAutoConnected = (tab) => detector.onConnected(tab)
   registerTermIpc(term, prompts, repo)
   // SFTP/SCP and port forwards (Phase 4): local files only through main, every transfer audited.
-  const files = registerFilesIpc({ host: term, audit, readOnly: () => !!settings.get().aiReadOnly })
+  const files = registerFilesIpc({ host: term, audit, readOnly: () => !!settings.get().aiReadOnly, confirm: pickers.confirm })
   term.onReopened = (tabId) => files.forwards.restore(tabId)
   term.onClosed = (tabId) => files.forwards.forget(tabId)
   // Config backups: guarded reads on a connected tab, or on a background connection (stored credentials

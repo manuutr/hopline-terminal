@@ -55,6 +55,7 @@ export const FilesSchemas = {
       ])
     })
     .strict(),
+  removeMany: z.object({ tabId, items: z.array(z.object({ path: remotePath, dir: z.boolean() }).strict()).min(1).max(500) }).strict(),
   pickUpload: z.object({ tabId, remoteDir: remotePath.optional(), remotePath: remotePath.optional(), policy }).strict(),
   uploadDropped: z
     .object({ tabId, remoteDir: remotePath, policy, paths: z.array(droppedPath).min(1).max(200) })
@@ -94,8 +95,10 @@ const DRAG_ICON =
 export interface FilesIpcDeps {
   host: FilesHost
   audit: Pick<AuditLog, 'append'>
-  /** Global read-only mode (uploads refused while on). */
+  /** Global read-only mode (uploads, mkdir, rename and delete refused while on). */
   readOnly?: () => boolean
+  /** Native confirmation (deletes on the device, remote and exposed port forwards). */
+  confirm?: (message: string, detail: string, ok: string) => Promise<boolean>
 }
 
 /** Every transfer and forward handler, by channel (exported for the IPC contract test). */
@@ -107,6 +110,7 @@ export function filesHandlers(deps: FilesIpcDeps, services?: { transfers?: Trans
       host: deps.host,
       audit: deps.audit,
       readOnly: deps.readOnly,
+      confirm: deps.confirm,
       pickDir: async (wc) => {
         const opts = { title: 'Choose a download folder', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
         const win = winOf(wc)
@@ -121,6 +125,8 @@ export function filesHandlers(deps: FilesIpcDeps, services?: { transfers?: Trans
     'transfer:preview': h(S.preview, ({ tabId, path }, e) => transfers.preview(tabId, e.sender, path)),
     'transfer:open': h(S.open, (id, e) => transfers.open(id, e.sender)),
     'transfer:op': h(S.op, ({ tabId, op }, e) => transfers.op(tabId, e.sender, op)),
+    // Several deletes, one native confirmation (review M1).
+    'transfer:removeMany': h(S.removeMany, ({ tabId, items }, e) => transfers.removeMany(tabId, e.sender, items)),
     'transfer:pickUpload': h(S.pickUpload, async ({ tabId, remoteDir, remotePath, policy }, e) => {
       const opts = { title: remotePath ? `Choose the file to copy to ${remotePath}` : 'Choose files to upload', properties: (remotePath ? ['openFile'] : ['openFile', 'multiSelections']) as ('openFile' | 'multiSelections')[] }
       const win = winOf(e.sender)

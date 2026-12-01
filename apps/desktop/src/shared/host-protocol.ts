@@ -111,7 +111,11 @@ export type MainToHost =
   | { t: 'serial-list'; id: number }
   | { t: 'shutdown' }
   // ---- files (SFTP/SCP) and forwards: see src/session-host/files.ts
-  | { t: 'files'; id: number; tabId: string; op: FilesOp | { op: 'open' } | { op: 'preview'; path: string; platform: string } | { op: 'scp-directory'; path: string; platform: string } }
+  /**
+   * `writable`: main checked read-only mode is off (and confirmed a delete). The host refuses
+   * mkdir, rename and remove without it (review M1).
+   */
+  | { t: 'files'; id: number; tabId: string; op: FilesOp | { op: 'open' } | { op: 'preview'; path: string; platform: string } | { op: 'scp-directory'; path: string; platform: string }; writable?: true }
   /** Start a transfer; answered (res) when it is complete. Bytes travel as xfer-data/xfer-ack. */
   | { t: 'xfer'; id: number; tabId: string; spec: XferSpec }
   /** Upload bytes (main reads the local file) and their end. */

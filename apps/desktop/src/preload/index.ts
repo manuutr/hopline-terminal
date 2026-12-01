@@ -258,6 +258,7 @@ const api: HoplineApi = {
     listScpDirectory: (tabId, path) => inv('transfer:scpDirectory', { tabId, path }),
     preview: (tabId, path) => inv('transfer:preview', { tabId, path }),
     op: (tabId, op) => inv('transfer:op', { tabId, op }),
+    removeMany: (tabId, items) => inv('transfer:removeMany', { tabId, items }),
     pickUpload: (req) => inv('transfer:pickUpload', req),
     // Dropped files: the path is resolved here from the File object and never handed to the page.
     uploadDropped: (req, files) => {

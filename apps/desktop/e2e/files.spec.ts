@@ -130,14 +130,29 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
   expect(r.queued).toBe(0)
   expect(r.skipped.length).toBe(1)
 
-  // mkdir and delete with the in-app confirm.
+  // mkdir, then delete: main asks natively (review M1), here answered Cancel and then Delete.
   await panel.getByRole('button', { name: 'New folder' }).click()
   await page.getByRole('dialog', { name: 'New folder' }).locator('input').fill('backups')
   await page.keyboard.press('Enter')
   await expect(list.getByRole('option', { name: /backups/ })).toBeVisible()
+  const answer = (response: number) =>
+    hop.app.evaluate(({ dialog }, r) => {
+      const g = globalThis as { __asked?: string[] }
+      g.__asked = []
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string; detail: string }
+        g.__asked!.push(`${o.message} ${o.detail}`)
+        return { response: r, checkboxChecked: false }
+      }) as unknown as typeof dialog.showMessageBox
+    }, response)
+  const asked = () => hop.app.evaluate(() => (globalThis as { __asked?: string[] }).__asked ?? [])
+  await answer(1)
   await list.getByRole('option', { name: /backups/ }).click()
   await list.press('Delete')
-  await page.getByRole('dialog', { name: /Delete backups/ }).getByRole('button', { name: 'Delete' }).click()
+  await expect.poll(asked).toEqual([expect.stringMatching(/^Delete the folder on eos-files\? • \S*backups/)])
+  await expect(list.getByRole('option', { name: /backups/ })).toBeVisible()
+  await answer(0)
+  await list.press('Delete')
   await expect(list.getByRole('option', { name: /backups/ })).toHaveCount(0)
 
   // Every transfer is audited with source transfer.

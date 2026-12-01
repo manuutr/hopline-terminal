@@ -16,6 +16,7 @@ import { TransferService, type FilesHost } from '../src/main/files/service'
 import { ForwardService } from '../src/main/files/forwards'
 import { childPath, safeLocalName } from '../src/main/files/paths'
 import { TabFiles } from '../src/session-host/files'
+import { filesChangeRefusal } from '../src/session-host/guard-check'
 import type { HostToMain, MainToHost } from '@shared/host-protocol'
 import type { QueueResult, TransferEvent, TransferItem } from '@shared/files'
 import type { Session } from '@shared/types'
@@ -56,6 +57,9 @@ async function connect(port: number): Promise<SshTransport> {
 /** One tab on one simulated device, with main's services on top. */
 /** Read-only mode as TransferService sees it (fix-round Low 5). */
 let readOnlyNow = false
+/** Native confirmations TransferService asked (review M1), and the answer they get. */
+const confirms: { message: string; detail: string }[] = []
+let confirmAnswer = true
 
 async function setup(platform: 'eos' | 'ios', sim: Parameters<typeof startSim>[0]['files']) {
   const s = await startSim({ device: platform, port: 0, files: sim, forwarding: true })
@@ -78,6 +82,9 @@ async function setup(platform: 'eos' | 'ios', sim: Parameters<typeof startSim>[0
         setImmediate(() => {
           const run = async (): Promise<unknown> => {
             if (m.t === 'files') {
+              // The session host's own check (session-host/index.ts).
+              const refused = filesChangeRefusal(m.op.op, m.writable)
+              if (refused) throw new Error(refused)
               if (m.op.op === 'scp-directory') return files.listDirectory(m.op.path, m.op.platform, {})
               if (m.op.op === 'preview') return files.preview(m.op.path, m.op.platform)
               return m.op.op === 'open' ? files.open() : files.op(m.op)
@@ -106,7 +113,7 @@ async function setup(platform: 'eos' | 'ios', sim: Parameters<typeof startSim>[0
   }
   const audit: AuditEntry[] = []
   const dl = mkdtempSync(join(root, 'dl-'))
-  const svc = new TransferService({ host, audit: { append: (e) => audit.push(e) }, pickDir: async () => dl, readOnly: () => readOnlyNow })
+  const svc = new TransferService({ host, audit: { append: (e) => audit.push(e) }, pickDir: async () => dl, readOnly: () => readOnlyNow, confirm: async (message, detail) => (confirms.push({ message, detail }), confirmAnswer) })
   const fwd = new ForwardService(host, { append: (e) => audit.push(e) })
   fw.on('change', (list) => toMain({ t: 'fwd-state', tabId: 'tab1', forwards: list }))
   const finished = (id: string) =>
@@ -412,6 +419,45 @@ describe('SFTP transfers (EOS-like device)', () => {
       expect(existsSync(src)).toBe(true)
       expect(t.audit.at(-1)!.decision).toBe('cancelled')
     } finally {
+      t.close()
+    }
+  })
+
+  it('M1: mkdir, rename and delete are refused in read-only mode (audited); deletes need main\'s yes', async () => {
+    const t = await setup('eos', { sftp: true })
+    try {
+      await t.svc.open('tab1', t.wc)
+      readOnlyNow = true
+      await expect(t.svc.op('tab1', t.wc, { op: 'mkdir', path: '/mnt/flash/ro' })).rejects.toThrow(/read-only mode is on/)
+      await expect(t.svc.op('tab1', t.wc, { op: 'rename', from: '/mnt/flash/startup-config', to: '/mnt/flash/x' })).rejects.toThrow(/read-only mode is on/)
+      await expect(t.svc.op('tab1', t.wc, { op: 'remove', path: '/mnt/flash/startup-config', dir: false })).rejects.toThrow(/read-only mode is on/)
+      await expect(t.svc.removeMany('tab1', t.wc, [{ path: '/mnt/flash/startup-config', dir: false }])).rejects.toThrow(/read-only mode is on/)
+      expect(t.audit.slice(-4).map((r) => [r.kind, r.decision, r.approver])).toEqual([['mkdir', 'refused', null], ['rename', 'refused', null], ['delete', 'refused', null], ['delete', 'refused', null]])
+      expect(confirms).toEqual([])
+      readOnlyNow = false
+      // The session host refuses a change main did not mark as allowed.
+      expect(filesChangeRefusal('remove', undefined)).toMatch(/refused by session host/)
+      expect(filesChangeRefusal('list', undefined)).toBeNull()
+      // Delete: one native question for the whole selection, naming each path; Cancel deletes nothing.
+      await t.svc.op('tab1', t.wc, { op: 'mkdir', path: '/mnt/flash/a' })
+      await t.svc.op('tab1', t.wc, { op: 'mkdir', path: '/mnt/flash/b' })
+      confirmAnswer = false
+      expect(await t.svc.removeMany('tab1', t.wc, [{ path: '/mnt/flash/a', dir: true }, { path: '/mnt/flash/b', dir: true }])).toBeNull()
+      expect(confirms).toHaveLength(1)
+      expect(confirms[0]!.message).toBe('Delete 2 items on eos-lab?')
+      expect(confirms[0]!.detail).toContain('/mnt/flash/a')
+      expect(t.audit.at(-1)).toMatchObject({ kind: 'delete', decision: 'rejected', approver: null })
+      expect(await t.svc.op('tab1', t.wc, { op: 'remove', path: '/mnt/flash/a', dir: true })).toBeNull()
+      const names = async () => ((await t.svc.op('tab1', t.wc, { op: 'list', path: '/mnt/flash' })) as { name: string }[]).map((e) => e.name)
+      expect(await names()).toEqual(expect.arrayContaining(['a', 'b']))
+      confirmAnswer = true
+      expect(await t.svc.removeMany('tab1', t.wc, [{ path: '/mnt/flash/a', dir: true }, { path: '/mnt/flash/b', dir: true }])).toEqual({ removed: 2, failed: [] })
+      expect(await names()).not.toContain('a')
+      expect(t.audit.at(-1)).toMatchObject({ command: 'sftp rmdir /mnt/flash/b', decision: 'executed', approver: 'user' })
+    } finally {
+      readOnlyNow = false
+      confirmAnswer = true
+      confirms.length = 0
       t.close()
     }
   })
