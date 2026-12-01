@@ -336,6 +336,7 @@ const api: HoplineApi = {
   settings: {
     get: () => inv('settings:get'),
     update: (patch) => inv('settings:update', patch),
+    chooseLogDir: () => inv('settings:chooseLogDir'),
     setApiKey: (key, provider) => inv('settings:setApiKey', provider ? { provider, key } : key)
   },
   keymap: {

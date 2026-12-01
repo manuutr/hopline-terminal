@@ -344,6 +344,10 @@ const pickers: Pickers = {
     const r = await dialog.showOpenDialog({ title: 'Choose a sync folder', properties: ['openDirectory', 'createDirectory'] })
     return r.canceled ? null : (r.filePaths[0] ?? null)
   },
+  pickLogDir: async () => {
+    const r = await dialog.showOpenDialog({ title: 'Choose the session log folder', properties: ['openDirectory', 'createDirectory'] })
+    return r.canceled ? null : (r.filePaths[0] ?? null)
+  },
   openImport: async ({ title, dir, filters, defaultPath }) => {
     const r = await dialog.showOpenDialog({
       title,

@@ -1233,7 +1233,10 @@ export interface HoplineApi {
   }
   settings: {
     get(): Promise<Settings>
-    update(patch: SettingsPatch): Promise<Settings>
+    /** Not the log folder: that is chosen in main's folder dialog (chooseLogDir). */
+    update(patch: Omit<SettingsPatch, 'logDir'>): Promise<Settings>
+    /** Main's folder dialog; null when cancelled. */
+    chooseLogDir(): Promise<Settings | null>
     setApiKey(key: string | null, provider?: CloudProvider): Promise<Settings>
   }
   /** Rebound shortcuts (Settings → Keyboard). */

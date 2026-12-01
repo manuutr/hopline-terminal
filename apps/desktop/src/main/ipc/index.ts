@@ -28,6 +28,7 @@ import type { Vault } from '../vault/vault'
 import * as S from './schemas'
 import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
+import { checkLogFolder } from '../log-folder'
 
 export { setTrustedPage, trustedSender } from './sender'
 
@@ -40,6 +41,8 @@ export interface Pickers {
   saveExport(defaultName: string): Promise<string | null>
   openExport(): Promise<string | null>
   pickDir(): Promise<string | null>
+  /** The session-log folder (review H3: never a path from the renderer). */
+  pickLogDir?(): Promise<string | null>
   /** A main-side confirmation the renderer can't answer for the user (exporting secrets). */
   confirm(message: string, detail: string, ok: string): Promise<boolean>
   /** Session import: a file (with filters) or a folder (SecureCRT's Sessions). */
@@ -584,6 +587,12 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
 
     'settings:get': h(none, () => settings.get()),
     'settings:update': h(S.SettingsPatch, (p) => settings.update(p)),
+    // Review H3: the log folder comes from main's folder dialog only, and must be a local directory.
+    'settings:chooseLogDir': h(none, async () => {
+      const picked = await pickers.pickLogDir?.()
+      if (!picked) return null
+      return settings.update({ logDir: await checkLogFolder(picked) })
+    }),
     'settings:setApiKey': h(S.ApiKey, (k) => typeof k === 'object' && k !== null ? settings.setApiKey(k.key, k.provider) : settings.setApiKey(k)),
 
     'audit:list': h(S.Limit, (n) => audit.list(n))

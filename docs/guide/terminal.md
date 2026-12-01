@@ -75,7 +75,7 @@ Each tab keeps 20,000 lines by default (Settings › Terminal › Scrollback; ab
 
 Turn on **Log session output to a file** on a session (or for a whole folder with [overrides](sessions.md#per-host-overrides)). Logs are written by the session host on the raw stream, with escape sequences removed and backspaces applied, so a log reads like a transcript. Settings › Connections › Logging:
 
-- **Log folder**: by default `Documents/Hopline/logs`.
+- **Log folder**: by default `Documents/Hopline/logs`. **Choose…** opens a folder picker; only a folder on this computer is accepted (not a network share), and the Help menu opens it only while it is such a folder.
 - **Log file name**: a template with SecureCRT-compatible tokens: `%S` session, `%H` host, `%P` port, `%U` user, `%Y %M %D` date, `%h %m %s` time, `%t` epoch milliseconds, `%%` a literal `%`. A `/` makes subfolders (`%Y-%M/%S_%D.log`); a template can never write outside the log folder, write a hidden file, or append to a file Hopline Terminal did not create. The default is `%S_%Y-%M-%D_%h-%m-%s.log`.
 - **Timestamp each line** with `[hh:mm:ss.ms]`.
 - **New log file daily**: a long-running session rolls over at midnight.

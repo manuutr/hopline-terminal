@@ -65,7 +65,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Log folder** | Where session logs are written when logging is on. | `Documents/Hopline/logs` | `logDir`<br>`hopline://settings/logging/logDir` |
+| **Log folder** | Where session logs are written when logging is on. Choose a folder on this computer; it is saved at once. | `Documents/Hopline/logs` | `logDir`<br>`hopline://settings/logging/logDir` |
 | **Log file name** | Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log | `%S_%Y-%M-%D_%h-%m-%s.log` | `logTemplate`<br>`hopline://settings/logging/logTemplate` |
 | **Timestamp each line** | Prefix logged lines with [hh:mm:ss.ms]. | Off | `logTimestamps`<br>`hopline://settings/logging/logTimestamps` |
 | **New log file daily** | Long-running sessions roll over to a new file at midnight. | On | `logRotateDaily`<br>`hopline://settings/logging/logRotateDaily` |

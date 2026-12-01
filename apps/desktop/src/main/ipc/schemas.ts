@@ -199,7 +199,7 @@ export const SettingsPatch = z
     egressLog: z.boolean(),
     commandTimeoutMs: z.number().int().min(1000).max(300_000),
     outputCapBytes: z.number().int().min(4096).max(16 * 1024 * 1024),
-    logDir: z.string().min(1).max(1024),
+    // logDir is not here (review H3): main sets it only from its own folder dialog (settings:chooseLogDir).
     keepAliveSec: z.number().int().min(0).max(3600),
     filesOnConnect: z.boolean(),
     autoReconnect: z.boolean(),
