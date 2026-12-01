@@ -72,7 +72,7 @@ export interface ClientProcess {
 export type Serve = (bin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }) => ClientProcess
 
 /** Start the official client as a server: no shell, its own process group, at most 16 MiB of output. */
-const serve: Serve = (bin, args, { cwd, env }) => {
+export const serve: Serve = (bin, args, { cwd, env }) => {
   const child: ChildProcessWithoutNullStreams = spawn(bin, args, { cwd, env, shell: false, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
   const lines: ((line: string) => void)[] = [], errs: ((chunk: string) => void)[] = []
   let buf = '', size = 0
@@ -242,6 +242,15 @@ export function codexAnswer(out: string): { answer: string; usage?: TurnResult['
 }
 /** app-server item types that are only text; anything else means Codex used a tool of its own. */
 const CODEX_SERVER_TEXT_ITEMS = new Set(['userMessage', 'agentMessage', 'reasoning', 'plan', 'contextCompaction'])
+/**
+ * Raw Responses API item types (`rawResponseItem/completed`) that are only text or bookkeeping
+ * (`additional_tools` is the tool list Codex sends the model). Anything else is the model calling
+ * a tool. Codex answers a call to a tool it does not offer with "unsupported call" and no item
+ * event, and its code-mode `exec` tool runs nested tools without one (both checked against Codex
+ * CLI 0.172.0), so the raw items are the only place such an attempt shows: the turn is discarded,
+ * failing closed on any type not listed here.
+ */
+const CODEX_RAW_TEXT_ITEMS = new Set(['message', 'additional_tools', 'agent_message', 'reasoning', 'compaction', 'compaction_trigger', 'context_compaction', 'configuration_update'])
 const CODEX_OWN_TOOL = 'Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.'
 
 /**
@@ -341,8 +350,12 @@ export function codexTurn(proc: ClientProcess, o: {
         proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
         return finish(new Error(CODEX_OWN_TOOL))
       }
-      // Codex's own tools end the turn on any thread (a sub-agent's included), so this check
-      // comes before the thread filter below.
+      // Codex's own tools end the turn on any thread (a sub-agent's included), so these checks
+      // come before the thread filter below.
+      if (method === 'rawResponseItem/completed') {
+        const raw = p['item'] && typeof p['item'] === 'object' ? (p['item'] as { type?: unknown }).type : undefined
+        return typeof raw === 'string' && CODEX_RAW_TEXT_ITEMS.has(raw) ? undefined : finish(new Error(CODEX_OWN_TOOL))
+      }
       if ((method === 'item/started' || method === 'item/completed') && it && !CODEX_SERVER_TEXT_ITEMS.has(it.type)) return finish(new Error(CODEX_OWN_TOOL))
       if (p['threadId'] !== undefined && threadId && p['threadId'] !== threadId) return
       switch (method) {
@@ -388,10 +401,11 @@ export function codexTurn(proc: ClientProcess, o: {
       : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.')))
 
     void (async () => {
-      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: false } })
+      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: true } })
       proc.write(JSON.stringify({ method: 'initialized' }))
       const started = await request('thread/start', {
-        ephemeral: true, approvalPolicy: 'never', cwd: o.cwd,
+        // Raw Responses items (an experimental opt-in) show a tool call Codex refuses silently.
+        ephemeral: true, approvalPolicy: 'never', cwd: o.cwd, experimentalRawEvents: true,
         ...(o.selection.model ? { model: o.selection.model } : {})
       }) as { thread?: { id?: unknown }; model?: unknown }
       if (typeof started?.thread?.id !== 'string') throw new Error('Codex returned an unreadable response.')

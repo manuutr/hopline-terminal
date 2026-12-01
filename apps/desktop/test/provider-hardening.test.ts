@@ -68,6 +68,21 @@ describe('Codex app-server checks items on every thread', () => {
     } finally { await t.done() }
   })
 
+  it.each(['custom_tool_call', 'function_call', 'local_shell_call', 'web_search_call', 'other'])('a raw %s item (a tool Codex refuses silently) discards the turn', async (type) => {
+    const t = await codexTurnWith(({ emit, done }) => {
+      emit('rawResponseItem/completed', { item: { type: 'additional_tools', tools: [] } })
+      emit('rawResponseItem/completed', { item: { type: 'message', role: 'developer', content: [] } })
+      emit('rawResponseItem/completed', { threadId: 'thread-sub-1', item: { type, call_id: 'c1', name: 'apply_patch' } })
+      emit('item/completed', { item: { id: 'm1', type: 'agentMessage', text: 'Done.' } })
+      done()
+    })
+    try {
+      await expect(t.result).rejects.toThrow(/own tools/)
+      // The raw items are asked for when the thread starts.
+      expect(t.sent().find((m) => m['method'] === 'thread/start')?.['params']).toMatchObject({ experimentalRawEvents: true })
+    } finally { await t.done() }
+  })
+
   it('a text item on another thread is ignored, not shown', async () => {
     const t = await codexTurnWith(({ emit, done }) => {
       emit('item/completed', { threadId: 'thread-sub-1', item: { id: 's1', type: 'agentMessage', text: 'Sub-agent text.' } })
