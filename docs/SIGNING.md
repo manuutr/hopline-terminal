@@ -161,7 +161,7 @@ On a notify-only build, **Settings › Updates & privacy › Update** downloads 
 
 | Build | Updates |
 | --- | --- |
-| Windows, signed, with `publisherName` in `app-update.yml` (Azure, or SignPath with `SIGNPATH_PUBLISHER`) | Download in the background, install at quit. electron-updater checks the installer's Authenticode publisher |
+| Windows, signed, with `publisherName` in `app-update.yml` (Azure, or SignPath with `SIGNPATH_PUBLISHER`) | Download in the background, install at quit. Hopline Terminal checks the installer's Authenticode publisher with PowerShell before installing; if the check cannot run, the update is not installed |
 | Windows, unsigned (no signing secrets) | Notify-only, with the Update button |
 | macOS, Developer ID signed | Download in the background, install at quit. Squirrel.Mac checks the same Developer ID |
 | macOS, ad-hoc (no Developer ID) | Notify-only, with the Update button |
