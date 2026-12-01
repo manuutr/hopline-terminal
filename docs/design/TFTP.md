@@ -4,24 +4,24 @@ A built-in TFTP server lets an engineer on the bench do two things. They can let
 
 It is the riskiest feature in the release: an unauthenticated UDP listener that reads and writes local files. Every decision below starts from that.
 
-Protocols: RFC 1350 (TFTP), RFC 2347 (option extension), RFC 2348 (`blksize`), RFC 2349 (`timeout`, `tsize`). RFC 7440 (`windowsize`) is not in the first version (§ 9.4).
+Protocols: RFC 1350 (TFTP), RFC 2347 (option extension), RFC 2348 (`blksize`), RFC 2349 (`tsize` only). The RFC 2349 `timeout` option and RFC 7440 `windowsize` are not supported (§ 9.3).
 
-This is the phase 1 design note. Nothing here is implemented yet. Where a fact could not be verified from a primary source, it says so, and § 4.4 lists what phase 2 checks on real systems.
+**Status.** The phase 1 note went through a security review. The verdict was "implement with these changes", and this version includes them. Review items are cited as **B1–B9** (blocking fixes), **OP1–OP4** (open points decided) and **cut** (left out of v1). Where a fact could not be verified from a primary source, the note says so, and § 4.4 lists what still needs a real system.
 
 ## 1. Summary of decisions
 
 | # | Decision |
 | --- | --- |
-| T1 | A dedicated `utilityProcess` (`tftp-host`), spawned at start and killed at stop. It holds no secrets. Main is the policy point and runs a watchdog. |
-| T2 | One server at a time. It starts only by an explicit action, for a time box (default 15 min, max 60, extendable), with a countdown in the status bar. It stops on quit, sleep, screen lock, vault lock, a policy that forbids it, a process exit and the deadline. Nothing restores it. |
-| T3 | It binds one address that the user picks from the machine's live interface list. Main matches the choice against that list, so a wildcard is impossible by construction. The single exception is an explicit, warned macOS fallback for port 69 (§ 4.4). |
-| T4 | Port 69 by default. Hopline never escalates privileges. When 69 is refused, the dialog shows the OS-specific fix and offers a high port for devices that accept one. |
-| T5 | A per-run allowlist of single IP addresses. The default is the active tab's peer address when the connection is direct. The allowlist check runs on the datagram's source address before any byte of it is parsed. Everything else is dropped silently and counted. |
-| T6 | One flat folder per run, chosen in main's OS dialog. Serving is on and receiving is off by default. Receiving is per-run opt-in: new files only, size-capped, mode 0600. Names are validated and rejected, never rewritten. No subfolders, no symlinks, no hidden files. |
-| T7 | Team policy keys `disableTftpServer` and `disableTftpReceive` (booleans, like `disableUpdates`). Read-only mode does not gate the TFTP server (§ 7.2). |
-| T8 | Audit source `tftp`: start, stop, allowlist changes, extensions and each transfer. Drops and floods are counted into the stop row, never one row per packet. No migration is needed (§ 7.3). |
-| T9 | `blksize` is capped at 1468 on IPv4 and 1448 on IPv6, and `timeout` is accepted within 1–30 s. Block numbers roll over to 0. The first packet to a new peer is never retransmitted by the server. Duplicate ACKs never trigger a send (Sorcerer's Apprentice). |
-| T10 | Neither the assistant nor fleet has a tool for it. The device-side `copy … tftp:` stays deny-listed for anything Hopline sends; the engineer types it. |
+| T1 | A dedicated `utilityProcess` (`tftp-host`), spawned at start and killed at stop. It has a minimal environment and holds no secrets. Main is the policy point and runs a watchdog (B7, B9). |
+| T2 | One server at a time. It starts only after a **main-owned native confirmation** that lists everything the run will do (B1). It runs for a time box measured with a monotonic clock, shown as a countdown in the status bar. It stops on: quit, the last window closing, sleep, resume, screen lock, vault lock, process exit and the deadline. Nothing restores it. |
+| T3 | **IPv4 only** (cut: IPv6). It binds one address that the user picks from the machine's live interface list. Main matches the choice against that list, so a wildcard is impossible by construction. The single exception is a main-derived macOS fallback for port 69, serve-only (§ 4.4, B2, OP2). |
+| T4 | Port 69 by default. Hopline never escalates privileges. When 69 is refused, the dialog says why and points to the guide, which has the per-OS fixes (cut: in-dialog snippets). |
+| T5 | A per-run allowlist of IPv4 addresses, fixed for the run (cut: mid-run changes). The default is the active tab's peer address when the connection is direct. The gate compares canonical address bytes before any byte of the datagram is parsed (B6). Everything else is dropped silently and counted. |
+| T6 | One flat folder per run, chosen in main's OS dialog and re-checked on every start (B2). Names are served only if they match a directory listing byte for byte (B3). Receiving is per-run opt-in: new files only, fixed caps, mode 0600, and never served back in the same run (B8). |
+| T7 | Team policy keys `disableTftpServer` and `disableTftpReceive` (booleans, like `disableUpdates`). An invalid policy sets both (B9). Read-only mode does not gate the TFTP server (OP1). |
+| T8 | Audit source `tftp`: start, stop, extensions, each transfer, and capped refusals. Drops are counted into the stop row. No migration (§ 7.3). |
+| T9 | `blksize` up to 1468, `tsize`; nothing else is negotiated. Block numbers roll over to 0. At most one packet per request before the peer is verified. Duplicate ACKs never trigger a send (Sorcerer's Apprentice). Each transfer socket is `connect()`ed to its peer (B6). |
+| T10 | Neither the assistant nor fleet has a tool for it. The device-side `copy … tftp:` stays deny-listed for anything Hopline sends; the engineer types it. Entry points are the palette and the status bar only (cut: File menu, Files panel, keybinding, notifications). |
 
 ## 2. Process placement
 
@@ -29,259 +29,341 @@ This is the phase 1 design note. Nothing here is implemented yet. Where a fact c
 
 | Option | For | Against |
 | --- | --- | --- |
-| Main | Simplest. Main already owns local files (§ 2.4 of ARCHITECTURE). | A UDP flood or a parser hang lands on the thread that serves IPC and the UI, and on the process that holds the vault key, the verdict HMAC key and the API keys. This is exactly what ARCHITECTURE § 2 decision D1 moved transports away from. |
-| Session host | It already owns "all network I/O". | It holds the verdict HMAC secret and every device session. A flood would starve terminal I/O for every tab. File bytes would still have to come from main over the `xfer` stream. |
-| **Dedicated `tftp-host` utilityProcess** | It holds no secrets and no device sessions. A flood or a crash takes down only the TFTP server. Killing the process is a stop nobody can argue with. Its lifetime equals the run's. | One more process (~30 MB) while a server runs, and a small control protocol. |
+| Main | Simplest. Main already owns local files (ARCHITECTURE § 2.4). | A UDP flood or a parser hang lands on the thread that serves IPC and the UI. That is the process holding the vault key, the verdict HMAC key and the API keys. ARCHITECTURE § 2 decision D1 moved transports out of main for exactly this reason. |
+| Session host | It already owns "all network I/O". | It holds the verdict HMAC secret and every device session. A flood would starve terminal I/O for every tab. |
+| **Dedicated `tftp-host` utilityProcess** | It holds no secrets and no device sessions. A flood or a crash takes down only the TFTP server. Killing the process is a stop nobody can argue with. | One more process (~30 MB) while a server runs, and a small control protocol. |
 
-**Decision T1: a dedicated `tftp-host` utilityProcess**, spawned by main on start and killed on stop. Entry point `src/tftp-host/index.ts`; the pure protocol lives in `packages/transports/src/tftp/` (§ 10).
+**Decision T1:** a dedicated `tftp-host` utilityProcess, spawned by main on start and killed on stop.
+
+- Code: entry `src/tftp-host/index.ts`; the pure protocol engine lives in `packages/transports/src/tftp/`.
+- **Environment (B9).** The process does not get `hostEnv()`. It gets a minimal allowlist:
+  - every OS: `PATH`;
+  - Windows: `SystemRoot`, `SYSTEMDRIVE`, `WINDIR`, `TEMP`, `TMP` (Winsock and PowerShell need them);
+  - every OS: `LANG`;
+  - in e2e builds only: `HOPLINE_E2E`.
+
+  Nothing else passes: no `SSH_AUTH_SOCK`, no provider keys, no `HOPLINE_*` switches. A test asserts this.
 
 ### 2.2 Who opens files
 
-ARCHITECTURE § 2.4 says "main owns every local file" and streams SFTP bytes through main. TFTP is an exception, on purpose:
+ARCHITECTURE § 2.4 says "main owns every local file". TFTP is an exception, on purpose:
 
-- TFTP is lock-step. Every block is one datagram and one ACK, each at most 1468 bytes, so a 1 GB image is about 730,000 round trips. Relaying each block over IPC to main would put packet-rate work back on main's thread, coupled to an unauthenticated sender. That is the coupling T1 removes.
-- The bug class that matters here is a logic error (a path that escapes the folder), not memory corruption: the parser is TypeScript. A logic error is equally dangerous whichever process opens the file. So the guard against it is one pure, heavily tested validator (`tftp/names.ts`), used in `tftp-host`, with main checking the folder once at start.
-- What isolation buys is crash and flood containment, and a process with nothing worth stealing in memory.
+- TFTP is lock-step. One block is one datagram and one ACK, so a 1 GB image is about 730,000 round trips. Relaying every block over IPC to main would put packet-rate work back on main's thread, driven by an unauthenticated sender.
+- The bug class that matters is a logic error (a path escaping the folder). That is equally dangerous whichever process opens the file, so the defence is the directory-listing match (§ 6.2), which is pure and heavily tested.
+- What isolation buys is crash and flood containment, and a process with nothing worth stealing.
 
 Bounds on the exception:
 
-- Main resolves the folder with `realpath` at start and sends the resolved path plus its `dev` and `ino`.
-- `tftp-host` opens only `join(folder, name)`, where `name` has passed the validator (§ 6.2). It re-checks the folder's `dev`/`ino` before each open.
-- It never receives any other path and has no IPC channel that takes one.
+- Main resolves the folder (`realpath`) on every start. It sends the resolved path and its identity (`dev`, `ino` as decimal strings from a `{ bigint: true }` stat, B4).
+- `tftp-host` opens only `join(folder, name)`, where `name` is a byte-exact entry of its own listing of that folder (§ 6.2). It re-checks the folder's identity before each open.
+- The host receives no other path, and no message type carries one after `start`.
 
-**Accepted limit.** A utilityProcess is not OS-sandboxed: it has the user's file access. A remote code execution in it would be user-level code execution. The mitigations are a memory-safe language, the allowlist gate in front of the parser (§ 5.2) and the time box. This goes into the threat model (§ 12).
+**Accepted limit.** A utilityProcess is not OS-sandboxed: it has the user's file access. Mitigations:
+
+- a memory-safe language;
+- the allowlist gate in front of the parser;
+- a minimal environment;
+- the time box.
 
 ### 2.3 Control protocol (main ↔ tftp-host)
 
-It runs over the utilityProcess `MessagePort` and is validated with zod on both sides.
+Messages go over a dedicated `MessageChannelMain` port that main sends at fork time. Every message is validated with zod in the host.
 
-- `start {bind: {address, scopeId?}, port, wildcardFallback, allow: string[], folder: {path, dev, ino}, serve, receive, maxFileBytes, maxRunBytes, deadline, limits}` → `started {port}` or `error {code: 'EACCES'|'EADDRINUSE'|'EADDRNOTAVAIL'|…}`
-- `allow {add|remove, address}`, `mode {serve, receive}` (read when policy or the user narrows the run mid-run), `extend {deadline}`, `stop`
-- Events up, throttled to 4/s per transfer: `transfer {id, dir, client, file, bytes, total?, state}`, `drop {count, sources}` (aggregated, at most 1/s), `refused {client, file?, code}` (rate-limited, § 7.3), `stopped {reason}`.
+- Main → host:
+  - `start {bind: {address}, port, wildcard, allow: string[], folder: {path, dev, ino}, serve, receive, durationMs, graceMs}`
+  - `extend {durationMs}`, which carries the new **remaining** duration, never a wall-clock time (B7)
+  - `stop {reason}`
+  - `ping` every 2 s
+- Host → main:
+  - `started {port}`
+  - `bind-error {code}`
+  - events throttled to 4 per second per transfer: `transfer {id, dir, client, file, bytes, total?, state, sha256?, error?}`
+  - `drops {count, sources}`, aggregated and at most 1 per second
+  - `refused {client, file, why}`
+  - `winding-down`
+  - `stopped {reason}`
+
+There is no `allow` message and no `mode` message (B1): changing the allowlist or the modes means stop and start again.
+
+**Parent death (B7).** The host exits when its port closes. It also exits when no `ping` has arrived for 10 s. Main sends `stop`, then calls `kill()` after 3 s if `exit` has not arrived. On POSIX that is SIGTERM; main then sends `process.kill(pid, 'SIGKILL')` after another 2 s.
 
 ## 3. Lifecycle
 
-- **Start** comes only from the dialog's **Start** button, or the palette's **Start TFTP server…**, which opens the dialog. There is no auto-start, no restore after restart, no saved server on a session, and nothing in snippets, the button bar, the assistant or fleet.
-- **One at a time.** Main refuses a second `start` while a run exists, and the UI shows the running server instead.
-- **Time box.** Choices are 5, 15 (default), 30 and 60 minutes. **Extend 15 min** is available while running, and a run can never total more than 120 minutes. Each extension is audited.
-- **Deadline.** At the deadline the server stops accepting new requests. A transfer already in flight may finish, for at most 30 minutes past the deadline. Firmware images over a slow management link take time, and cutting them off at block 400,000 helps no one. The status bar then says "TFTP finishing 1 transfer" in place of the countdown, and **Stop** still ends it at once. Two layers enforce the deadline:
-  1. `tftp-host` runs its own timer.
-  2. Main kills the process at `deadline + 30 min + 5 s`, or at `deadline + 5 s` when no transfer is active.
-- **Stop** comes in two strengths:
-  - **Immediate** (abort everything, kill the process) on the user's **Stop**, quit, sleep and shutdown. A sleeping machine drops its network anyway.
-  - **Wind-down** (no new requests; in-flight transfers finish within the same 30-minute grace as the deadline) on screen lock, vault lock and the Linux idle-locked check. The reason to stop there is that the engineer walked away, so nothing new should start, but cutting an image transfer that is 80 % done helps no one. One consequence is stated in the guide: the vault's idle auto-lock (default in master-password mode) can fire during a long transfer with no keyboard input. The transfer then completes, but the server ends with it, and a second device in the queue needs a new start.
+### 3.1 Start
 
-  The triggers are:
-  - the user's **Stop**;
-  - app quit (`before-quit`; a utilityProcess also dies with the app);
-  - `powerMonitor` `suspend`, `lock-screen` and `shutdown`;
-  - the vault locking (`vault.on('change')` with `locked`);
-  - the Linux idle check reporting `locked` (Linux has no lock-screen event; reuse the auto-lock tick's `getSystemIdleState`);
-  - `tftp-host` exiting unexpectedly (audited as `error`, "server process exited").
+Start happens only from the TFTP dialog's **Start** button, which the palette's **Start TFTP server…** opens.
 
-  The sleep and screen-lock hooks are wired directly, not only through the vault, because a keychain-mode vault never locks (`Vault.lock()` is a no-op outside master-password mode). Nothing restarts it after wake.
-- **The tab closing does not stop the server.** Allowlist entries are addresses, not tabs, and an engineer often closes a tab while the device reloads. The status bar keeps the run visible, and the countdown still applies.
-- **Host (session-host) restart** does not affect `tftp-host`.
+`tftp:start` in main does this:
+
+1. Re-checks the policy.
+2. Resolves the bind against a fresh `os.networkInterfaces()` (IPv4, not internal, unless it is loopback).
+3. Re-runs every folder refusal (§ 6.1).
+4. Lists the folder.
+5. Shows **its own** `dialog.showMessageBox`, a native confirmation. Its message is "Start a TFTP server on 10.20.0.5:69?" Its detail lists:
+   - the folder;
+   - the number of files served;
+   - the allowed addresses;
+   - whether receiving is on;
+   - the time limit.
+
+   The default and cancel button is **Cancel** (B1). Without a click on **Start server** there, nothing is spawned.
+
+The renderer cannot answer the box for the user. e2e uses the existing stubbed-dialog mechanism (CONTRIBUTING rule 8).
+
+There is no auto-start, no restore after restart, no saved server on a session, and nothing in snippets, the button bar, the assistant or fleet.
+
+**One at a time.** Main refuses a second start while a run exists, including while a confirmation box is open.
+
+### 3.2 Time box (B7)
+
+- Choices are 5, 15 (default), 30 and 60 minutes.
+- **Extend 15 min** is available while running. A run's total, counting extensions, never exceeds 120 minutes; main refuses an extension past that.
+- Both processes measure durations with a monotonic clock (`performance.now()`), never by comparing to a wall-clock deadline.
+- Main also records the wall-clock start. On every 5-second tick, and on `powerMonitor` `resume`, it stops the run if wall time since start exceeds the allowed total plus grace. This catches a suspend main never heard about, and a monotonic clock that paused while the machine slept.
+
+### 3.3 Deadline and wind-down
+
+At the deadline, the host **closes the request socket**, so no new request is even received, and sends `winding-down`.
+
+- Transfers already in flight continue for at most **30 minutes** (OP3: a hard cap that can't be extended).
+- The status bar then says "TFTP · finishing 1 transfer", and **Stop** still ends everything at once.
+- Main kills the process at deadline + 30 min + 5 s regardless. When no transfer is active, the host exits by itself at the deadline.
+
+### 3.4 Stopping
+
+| Trigger | Kind |
+| --- | --- |
+| The user's **Stop** | immediate |
+| App quit (`before-quit`) | immediate |
+| The last window closing (B7) | immediate |
+| `powerMonitor` `suspend`, `shutdown`, `resume` | immediate |
+| `powerMonitor` `lock-screen` | wind-down |
+| The vault locking | wind-down |
+| Main's 5-second tick seeing `getSystemIdleState` = `locked` (Linux has no lock-screen event) | wind-down |
+| `tftp-host` exiting unexpectedly | audited as `error` |
+| The deadline | wind-down |
+
+Wind-down is the same as the deadline: the request socket closes and in-flight transfers finish within the grace period. The sleep and lock hooks are wired directly, because a keychain-mode vault never locks.
+
+The idle auto-lock of a master-password vault can fire during a long transfer with no keyboard input. The transfer then completes, but the server ends with it. The guide says so.
+
+The tab closing does not stop the server, and a session-host restart does not affect it.
 
 ## 4. Binding and port
 
 ### 4.1 Address selection
 
-- Main lists interfaces with `os.networkInterfaces()`, including loopback (useful for containerlab or GNS3 on the same machine, and for the e2e test). The dialog shows one row per address, grouped by interface: `eth0 · 10.20.0.5/24`. The renderer sends back `{iface, address}`. Main finds that exact pair in a fresh `os.networkInterfaces()` and refuses anything else. So `0.0.0.0`, `::`, a name or any other spelling of "every interface" can never be requested: it is not in the list.
-- **Preselection.** The session host knows the tab's socket. A new control message `peer {tabId}` returns `{remoteAddress, localAddress, direct}`, where `direct` is false for a jump chain, a proxy or a serial or console tab. When `direct`, the preselected bind address is the socket's `localAddress`, which is the address the OS already uses to reach that device. A route-table lookup would be a guess; the local address is a fact. Otherwise nothing is preselected and the user picks.
-- **IPv4 and IPv6.** Either family is supported, one address per run. IPv6 link-local (`fe80::/10`) is supported with the interface's `scopeid` from `os.networkInterfaces()` (bound as `fe80::…%eth0`). This does not go through `transports/bind.ts`, which rejects `%` on purpose for forwards: the address is chosen from the list, not parsed from text. Allowlist entries must be the same family as the bind. IPv4-mapped IPv6 sources are normalised to IPv4 before comparison.
+- `tftp:interfaces` returns the machine's IPv4 addresses from `os.networkInterfaces()`, loopback included. Loopback is useful for containerlab or GNS3 on the same machine, and for the e2e test.
+- The dialog shows `eth0 · 10.20.0.5/24`, and the renderer sends back `{iface, address}`. Main finds that exact pair in a fresh list at start and refuses anything else. `0.0.0.0` and other spellings are never in the list.
+- **Preselection.** A new session-host message, `peer {tabId}`, returns the tab socket's `{remote, local}` addresses. It answers only for a direct SSH (no jump hosts), Telnet or raw TCP tab; for anything else it returns null. Main answers `tftp:peer` only for a tab the calling window owns (B2).
+  - When there is a peer, the bind preselects the socket's local address, the address the OS already uses to reach that device.
+  - The allowlist preselects the remote address.
+  - IPv4-mapped forms are normalised; an IPv6 peer gives no preselection.
 
 ### 4.2 Port 69 and privileges: the facts
 
 | Platform | Binding UDP 69 as a normal user | Source | Confidence |
 | --- | --- | --- | --- |
-| Linux | Refused (`EACCES`) unless the process has `CAP_NET_BIND_SERVICE` or `net.ipv4.ip_unprivileged_port_start` ≤ 69. The sysctl exists since kernel 4.11, is per network namespace, covers IPv6 too, and defaults to 1024. File capabilities (`setcap`) do not work on an AppImage, which runs from a `nosuid` FUSE mount. | Kernel docs (`ip-sysctl`) and capabilities(7), from knowledge | High; phase 2 confirms on Ubuntu and Fedora |
-| macOS | Since Mojave (10.14) a normal user may bind ports below 1024 **on the wildcard address**. Binding a **specific** address below 1024 still returns `EACCES`, reported as still true on macOS 26 beta. Apple never documented either behaviour; a DTS engineer confirmed the first one was intentional. | [Apple developer forums thread 674179](https://developer.apple.com/forums/thread/674179) | Medium: forum reports, one contradictory. Phase 2 tests on the release Mac. |
-| macOS | The Application Firewall, when on, may ask once to "accept incoming network connections" for the signed app. Local Network privacy (macOS 15+) applies to talking to LAN hosts, which Hopline already does for SSH. | Platform knowledge | Medium; phase 2 checks |
-| Windows | No privileged ports: 69 binds without admin. Windows Defender Firewall shows a "Windows Security Alert" the first time the app listens. Adding the rule needs admin rights. If the user cancels, or has no admin rights, inbound datagrams are dropped silently by the OS. | Platform knowledge | High for the port; medium for exactly when the prompt fires for UDP. Phase 2 checks. |
+| Linux | Refused (`EACCES`) unless the process has `CAP_NET_BIND_SERVICE` or `net.ipv4.ip_unprivileged_port_start` ≤ 69. The sysctl exists since kernel 4.11, is per network namespace, and defaults to 1024. `setcap` does not work on an AppImage (`nosuid` FUSE mount). | Kernel docs (`ip-sysctl`), capabilities(7) | High |
+| macOS | Since Mojave (10.14), a normal user may bind ports below 1024 **on the wildcard address**. A **specific** address below 1024 still gives `EACCES`, reported unchanged on macOS 26 beta. Undocumented; an Apple DTS engineer confirmed the first behaviour was intentional. | [Apple developer forums 674179](https://developer.apple.com/forums/thread/674179) | Medium: forum reports |
+| macOS | The Application Firewall, when on, may ask once to accept incoming connections for the signed app. | Platform knowledge | Medium |
+| Windows | No privileged ports. Defender Firewall prompts the first time the app listens. Adding the rule needs admin rights; without the rule, inbound datagrams are dropped silently. | Platform knowledge | High (port), medium (prompt timing) |
 
 ### 4.3 What device CLIs can target
 
 | Platform | TFTP URL and port | Source | Confidence |
 | --- | --- | --- | --- |
-| Cisco IOS / IOS-XE | `tftp:[[//location]/directory]/filename`. No port in the documented syntax; community reports say a port is ignored and 69 is used. | IOS Configuration Fundamentals reference (file system prefixes), Cisco community threads | Medium: no current IOS-XE page states it either way. Treat as 69 only. |
-| Cisco NX-OS | `copy tftp://host/file bootflash: vrf management`. No port found in any example. | Cisco community; NX-API docs | Low to medium. Treat as 69 only. |
-| Junos | `file copy` documents scp, ftp, http(s) and sftp URLs. **tftp is not listed.** A community answer says `file copy` cannot use TFTP. | [Junos URL formats](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-overview/topics/concept/junos-software-formats-filenames-urls.html) | High that `file copy tftp://` is not a documented path. The guide will say to use SCP/SFTP for Junos, which Hopline's Files panel already does. |
-| FortiOS | `execute restore image tftp <file> <server>` and `execute backup config tftp …`. The FTP variants document `[:port]`; the TFTP variants do not. | FortiOS 7.4 CLI reference (`execute restore`) | High: 69 only |
-| AOS-CX | `tftp://<IP>[:<PORT-NUM>][;blocksize=<VAL>]/<FILE>`, with `vrf <name>`. | [AOS-CX 10.14 `copy <REMOTE-URL>`](https://arubanetworking.hpe.com/techdocs/AOS-CX/10.14/HTML/fundamentals_8400/Content/Chp_Cfg_FW_mgt/FW_mgt_cmds/cop-rem-url.htm) | High: a port works |
-| Arista EOS, IOS-XR, others | Not verified. | — | Unknown; phase 2 lists what it learns in the guide |
+| Cisco IOS / IOS-XE | `tftp:[[//location]/directory]/filename`. No port in the documented syntax; community reports say 69 is used. | IOS Configuration Fundamentals; Cisco community | Medium. Treat as 69 only. |
+| Cisco NX-OS | `copy tftp://host/file bootflash: vrf management`. No port in any example. | Cisco community; NX-API docs | Low–medium. Treat as 69 only. |
+| Junos | `file copy` documents scp, ftp, http(s) and sftp URLs; **tftp is not listed**. | [Junos URL formats](https://networkingdocs.hpe.com/documentation/us/en/software/junos/junos-overview/topics/concept/junos-software-formats-filenames-urls.html) | High. The guide says to use the Files panel (SCP). |
+| FortiOS | `execute restore image tftp <file> <server>`. The FTP variants document `[:port]`; the TFTP variants do not. | FortiOS 7.4 CLI reference | High: 69 only |
+| AOS-CX | `tftp://<IP>[:<PORT-NUM>][;blocksize=<VAL>]/<FILE>`, plus `vrf`. | [AOS-CX 10.14 `copy <REMOTE-URL>`](https://arubanetworking.hpe.com/techdocs/AOS-CX/10.14/HTML/fundamentals_8400/Content/Chp_Cfg_FW_mgt/FW_mgt_cmds/cop-rem-url.htm) | High: a port works |
+| Arista EOS, IOS-XR, others | Not verified. | — | Unknown |
 
-**Consequence.** The common Cisco and Fortinet case needs port 69. A high port is a real option only for some platforms (AOS-CX at least). So the fallback can't be "just use 6969".
+The common Cisco and Fortinet case needs port 69, so "use 6969" is a fallback only for some platforms.
 
-### 4.4 The fallback
+### 4.4 When the bind fails
 
-The default port is 69. The dialog has a port field (1–65535, and 0 only in test builds). When the bind fails:
+The port field accepts 1–65535. It also accepts 0, but only when `HOPLINE_E2E` is set and the app is not packaged.
 
-- **Linux, `EACCES`.** The run does not start. The dialog says "Linux only lets privileged programs use port 69." It offers three ways out, each copyable and none run by Hopline:
-  1. **Use port 6969 instead**, one click, with the note "works with devices that accept a port in the URL (AOS-CX); Cisco IOS and FortiOS always use 69".
-  2. Let unprivileged programs use low ports until reboot: `sudo sysctl net.ipv4.ip_unprivileged_port_start=69`. The note says this lets any program on this machine use ports 69–1023.
-  3. Redirect 69 to 6969 on the chosen address with nftables: a one-rule `nft` snippet with the address filled in, and the matching delete command. The server then listens on 6969 while devices use 69. TFTP replies come from per-transfer ports anyway, so the redirect only rewrites the first request.
+- **`EACCES` on Linux.** The run does not start. The dialog says: "Linux only lets privileged programs use port 69. Use a port above 1023 for devices that accept one (AOS-CX), or see the user guide (Connections › TFTP server) for the one-time fix." The guide has three ways out:
+  - the `sysctl` line, with its trade-off: any program can then use ports 69–1023;
+  - an `nftables` redirect from 69 to a high port, on the chosen address;
+  - ufw or firewalld rules scoped to the device.
 
-  Hopline never runs `sudo`, `pkexec`, `setcap` or `nft`, and never asks for a password: privilege escalation from a terminal app is a larger risk than the feature.
-- **macOS, `EACCES` on a specific address below 1024.** The dialog offers **Listen on all addresses for port 69**, an explicit checkbox with the warning "macOS only allows port 69 on all network interfaces. Only the allowed addresses below are answered." With it:
-  - the request socket binds the wildcard of the chosen family;
-  - every per-transfer socket still binds the chosen address on an ephemeral port, so replies come from that address;
-  - the allowlist is unchanged.
+  Hopline never runs `sudo`, `pkexec`, `setcap`, `nft` or a firewall tool.
+- **`EACCES` on macOS, port below 1024 (B2, OP2).** Main remembers that **it saw `EACCES` for this exact address and port in this attempt**: a single-use token, valid for 2 minutes. The dialog then offers **Listen on all addresses**, with the warning "macOS only allows port 69 on all network interfaces. Only the allowed addresses are answered. Receiving is turned off." Starting with it sends the token back. Main accepts it only if all of these hold:
+  - `process.platform` is `darwin`;
+  - the port is below 1024;
+  - the token matches the bind and port;
+  - receiving is off, which main forces.
 
-  Node's `dgram` cannot read the datagram's destination address (no `IP_PKTINFO`). A request that arrived on another interface therefore gets replies from the chosen address, and a strict client drops them. This is accepted, because the allowlist, not the bind, is what bounds exposure. The start audit row says `all addresses (macOS port 69)`. This is the only wildcard bind in the feature, and it is never the default.
-- **Linux host firewall.** ufw and firewalld usually drop unsolicited inbound UDP, so a device's first request never arrives. Only the listening port needs opening. Each transfer's replies leave from an ephemeral port first, so the device's ACKs or DATA back to it match conntrack as established. When nothing arrives within 20 s, the running view shows the copyable fixes. They are scoped to the device and the address, and Hopline never runs them:
-  - `sudo ufw allow from <device> to <address> port 69 proto udp`
-  - `sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=<device> port port=69 protocol=udp accept'`, not permanent, with the matching remove command
-- **Windows.** Port 69 binds. The dialog shows, until the first request arrives: "If the device times out, allow Hopline Terminal through Windows Defender Firewall for this network." Hopline does not add a firewall rule itself.
-- **`EADDRINUSE`.** "Another program is using port 69 on this address (a TFTP server such as tftpd64 or tftp-hpa?)." The dialog offers 6969. Node's `dgram` cannot set `SO_EXCLUSIVEADDRUSE` (its `exclusive` option is about cluster workers), so on Windows another program running as the same user could share the port. That is a local attacker, out of scope.
+  The confirmation box says "on all network interfaces". The request socket binds `0.0.0.0`, and every transfer socket binds the chosen address. The choice is never remembered.
 
-Phase 2 verifies on real systems: Linux `EACCES`, the sysctl fix, the nft redirect and the ufw rule (Ubuntu 24.04 in WSL and native); the macOS specific-address `EACCES`, the wildcard success and the firewall prompt (release Mac); the Windows firewall prompt for a UDP bind; IOS-XE ignoring a port, if a lab device is reachable. Any change goes into this note and the guide.
+  Node's `dgram` cannot read a datagram's destination address. A request that arrived on another interface therefore gets replies from the chosen address, which a strict client drops. This is accepted: the allowlist, not the bind, bounds exposure.
+- **Windows.** Port 69 binds. Until the first request arrives, the running view says: "If the device times out, allow Hopline Terminal through Windows Defender Firewall for this network."
+- **`EADDRINUSE`.** "Another program is using port 69 on this address (another TFTP server?)." Node's `dgram` can't set `SO_EXCLUSIVEADDRUSE`, so on Windows a program running as the same user could share the port. That is a local attacker, out of scope.
+
+**Still to verify on real systems:**
+
+- macOS: the specific-address `EACCES`, the wildcard success, the firewall prompt;
+- Windows: the firewall prompt for a UDP bind;
+- Linux: the sysctl, nft and ufw fixes in the guide;
+- IOS-XE: whether it ignores a port.
 
 ## 5. Access control
 
 ### 5.1 Allowlist
 
-- Entries are single IPv4 or IPv6 literals. No names, no prefixes, at most 16, and at least 1 to start.
-- **Default.** The active tab's `remoteAddress` when `direct` (§ 4.1). For a serial or console tab, a jump chain or a proxy, the field starts empty with the hint "The device's address on the TFTP network". The device often sources TFTP from another interface or VRF than the one you SSH to (`ip tftp source-interface`, `vrf management`), so the default is a starting point, not a promise.
-- **Dropped sources are shown.** The running view lists the last eight distinct dropped source addresses, each with a count and an **Allow** button. This is how the source-interface mismatch gets fixed in one click. **Allow** is a deliberate user action and is audited. The 9th and later distinct sources are only counted.
-- Adding or removing an address mid-run takes effect at once; removing one also aborts its transfers.
+- 1–16 IPv4 addresses, in strict dotted-quad form, fixed for the run.
+- **Default.** The active tab's peer address (§ 4.1). Otherwise the field is empty, with the hint "The device's address on the TFTP network". A device often sources TFTP from another interface or VRF than the one you reach it on, so this default is only a starting point.
+- **Dropped sources.** The running view lists up to 8 distinct dropped source addresses, each with a count. There is no Allow button (cut): the engineer types the address at the next start. The table is bounded: the 9th and later distinct sources only increase the total count. A test sends from 10,000 sources.
 
-### 5.2 The gate comes first
+### 5.2 The gate comes first (B6)
 
 For every datagram on any socket:
 
-1. Look up the source address (after normalising IPv4-mapped) in the allowlist set. If it is not there, increment `dropped`, record the source in the bounded table and return. Nothing is parsed, nothing is sent, no log line is written per packet.
+1. Canonicalise the source (§ 5.3). If it is not in the allowlist set, increment `dropped`, record the source in the bounded table and return. Nothing is parsed, nothing is sent, nothing is logged per packet.
 2. Only then check the length and parse.
 
-The same holds on per-transfer sockets. There the expected peer is one exact `address:port` (the TID). A datagram from an allowlisted address on another port gets an `ERROR 5` (unknown transfer ID), as RFC 1350 asks. A datagram from a non-allowlisted address is dropped without reply.
+Transfer sockets are `connect()`ed to the peer's `address:port` (the TID), so the kernel discards datagrams from any other source. The code checks the exact `address:port` anyway and drops a mismatch silently. There is no `ERROR 5` (cut). There is also no separate rate limit for unverified transfer sockets (cut): `connect()` already filters them.
 
-So option negotiation, error replies and every parser path are reachable only from allowlisted addresses.
+### 5.3 Canonical addresses
 
-### 5.3 What the allowlist is not
+- An allowlist entry is parsed as four decimal octets, each 0–255, with no leading zeros, and stored as 4 bytes.
+- A datagram's source string (`rinfo.address`) is canonicalised as follows:
+  - any `%scope` is stripped;
+  - IPv4-mapped forms are accepted in any spelling: `::ffff:10.0.0.1`, `::FFFF:a00:1`, `0:0:0:0:0:ffff:10.0.0.1`;
+  - any other IPv6 address is "not IPv4", which means drop.
 
-UDP source addresses can be forged. Anyone who can forge an allowlisted address can do two things:
+  The 4 bytes are compared, never strings.
+- The bind is IPv4 (`udp4`), so mapped forms do not occur in practice. The canonicaliser covers them anyway, and a test sends each spelling.
 
-- **Read** served files. They only receive the data if they are on the path to that address, or on the same L2 segment and able to sniff it.
-- **Write** a new file in receive mode. Blind writing also needs our server's ephemeral TID port. That port is random (OS-chosen), but a determined sender on the LAN can brute-force it.
+### 5.4 What the allowlist is not
 
-The guide says so in plain words. The bounds are: one folder, receiving off by default, new files only, size caps, the time box and the visible countdown. "Don't put anything in the served folder you wouldn't hand to everyone on that network segment for 15 minutes."
+UDP source addresses can be forged. Anyone who can forge an allowlisted address can:
+
+- **read** served files, if they can also see the replies (on-path, or sniffing the same L2 segment);
+- **write** a new file in receive mode. They must also guess the transfer socket's ephemeral port, and with a connected socket the forged packets must also carry the device's port.
+
+The guide says so plainly: "Don't put anything in the served folder you wouldn't hand to everyone on that network segment for 15 minutes."
 
 ## 6. Files
 
-### 6.1 The folder
+### 6.1 The folder (B2)
 
-- It is chosen with main's OS folder dialog (`dialog.showOpenDialog`, `openDirectory`, `createDirectory`). The renderer never sends a path; it can ask for "the folder used last time", which main keeps in settings (`tftp.folder`). The first suggestion is a new, empty `~/Hopline TFTP`, created by main on first use.
-- Main refuses:
+- It is chosen with main's OS dialog. The renderer never sends a path.
+- Main remembers the last chosen folder **in memory only** for the app's lifetime. It is not a setting, so it is not in the settings patch schema (B2). The first suggestion is `~/Hopline TFTP`, created by main when the chooser opens for the first time.
+- On **every** start, main re-runs these refusals:
   - the filesystem root;
-  - the home folder itself;
-  - Hopline's `userData` folder, anything inside it, and any ancestor of it;
-  - any folder that is a symlink (refused after `realpath`, comparing it with the given path's `lstat`).
-- **Served files are listed** in the dialog before start and while running: every regular, non-hidden file whose name passes § 6.2, with its size. So the engineer sees exactly what is exposed. Files that are skipped are counted, for example "3 files are not served (hidden, symlinked or unsupported names)".
-- The folder is flat. Subfolders are neither served nor listed.
-- **File systems without hard links or stable file IDs.** FAT and exFAT USB sticks and many SMB shares refuse `link()` (`EPERM`, `ENOTSUP`). At start, main probes the folder by creating a `.hopline-part` file with `O_EXCL`, trying `link()` and removing both.
-  - If the probe fails, **receiving is unavailable for that folder**, with the message "This folder's file system can't guarantee that no file is overwritten (a USB stick or network share?). Choose a folder on this computer's disk." Serving still works. There is no fallback to `rename()`, because `rename()` replaces silently.
-  - The `dev`/`ino` pin (§ 6.3) uses whatever `stat` reports. If the folder's `ino` is 0, which can happen on some Windows network file systems, serving from it is refused too, because the pin would mean nothing.
+  - the home folder;
+  - Hopline's `userData`, anything inside it, and any of its ancestors;
+  - a path whose `lstat` is a symlink or junction;
+  - a folder whose `ino` is 0 (the identity pin would mean nothing).
+- The served list is shown in the dialog and summarised in the confirmation box.
 
-### 6.2 Names: validate, reject, never rewrite
+### 6.2 Names: a byte-exact match against a listing (B3)
 
-A TFTP filename is untrusted bytes. `safeLocalName` (used for SFTP downloads) is the wrong tool, because it rewrites names to something safe. For a server, rewriting would make a request for `../x` serve `x`. So `tftp/names.ts` validates and either accepts the name unchanged or rejects it with `ERROR 2` (access violation). It shares only the reserved-name table with `main/files/paths.ts`, moved to a shared pure module.
+The host serves a name only if it **equals, byte for byte, an entry of its listing of the folder**. A miss refreshes the listing, at most once per second, and checks again.
 
-A name is accepted only if:
+Matching against the listing defeats NTFS 8.3 aliases (`PROGRA~1`), case folding (`IMAGE.BIN` against `image.bin`) and Unicode normalisation, because the OS never gets a chance to interpret the name.
 
-- the request's filename field is at most 255 bytes and NUL-terminated;
-- after removing **one** optional leading `/`, it is a single component: no `/` or `\` anywhere;
-- it is printable ASCII (`0x21`–`0x7E` plus inner space); there are no control characters and no bytes ≥ `0x80` (devices send ASCII; this closes the Unicode-normalisation and bidi games);
-- it does not start with `.` (hidden files, `.`, `..`) and does not contain `..`;
-- it does not end with a space or a dot (Windows strips them, which would make `CON.` into `CON`);
-- it contains none of `: < > " | ? *` (`:` closes NTFS alternate data streams and drive letters);
-- its stem is not a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, `COM¹²³`/`LPT¹²³`, `CONIN$`, `CONOUT$`, `CLOCK$`), in any case and with any extension. This applies on every OS, so Linux tests cover it;
-- it does not end in `.hopline-part`;
-- it is at most 128 bytes.
+An entry is in the listing only if all of these hold:
 
-Device habits this keeps working: `tftp://10.0.0.5/c9300.bin` sends `c9300.bin`, and `tftp://10.0.0.5//c9300.bin` sends `/c9300.bin`. Both work. `tftpboot/c9300.bin` is refused. The error text says "Hopline serves one flat folder: use the file name only".
+- `lstat` with `{ bigint: true }` shows a regular file: not a symlink, junction (Node's `lstat` reports junctions as symbolic links), directory, FIFO, socket or device;
+- on Windows, it has neither the Hidden, System nor ReparsePoint attribute (§ 6.5);
+- it was not received in this run (B8);
+- its name passes the validator:
+  - printable ASCII `0x21`–`0x7E` plus inner space, at most 128 bytes;
+  - no `/ \ : < > " | ? *`;
+  - it does not start with `.` and does not contain `..`;
+  - it does not end with a space or a dot;
+  - its stem is not a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, `COM¹²³`, `LPT¹²³`, `CONIN$`, `CONOUT$`, `CLOCK$`), in any case and with any extension;
+  - it does not end in `.hopline-part` in any case (B3).
+
+The request's filename may carry **one** leading `/`, which is stripped (`tftp://host//file`). Anything else that is not a listed entry gets `ERROR 1` (file not found). No name is ever rewritten.
+
+A WRQ name must pass the same validator (B3), and must also match no listed entry, compared case-insensitively.
+
+**Property test.** For every name the validator accepts, both `path.posix.join(folder, name)` and `path.win32.join(folder, name)` stay directly inside the folder.
 
 ### 6.3 Reading (device fetches a file)
 
-1. Validate the name. `lstat(join(folder, name))` must be a regular file: not a symlink, not a directory, FIFO, socket or device.
-2. Open with `O_RDONLY | O_NOFOLLOW` (POSIX). On Windows, `O_NOFOLLOW` does not exist, so `lstat` first, then open, then `fstat`, and compare `dev`/`ino`.
-3. `fstat` must again show a regular file. `nlink` must be 1: a hard link to a file elsewhere is refused. `dev` must equal the folder's `dev`.
-4. Before each open, the folder's `dev`/`ino` is checked against the value captured at start. If it changed, the run stops: "the folder was replaced".
+1. The name matches the listing.
+2. The folder's identity (`{ bigint: true }` `dev`/`ino`) still matches start. If not, the run stops with "the folder was replaced".
+3. Open: `O_RDONLY | O_NOFOLLOW` on POSIX; `O_RDONLY` on Windows, where reparse entries are already excluded by the listing.
+4. `fstat` (bigint): a regular file, `nlink` 1, the same `dev` as the folder, and `dev`/`ino` equal to the listing's `lstat`. Any mismatch is refused; this catches a file swapped between listing and open.
+5. The size is taken from `fstat`, and the transfer serves at most that many bytes. If the file shrinks mid-transfer (a short read before the expected end), the transfer aborts with `ERROR 0` and is audited `error`. It never serves bytes past the size it announced.
 
-A local attacker who can write to the served folder and race these checks is out of scope, as everywhere else in SECURITY.md. The checks are there for honest mistakes (a symlink to `~/.ssh` dropped in the folder) and for remote names.
+A local attacker who can write to the served folder and race these checks is out of scope.
 
 ### 6.4 Writing (device sends a file): opt-in per run
 
-- The **Let devices send files to this folder** checkbox is off by default and is not remembered between runs.
+- The checkbox is off by default and is not remembered.
+- **Probe (B5).** Only when receiving is requested, main probes the folder before the confirmation box:
+  1. Create a random part file with `O_EXCL`.
+  2. `link()` it to a second random name.
+  3. Assert that a second `link()` onto that existing name fails with `EEXIST`.
+  4. Remove both.
+
+  If the probe fails, receiving is unavailable for that folder: "This folder's file system can't guarantee that no file is overwritten (a USB stick or network share?)". FAT, exFAT and many SMB shares fail it.
 - **New files only.**
-  - The name must not exist: `lstat` shows `ENOENT`. Otherwise the reply is `ERROR 6` (file already exists).
-  - Data goes to `name.<random>.hopline-part`, opened `O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW` with mode `0600`. The file may be a config with secrets, so it is not world-readable.
-  - On the last block, the part file is `fsync`ed and committed with `link(part, final)`, which fails if `final` appeared meanwhile. Then the part file is unlinked.
-  - Nothing is ever renamed over, truncated or appended to.
-  - The part file is deleted on error, timeout, stop or the size cap. At start, part files left by a crash are deleted, but only names matching the exact pattern.
-- **Caps.** Defaults are 256 MB per file and 1 GB per run, both adjustable in the dialog up to 4 GB and 8 GB. The disk must also keep 1 GB free.
-  - If `tsize` is in the WRQ, it is checked before the first ACK, and the request is refused with `ERROR 3` (disk full or allocation exceeded).
-  - Without `tsize`, the transfer is aborted with `ERROR 3` when it crosses the cap, and the part file is deleted.
-- Two devices can't write the same name: `O_EXCL` on the part file plus `link()` on the final name settle it.
-- A received file becomes servable to allowlisted clients when serving is on. That is fine: it is the same folder, the same people and the same run.
-- Received files are never read by Hopline: no preview, no model, no parse. The window gets name, size and SHA-256 only.
+  - The name must not exist (`lstat` gives `ENOENT`). Otherwise the reply is `ERROR 6`.
+  - Data goes to `.hopline-tftp-<32 hex>.hopline-part`, opened `O_CREAT | O_EXCL | O_WRONLY` (plus `O_NOFOLLOW` on POSIX) with mode `0600`.
+  - On the last block: `fsync`, then `link(part, final)`, which fails if `final` appeared. Then the part file is unlinked.
+  - Nothing is renamed over, truncated or appended.
+- **Cleanup (B5).** The part file is deleted on error, timeout, stop or cap. At start, main deletes only names matching `^\.hopline-tftp-[0-9a-f]{32}\.hopline-part$`. SFTP's `name.hopline-part` files are never touched, and a test checks that.
+- **Caps** are fixed (cut: adjustable): 256 MB per file, 1 GB per run, and 1 GB of free disk left.
+  - A WRQ `tsize` above the cap is refused (`ERROR 3`) before ACK 0.
+  - A `tsize` that lies is no help to the sender: the byte count is enforced as data arrives, and crossing a cap aborts with `ERROR 3` and deletes the part file.
+- **Never served back in the same run (B8).** Names received in this run are excluded from the listing.
+- Received files are never read by Hopline. The window gets the name, the size and a SHA-256.
+
+### 6.5 Windows attributes (B3, B4)
+
+Node exposes no file attributes. On Windows, the host lists hidden, system and reparse-point entries with PowerShell (`powershell.exe -NoProfile -NonInteractive`). The folder path is passed in an environment variable, never in the command text. The script is `Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force` filtered on those three attributes.
+
+If PowerShell fails, the listing is empty: fail closed, nothing is served. These checks run only on Windows, and their tests are marked to run there.
 
 ## 7. Policy, read-only mode, audit
 
 ### 7.1 Team policy
 
-Two new keys follow the existing `disable…` convention (`disableUpdates`, `disableCrashReports`):
-
 | Key | Effect |
 | --- | --- |
-| `disableTftpServer: true` | No TFTP server. The palette entry, the File menu item and the Files panel item show "Turned off by your team policy". Main refuses `tftp:start`. |
-| `disableTftpReceive: true` | Devices can fetch files, but can't send any. The receive checkbox is disabled, with "Managed by policy". |
+| `disableTftpServer: true` | No TFTP server. The palette entry says "Turned off by your team policy", and main refuses `tftp:start`. |
+| `disableTftpReceive: true` | Serve only. The receive checkbox is disabled, with "Managed by policy". |
 
-Absent or `false` leaves the choice to the user, and receiving stays opt-in per run. An enum (`tftpServer: "off" | "serve" | "serve-and-receive"`) was considered. It reads better, but breaks the convention that a policy only ever takes something away with a `disable…` boolean.
+These keys follow the `disable…` convention (`disableUpdates`, `disableCrashReports`). `PolicyLocks` gains `tftpDisabled` and `tftpReceiveDisabled`.
 
-An **invalid policy fails closed with both set**, alongside the existing fail-closed locks. `PolicyLocks` gains `tftpDisabled` and `tftpReceiveDisabled`, both `false` in `NO_LOCKS`. Main enforces them at start. It also enforces them when it builds the `start` message: `receive` is forced false when receiving is disabled.
+**B9.** `FAIL_CLOSED` sets both explicitly, rather than relying on the `NO_LOCKS` spread, and a test checks it.
 
-Docs to update in phase 2:
+**Rollout.** Older builds reject unknown keys and fail closed. A policy using either key must be deployed only once every machine runs 1.5 or later. The release note says that locked-down fleets should set `disableTftpServer` (OP1).
 
-- **docs/POLICY.md**: both keys in the table, and `"disableTftpServer": true` in the locked-down example.
-- **docs/guide/team-policy.md**: table rows.
-- **Rollout line.** Older builds reject unknown keys and fail closed: read-only locked on, assistant off. So a policy file that uses either key must only be deployed once every machine runs 1.5 or later.
+### 7.2 Read-only mode (OP1, accepted)
 
-### 7.2 Read-only mode
+Read-only mode does not gate the TFTP server; the policy keys do.
 
-**Decision: read-only mode does not gate the TFTP server.** The team policy key does.
+- Read-only mode is "Hopline Terminal sends only read-only commands for you", and it "does not affect what you type yourself, or port forwards".
+- A TFTP server sends no command and writes nothing to a device. The device fetches a file only because the engineer typed `copy tftp: …`, which Hopline's guard blocks for anything Hopline sends.
+- The counter-case is SFTP upload, which read-only mode refuses. That is Hopline writing to the device.
 
-- Read-only mode is defined as "Hopline Terminal sends only read-only commands for you". It "does not affect what you type yourself, or port forwards". A TFTP server sends no command and writes nothing to a device. A device fetches a file only because the engineer typed `copy tftp: …`, and Hopline's guard blocks that command for anything Hopline sends (`copy` and `tftp:` targets are deny-listed). The TFTP server is a local listener, like a port forward.
-- **The counter-case is SFTP upload,** which read-only mode refuses. The difference is who writes to the device. An SFTP upload is Hopline writing to the device. Serving over TFTP is the device reading, at the engineer's typed request. Gating TFTP on read-only mode would also make the main use case (firmware on the bench) need a mode switch for the default user. Worse, it would make TFTP impossible on every machine whose policy sets `readOnly: true`, merging two separate controls into one. An administrator who wants no TFTP says so with `disableTftpServer: true`.
-- **Consequence, stated in the guide:** with read-only mode on, devices can still fetch files you serve and send files to you, and Hopline still never sends a device command for you.
-
-Combined with policy:
-
-| `readOnly` | `disableTftpServer` | `disableTftpReceive` | Result |
-| --- | --- | --- | --- |
-| any | absent / `false` | absent / `false` | Serve and receive available (receive opt-in) |
-| any | absent / `false` | `true` | Serve only |
-| any | `true` | any | No server |
-| invalid policy | — | — | No server (fail closed) |
+Gating TFTP on read-only mode would make the main use case need a mode switch. It would also make TFTP impossible under any `readOnly: true` policy, merging two separate controls into one.
 
 ### 7.3 Audit
 
-Source `tftp`, added to the `AuditRow['source']` union. The `audit.source` column has no CHECK constraint (`main/db/index.ts`), so **no migration**. Rows use the existing columns:
+Source `tftp` is added to the `AuditRow['source']` union. The `audit.source` column has no CHECK constraint, so no migration is needed.
 
 | Event | command | kind | decision | host | reason / bytes / duration |
 | --- | --- | --- | --- | --- | --- |
-| Start | `tftp start 10.20.0.5:69` | `server` | `executed` (or `error` with the bind error) | bind address | `serve on, receive off; folder /home/u/Hopline TFTP; allow 10.20.0.9; 15 min` (adds `all addresses (macOS port 69)` when used) |
-| Stop | `tftp stop` | `server` | `executed` | bind address | the reason (`user`, `deadline`, `sleep`, `screen locked`, `vault locked`, `quit`, `process exited`), plus `3 transfers; dropped 41 packets from 2 addresses (10.9.9.9, …)`, and `refused N more requests` if the cap was hit |
-| Allowlist change | `tftp allow 10.20.1.9` / `tftp disallow …` | `server` | `executed` | bind address | `from the dropped list` / `typed` |
-| Extend | `tftp extend` | `server` | `executed` | bind address | new deadline |
-| Transfer | `tftp get c9300.bin` (device fetched) / `tftp put crash.txt` (device sent) | `read` / `write` | `executed`, `error`, `cancelled` (stop), `timeout` | client address | `sha256 …; blksize 1468; tsize yes`; bytes; duration |
-| Refused request | `tftp get ../x` (redacted, truncated to 160) | `read` / `write` | `refused` | client address | `invalid name` / `not found` / `exists` / `too large` / `receiving is off` |
+| Start | `tftp start 10.20.0.5:69` | `server` | `executed` / `error` (bind error) | bind address | `serve on, receive off; folder <path>; allow 10.20.0.9; 15 min` (adds `all interfaces (macOS port 69)`) |
+| Stop | `tftp stop` | `server` | `executed` | bind address | the reason, plus `N transfers; dropped P packets from S addresses (first five)`, and `refused N more requests` past the cap |
+| Extend | `tftp extend` | `server` | `executed` | bind address | the new total |
+| Transfer | `tftp get <file>` / `tftp put <file>` | `read` / `write` | `executed`, `error`, `cancelled`, `timeout` | client | `sha256 …; blksize N`, or the error; bytes; duration |
+| Refused | `tftp get <file>` | `read` / `write` | `refused` | client | `not found`, `invalid name`, `exists`, `too large`, `receiving is off`, `busy` |
 
-- `sessionId` and `sessionName` are those of the tab active at start, or `(none)`. `approver` is the OS user for start, stop, allow and extend.
-- **Flood resistance.** The table is append-only, so it must not be a DoS target.
-  - Dropped packets are never one row each; they are counted into the stop row.
-  - Refused requests from allowlisted clients are audited up to 50 per run. After that they are only counted into the stop row.
-  - Transfer rows are bounded by the concurrency and rate limits in § 8.
-- Filenames go through `redact()` like every other command, which `AuditLog.append` already does.
+- **Sanitising.** File names from the wire and ERROR text from the peer are untrusted. Before they reach the audit row, the window or a CSV, every byte outside `0x20`–`0x7E` becomes `?`, and the text is truncated (names to 128 characters, peer messages to 120). `AuditLog.append` redacts as usual. CSV export already quotes fields, and a test covers a name beginning with `=`.
+- **Flood resistance.** Drops are counted, never one row each. Refusals are capped at 50 rows per run, and the rest are counted into the stop row.
 
 ## 8. Robustness
 
@@ -289,196 +371,191 @@ Source `tftp`, added to the `AuditRow['source']` union. The `audit.source` colum
 
 | Limit | Value |
 | --- | --- |
-| Concurrent transfers, global | 8 |
-| Concurrent transfers per client address | 4 (stack members fetch in parallel from their own addresses; one address rarely needs more) |
-| New requests accepted | 10/s global, 4/s per client; excess is dropped and counted |
-| Datagrams processed | 2,000/s on the request socket and on transfer sockets whose peer has not yet ACKed or sent DATA, as a token bucket; excess is dropped before parsing. Transfer sockets with a verified peer are not rate-limited: lock-step ACKs on a LAN or loopback can run well past that rate, and each dropped ACK would cost a full retransmit timeout. |
-| Request packet size | ≤ 512 bytes (RFC 2347), else dropped |
-| Data packet size | ≤ negotiated `blksize` + 4, else `ERROR 4` and abort |
-| `blksize` | Accept 8–1468 (IPv4) or 8–1448 (IPv6). A larger request is answered with our maximum in the OACK, as RFC 2348 allows. These are a 1500-byte MTU minus the IP, UDP and TFTP headers, so no IP fragmentation and bounded per-packet amplification. |
-| `timeout` | Accepted only within 1–30 s and echoed. Outside that range the option is omitted from the OACK, as RFC 2349 says, and our default applies. |
-| Default retransmit timeout | 2 s, at most 5 retransmits per block, then `ERROR 0` "timed out" and abort |
-| `tsize` | On RRQ with `tsize=0`: answered with the file size. On WRQ: checked against the caps. |
-| Unknown options | Ignored (RFC 2347). A duplicated option name refuses the request with `ERROR 8`. |
-| Transfer modes | `octet` (case-insensitive). `netascii` is refused with `ERROR 0` "only binary (octet) transfers are supported". Network devices use binary for images and configs. If a device needs netascii, add the conversion then. `mail` is refused. |
+| Concurrent transfers | 8 global, 4 per client address |
+| New requests | 10 per second global, 4 per second per client; excess dropped and counted |
+| Datagrams on the request socket | 2,000 per second, token bucket; excess dropped before parsing |
+| Request packet size | ≤ 512 bytes (RFC 2347) |
+| DATA size (receiving) | ≤ negotiated `blksize` + 4, else `ERROR 4` and abort |
+| `blksize` | 8–1468. A larger request is answered with 1468 in the OACK. 1468 is a 1500-byte MTU minus the IPv4, UDP and TFTP headers. |
+| `tsize` | RRQ `tsize=0` is answered with the size. A WRQ `tsize` is checked against the caps. |
+| `timeout` and other options | Ignored, as unknown options are (RFC 2347). A duplicated option name is refused with `ERROR 8`. |
+| Retransmit | Fixed: 2 s, at most 5 retransmits per block, then abort |
+| Modes | `octet`, case-insensitive. `netascii` and `mail` are refused with `ERROR 0`. |
 
 ### 8.2 Amplification
 
-A request is about 20–60 bytes. A reply is up to 1468 bytes. An attacker who forges an allowlisted source can aim our replies at that address. Bounds:
+- Replies go only to allowlisted addresses.
+- **At most one packet per request before the peer is verified.** Until the client's first valid ACK or DATA, the server never retransmits. Each received request produces exactly one packet. A duplicate request from the same `address:port` for the same file maps to the pending transfer.
+- `blksize` is capped, and there is no `windowsize`.
+- The request-rate limits apply.
 
-- Replies only ever go to allowlisted addresses, so the victim set is the engineer's own devices.
-- **The first packet to a new peer is never retransmitted by the server.** Until the client's first ACK (RRQ) or first DATA (WRQ), we send exactly one packet (OACK, DATA 1, ACK 0 or ERROR) per request received. If it is lost, the client's own retransmitted request gets one more. A duplicate request from the same `address:port` for the same file maps to the pending transfer, not a new one. This keeps the ratio at one packet out per packet in, before the peer has shown it receives our traffic. After the peer's first valid ACK or DATA, normal retransmission applies.
-- `blksize` is capped (above), and `windowsize` is not supported (§ 9.4), so one ACK releases one block.
-- The request-rate limits in § 8.1 cap the total.
+A stateful fuzz test asserts that packets out ≤ packets in for every peer until it is verified.
 
 ### 8.3 Protocol correctness
 
-- **Sorcerer's Apprentice (RFC 1123 § 4.2.3.1).** When sending, a duplicate ACK for block *n* never triggers a resend of *n+1*. Only the retransmit timer resends. When receiving, a duplicate DATA block is ACKed again, but not written again.
-- **Block-number rollover.** After block 65535 the next block is 0. A 1 GB image at 1468 bytes is about 731,000 blocks, so it wraps 11 times; at 512 bytes it wraps 32 times. As receiver we accept rollover to 0, and also to 1 when the client does that. The sender always rolls to 0, which is what tftp-hpa and most device clients expect. A test covers more than 65,536 blocks.
-- **TID handling.** Each transfer gets its own socket on an OS-chosen ephemeral port, bound to the chosen address. A packet from the right address but the wrong port gets `ERROR 5` and the transfer continues. On a WRQ, the first DATA must come from the TID that sent the WRQ.
-- **Terminating ACK.** As receiver, after the final short block we ACK it and keep the socket open for one timeout to re-ACK a duplicate final DATA (the "dallying" in RFC 1350). As sender, an exact multiple of `blksize` ends with an empty DATA block.
-- **Errors.** We never reply to an ERROR packet. An ERROR from the peer aborts the transfer (audited `error` with the peer's message, stripped of control characters and truncated to 120 characters).
-- **Malformed packets.** These are answered with `ERROR 4` to an allowlisted source, at most once per source per second, and are otherwise dropped:
-  - an unknown opcode;
-  - a missing NUL;
-  - an empty filename or mode;
-  - an odd option count;
-  - a non-numeric or out-of-range option value;
-  - DATA or ACK on the request socket;
-  - an RRQ or WRQ on a transfer socket.
-
-  The parser is a pure function over a `Uint8Array` with explicit bounds checks, and it is fuzzed (§ 10).
-- **Disk errors** are mapped to `ERROR 3` or `ERROR 0` with a generic message. Local paths are never sent to the device.
+- **Sorcerer's Apprentice (RFC 1123 § 4.2.3.1).** A duplicate ACK never triggers a send; only the timer resends. A duplicate DATA is ACKed again and not written again.
+- **Rollover.** After block 65535 comes 0. As receiver, rollover to 0 or to 1 is accepted. A test runs past 65,536 blocks.
+- **Ending.** As receiver, the server keeps the socket for one timeout after the final ACK, to re-ACK a duplicate final block. As sender, an exact multiple of `blksize` ends with an empty DATA block.
+- **Errors.** The server never replies to an ERROR. An ERROR from the peer aborts the transfer, and its message is sanitised (§ 7.3).
+- **Malformed packets** from an allowlisted source get `ERROR 4`, at most once per source per second. These include an unknown opcode, a missing NUL, an empty field, an odd option count, a bad option value, and DATA or ACK on the request socket. The decoder is a pure function over a `Uint8Array` with explicit bounds checks, and it is fuzzed.
+- **Disk errors** map to `ERROR 3` or `ERROR 0` with a generic message. Local paths never go to the device.
 
 ## 9. UI
 
-It is restrained and terminal-first (VISUAL-DIRECTION.md): plain sentence case, one teal accent, no emoji, and existing components (Dialog, settings rows, Menu, Button, Popover).
+It is restrained and terminal-first (VISUAL-DIRECTION.md), built from existing components: Dialog, Field, Select, Checkbox, Badge and Button.
 
 ### 9.1 Where it lives
 
-- **Palette:** **Start TFTP server…**, or **Show TFTP server** while one runs, and **Stop TFTP server**.
-- **Files panel:** its `…` (MoreHorizontal) dropdown gets **Serve a folder over TFTP…**, which opens the same dialog. The Files panel is where engineers already think about moving images.
-- **File menu:** a **TFTP server…** item.
-- No toolbar button and no default shortcut. The action is rebindable in Settings › Keyboard (`tftp.toggle`, unbound).
+- **Palette:** **Start TFTP server…** (or **TFTP server** while one runs) and **Stop TFTP server**. There is no default shortcut, and no File menu or Files panel item (cut).
+- **Status bar:** the running indicator (§ 9.2).
 
-### 9.2 The dialog (before start)
+### 9.2 The dialog
 
-A single column of settings rows:
+**Before start**, a single column of settings rows:
 
-1. **Address.** A select grouped by interface (`eth0 · 10.20.0.5`), preselected as in § 4.1. The helper text says "Devices connect to this address". A non-loopback address gets the same `warn` badge (`network`) the port-forwards dialog uses for exposed binds (`ForwardsDialog.tsx`), and the macOS fallback shows `all interfaces`, as forwards do for a wildcard bind.
-2. **Port.** `69`, with the helper "Most devices only use 69".
-3. **Folder.** The path in monospace, and **Choose…**, which opens main's dialog. Below it, the served-file list (name, size), scrollable, at most 6 rows visible, with "3 files skipped" when relevant.
-4. **Allowed devices.** Address chips. The default chip is the active tab's peer, with "from the active tab". An input adds an address and validates its family.
-5. **Let devices fetch files** (on) and **Let devices send files to this folder** (off), plus **Largest file** when receiving is on.
+1. **Address.** A select of IPv4 addresses grouped by interface, preselected from the active tab. A non-loopback choice shows the `warn` badge `network`, as port forwards do.
+2. **Port.**
+3. **Folder.** The path and **Choose…**, then the served-file list (name and size, scrollable), and "N files are not served" when some are skipped.
+4. **Allowed devices.** A comma-separated input, prefilled from the active tab.
+5. **Let devices send files to this folder**, off. When on, it shows "New files only, up to 256 MB each".
 6. **Stop after.** 5, 15 or 30 minutes, or 1 hour.
-7. A copyable example for the active tab's platform. For example `copy tftp://10.20.0.5/<file> flash:` (IOS), `copy tftp://10.20.0.5/<file> bootflash: vrf management` (NX-OS), `execute restore image tftp <file> 10.20.0.5` (FortiOS), or `copy tftp://10.20.0.5:6969/<file> …` (AOS-CX, when the port is not 69). There is a **Copy** button only, because Hopline cannot type it: `copy` is deny-listed for anything Hopline sends, and insert refuses blocked commands. For Junos, the note says "Junos `file copy` does not support TFTP; use the Files panel (SCP)".
+7. A copyable example for the active tab's platform (IOS, NX-OS, FortiOS, AOS-CX). Hopline cannot type it: `copy` is deny-listed for anything Hopline sends. For Junos, the note says it does not support TFTP and to use the Files panel.
 
-The footer has **Cancel** and **Start** (primary). Port errors (§ 4.4) appear inline above the footer, with their copyable fixes.
+The footer has **Cancel** and **Start**. A bind error shows inline, with the macOS option when main offers it.
 
-### 9.3 Running
+**Running view:**
 
-- **Status bar.** A quiet text item on the right, in the order of existing items: `TFTP 10.20.0.5:69 · 12:41`. It has a teal dot only while a transfer is active, and shows `· 1 transfer` then. In the last minute the countdown uses the warning token. It shows `· 41 dropped` when anything was dropped. Clicking it opens the dialog in its running view. Its accessible name is "TFTP server running on 10.20.0.5 port 69, 12 minutes left".
-- **Running view** (the same dialog):
-  - a header line (address, folder, time left);
-  - transfers (direction arrow, file, client, a progress bar when the size is known, bytes, state);
-  - **Not allowed** (the dropped sources with counts and **Allow**);
-  - the footer: **Extend 15 min**, **Stop server** (secondary, destructive style) and **Close** (hides the dialog; the server keeps running).
-- **Notifications.** When a transfer completes or fails while the window is unfocused, the existing notifier says "c9300.bin sent to 10.20.0.9 (412 MB)". Nothing is actionable from a notification.
-- **On stop,** the status item disappears. A terminal-style toast says "TFTP server stopped (time limit)", or the other reason.
+- a header (address, folder, time left);
+- the transfers (direction, file, client, bytes, state);
+- **Not allowed** (dropped sources with counts);
+- the footer: **Extend 15 min**, **Stop server** and **Close**.
 
-### 9.4 Not now
+**Status bar.** A quiet item, `TFTP 10.20.0.5:69 · 12:41`.
 
-- `windowsize` (RFC 7440): it would multiply per-ACK amplification by the window. Revisit with a cap of 8 that applies only after the peer is verified.
-- Subfolders.
-- Netascii.
-- More than one server.
-- A saved per-session TFTP configuration. That last one is estate-ish and invites always-on use.
+- It adds `· 1 transfer` while transfers run, and `· N dropped` when anything was dropped.
+- It uses the `warn` colour in the last minute.
+- Clicking it opens the running view.
+- Its accessible name spells out the address, the port and the minutes left.
+
+When the server stops, the item disappears and a toast gives the reason.
+
+### 9.3 Not in v1 (cut or deferred)
+
+Each is noted in docs/BACKLOG.md:
+
+- IPv6;
+- `windowsize` and the RFC 2349 `timeout` option;
+- netascii;
+- subfolders;
+- changing the allowlist or the modes mid-run, and a one-click Allow;
+- adjustable caps;
+- in-dialog fix snippets;
+- the File menu, the Files panel entry, a keybinding and notifications;
+- more than one server;
+- any saved TFTP configuration.
 
 ## 10. Code layout and tests
 
 **Layout:**
 
-- `packages/transports/src/tftp/packet.ts`: pure encode and decode.
-- `tftp/names.ts`: pure name validator.
-- `tftp/server.ts`: the protocol engine. It works over an injected `Socket` interface (`send`, `onMessage`, `close`, `address`) plus a socket factory, a clock with timers, and a file-access interface. It is pure state: no `dgram`, no `fs`.
-- `apps/desktop/src/tftp-host/`: wires real `dgram` and `fs` to the engine.
-- `apps/desktop/src/main/tftp/service.ts`: lifecycle, policy, watchdog, audit, IPC.
-- `src/main/ipc/tftp.ts`: zod schemas in the shared schemas file, `.strict()` with length caps.
+- `packages/transports/src/tftp/`:
+  - `packet.ts`: codec;
+  - `names.ts`: validator, reserved names;
+  - `addr.ts`: canonical IPv4;
+  - `engine.ts`: the protocol engine over injected sockets, clock and files; pure.
+- `apps/desktop/src/tftp-host/`:
+  - `runtime.ts`: lifetime, heartbeat, the link to main;
+  - `files.ts`: listing, open checks, part files;
+  - `index.ts`: Electron entry.
+- `apps/desktop/src/main/tftp/service.ts`: policy, confirmation, folder checks, spawn, watchdog, audit, power hooks.
+- IPC schemas in `main/ipc/schemas.ts`; handlers in `main/ipc/tftp.ts`.
 
-**Unit (vitest)** use an in-memory socket pair, a fake clock and an in-memory file system:
+**Unit and integration (vitest):**
 
-- The packet codec: round trips; every malformed shape in § 8.3; a fuzz corpus of random bytes (no throw, and only a "drop" or an `ERROR 4` result).
-- The name validator: a table of accept and reject cases, covering:
-  - `..`, `/x/y`, `\x`;
-  - `x:stream`, `C:x`;
-  - `CON`, `con.txt`, `LPT1.tar.gz`, `COM¹`, `CON.`;
-  - `.hidden`, a trailing space or dot;
-  - non-ASCII and bidi characters, 129 bytes, `.hopline-part`.
-- RRQ without options; with `blksize`, `tsize` and `timeout`; an oversized `blksize` clamped in the OACK; an out-of-range `timeout` omitted; a duplicate option refused; unknown options ignored.
-- Rollover across 65,536 blocks, sending and receiving (rollover to 0 and to 1).
-- Sorcerer's Apprentice: a duplicate ACK produces no send. A duplicate DATA is re-ACKed and not written twice.
-- Retransmission: at most 5 retransmits, then abort. **No retransmit before the first ACK.** One reply per duplicate request.
-- **The gate:** a datagram from a non-allowlisted source causes zero sends and does not reach the parser (spy on the decoder), and the counter increments. The wrong TID from an allowlisted address gets `ERROR 5`; from a non-allowlisted address it gets nothing.
-- Rate and concurrency limits. Caps: `tsize` over the cap is refused before ACK 0; crossing the cap mid-transfer aborts and deletes the part file.
-- WRQ refused when receiving is off, or when the file exists; the `link()` race (two writers, one wins).
-- Deadline: no new requests; in-flight transfers continue until the grace period ends.
+- codec round trips and a random-bytes fuzz;
+- the name validator table, plus the posix and win32 containment property;
+- canonical addresses, including v4-mapped spellings;
+- engine: options, rollover, Sorcerer's Apprentice, no retransmit before verification, retransmit limits, rate and concurrency limits;
+- stateful engine fuzz. Invariants:
+  - every file access is `join(folder, listed name)`;
+  - packets out ≤ packets in before verification;
+  - nothing is ever sent to a non-allowlisted address;
+- lying `tsize`; a file truncated or swapped mid-serve; B8;
+- the dropped-source table bounded under 10,000 sources;
+- real-socket gate on `127.0.0.1`: a non-allowlisted source gets zero datagrams;
+- after stop, deadline and each trigger, the port can be bound again;
+- clock jump and resume without suspend;
+- the host process exits when its parent is SIGKILLed (a real child process);
+- part-file cleanup spares SFTP part files; the link probe;
+- IPC abuse:
+  - a path field;
+  - receive under `disableTftpReceive`;
+  - wildcard off darwin, or without the token;
+  - an unowned tab for `peer`;
+  - extend past 120 minutes;
+  - a second start;
+  - start without the native confirmation;
+- `FAIL_CLOSED` locks;
+- `tftp-host` env has no secrets;
+- sanitising of refused names and peer ERROR text through the audit, the CSV and window events.
 
-**Files (vitest, real temporary directories under `os.tmpdir()`)** cover the symlinked file, the symlinked folder, a hard link (`nlink` > 1), the folder replaced mid-run, part-file cleanup, `0600` mode, and the folder refusals (root, home, `userData`).
+**Windows- and macOS-only tests**, marked with `it.runIf` on those platforms:
 
-**Integration (vitest)**: `tftp-host`'s real `dgram` server on `127.0.0.1` (and `::1`) port 0, against a small test client in the same test. Loopback and ephemeral ports only, never 69 and never a real interface (CONTRIBUTING rule 8).
+- Windows: hidden, system and reparse-point exclusion;
+- Windows: an 8.3 alias request is refused;
+- Windows: a case-folded request is refused;
+- Windows: a junction folder is refused;
+- macOS: a case-folded request on a case-insensitive APFS volume is refused.
 
-**Main service (vitest)** with a fake `tftp-host`:
-
-- `disableTftpServer` refuses; `disableTftpReceive` forces receive off;
-- invalid policy refuses;
-- a wildcard or unknown `{iface, address}` is refused;
-- `powerMonitor` `suspend` and `lock-screen`, a vault lock, and quit each stop the server and write an audit row;
-- the watchdog kills a host that ignores `stop`;
-- dropped and refused rows are capped.
-
-**Simulator.** The simulator's `copy` has no TFTP client today. Phase 2 adds one to `packages/simulator`, shared by the IOS (and NX-OS) vendors:
+**Simulator.** IOS gets a TFTP client:
 
 - `copy tftp://<host>[:<port>]/<file> flash:` and `copy flash:<file> tftp://<host>[:<port>]/<file>`;
-- it prints IOS-style progress (`!!!!`) and `[OK - n bytes]`, or `%Error opening tftp://… (Timed out)`;
-- the `:port` form is a simulator convenience, because real IOS uses 69 (§ 4.3), and the sim docs say so.
+- IOS-style output (`Accessing tftp://…`, `!!!`, `[OK - n bytes]`, `%Error opening … (Timed out)` or `(No such file or directory)`).
+
+The `:port` form is a simulator convenience; real IOS uses 69.
 
 **E2E (Playwright, simulator):**
 
-- open a sim IOS tab, open the dialog via the palette, pick the loopback address with port 0 (test builds only), choose the folder via the test hook, and start;
-- type `copy tftp://127.0.0.1:<port>/image.bin flash:` in the terminal; assert `[OK`, the file in the simulator's flash, and a `tftp get image.bin … executed` audit row;
-- turn receiving on, then `copy flash:crash.txt tftp://…`; assert the file in the folder with mode 0600, then repeat it and assert "File already exists";
-- a request for `../secret` is refused;
-- the status-bar countdown and Stop;
-- a `suspend` emitted through the test hook stops the server.
+- start on loopback with port 0, through the stubbed native confirmation;
+- the sim IOS `copy tftp:` gets the file, and an audit row appears;
+- receiving: `copy flash:x tftp:` lands with mode 0600; a second copy of the same name is refused;
+- the status bar shows the countdown, and Stop works;
+- a cancelled confirmation starts nothing.
 
-Only this spec and the specs touching the Files panel and status bar run, per COMMON.
+## 11. Docs
 
-## 11. Docs to change in phase 2
-
-- A new guide section, "TFTP server", in `docs/guide/connections.md` next to Files and port forwarding. It covers:
-  - what it does and the bench workflow;
-  - the per-platform device command table from § 4.3;
-  - the port-69 fixes per OS;
-  - the plain warning in § 5.3.
-- `docs/guide/safety-and-audit.md`:
-  - source `tftp` in the audit list;
-  - a sentence under read-only mode: "It does not affect what you type yourself, port forwards or the TFTP server".
-- `docs/POLICY.md` and `docs/guide/team-policy.md`: the two keys, the example and the rollout line (§ 7.1).
-- `docs/ARCHITECTURE.md`:
-  - a new § 2.5 "TFTP server", with the process, the file-ownership exception and the gate;
-  - the `tftp` namespace in § 3;
-  - the § 5.1 rows (§ 12);
-  - the testing table.
-- `SECURITY.md`: § 12. The settings reference, if `tftp.folder` is user-visible (it is internal; probably not).
+- New section "TFTP server" in `docs/guide/connections.md`, with:
+  - the workflow;
+  - device commands;
+  - the port-69 fixes per OS (sysctl, nftables, ufw, firewalld, Windows Firewall, macOS);
+  - the warning in § 5.4.
+- `docs/guide/safety-and-audit.md`: the `tftp` source, and the read-only mode sentence.
+- `docs/POLICY.md` and `docs/guide/team-policy.md`: both keys, an example, the rollout line.
+- `docs/ARCHITECTURE.md`: § 2.5, the § 3 namespace, the § 5.1 rows, the testing table.
+- `SECURITY.md`: § 12.
+- `docs/BACKLOG.md`: the § 9.3 list.
 
 ## 12. Threat-model additions
 
-**ARCHITECTURE § 5.1, new rows:**
+**ARCHITECTURE § 5.1:**
 
 | Asset | Threats | Controls |
 | --- | --- | --- |
-| Local files | A remote name escaping the served folder (`..`, absolute paths, `\`, ADS `:`, reserved names, Unicode tricks); a symlink or hard link in the folder pointing elsewhere; overwriting the user's files; disk exhaustion | One flat folder chosen in main's OS dialog (root, home and app data refused). Names are validated and rejected, never rewritten. `O_NOFOLLOW` plus `fstat` (regular, `nlink` 1, same device). The folder's identity is pinned at start. Receiving is opt-in per run: `O_EXCL` part files committed with `link()`, mode 0600, per-file and per-run caps, free-space floor. |
-| This machine on the network | An unauthenticated UDP listener: scanning, parser bugs reachable from the LAN, floods, a listener left running | Off unless started. Explicit bind to one listed address (no wildcard except the warned macOS port-69 fallback). A source allowlist checked before parsing. A memory-safe, fuzzed parser in a separate process with no secrets. Rate and concurrency limits. A time box enforced in two processes. Stop on sleep, lock, vault lock and quit. Never restored. |
-| Other hosts (reflection) | Forged requests making Hopline send data to a victim | Replies only to allowlisted addresses. At most one packet per request before the peer is verified. `blksize` ≤ 1468/1448, no `windowsize`. Request-rate limits. |
-| Served file contents | Disclosure to anyone who can forge an allowlisted source and see the replies | Documented as inherent to TFTP (§ 5.3). Served files are listed before start. Time box. The guide's warning. |
-| Audit integrity | A flood filling the append-only log | Drops are aggregated into the stop row. Refused requests are capped at 50 rows per run. |
+| Local files | A remote name escaping the served folder (`..`, absolute, `\`, ADS, reserved names, 8.3 aliases, case folding); a link in the folder; overwriting; disk exhaustion | A folder chosen in main's OS dialog and re-checked each start. Byte-exact match against a listing of regular, non-hidden, non-reparse files. `O_NOFOLLOW` and bigint identity checks. Opt-in receiving: `O_EXCL` part files, `link()` commit (probed), 0600, fixed caps, free-space floor. Never served back in the same run. |
+| This machine on the network | An unauthenticated UDP listener: scanning, parser bugs, floods, a listener left running | Off unless started through a main-owned native confirmation. One listed IPv4 address (wildcard only in the main-derived macOS case, serve-only). A byte-level allowlist gate before parsing. Connected transfer sockets. A fuzzed parser in a separate process with a minimal environment and no secrets. Rate and concurrency limits. A monotonic time box in two processes, plus a wall-clock check. Stop on sleep, resume, lock, vault lock, last window and quit. The host dies with its parent. |
+| Other hosts (reflection) | Forged requests aimed at a victim | Replies only to allowlisted addresses. At most one packet per request before verification. `blksize` ≤ 1468. Request rate limits. |
+| Served file contents | Disclosure to someone forging an allowlisted source who can see the replies | Inherent to TFTP and documented. The listing is shown before start and in the confirmation. The time box. |
+| Audit and window | A flood filling the append-only log; hostile names or ERROR text | Drops aggregated; refusals capped at 50 per run; wire text sanitised to printable ASCII and truncated. |
 
 **SECURITY.md:**
 
-- Promise 6, "Nothing leaves the machine unasked", gains: "…and files you serve with the TFTP server, only while it runs and only to the addresses you allowed."
-- A new promise 7, "**The TFTP server is off unless you start it.**" It listens only on the address you choose, answers only the addresses you allow, reads and writes only the folder you chose, never overwrites a file, and stops by itself.
-- Examples of in-scope reports:
-  - reading or writing outside the served folder;
-  - overwriting an existing file;
-  - any reply to an address not on the allowlist;
-  - a server still answering after Stop, its deadline (plus the in-flight grace), sleep, screen lock, vault lock or quit;
-  - a TFTP server started without the user's action or restored after a restart;
-  - a policy with `disableTftpServer` (or an invalid policy) that still lets one start.
-- Out of scope, stated: someone who can forge an allowlisted address on your network segment, within what § 5.3 describes. Also a local user who can write to the served folder.
-
-## 13. Open points for the security review
-
-1. Is "read-only mode does not gate TFTP" (§ 7.2) acceptable? Or should a `readOnly: true` policy imply `disableTftpReceive` (or `disableTftpServer`) unless the policy says otherwise?
-2. The macOS wildcard fallback (§ 4.4): keep it as an explicit opt-in, or refuse port 69 on macOS and require a redirect (`pfctl`) the way Linux does?
-3. Is 30 minutes of in-flight grace past the deadline too generous?
-4. Should receive mode also require that the active tab's device be on the allowlist? That would tie it to a device the engineer is actually connected to.
+- Promise 6 gains "…and files you serve with the TFTP server, only while it runs and only to the addresses you allowed."
+- A new promise 7: "**The TFTP server is off unless you start it.**"
+- In-scope examples:
+  - reading or writing outside the folder;
+  - overwriting a file;
+  - any reply to a non-allowlisted address;
+  - a server answering after Stop, its deadline (plus grace), sleep, lock or quit;
+  - a server started without the native confirmation;
+  - a policy that disables it but doesn't.
+- Out of scope: forging an allowlisted address within what § 5.4 describes, and local users who can write to the served folder.
