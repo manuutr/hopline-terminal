@@ -25,7 +25,7 @@ const ANSI = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|(?:\x9d)[^\x07\x1b\x9c\x90\x98\x9
  * backspaces) stays linear. The 8-bit string introducers are excluded from their own payload class
  * in ANSI above for the same reason: an unterminated run is not rescanned from every start (M1).
  */
-function eraseBackspaces(s: string): string {
+export function eraseBackspaces(s: string): string {
   if (!s.includes('\x08')) return s
   const out: string[] = []
   for (const ch of s.split('')) {
