@@ -123,6 +123,8 @@ export class MemFiles implements FileAccess {
           this.partial.delete(name)
         },
         abort: async () => {
+          // A real abort unlinks a file: it finishes later than the call.
+          await new Promise((r) => setImmediate(r))
           this.aborted++
           this.partial.delete(name)
         }
