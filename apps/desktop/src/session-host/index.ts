@@ -7,7 +7,7 @@
  *   main's guard, and are re-checked against the deny-list here before anything reaches a device.
  */
 import type { MessagePortMain } from 'electron'
-import type { AuthSpec, HostAsk, HostToMain, MainToHost, OpenSpec } from '@shared/host-protocol'
+import type { AuthSpec, HostAsk, HostAuthAnswer, HostToMain, MainToHost, OpenSpec } from '@shared/host-protocol'
 import { verify } from '@shared/verdict'
 import { detectPrompt, execute } from './executor'
 import { RawTcpTransport, SerialTransport, SshTransport, TelnetTransport, listSerialPorts, type Prompter, type SshAuth } from '@hopline/transports'
@@ -103,6 +103,18 @@ function makeTransport(spec: OpenSpec, password: string | undefined, notice: (t:
   return t
 }
 
+/** A tab whose password comes from 1Password: main reads it again for this attempt (main/host/client.ts 'auth'). */
+async function refreshAuth(spec: OpenSpec): Promise<string | null> {
+  const r = await ask<HostAuthAnswer | null>(spec.tabId, { kind: 'auth' })
+  if (!r) return 'The credential could not be read.'
+  if ('error' in r) return r.error
+  spec.auth = r.auth
+  spec.jump?.forEach((j, i) => {
+    if (r.jump[i]) j.auth = r.jump[i]!
+  })
+  return null
+}
+
 function sshAuth(a: AuthSpec): SshAuth {
   if (a.privateKey) return { type: 'key', privateKey: a.privateKey, passphrase: a.passphrase, password: a.password }
   if (a.useAgent) return { type: 'agent', password: a.password }
@@ -122,7 +134,7 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       return
     case 'open': {
       if (tabs.has(m.spec.tabId)) return err(m.id, new Error('tab already open'))
-      const tab = new HostTab(m.spec, { state: (info) => send({ t: 'state', info }), makeTransport, post: send })
+      const tab = new HostTab(m.spec, { state: (info) => send({ t: 'state', info }), makeTransport, post: send, refreshAuth })
       tabs.set(m.spec.tabId, tab)
       if (m.spec.deferConnect) {
         tab.idle(m.spec.deferConnect)
@@ -268,6 +280,8 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       if (op.op === 'remove') return ok(m.id, await fw.remove(op.fid))
       return ok(m.id, fw.list())
     }
+    case 'pace':
+      return tabs.get(m.tabId)?.setPace(m.pace)
     case 'shutdown':
       for (const t of tabs.values()) t.dispose()
       tabs.clear()

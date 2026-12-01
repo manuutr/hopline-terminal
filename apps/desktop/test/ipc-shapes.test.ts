@@ -237,7 +237,7 @@ beforeAll(async () => {
   }
 })
 
-const CRED_KEYS = ['hasPassphrase', 'hasSecret', 'id', 'keyEncrypted', 'keyFingerprint', 'keyType', 'kind', 'name', 'usedBy', 'username']
+const CRED_KEYS = ['from1Password', 'hasPassphrase', 'hasSecret', 'id', 'keyEncrypted', 'keyFingerprint', 'keyType', 'kind', 'name', 'usedBy', 'username']
 
 describe('IPC never returns secrets', () => {
   it('credential handlers return metadata only, in exactly the CredentialInfo shape', async () => {
@@ -266,12 +266,33 @@ describe('IPC never returns secrets', () => {
     expect(list).toHaveLength(4)
     for (const c of list) expect(Object.keys(c).sort()).toEqual(CRED_KEYS)
     expect(list.find((c) => c.id === pw.id)?.usedBy).toBe(1)
+
+    // A 1Password profile: main keeps the reference (not a secret) and reads nothing until a connect or a test.
+    const op = await call<CredentialInfo>('credentials:save', { name: 'From 1Password', username: 'ops', kind: 'password', secretRef: 'op://Lab/Core switch/password' })
+    expect(Object.keys(op).sort()).toEqual(CRED_KEYS)
+    expect(op).toMatchObject({ kind: 'password', hasSecret: true, from1Password: true, keyType: null })
+    expect(await call('credentials:reference', op.id)).toBe('op://Lab/Core switch/password')
+    expect(await call('credentials:reference', pw.id)).toBeNull()
+    // No `op` in tests: the test reports why, never a value.
+    const t = await call<{ ok: boolean; message?: string }>('credentials:test1Password', 'op://Lab/Core switch/password')
+    expect(t).toMatchObject({ ok: false, message: expect.stringMatching(/not installed/) })
+    await call('credentials:remove', op.id)
   })
 
   it('the renderer cannot smuggle a path or a secret field back out', () => {
     // Strict schemas refuse unknown fields (P8 I1): there is no way to ask for "secret" in a list or a path in a pick.
     expect(() => handlers['credentials:save']!.schema.parse({ name: 'x', username: '', kind: 'password', path: '/etc/shadow' })).toThrow()
     expect(() => handlers['credentials:save']!.schema.parse({ name: 'x', username: '', kind: 'password', keyToken: '../../id_rsa' })).toThrow()
+    // A 1Password reference is validated, fits password profiles only, and a typed password can't pose as one.
+    for (const bad of [
+      { name: 'x', username: '', kind: 'password', secretRef: '--account=evil' },
+      { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c; id' },
+      { name: 'x', username: '', kind: 'key', secretRef: 'op://a/b/c' },
+      { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c', secret: 'pw' },
+      { name: 'x', username: '', kind: 'password', secret: '\u0000hopline-1password:op://a/b/c' }
+    ])
+      expect(() => handlers['credentials:save']!.schema.parse(bad), JSON.stringify(bad)).toThrow()
+    expect(() => handlers['credentials:test1Password']!.schema.parse('-h')).toThrow()
   })
 
   it('vault, export, import and sync results carry no secret', async () => {

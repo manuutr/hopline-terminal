@@ -8,6 +8,7 @@ import { AuditLog } from './db/audit'
 import { openDb, type DB } from './db'
 import { Repo } from './db/repo'
 import { visibleDevices } from './db/legacy-lab'
+import { OnePassword } from './secrets/onepassword'
 import { registerCoreIpc, setTrustedPage, trustedSender, type Pickers } from './ipc'
 import { APP_HOST, APP_INDEX, APP_SCHEME, registerAppScheme, serveApp } from './app-protocol'
 import { FolderSync, SYNC_PASSPHRASE_SETTING } from './backup/sync'
@@ -502,7 +503,11 @@ if (primary) void app.whenReady().then(async () => {
   powerMonitor.on('suspend', () => vault.lock())
   powerMonitor.on('lock-screen', () => vault.lock())
   powerMonitor.on('shutdown', () => vault.lock())
-  registerCoreIpc({ repo, settings, audit, scrollback, vault, unlock, sync, pickers, netbox, skipVaultConfirm: e2eKeys, developmentLab: !!development })
+  // 1Password CLI, for profiles that keep their password there. e2e (dev builds only) never runs the
+  // real `op`: only a fake in HOPLINE_E2E_OP_DIR, or none at all.
+  const e2eOp = process.env['HOPLINE_E2E_OP_DIR']
+  const onePassword = new OnePassword(e2eKeys ? { candidates: () => (e2eOp ? [join(e2eOp, process.platform === 'win32' ? 'op.exe' : 'op')] : []) } : {})
+  registerCoreIpc({ repo, settings, audit, scrollback, vault, unlock, sync, pickers, netbox, onePassword, skipVaultConfirm: e2eKeys, developmentLab: !!development })
   void sync.start()
   const prompts = new PromptBroker()
   const term = new SessionHostClient(repo, settings, prompts, () => unlock.request())
@@ -584,9 +589,18 @@ if (primary) void app.whenReady().then(async () => {
     saveTheme: async (name) => {
       const r = await dialog.showSaveDialog({ title: 'Export theme', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Hopline Terminal theme', extensions: ['json'] }] })
       return r.canceled ? null : (r.filePath ?? null)
+    },
+    openRules: async () => {
+      const r = await dialog.showOpenDialog({ title: 'Import highlight rules', filters: [{ name: 'Highlight rules', extensions: ['json'] }], properties: ['openFile'] })
+      return r.canceled ? null : (r.filePaths[0] ?? null)
+    },
+    saveRules: async (name) => {
+      const r = await dialog.showSaveDialog({ title: 'Export highlight rules', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Highlight rules', extensions: ['json'] }] })
+      return r.canceled ? null : (r.filePath ?? null)
     }
   }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values
+  ux.onOverridesChange = () => term.refreshPace()
   const e2eNotes = !!process.env['HOPLINE_E2E'] && !app.isPackaged
   const notifier = new Notifier({
     settings: () => settings.get(),
@@ -617,6 +631,23 @@ if (primary) void app.whenReady().then(async () => {
       kind: 'host-key',
       decision: 'confirmed',
       reason: `trusted a new host key on first use on a background connection, without asking: ${k.fingerprint}`,
+      approver: null,
+      durationMs: null,
+      bytes: null,
+      redactions: null
+    })
+  term.onePassword = onePassword
+  // Which profile's password came from 1Password, and the reference: never the value.
+  term.onCredentialFrom1Password = (e) =>
+    audit.append({
+      sessionId: e.target.id,
+      sessionName: e.target.name,
+      host: `${e.session.host}:${e.session.port}`,
+      source: 'app',
+      command: '(credential from 1Password)',
+      kind: 'credential',
+      decision: 'executed',
+      reason: `read the password of profile "${e.profile}" from 1Password (${e.reference})${e.session.id !== e.target.id ? ` for jump host ${e.session.name}` : ''}${e.background ? ' for a background connection' : ''}`,
       approver: null,
       durationMs: null,
       bytes: null,
@@ -692,6 +723,12 @@ if (primary) void app.whenReady().then(async () => {
   registerFleetIpc(fleet)
   // Phase 7: update checks (D8, the only phone-home) and opt-in crash reports (D7).
   const privacy = setupPrivacy({ repo, settings, policy, liveSessions: () => term.liveCount(), freezeSessions: (on) => (term.installingUpdate = on), otherSessions: () => term.sessionsSeen(), broadcast, confirm: pickers.confirm, egress })
+  // Paste pacing follows Settings at once on open tabs (privacy owns onChange first; chain after it).
+  const privacyOnChange = settings.onChange
+  settings.onChange = (s) => {
+    privacyOnChange?.(s)
+    term.refreshPace()
+  }
   app.on('before-quit', (e) => {
     // Review L8: first save every window's scrollback (the vault and the store must still be up),
     // then quit for real.

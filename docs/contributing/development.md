@@ -29,7 +29,7 @@ The CI workflow defines checks for Ubuntu, Windows and macOS (`.github/workflows
 ### Windows
 
 - Node from nodejs.org or `winget install OpenJS.NodeJS`. Use PowerShell or Git Bash.
-- Use an x64 Node 24 installation for the Windows x64 build. Run `npm ci` at the repository root so the project npm configuration applies.
+- Use an x64 Node 24 installation for the Windows x64 build, and an arm64 one on Windows on Arm for the arm64 build. Run `npm ci` at the repository root so the project npm configuration applies.
 
 ## Running the app
 
@@ -142,6 +142,10 @@ npm run dist:linux -w @hopline/desktop       # AppImage
 npm run dist:linux:all -w @hopline/desktop   # AppImage, deb and rpm
 npm run dist:win -w @hopline/desktop         # NSIS installer (on Windows)
 npm run dist:mac -w @hopline/desktop         # dmg and zip (on macOS)
+npm run dist:linux:all:arm64 -w @hopline/desktop   # AppImage, deb and rpm for arm64 (on an arm64 Linux machine)
+npm run dist:win:arm64 -w @hopline/desktop         # NSIS installer for Windows on Arm (on Windows on Arm)
 ```
+
+Build each arch on a machine of that arch: the smoke test (`--smoke`) only proves something on the CPU the package is for, and `node apps/desktop/scripts/check-arch.mjs <binary> <x64|arm64>` checks which CPU a packaged executable is built for.
 
 Output goes to `apps/desktop/release/`. The release workflow can package a tag on enabled runners, and maintainers can also package it locally; see [RELEASING.md](../../RELEASING.md) and [SIGNING.md](../SIGNING.md).

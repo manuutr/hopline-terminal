@@ -29,23 +29,27 @@ export interface InstallerFacts {
 /** A version as the release feed gives it: never a path. */
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(-[0-9A-Za-z.]{1,40})?$/
 
+/** Each Linux package names the CPU its own way (electron-builder's getArtifactArchName). */
+const LINUX_FILES = {
+  x64: { appimage: 'linux-x86_64.AppImage', deb: 'linux-amd64.deb', rpm: 'linux-x86_64.rpm' },
+  arm64: { appimage: 'linux-arm64.AppImage', deb: 'linux-arm64.deb', rpm: 'linux-aarch64.rpm' }
+} as const
+
 /**
  * The release file for this install, by the names release.yml publishes, and what opening it does.
- * Null where no build exists (Windows on Arm, Linux on Arm) or the packaging is unknown: Settings
- * then links the release page as before.
+ * x64 and arm64 on Windows, macOS and Linux. Null for any other CPU or an unknown Linux packaging:
+ * Settings then links the release page as before.
  */
 export function installerAsset(f: InstallerFacts, version: string): { file: string; action: InstallerAction } | null {
   if (!VERSION.test(version)) return null
+  if (f.arch !== 'x64' && f.arch !== 'arm64') return null
   const p = `Hopline-Terminal-${version}`
-  if (f.platform === 'win32') return f.arch === 'x64' ? { file: `${p}-win-x64.exe`, action: 'install' } : null
-  if (f.platform === 'darwin') return f.arch === 'arm64' || f.arch === 'x64' ? { file: `${p}-mac-${f.arch}.dmg`, action: 'install' } : null
-  if (f.platform !== 'linux' || f.arch !== 'x64') return null
+  if (f.platform === 'win32') return { file: `${p}-win-${f.arch}.exe`, action: 'install' }
+  if (f.platform === 'darwin') return { file: `${p}-mac-${f.arch}.dmg`, action: 'install' }
+  if (f.platform !== 'linux' || !f.linuxPackage) return null
   // What opens a .deb or .rpm differs by distribution (and a sandboxed software centre may not read
   // the app's data folder), so Linux files go to Downloads and the status line names the command.
-  if (f.linuxPackage === 'appimage') return { file: `${p}-linux-x86_64.AppImage`, action: 'show' }
-  if (f.linuxPackage === 'deb') return { file: `${p}-linux-amd64.deb`, action: 'show' }
-  if (f.linuxPackage === 'rpm') return { file: `${p}-linux-x86_64.rpm`, action: 'show' }
-  return null
+  return { file: `${p}-${LINUX_FILES[f.arch][f.linuxPackage]}`, action: 'show' }
 }
 
 /** resources/package-type, as electron-builder writes it into deb and rpm packages. */

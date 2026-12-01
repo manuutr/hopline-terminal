@@ -11,7 +11,7 @@ Hopline Terminal has no account and no analytics. These features can contact an 
 
 The first-run screen ("Before you start") asks about update checks and crash reports before anything is sent, and you can change both any time in Settings › Updates & privacy. A [team policy](team-policy.md) can turn update checks and crash reports off for everyone, and an invalid policy turns them off too.
 
-Connections to your devices, SFTP transfers and port forwards go where you point them, of course. Folder sync writes to a folder you chose; what happens to it next is up to the tool that syncs that folder.
+Connections to your devices, SFTP transfers and port forwards go where you point them, of course. A credential profile set to read its password from 1Password runs the 1Password CLI (`op read`) on this machine when a session connects; what `op` contacts is between it and your 1Password account. [Password from 1Password](sessions.md#password-from-1password) Folder sync writes to a folder you chose; what happens to it next is up to the tool that syncs that folder.
 
 ## Assistant requests
 

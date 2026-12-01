@@ -1,3 +1,4 @@
+import { isWrapped, OP_MARKER, unwrapRef } from '../secrets/stored-ref'
 import { createHash } from 'node:crypto'
 import type { z } from 'zod'
 import type { ExportCounts, ImportPreview, ImportResult, Session } from '@shared/types'
@@ -379,9 +380,14 @@ export async function applyPayload(repo: Repo, p: Payload, mode: 'merge' | 'repl
   const now = Date.now()
   repo.pruneTombstones(now - TOMBSTONE_TTL_MS)
   const m = plan(repo, p, mode, !!opts.sync, now)
-  const creds = p.credentials.filter((c) => !m.skip.credential.has(c.id))
+  // A 1Password reference only arrives through folder sync (the user's own machines). In a file
+  // picked by hand it is dropped: a hostile file could otherwise point a new profile at any item in
+  // the user's 1Password and a session at a host of its choice. The profile then asks on connect.
+  const creds = p.credentials
+    .filter((c) => !m.skip.credential.has(c.id))
+    .map((c) => (isWrapped(c.secret) && !(opts.sync && c.kind === 'password' && unwrapRef(c.secret)) ? { ...c, secret: undefined } : c))
   const enc = new Map<string, { secret: Buffer | null; passphrase: Buffer | null }>()
-  for (const c of creds) enc.set(c.id, { secret: await repo.encryptFor(c.id, 'secret', c.secret), passphrase: await repo.encryptFor(c.id, 'passphrase', c.passphrase) })
+  for (const c of creds) enc.set(c.id, { secret: await repo.encryptFor(c.id, 'secret', c.secret), passphrase: await repo.encryptFor(c.id, 'passphrase', isWrapped(c.passphrase) ? undefined : c.passphrase) })
   const prefs = portablePrefs(p.settings)
   const conflicts = mode === 'merge' ? knownHostConflicts(repo, p) : []
   // A merge may keep a credential link a session already has here, or link a profile that arrives
@@ -413,7 +419,8 @@ export async function applyPayload(repo: Repo, p: Payload, mode: 'merge' | 'repl
           kind: c.kind,
           secret: secretsFit ? e.secret : null,
           passphrase: c.kind === 'key' ? e.passphrase : null,
-          keyType: c.kind === 'key' ? c.keyType : null,
+          // On a password row key_type only marks a 1Password reference (secrets/stored-ref.ts).
+          keyType: c.kind === 'key' ? c.keyType : unwrapRef(c.secret) ? OP_MARKER : null,
           keyFingerprint: c.kind === 'key' ? c.keyFingerprint : null,
           keyEncrypted: c.kind === 'key' && c.keyEncrypted
         },

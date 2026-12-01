@@ -1,0 +1,156 @@
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { openDb } from '../src/main/db'
+import { AuditLog } from '../src/main/db/audit'
+import { Repo } from '../src/main/db/repo'
+import { applyPayload, buildPayload } from '../src/main/backup/transfer'
+import { OnePassword } from '../src/main/secrets/onepassword'
+import { Vault } from '../src/main/vault/vault'
+
+vi.mock('electron', () => ({ MessageChannelMain: class {}, utilityProcess: {}, app: { getPath: () => tmpdir() } }))
+
+const FAST = { N: 2 ** 10, r: 8, p: 1 }
+const REF = 'op://Network/Core switch/password'
+const VALUE = 'Op-Resolved-Canary-5521'
+const dir = mkdtempSync(join(tmpdir(), 'hopline-1p-'))
+const dbs: ReturnType<typeof openDb>[] = []
+afterAll(() => {
+  for (const db of dbs) db.close()
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+})
+let n = 0
+
+async function profile() {
+  const file = join(dir, `p${n++}.db`)
+  const db = openDb(file)
+  dbs.push(db)
+  const m = new Map<string, string>()
+  const vault = new Vault({
+    settings: { getSetting: (k) => m.get(k), setSetting: (k, v) => void (v === null ? m.delete(k) : m.set(k, v)) },
+    keychain: { backend: () => 'fake', available: async () => true, seal: async (b) => Buffer.from(b), unseal: async (b) => Buffer.from(b) },
+    kdf: FAST
+  })
+  await vault.init()
+  return { db, file, repo: new Repo(db, vault.key) }
+}
+
+describe('a password profile that reads from 1Password', () => {
+  it('keeps the reference encrypted in the vault, never as a password', async () => {
+    const { db, repo } = await profile()
+    const c = await repo.saveCredential({ name: 'Core admin', username: 'admin', kind: 'password', secretRef: REF })
+    expect(c).toMatchObject({ kind: 'password', hasSecret: true, from1Password: true, keyType: null })
+    expect(await repo.resolveCredential(c.id)).toEqual({ username: 'admin', kind: 'password', passphrase: undefined, secretRef: REF })
+    const raw = db.prepare('SELECT secret_enc FROM credentials WHERE id = ?').get(c.id) as { secret_enc: Buffer }
+    expect(raw.secret_enc.includes(Buffer.from('Core switch'))).toBe(false)
+    // Saved again without a new password: still the reference.
+    await repo.saveCredential({ id: c.id, name: 'Core admin 2', username: 'admin', kind: 'password' })
+    expect(repo.getCredential(c.id)).toMatchObject({ from1Password: true, name: 'Core admin 2' })
+    // A typed password replaces it, and so does "ask on connect".
+    await repo.saveCredential({ id: c.id, name: 'x', username: 'admin', kind: 'password', secret: 'typed' })
+    expect(repo.getCredential(c.id)).toMatchObject({ from1Password: false, hasSecret: true })
+    expect((await repo.resolveCredential(c.id))?.secret).toBe('typed')
+    await repo.saveCredential({ id: c.id, name: 'x', username: 'admin', kind: 'password', secretRef: REF })
+    await repo.saveCredential({ id: c.id, name: 'x', username: 'admin', kind: 'password', secret: '' })
+    expect(repo.getCredential(c.id)).toMatchObject({ from1Password: false, hasSecret: false })
+  })
+
+  it('"update saved passwords" and a session-only restart clear the marker with the secret', async () => {
+    const { repo } = await profile()
+    const a = await repo.saveCredential({ name: 'A', username: 'u', kind: 'password', secretRef: REF })
+    expect(await repo.replacePasswords([a.id], 'new-pw')).toBe(1)
+    expect(repo.getCredential(a.id)).toMatchObject({ from1Password: false, hasSecret: true })
+    const b = await repo.saveCredential({ name: 'B', username: 'u', kind: 'password', secretRef: REF })
+    repo.dropEphemeralSecrets()
+    expect(repo.getCredential(b.id)).toMatchObject({ from1Password: false, hasSecret: false })
+  })
+
+  it('folder sync carries the reference; a file picked by hand does not', async () => {
+    const a = await profile()
+    const c = await a.repo.saveCredential({ name: 'Core admin', username: 'admin', kind: 'password', secretRef: REF })
+    const payload = await buildPayload(a.repo, true)
+    const synced = await profile()
+    await applyPayload(synced.repo, payload, 'merge', { sync: true })
+    expect(synced.repo.getCredential(c.id)).toMatchObject({ from1Password: true })
+    expect((await synced.repo.resolveCredential(c.id))?.secretRef).toBe(REF)
+    // A hostile .hopline file could otherwise point a new profile at any 1Password item.
+    for (const mode of ['merge', 'replace'] as const) {
+      const picked = await profile()
+      await applyPayload(picked.repo, payload, mode)
+      expect(picked.repo.getCredential(c.id), mode).toMatchObject({ from1Password: false, hasSecret: false })
+      expect(await picked.repo.resolveCredential(c.id)).not.toHaveProperty('secretRef')
+    }
+    // A merge from a picked file keeps the reference this machine already has.
+    await applyPayload(synced.repo, payload, 'merge')
+    expect(synced.repo.getCredential(c.id)).toMatchObject({ from1Password: true })
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('connecting with a 1Password profile', () => {
+  const session = (o: Record<string, unknown>) => ({ id: 's', name: 'core-sw1', host: '10.0.0.1', port: 22, protocol: 'ssh', platform: 'ios', username: '', credentialId: 'c1', logToFile: false, notes: '', options: {}, ...o })
+  const settings = { get: () => ({ keepAliveSec: 0, autoReconnect: true, logDir: '/tmp', logTemplate: 'x', logTimestamps: false, logRotateDaily: false }) }
+
+  async function client(script: string) {
+    const bin = mkdtempSync(join(dir, 'op-'))
+    writeFileSync(join(bin, 'op'), `#!/bin/sh\necho run >> "${bin}/runs"\n${script}\n`)
+    chmodSync(join(bin, 'op'), 0o755)
+    const { SessionHostClient } = await import('../src/main/host/client')
+    const repo = {
+      getSession: () => undefined,
+      getCredential: () => ({ id: 'c1', name: 'Core admin' }),
+      resolveCredential: async () => ({ username: 'admin', kind: 'password', secretRef: REF })
+    }
+    const c = new SessionHostClient(repo as never, settings as never, {} as never)
+    c.onePassword = new OnePassword({ candidates: () => [join(bin, 'op')], env: { PATH: '/usr/bin:/bin' } })
+    const audited: unknown[] = []
+    c.onCredentialFrom1Password = (e) => audited.push(e)
+    const runs = () => (readFileSync(join(bin, 'runs'), 'utf8').match(/run/g) ?? []).length
+    return { c, audited, runs }
+  }
+  const specOf = (c: unknown, tab: unknown) => (c as { spec: (t: unknown) => Promise<{ auth: { password?: string; transient?: boolean } }> }).spec(tab)
+
+  it('reads the password at connect time, marks it transient and audits the reference only', async () => {
+    const { c, audited } = await client(`printf '${VALUE}\\n'`)
+    const tab = { tabId: 't', session: session({}), cols: 80, rows: 24, wc: {}, generation: 0 }
+    const spec = await specOf(c, tab)
+    expect(spec.auth).toMatchObject({ username: 'admin', password: VALUE, transient: true })
+    expect(audited).toHaveLength(1)
+    expect(audited[0]).toMatchObject({ profile: 'Core admin', reference: REF, background: false })
+    expect(JSON.stringify(audited)).not.toContain(VALUE)
+    // Main keeps nothing for the next attempt.
+    expect(JSON.stringify(tab)).not.toContain(VALUE)
+  })
+
+  it('the session host gets a fresh read for a reconnect; a typed password skips 1Password', async () => {
+    const { c, runs } = await client(`printf '${VALUE}'`)
+    const tabs = (c as unknown as { tabs: Map<string, unknown> }).tabs
+    tabs.set('t', { tabId: 't', session: session({}), cols: 80, rows: 24, wc: null, generation: 0 })
+    const ask = (c as unknown as { answerAsk: (m: unknown) => Promise<unknown> }).answerAsk.bind(c)
+    expect(await ask({ t: 'ask', id: 1, tabId: 't', q: { kind: 'auth' } })).toMatchObject({ auth: { password: VALUE, transient: true }, jump: [] })
+    expect(runs()).toBe(1)
+    tabs.set('t2', { tabId: 't2', session: session({}), cols: 80, rows: 24, wc: null, generation: 0, password: 'typed' })
+    expect(await ask({ t: 'ask', id: 2, tabId: 't2', q: { kind: 'auth' } })).toMatchObject({ auth: { password: 'typed' } })
+    expect(runs()).toBe(1)
+  })
+
+  it('a failure names the profile and why, with nothing op printed', async () => {
+    const { c } = await client(`echo "[ERROR] You are not currently signed in. ${VALUE}" >&2\nexit 1`)
+    const tab = { tabId: 't', session: session({}), cols: 80, rows: 24, wc: {}, generation: 0 }
+    const e = await specOf(c, tab).catch((x) => x as Error)
+    expect(e).toBeInstanceOf(Error)
+    expect((e as Error).message).toMatch(/^Core admin: 1Password CLI is not signed in/)
+    expect((e as Error).message).not.toContain(VALUE)
+  })
+})
+
+describe('the audit row', () => {
+  it('keeps the reference readable after redaction', async () => {
+    const { db } = await profile()
+    const audit = new AuditLog(db)
+    audit.append({ sessionId: 's', sessionName: 'core-sw1', host: '10.0.0.1:22', source: 'app', command: '(credential from 1Password)', kind: 'credential', decision: 'executed', reason: `read the password of profile "Core admin" from 1Password (${REF})`, approver: null, durationMs: null, bytes: null, redactions: null })
+    const row = db.prepare('SELECT command, reason FROM audit ORDER BY id DESC LIMIT 1').get() as { command: string; reason: string }
+    expect(row.reason).toContain(REF)
+    expect(row.command).toBe('(credential from 1Password)')
+  })
+})

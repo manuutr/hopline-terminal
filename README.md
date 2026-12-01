@@ -61,7 +61,9 @@ npm run build
 | Build machine | Command | Output |
 | --- | --- | --- |
 | Windows x64 | `npm run dist:win -w @hopline/desktop` | NSIS installer |
+| Windows on Arm (arm64) | `npm run dist:win:arm64 -w @hopline/desktop` | NSIS installer |
 | Linux x86-64 | `npm run dist:linux -w @hopline/desktop` | AppImage |
+| Linux arm64 | `npm run dist:linux:all:arm64 -w @hopline/desktop` | AppImage, deb and rpm (needs `rpmbuild`) |
 | macOS with Xcode command-line tools | `npm run dist:mac -w @hopline/desktop` | Apple Silicon and Intel DMG and ZIP files |
 
 For development, clone the default branch and use `npm run dev` after `npm ci`. Choose **Open the simulator lab** from the command palette to try a local device. [Platform setup and tests](docs/contributing/development.md) · [Signing credentials](docs/SIGNING.md)

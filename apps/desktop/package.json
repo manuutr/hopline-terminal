@@ -12,6 +12,8 @@
     "dist:win": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --win nsis --x64",
     "dist:linux": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage --x64",
     "dist:linux:all": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage deb rpm --x64",
+    "dist:win:arm64": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --win nsis --arm64",
+    "dist:linux:all:arm64": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --linux AppImage deb rpm --arm64",
     "dist:mac": "electron-vite build && electron-builder --config electron-builder.config.cjs --publish never --mac",
     "e2e": "playwright test"
   },
@@ -61,7 +63,7 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-resizable-panels": "^4.24.1",
+    "react-resizable-panels": "^4.25.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.0.0",
     "tailwindcss": "^4.3.5",
