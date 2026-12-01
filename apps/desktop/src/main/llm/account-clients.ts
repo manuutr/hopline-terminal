@@ -262,12 +262,25 @@ export function clientPrompt(system: string, tools: ToolSpec[], messages: TurnRe
  * answers it with an error and runs nothing), and so does a block that is not a JSON array.
  */
 export function parseToolReply(answer: string, tools: ToolSpec[]): { text: string; calls: Extract<Part, { type: 'tool_call' }>[] } | null {
-  const m = new RegExp('```' + TOOL_FENCE + '[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?```\\s*$').exec(answer)
-  if (!m) return null
-  const text = answer.slice(0, m.index).trim()
+  // Review 1.5 L5: string scans only (the old regex was quadratic on many openers). The block must
+  // open at the start of a line, be the only opener in the reply, and end the reply; device text the
+  // model quotes mid-line, or a second block, makes the reply a plain answer.
+  const open = '```' + TOOL_FENCE
+  const all = answer.trimEnd()
+  if (!all.endsWith('```')) return null
+  const at = all.lastIndexOf(open)
+  if (at < 0 || all.indexOf(open) !== at || (at > 0 && all[at - 1] !== '\n')) return null
+  let i = at + open.length
+  while (all[i] === ' ' || all[i] === '\t') i++
+  if (all[i] === '\r') i++
+  if (all[i] !== '\n') return null
+  const close = all.length - 3
+  if (close < i) return null
+  const body = all.slice(i + 1, close).replace(/\r?\n$/, '')
+  const text = answer.slice(0, at).trim()
   const names = new Set(tools.map(t => t.name))
   let list: unknown
-  try { list = JSON.parse(m[1]!) } catch { list = undefined }
+  try { list = JSON.parse(body) } catch { list = undefined }
   if (list && !Array.isArray(list) && typeof list === 'object') list = [list]
   if (!Array.isArray(list) || !list.length) return { text, calls: [{ type: 'tool_call', id: randomUUID(), name: 'tool_calls', input: {}, invalid: `the ${TOOL_FENCE} block must hold a JSON array of {"name", "input"} objects` }] }
   const calls = list.slice(0, 16).map((c): Extract<Part, { type: 'tool_call' }> => {
