@@ -64,8 +64,8 @@ test('sidebar header and search fit the narrowest sidebar: no "Sessi…" (P2)', 
   await page.reload()
   await hop.connect('core-sw1')
   await showSessions(page)
-  const box = await page.locator('#session-search').boundingBox()
-  expect(box!.width).toBeLessThan(190)
+  // Polled: the restored sidebar size can land a frame after the panel shows on a slow runner.
+  await expect.poll(async () => (await page.locator('#session-search').boundingBox())?.width ?? Infinity).toBeLessThan(190)
   const title = page.locator('[data-panel-title]').filter({ hasText: 'Sessions' }).first()
   expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   const search = page.locator('#session-search')

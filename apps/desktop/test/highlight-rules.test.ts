@@ -169,6 +169,8 @@ describe('total cost of the rules in effect (review 1.5 M5)', () => {
     expect(checkRegex(p)).toBeNull() // still a valid rule on its own
     const set = { id: 'mine', name: 'Mine', rules: Array.from({ length: LIMITS.active }, (_, i) => ({ ...rule(p, 'regex', { caseSensitive: false }), id: `r${i}` })) }
     const used = selectedRules([set], ['mine'])
+    // The budget in work units (machine-independent); the timing below is the backstop.
+    expect(used.reduce((n, r) => n + ruleCost(r), 0)).toBeLessThanOrEqual(LIMITS.total)
     expect(used.length).toBeGreaterThan(0)
     expect(used.length).toBeLessThan(LIMITS.active)
     const res = used.map((r) => ruleRegExp(r)!)
