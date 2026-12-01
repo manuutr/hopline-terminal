@@ -5,6 +5,10 @@ import { randomBytes } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
+import { EgressLog } from '../src/main/egress/store'
+import { egressProvider } from '../src/main/llm/egress'
+import { OpenAIResponsesProvider } from '../src/main/llm/responses'
+import { openaiStream } from './fake-cloud-sse'
 import { AccountClients, codexError, serve } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
 import { SettingsService } from '../src/main/settings'
@@ -125,4 +129,24 @@ describe('the client process reader', () => {
     expect(await proc.exited).toBeNull()
     expect(lines).toEqual([])
   }, 15_000)
+})
+
+describe('the egress log on a retried request', () => {
+  it('a request sent again (a refused reasoning setting) finishes the first row as an error', async () => {
+    const db = openDb(':memory:')
+    try {
+      const key = new DataKey()
+      key.setKey(randomBytes(32))
+      const log = new EgressLog(db, key)
+      const send = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ error: { message: 'Unsupported parameter: reasoning.summary', param: 'reasoning.summary' } }, { status: 400 }))
+        .mockResolvedValueOnce(openaiStream({ text: ['Up.'] }))
+      const p = egressProvider(new OpenAIResponsesProvider('k', 'my-model', send), { log, required: false, target: { provider: 'openai', model: 'my-model', destination: 'api.openai.com' } })
+      await p.turn(req())
+      const rows = log.list()
+      expect(rows).toHaveLength(2)
+      // Newest first: the retry succeeded, the refused send is an error (not left "sending").
+      expect(rows.map((r) => r.status)).toEqual(['ok', 'error'])
+    } finally { db.close() }
+  })
 })
