@@ -78,8 +78,11 @@ export const LIMITS = {
    * Worst-case work of every rule in effect on one line together (`ruleCost` summed: choices ×
    * steps × scanned characters). Each rule alone stays under `cost`, but 64 of the costliest
    * accepted shapes took seconds per line (review 1.5 M5); a rule that would go over is skipped.
+   * The worst accepted shapes run at up to ~4 ns per unit on a fast machine and ~3x that on a busy
+   * CI runner, so 50 million units is ~200 ms of one line's worst case here and well under a
+   * second there (200 million let it reach two). The built-in rules cost about 1 million in all.
    */
-  total: 200_000_000
+  total: 50_000_000
 } as const
 
 /** The built-in example set: in code, never stored, and read-only. */

@@ -26,7 +26,8 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await expect(dlg).toBeVisible()
     // The direct SSH tab preselects its own addresses: loopback here.
     await expect(dlg.getByLabel('Allowed devices')).toHaveValue('127.0.0.1')
-    await expect(dlg.getByLabel('Address')).toHaveValue('lo|127.0.0.1')
+    // The loopback interface is lo on Linux, lo0 on macOS and "Loopback Pseudo-Interface 1" on Windows.
+    await expect(dlg.getByLabel('Address')).toHaveValue(/^[^|]+\|127\.0\.0\.1$/)
 
     // The folder comes from main's own dialog (stubbed to the temp folder).
     await stubDialogs(app, { dir: folder })
@@ -34,16 +35,20 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = (async (...args: unknown[]) => {
         const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { cancelId?: number } | undefined
+        ;(globalThis as { tftpCancelled?: number }).tftpCancelled = ((globalThis as { tftpCancelled?: number }).tftpCancelled ?? 0) + 1
         return { response: o?.cancelId ?? 0, checkboxChecked: false }
       }) as unknown as typeof dialog.showMessageBox
     })
     await dlg.getByRole('button', { name: 'Choose…' }).click()
-    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync(folder))
+    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync.native(folder))
     await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin')
     await dlg.getByLabel('Port').fill('0')
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
     await dlg.getByRole('button', { name: 'Start', exact: true }).click()
-    // Cancelled in main's box: nothing runs.
+    // Cancelled in main's box: nothing runs. Wait until main has asked: its checks before the box
+    // (listing, link probe) take longer on Windows, and the stub below must not answer this start.
+    await expect.poll(() => app.evaluate(() => (globalThis as { tftpCancelled?: number }).tftpCancelled ?? 0)).toBe(1)
+    await expect(dlg.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
     await expect(page.getByTestId('tftp-status-item')).toHaveCount(0)
     expect(await page.evaluate(() => window.hopline.tftp.status())).toEqual({ state: 'idle' })
 

@@ -31,8 +31,11 @@ export async function setTheme(page: Page, theme: 'dark' | 'light' | 'contrast')
     window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
     // Measure the final palette even when an off-screen runner delays the first paint.
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    // Finite animations too: a value that just changed rolls in from 45 % opacity (.metric-value),
+    // and axe measured its contrast mid-roll on a slow runner. Endless ones (spinners) can't finish.
     for (const animation of document.getAnimations()) {
-      if (animation instanceof CSSTransition) animation.finish()
+      const end = animation.effect?.getComputedTiming().endTime
+      if (animation instanceof CSSTransition || (typeof end === 'number' && Number.isFinite(end))) animation.finish()
     }
   }, theme)
 }
