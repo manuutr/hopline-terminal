@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename } from 'node:path'
 import { writePrivateFile } from '../private-file'
-import type { KeyImportInfo, NetBoxSource, Session, SessionImportOutcome, SessionImportPlan } from '@shared/types'
+import type { KeyImportInfo, NetBoxSource, SessionImportOutcome, SessionImportPlan } from '@shared/types'
 import type { FetchLike } from '@hopline/importers'
 import type { AuditLog } from '../db/audit'
 import type { Repo } from '../db/repo'
@@ -17,7 +17,7 @@ import type { FolderSync } from '../backup/sync'
 import { applyPayload, buildPayload, counts, parsePayload, preview, type Payload } from '../backup/transfer'
 import { linkSourceOf, NetBoxStore, normalizeUrl } from '../importer/netbox'
 import { isInsecureEndpoint } from '@shared/ollama'
-import { applyImport, buildPlan, csvInfo, csvMapping, planView, type StagedImport } from '../importer/plan'
+import { applyImport, buildPlan, csvInfo, csvMapping, importMoves, planView, type CredentialMove, type StagedImport } from '../importer/plan'
 import { readSource, remapCsv, type FileSource } from '../importer/read'
 import { isLocked } from '../vault/datakey'
 import type { ScryptParams } from '../vault/kdf'
@@ -29,6 +29,7 @@ import * as S from './schemas'
 import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
 import { checkLogFolder } from '../log-folder'
+import { destOf as destOfIn, whereOf as whereOfIn, type DestSession, type HopLookup } from '../credential-dest'
 import { dialogList, dialogText } from '../dialog-text'
 import { forwardNeedsConfirm, forwardQuestion } from '../files/forward-confirm'
 import { describeForward } from '@shared/files'
@@ -87,9 +88,6 @@ const IMPORT_PICK: Record<FileSource, { title: string; filters: { name: string; 
   'ssh-config': { title: 'Choose an OpenSSH config file', filters: [] },
   csv: { title: 'Choose a CSV file', filters: [{ name: 'CSV', extensions: ['csv', 'tsv', 'txt'] }, { name: 'All files', extensions: ['*'] }] }
 }
-
-/** What a credential destination is computed from (a saved session, or one about to be saved). */
-type DestSession = { protocol: string; host: string; port: number; options?: { ssh?: { jump?: string[] } } }
 
 export type Handler = { schema: { parse: (x: unknown) => unknown }; fn: (arg: never, e: IpcMainInvokeEvent) => unknown }
 
@@ -246,25 +244,10 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
    * Declined: the session is saved without the credential.
    */
   const fresh = new Set<string>()
-  /**
-   * Where a session's stored credential goes (review H1): protocol, host and port, and for SSH
-   * every jump hop in order, by id and the hop's current host and port (the way `retargets()`
-   * treats a .hopline file). A new or changed hop is a new destination: the hop could answer the
-   * tunnelled connection itself. `lookup` gives the sessions as they will be after a save.
-   */
-  type Lookup = (id: string) => Pick<Session, 'host' | 'port' | 'protocol'> | undefined
+  type Lookup = HopLookup
   const saved: Lookup = (id) => repo.getSession(id)
-  const hopsOf = (s: DestSession, lookup: Lookup) => (s.protocol === 'ssh' ? (s.options?.ssh?.jump ?? []) : []).map((id) => ({ id, hop: lookup(id) }))
-  const destOf = (s: DestSession, lookup: Lookup = saved) => {
-    const base = `${s.protocol}|${s.host.trim().toLowerCase()}|${s.port}`
-    const hops = hopsOf(s, lookup).map(({ id, hop }) => (hop ? `${id}@${hop.host.trim().toLowerCase()}:${hop.port}` : `${id}@?`))
-    return hops.length ? `${base}|via ${hops.join(',')}` : base
-  }
-  /** "10.0.0.1:22", or "10.0.0.1:22 via 10.9.9.9:22 → …" for the native question. */
-  const whereOf = (s: DestSession, lookup: Lookup = saved) => {
-    const hops = hopsOf(s, lookup).map(({ hop }) => (hop ? `${dialogText(hop.host, 80)}:${hop.port}` : '(missing jump host)'))
-    return `${dialogText(s.host, 80)}:${s.port}${hops.length ? ` via ${hops.join(' → ')}` : ''}`
-  }
+  const destOf = (s: DestSession, lookup: Lookup = saved) => destOfIn(s, lookup)
+  const whereOf = (s: DestSession, lookup: Lookup = saved) => whereOfIn(s, lookup)
   const credentialNeedsOk = (credentialId: string, dest: string): boolean => {
     const c = repo.getCredential(credentialId)
     if (!c || c.kind === 'prompt' || c.kind === 'agent') return false
@@ -645,7 +628,25 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       const st = staged.get(token)
       // Encrypted before anything is written: a locked vault fails here, not halfway.
       const sealed = st.netbox?.token ? await netbox.seal(st.netbox.token) : undefined
-      const { removedIds, ...out } = applyImport(repo, st, req)
+      // Review H2: a row that moves where a saved credential goes keeps it only on main's own yes.
+      // Jump hosts first (declined: the row is left out), then each credential once for its sessions.
+      const skipRows = new Set<number>()
+      for (const m of importMoves(repo, st, req).hops) {
+        const needs = m.dependents.filter((d) => credentialNeedsOk(d.credentialId, d.dest))
+        if (!needs.length) continue
+        const ok = await pickers.confirm(
+          `Send saved credentials through ${dialogText(m.host, 80)}:${m.port}?`,
+          `The import points "${dialogText(m.name)}" at ${dialogText(m.host, 80)}:${m.port}, and ${needs.length === 1 ? 'this session connects' : 'these sessions connect'} through it with a saved password or key:\n${dialogList(needs.map((d) => `${d.name} (${d.where})`))}\n\nCancel leaves "${dialogText(m.name)}" as it is.`,
+          'Update it'
+        )
+        if (!ok) skipRows.add(m.index)
+      }
+      const dropCredential = new Set<string>()
+      const byCredential = new Map<string, CredentialMove[]>()
+      for (const m of importMoves(repo, st, req, skipRows).credentials) if (credentialNeedsOk(m.credentialId, m.dest)) byCredential.set(m.credentialId, [...(byCredential.get(m.credentialId) ?? []), m])
+      for (const [credentialId, moved] of byCredential)
+        if (!(await okCredential(credentialId, moved.length === 1 ? `${moved[0]!.where} (${dialogText(moved[0]!.name)}, from the import)` : `${moved.length} imported sessions`, moved.length))) for (const m of moved) dropCredential.add(m.sessionId)
+      const { removedIds, ...out } = applyImport(repo, st, req, { dropCredential, skipRows })
       staged.drop(token)
       if (st.netbox) netbox.commit(st.netbox, sealed, { targetFolderId: req.targetFolderId, keepFolders: req.keepFolders })
       // A removed session leaves no history behind.

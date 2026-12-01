@@ -56,7 +56,7 @@ The wizard shows what is **new**, what has **changed** (field by field) and what
 
 **Re-sync from NetBox** (or Nautobot) matches devices by their NetBox id. A device that has gone from NetBox is removed only if you tick it.
 
-A session whose address or port forwards change during an import or sync loses its stored credential, so a crafted file can't send your saved password to another host. New sessions' forwards arrive switched off.
+A changed row that would send a saved password or key somewhere new (another host, port, protocol or jump chain, or a jump host that other sessions with a credential connect through) is not ticked, and says so. If you tick it, Hopline Terminal asks in a system dialog first: Cancel updates the session without its credential, or leaves the jump host as it is. So a crafted file or a changed NetBox record can't send your saved password to another host. In a `.hopline` file or folder sync, a session whose address or port forwards change loses its stored credential, and new sessions' forwards arrive switched off.
 
 ## Credential profiles and the vault
 

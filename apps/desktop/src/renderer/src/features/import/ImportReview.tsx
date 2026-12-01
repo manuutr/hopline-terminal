@@ -32,7 +32,8 @@ const CSV_FIELDS: [CsvColumnField, string][] = [
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const target = (r: SessionImportRow) =>
   r.protocol === 'serial' ? r.host : `${r.username ? `${r.username}@` : ''}${r.host}${r.port && !((r.protocol === 'ssh' && r.port === 22) || (r.protocol === 'telnet' && r.port === 23)) ? `:${r.port}` : ''}`
-const defaultTick = (r: SessionImportRow) => r.status === 'new' || r.status === 'changed'
+// A change that moves where a saved credential goes is never ticked for the user (review H2).
+const defaultTick = (r: SessionImportRow) => r.status === 'new' || (r.status === 'changed' && !r.credentialMoves)
 const writes = (r: SessionImportRow) => r.status !== 'unchanged'
 
 /** Review state for the wizard: lives above the dialog so the footer can read it. */
@@ -221,6 +222,11 @@ function RowView({ r, review }: { r: SessionImportRow; review: Review }): React.
         </ul>
       )}
       {r.conflict && <p className="col-start-2 col-end-5 mt-0.5 text-2xs text-warn">{r.conflict.message}</p>}
+      {r.credentialMoves && (
+        <p className="col-start-2 col-end-5 mt-0.5 text-2xs text-warn" data-credential-moves>
+          This change sends a saved password or key to a new address. Not ticked: if you tick it, Hopline Terminal asks before applying it.
+        </p>
+      )}
       {r.existing && r.status === 'changed' && r.existing.name !== r.name && !r.changes?.some((c) => c.field === 'name') && (
         <p className="col-start-2 col-end-5 text-2xs text-fg-subtle">Updates “{r.existing.name}”</p>
       )}

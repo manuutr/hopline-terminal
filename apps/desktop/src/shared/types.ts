@@ -808,6 +808,11 @@ export interface SessionImportRow {
   changes?: { field: string; from: string; to: string }[]
   /** Conflict: why the user has to decide (importing it anyway adds a separate session). */
   conflict?: { reason: 'ambiguous' | 'duplicate-in-import' | 'same-target'; message: string }
+  /**
+   * Changed: the update sends a saved credential somewhere new (another host, port, protocol or jump
+   * chain, or a jump host other sessions connect through). Left unticked; main asks before applying it.
+   */
+  credentialMoves?: true
 }
 
 /** Re-sync: a session that came from this source but is gone from it now. Removed only when ticked. */

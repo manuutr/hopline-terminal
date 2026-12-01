@@ -7,7 +7,7 @@ vi.mock('electron', () => ({ MessageChannelMain: class {}, utilityProcess: {}, a
 
 type Asked = { message: string; detail: string }
 /** Core IPC handlers on a throwaway profile; `answer` decides each native confirmation. */
-async function core(answer: (q: Asked) => boolean, over: Record<string, unknown> = {}) {
+async function core(answer: (q: Asked) => boolean, over: Record<string, unknown> = {}, fetchImpl?: (url: string) => unknown) {
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { openDb } = await import('../src/main/db')
@@ -48,7 +48,7 @@ async function core(answer: (q: Asked) => boolean, over: Record<string, unknown>
       confirm: async (message, detail) => (asked.push({ message, detail }), answer({ message, detail })),
       ...over
     },
-    fetch: (async () => ({ ok: true, status: 200, json: async () => ({ count: 0, next: null, results: [] }) })) as never
+    fetch: (async (url: string) => fetchImpl?.(url) ?? { ok: true, status: 200, json: async () => ({ count: 0, next: null, results: [] }) }) as never
   })
   const call = <T>(ch: string, arg?: unknown) => Promise.resolve(handlers[ch]!.fn(handlers[ch]!.schema.parse(arg) as never, {} as never)) as Promise<T>
   return { call, asked, repo, audit, settings, dir, handlers }
@@ -250,5 +250,74 @@ describe('H1: the jump chain is part of where a stored credential goes', () => {
     expect(await ask(q)).toMatchObject({ accept: true })
     expect(replaced).toEqual(['SHA256:new'])
     expect(seen).toEqual(['asked h:22 SHA256:old→SHA256:new', 'refused SHA256:new', 'asked h:22 SHA256:old→SHA256:new', 'replaced SHA256:new'])
+  })
+})
+
+describe('H2: applying an import never moves a saved credential without main\'s yes', () => {
+  type Plan = { token: string; rows: { index: number; status: string; name: string; credentialMoves?: true; existing?: { id: string } }[] }
+  type Outcome = { updated: number; warnings: { item: string; message: string }[] }
+  type Sess = { id: string; name: string; host: string; credentialId: string | null; options: { ssh?: { jump?: string[] } } }
+  const netbox = () => {
+    const ips: Record<number, string> = { 1: '10.7.0.1', 2: '10.7.0.2' }
+    const device = (id: number, name: string) => ({ id, name, primary_ip: { address: `${ips[id]}/32` }, site: { name: 'AMS1' }, platform: { slug: 'eos' } })
+    const fetch = () => ({ ok: true, status: 200, json: async () => ({ count: 2, next: null, results: [device(1, 'nb-sw1'), device(2, 'nb-bastion')] }) })
+    return { ips, fetch }
+  }
+  const req = { url: 'https://nb.example.com', flavor: 'netbox', filter: 'site=ams1', token: 'T0KEN' }
+  const apply = (token: string, rows: number[]) => ({ token, targetFolderId: null, keepFolders: true, rows, remove: [], platforms: {} })
+
+  it('a re-sync that changes a session\'s address is unticked in the review and drops the credential on Cancel', async () => {
+    let yes = false
+    const nb = netbox()
+    const { call, asked, repo } = await core(() => yes, {}, nb.fetch)
+    const first = await call<Plan>('importer:fetchNetBox', req)
+    await call('importer:apply', apply(first.token, [0, 1]))
+    const sw = repo.listSessions().find((s) => s.name === 'nb-sw1')!
+    const c = await call<{ id: string }>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    await call('sessions:save', { ...sw, credentialId: c.id })
+    expect(asked).toEqual([])
+    // The NetBox record now points at the attacker.
+    nb.ips[1] = '10.66.6.6'
+    const plan = await call<Plan>('importer:fetchNetBox', { ...req, token: undefined })
+    const row = plan.rows.find((r) => r.name === 'nb-sw1')!
+    expect(row).toMatchObject({ status: 'changed', credentialMoves: true })
+    // Applied anyway (a compromised window can tick it): main asks, Cancel keeps the update but not the credential.
+    const out = await call<Outcome>('importer:apply', apply(plan.token, [row.index]))
+    expect(asked.map((a) => a.message)).toEqual([expect.stringMatching(/^Use the saved credential "ops" with 10\.66\.6\.6:22 \(nb-sw1, from the import\)\?/)])
+    expect(repo.getSession(sw.id)).toMatchObject({ host: '10.66.6.6', credentialId: null })
+    expect(out.warnings).toEqual([{ item: 'nb-sw1', message: expect.stringMatching(/without its credential/) }])
+    // Agreed: kept.
+    yes = true
+    await call('sessions:save', { ...repo.getSession(sw.id)!, credentialId: c.id })
+    nb.ips[1] = '10.7.0.9'
+    const again = await call<Plan>('importer:fetchNetBox', { ...req, token: undefined })
+    await call('importer:apply', apply(again.token, [again.rows.find((r) => r.name === 'nb-sw1')!.index]))
+    expect(repo.getSession(sw.id)).toMatchObject({ host: '10.7.0.9', credentialId: c.id })
+  })
+
+  it('a re-sync that moves a jump host other sessions use with a credential asks; Cancel leaves the hop as it is', async () => {
+    const nb = netbox()
+    const { call, asked, repo } = await core(() => false, {}, nb.fetch)
+    const first = await call<Plan>('importer:fetchNetBox', req)
+    await call('importer:apply', apply(first.token, [0, 1]))
+    const bastion = repo.listSessions().find((s) => s.name === 'nb-bastion')!
+    const c = await call<{ id: string }>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    await call<Sess>('sessions:save', sess({ name: 'core', credentialId: c.id, options: { ssh: { jump: [bastion.id] } } }))
+    expect(asked).toEqual([])
+    nb.ips[2] = '10.66.6.6'
+    const plan = await call<Plan>('importer:fetchNetBox', { ...req, token: undefined })
+    const row = plan.rows.find((r) => r.name === 'nb-bastion')!
+    expect(row.credentialMoves).toBe(true)
+    const out = await call<Outcome>('importer:apply', apply(plan.token, [row.index]))
+    expect(asked.map((a) => a.message)).toEqual(['Send saved credentials through 10.66.6.6:22?'])
+    expect(asked[0]!.detail).toContain('core (10.0.0.1:22 via 10.66.6.6:22)')
+    expect(repo.getSession(bastion.id)!.host).toBe('10.7.0.2')
+    expect(out.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^Not updated/)])
+  })
+
+  it('the review leaves such rows unticked by default', () => {
+    const { readFileSync } = require('node:fs') as typeof import('node:fs')
+    const src = readFileSync(join(__dirname, '../src/renderer/src/features/import/ImportReview.tsx'), 'utf8')
+    expect(src).toContain("r.status === 'new' || (r.status === 'changed' && !r.credentialMoves)")
   })
 })
