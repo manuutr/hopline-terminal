@@ -313,6 +313,11 @@ describe('TFTP folder refusals (rerun on every start)', () => {
     expect(await checkFolder(folder, o())).toHaveProperty('spec')
   })
 
+  it.runIf(process.platform === 'win32')('Windows: a junction as the folder is refused', async () => {
+    symlinkSync(folder, join(root, 'junction'), 'junction')
+    expect(await checkFolder(join(root, 'junction'), { ...o(), platform: 'win32' })).toHaveProperty('refusal')
+  })
+
   it('a folder swapped for a link after it was chosen is refused at start', async () => {
     t = setup()
     await t.svc.chooseFolder('win1')
