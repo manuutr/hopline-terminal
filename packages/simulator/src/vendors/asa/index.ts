@@ -140,7 +140,7 @@ export class AsaPersonality extends CiscoBase {
     S('conn count', 'Display the number of connections', () => `${R.asaData(d).conn.inUse} in use, ${R.asaData(d).conn.most} most used`)
     S('conn', 'Show connection information', () => `${R.asaData(d).conn.inUse} in use, ${R.asaData(d).conn.most} most used`)
     S('xlate count', 'Display the number of translations', () => `${R.asaData(d).xlate.inUse} in use, ${R.asaData(d).xlate.most} most used`)
-    S('route', 'Show the routing table', () => R.showRoute(d))
+    S('route', 'Show the routing table', () => R.showRoute(d), { children: [kw('summary', 'Show routing table summary', { run: () => R.showRouteSummary(d) })] })
     S('access-list', 'Show hit counters for access policies', () => R.showAccessList(d), { children: [prm({ kind: 'word', label: 'WORD', values: () => d.acls.map((a) => a.name), test: (t) => d.acls.some((a) => a.name === t) }, 'Access-list name', { name: 'acl', run: (c) => R.showAccessList(d, c.args['acl']) })] })
     S('arp', 'Show the ARP table', () => R.showArp(d))
     S('cpu usage', 'Show CPU usage', () => R.showCpuUsage(d))

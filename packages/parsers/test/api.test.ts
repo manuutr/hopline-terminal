@@ -57,6 +57,28 @@ describe('index matching', () => {
     expect(findTemplate('ios', 'show cdp neighbors detail')).toBe('cisco_ios_show_cdp_neighbors_detail.textfsm')
   })
 
+  it('finds a template for abbreviations shorter than the index allows, via the command tree', () => {
+    expect(findTemplate('ios', 'sh cdp nei')).toBe('cisco_ios_show_cdp_neighbors.textfsm')
+    expect(findTemplate('ios', 'sh cdp nei det')).toBe('cisco_ios_show_cdp_neighbors_detail.textfsm')
+    expect(findTemplate('ios', 'sh inv')).toBe('cisco_ios_show_inventory.textfsm')
+    expect(findTemplate('iosxe', 'sh vl br')).toBe('cisco_ios_show_vlan.textfsm')
+    expect(findTemplate('nxos', 'sh cdp nei det')).toBe('cisco_nxos_show_cdp_neighbors_detail.textfsm')
+    // Parameters stay as typed; keywords after them still match the index.
+    expect(findTemplate('iosxe', 'sh int GigabitEthernet0/1 status')).toBe('cisco_ios_show_interfaces_status.textfsm')
+  })
+
+  it('matches commands in any case', () => {
+    expect(findTemplate('ios', 'SHOW VERSION')).toBe('cisco_ios_show_version.textfsm')
+    expect(findTemplate('ios', 'Sh Ip Route')).toBe('cisco_ios_show_ip_route.textfsm')
+    expect(findTemplate('ios', 'SH CDP NEI')).toBe('cisco_ios_show_cdp_neighbors.textfsm')
+    expect(findTemplate('eos', 'SHOW LLDP NEIGHBORS')).toBe('arista_eos_show_lldp_neighbors.textfsm')
+  })
+
+  it('still refuses a pipe and an unmapped platform after expansion', () => {
+    expect(lookup('ios', 'sh run | i x')).toBeNull()
+    expect(lookup('nosuch', 'sh ver')).toBeNull()
+  })
+
   it('a command whose ntc template is not bundled is unsupported, not parsed by a shorter one', () => {
     // show ip bgp neighbors X advertised-routes has its own (unbundled) template upstream.
     const e = lookup('ios', 'show ip bgp neighbors 10.0.0.1 advertised-routes')

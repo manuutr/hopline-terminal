@@ -14,6 +14,7 @@ import {
   SE,
   WILL,
   WONT,
+  TelnetEncoder,
   encodeData,
   nawsMessage,
   ttypeIsMessage,
@@ -352,6 +353,41 @@ describe('outgoing encoding', () => {
     expect(encodeData(Buffer.from('a\r\n'), { newline: 'crlf' })).toEqual(Buffer.from('a\r\n'))
   })
 
+  it('encodes CR LF split across writes as one line end, not CR NUL LF', () => {
+    const crlf = new TelnetEncoder()
+    const wire = Buffer.concat([crlf.encode(Buffer.from('a\r'), { newline: 'crlf' }), crlf.encode(Buffer.from('\nb'), { newline: 'crlf' })])
+    expect(wire).toEqual(Buffer.from('a\r\nb'))
+
+    const crnul = new TelnetEncoder()
+    const first = crnul.encode(Buffer.from('a\r'))
+    // Enter goes out at once, it is not held back waiting for the next write.
+    expect(first).toEqual(Buffer.from('a\r\0'))
+    expect(crnul.encode(Buffer.from('\nb'))).toEqual(Buffer.from('b'))
+  })
+
+  it('keeps an LF that does not follow a bare CR at the end of the previous write', () => {
+    const e = new TelnetEncoder()
+    expect(e.encode(Buffer.from('a\r\n'))).toEqual(Buffer.from('a\r\n'))
+    expect(e.encode(Buffer.from('\n'))).toEqual(Buffer.from('\n'))
+    e.encode(Buffer.from('a\r'))
+    e.encode(Buffer.from('x'))
+    expect(e.encode(Buffer.from('\n'))).toEqual(Buffer.from('\n'))
+    // An empty write does not clear the pending CR.
+    e.encode(Buffer.from('\r'))
+    e.encode(Buffer.alloc(0))
+    expect(e.encode(Buffer.from('\nz'))).toEqual(Buffer.from('z'))
+  })
+
+  it('passes LF through untouched in BINARY mode even after a split CR', () => {
+    const e = new TelnetEncoder()
+    expect(e.encode(B(13), { binary: true })).toEqual(B(13))
+    expect(e.encode(B(10), { binary: true })).toEqual(B(10))
+  })
+
+  it('the stateless encodeData keeps its old behaviour', () => {
+    expect(encodeData(Buffer.from('\nb'))).toEqual(Buffer.from('\nb'))
+  })
+
   it('does no CR translation in BINARY mode but still escapes IAC', () => {
     expect(encodeData(B(13, 0xff), { binary: true })).toEqual(B(13, IAC, IAC))
   })
@@ -483,6 +519,17 @@ describe('TelnetTransport against a scripted server', () => {
     t.write('é\r\n')
     await waitFor(() => peer.received().length >= 9, 'written bytes')
     expect(peer.received()).toEqual(Buffer.concat([B(0x41, IAC, IAC, 0x0d, 0), Buffer.from('é\r\n', 'utf8')]))
+    t.end()
+  })
+
+  it('sends one line end for pasted CR LF split across two writes', async () => {
+    const { t, peer } = await open()
+    await waitFor(() => peer.received().length >= 15, 'initial offers')
+    peer.clear()
+    t.write('line1\r')
+    t.write('\nline2\r')
+    await waitFor(() => peer.received().length >= 14, 'written bytes')
+    expect(peer.received()).toEqual(Buffer.from('line1\r\0line2\r\0'))
     t.end()
   })
 
