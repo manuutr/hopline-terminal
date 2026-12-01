@@ -3,7 +3,7 @@
  * confirmation, one run at a time, the macOS token, lifetime (deadline, clock jumps, resume, kill
  * escalation), audit rows and sanitising, the host's environment and the policy locks.
  */
-import { mkdtempSync, mkdirSync, promises as fs, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, promises as fs, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -311,6 +311,28 @@ describe('TFTP folder refusals (rerun on every start)', () => {
     expect(await checkFolder(join(root, 'nope'), o())).toHaveProperty('refusal')
     expect(await checkFolder('relative/x', o())).toHaveProperty('refusal')
     expect(await checkFolder(folder, o())).toHaveProperty('spec')
+  })
+
+  it('resolves links in ancestors: home or Hopline data reached through a symlinked ancestor is refused', async () => {
+    symlinkSync(root, join(root, 'up'))
+    // Lexically none of these is home or the data folder; their real paths are.
+    expect(await checkFolder(join(root, 'up', 'home'), o())).toEqual({ refusal: 'Choose a folder, not your home folder.' })
+    expect(await checkFolder(join(root, 'up', 'home', '.config'), o())).toEqual({ refusal: "Hopline Terminal's own data folder can't be served." })
+    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Hopline'), o())).toEqual({ refusal: "Hopline Terminal's own data folder can't be served." })
+    mkdirSync(join(root, 'home', '.config', 'Hopline', 'inner'))
+    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Hopline', 'inner'), o())).toHaveProperty('refusal')
+    // And the other way round: home given through a link is resolved too.
+    expect(await checkFolder(join(root, 'home'), { ...o(), home: join(root, 'up', 'home') })).toHaveProperty('refusal')
+    // A fine folder behind a linked ancestor is pinned and sent by its real path.
+    const ok = await checkFolder(join(root, 'up', 'home', 'Hopline TFTP'), o())
+    expect(ok).toEqual({ spec: expect.objectContaining({ path: realpathSync(folder) }) })
+  })
+
+  it('the host is sent the real path', async () => {
+    symlinkSync(root, join(root, 'up'))
+    folder = join(root, 'up', 'home', 'Hopline TFTP')
+    await started()
+    expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', folder: { path: realpathSync(join(root, 'home', 'Hopline TFTP')) } })
   })
 
   it.runIf(process.platform === 'win32')('Windows: a junction as the folder is refused', async () => {

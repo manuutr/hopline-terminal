@@ -97,6 +97,23 @@ describe('TFTP engine: reads', () => {
     expect(t.events.some((e) => e.t === 'transfer')).toBe(false)
   })
 
+  it('a replayed request is rate-limited and capped: no DATA 1 flood from forged RRQs', async () => {
+    const t = setup()
+    t.files.files.set('f.bin', bytes(2000))
+    // 1,000 copies of the same RRQ in one second: the per-client bucket (4/s) lets 4 through.
+    for (let i = 0; i < 1000; i++) t.engine.onRequest(rrq('f.bin'), DEVICE)
+    await flush()
+    expect(t.net.sent.length).toBeLessThanOrEqual(4)
+    expect(t.engine.rateDrops).toBeGreaterThanOrEqual(996)
+    // Over many seconds, still never more than the first packet plus 5 repeats.
+    for (let s = 0; s < 8; s++) {
+      await t.clock.advance(1000)
+      for (let i = 0; i < 50; i++) t.engine.onRequest(rrq('f.bin'), DEVICE)
+      await flush()
+    }
+    expect(t.net.sent.filter((x) => x.packet.op === 'DATA')).toHaveLength(6)
+  })
+
   it('retransmits a verified peer at most 5 times, then times out', async () => {
     const t = setup()
     t.files.files.set('f.bin', bytes(2000))

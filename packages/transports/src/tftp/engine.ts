@@ -237,16 +237,18 @@ export class TftpEngine {
     const dir = p.op === 'RRQ' ? 'get' : 'put'
     const name = requestedName(p.filename)
     const key = `${src}:${from.port}:${p.op}:${p.filename}`
-    // A retransmitted request for a transfer that is not verified yet: send its first packet again,
-    // once per request received (never on our own timer).
-    const dup = this.xfers.get(key)
-    if (dup) return dup.repeatFirst()
+    // The rate limits come first, duplicates included: a forged, replayed request must not make
+    // the server resend its first packet faster than it would answer new requests.
     let client = this.perClient.get(src)
     if (!client) this.perClient.set(src, (client = new Bucket(this.limits.requestsPerClientPerSec, this.o.clock)))
     if (!this.requests.take() || !client.take()) {
       this.rateDropped++
       return
     }
+    // A retransmitted request for a transfer that is not verified yet: send its first packet again,
+    // once per request received (never on our own timer), at most `retries` times.
+    const dup = this.xfers.get(key)
+    if (dup) return dup.repeatFirst()
     if (p.mode.toLowerCase() !== 'octet') return this.refuse(from, dir, name, ERR.UNDEFINED, 'Only binary (octet) transfers are supported', 'not octet mode')
     if (p.optionError) return this.refuse(from, dir, name, ERR.OPTION, 'Option negotiation failed', p.optionError)
     if (this.xfers.size >= this.limits.maxTransfers || [...this.xfers.values()].filter((x) => x.src === src).length >= this.limits.perClient) {
@@ -390,8 +392,11 @@ class Xfer {
   }
 
   /** The client asked again before it was verified: answer that request with the same first packet. */
+  private repeats = 0
   repeatFirst(): void {
     if (this.verified || this.finished || !this.sock || !this.last) return
+    if (this.repeats >= this.e.limits.retries) return
+    this.repeats++
     this.sock.send(this.last)
   }
 
