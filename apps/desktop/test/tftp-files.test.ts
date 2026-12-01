@@ -220,6 +220,19 @@ describe('platform-specific', () => {
     writeFileSync(join(dir, 'hidden.bin'), 'b')
     const { execFileSync } = await import('node:child_process')
     execFileSync('attrib', ['+h', join(dir, 'hidden.bin')])
+    // Diagnostics for CI logs: where PowerShell's time goes on this machine (startup alone, the old
+    // cmdlet query, the new query with a stripped and with a full environment).
+    const ps = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    const OLD = "$ErrorActionPreference='Stop'; Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force | Where-Object { $_.Attributes -band 2 } | ForEach-Object { $_.Name }"
+    const { execFile } = await import('node:child_process')
+    const time = (script: string, env: NodeJS.ProcessEnv) =>
+      new Promise<string>((res) => {
+        const t0 = Date.now()
+        const c = execFile(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, HOPLINE_TFTP_DIR: dir }, timeout: 20_000, windowsHide: true }, (e) => res(`${Date.now() - t0} ms${e ? ` (${e.message.split('\n')[0]!.slice(0, 80)})` : ''}`))
+        c.stdin?.end()
+      })
+    const bare = { SystemRoot: process.env['SystemRoot'] ?? 'C:\\Windows' }
+    process.stderr.write(`[tftp-diag] exit0 ${await time('exit 0', bare)}; old ${await time(OLD, bare)}; new ${await time(HIDDEN_NAMES_SCRIPT, bare)}; new+fullenv ${await time(HIDDEN_NAMES_SCRIPT, process.env)}\n`)
     const r = await queryHiddenNames(dir)
     // The error and the time taken are in the message so a CI failure says why.
     expect(r, JSON.stringify({ error: r.error, ms: r.ms })).toMatchObject({ names: new Set(['hidden.bin']) })
