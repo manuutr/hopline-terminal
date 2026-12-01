@@ -563,6 +563,30 @@ export interface AgentRequest {
   summon?: boolean
 }
 
+/** The one-time chaining of the rows that existed before the chain (the 1.5 upgrade). */
+export interface AuditChainGenesis {
+  /** When the upgrade chained them (ms). */
+  at: number
+  rows: number
+  /** The newest row chained then; rows after it were chained when written. */
+  lastId: number
+}
+
+/** "Verify integrity": the chain recomputed from the first row (main/db/audit.ts). */
+export type AuditVerifyResult =
+  | { ok: true; rows: number; head: string; lastId: number | null; genesis: AuditChainGenesis | null }
+  | { ok: false; rows: number; brokenId: number; problem: string; genesis: AuditChainGenesis | null }
+
+export type AuditExportFormat = 'jsonl' | 'md'
+
+export interface AuditExportResult {
+  /** Null: the save dialog was cancelled. */
+  file: string | null
+  rows: number
+  head: string | null
+  verified: boolean
+}
+
 export interface AuditRow {
   id: number
   ts: number
@@ -1087,6 +1111,10 @@ export interface HoplineApi {
   }
   audit: {
     list(limit?: number): Promise<AuditRow[]>
+    /** Recompute the hash chain in main (batched; a large log takes a moment). */
+    verify(): Promise<AuditVerifyResult>
+    /** Verify, then save the whole log through main's save dialog. */
+    exportTo(format: AuditExportFormat): Promise<AuditExportResult>
   }
   workspaceChat: import('./workspace-chat').WorkspaceChatApi
   packets: import('./packets').PacketsApi

@@ -563,7 +563,10 @@ if (primary) void app.whenReady().then(async () => {
     policy,
     audit,
     saveFile: async (name) => {
-      const r = await dialog.showSaveDialog({ title: 'Export what left this machine', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'JSON Lines', extensions: ['jsonl'] }] })
+      // The egress log and the audit log (JSON Lines or Markdown) export through here.
+      const isAudit = name.startsWith('hopline-audit-')
+      const md = name.endsWith('.md')
+      const r = await dialog.showSaveDialog({ title: isAudit ? 'Export audit log' : 'Export what left this machine', defaultPath: join(app.getPath('documents'), name), filters: [md ? { name: 'Markdown', extensions: ['md'] } : { name: 'JSON Lines', extensions: ['jsonl'] }] })
       return r.canceled ? null : (r.filePath ?? null)
     }
   })

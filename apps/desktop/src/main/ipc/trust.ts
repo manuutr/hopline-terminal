@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { AuditExportResult } from '@shared/types'
 import type { AuditLog } from '../db/audit'
 import type { EgressLog } from '../egress/store'
 import type { PolicyService } from '../policy/policy'
@@ -15,12 +16,17 @@ const none = { parse: (): undefined => undefined }
 const RowId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 export const EgressQuerySchema = z.object({ search: z.string().max(200).optional(), limit: z.number().int().min(1).max(2000).optional() }).strict()
 const Ids = z.array(RowId).max(5000)
+export const AuditExportFormatSchema = z.enum(['jsonl', 'md'])
+
+const noAudit = (): never => {
+  throw new Error('The audit log is not available.')
+}
 
 export interface TrustDeps {
   egress: EgressLog
   policy: PolicyService
-  /** Exports are audited, like the backups and sessions exports. */
-  audit?: Pick<AuditLog, 'append'>
+  /** Exports are audited, like the backups and sessions exports; also "Verify integrity" and the audit log export. */
+  audit?: Pick<AuditLog, 'append'> & Partial<Pick<AuditLog, 'verify' | 'export'>>
   /** A save dialog in main (e2e stubs it). Null: cancelled. */
   saveFile: (defaultName: string) => Promise<string | null>
 }
@@ -54,7 +60,33 @@ export function trustHandlers(d: TrustDeps): Record<string, Handler> {
       })
       return { file, rows }
     }),
-    'policy:info': h(none, () => d.policy.info)
+    'policy:info': h(none, () => d.policy.info),
+    // Main walks the chain in batches (db/audit.ts), so a large log does not block the window.
+    'audit:verify': h(none, () => (d.audit?.verify ? d.audit.verify() : noAudit())),
+    'audit:export': h(AuditExportFormatSchema, async (format): Promise<AuditExportResult> => {
+      const audit = d.audit?.export ? d.audit : noAudit()
+      const file = await d.saveFile(`hopline-audit-${new Date().toISOString().slice(0, 10)}.${format}`)
+      if (!file) return { file: null, rows: 0, head: null, verified: false }
+      const out = await audit.export!(format)
+      await writePrivateFile(file, out.chunks)
+      // Audited like every export. This row chains onto the exported head, so the head in the file
+      // stays a point on the live chain.
+      audit.append({
+        sessionId: null,
+        sessionName: '(audit log)',
+        host: '',
+        source: 'user',
+        command: 'export audit log',
+        kind: 'export',
+        decision: 'executed',
+        reason: `exported ${out.rows} audit row${out.rows === 1 ? '' : 's'} (${format === 'md' ? 'Markdown' : 'JSON Lines'}, chain ${out.verify.ok ? 'intact' : `broken at row ${out.verify.brokenId}`}, head ${out.head.slice(0, 16)}) to ${file}`,
+        approver: null,
+        durationMs: null,
+        bytes: null,
+        redactions: null
+      })
+      return { file, rows: out.rows, head: out.head, verified: out.verify.ok }
+    })
   }
 }
 
