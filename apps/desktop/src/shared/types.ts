@@ -11,6 +11,7 @@ import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } 
 import type { PolicyInfo } from './policy'
 import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
 import type { ForwardApi, ForwardSpec, TransferApi } from './files'
+import type { TftpApi } from './tftp'
 
 export type { Platform, SessionPlatform, Classification }
 
@@ -622,8 +623,9 @@ export interface AuditRow {
    * snippet or button-bar button the user ran. `multi`: send-to-many and multi-device runs.
    * `backup`: a config backup capture. `transfer`: SFTP/SCP file operations; `forward`: port forwards.
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
+   * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch'
+  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -1168,6 +1170,8 @@ export interface HoplineApi {
   transfer: TransferApi
   /** Port forwarding per tab (shared/files.ts). */
   forward: ForwardApi
+  /** The built-in TFTP server (docs/design/TFTP.md). */
+  tftp: TftpApi
   /** Config backups. Config text is always redacted; there is no restore (nothing is pushed to a device). */
   backups: {
     list(sessionId?: string): Promise<BackupVersion[]>
