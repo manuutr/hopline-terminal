@@ -65,6 +65,11 @@ export interface CheckRead {
   table?: CheckTable
   /** The output or the table was capped, so it is not complete. */
   truncated?: boolean
+  /**
+   * The table is per-protocol route counts (`PROTOCOL`, `ROUTES`) from a route summary, read
+   * because the routing table was larger than Hopline Terminal keeps. `command` is the summary.
+   */
+  counts?: boolean
 }
 
 export interface SnapshotSummary {
@@ -72,7 +77,7 @@ export interface SnapshotSummary {
   device: string
   platform: string
   at: number
-  checks: { id: CheckId; label: string; command: string; status: RunStatus; reason?: string; rows?: number; truncated?: boolean }[]
+  checks: { id: CheckId; label: string; command: string; status: RunStatus; reason?: string; rows?: number; truncated?: boolean; counts?: boolean }[]
 }
 
 export interface CellChange {
@@ -93,8 +98,11 @@ export interface CheckDiff {
   label: string
   command: string
   outcome: CheckOutcome
-  /** How it was compared: parsed rows, or normalised text lines when no template parsed both. */
-  mode: 'table' | 'text'
+  /**
+   * How it was compared: parsed rows, normalised text lines when no template parsed both, or route
+   * counts per protocol when the routing table was too large to keep.
+   */
+  mode: 'table' | 'text' | 'counts'
   /** Why it could not be compared, or why it is not available. */
   reason?: string
   /** One sentence per finding, most important first. */
@@ -205,6 +213,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
   if (failed(before))
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
+  if (before.counts || after.counts) return compareCounts(b, before, after)
   if (before.truncated || after.truncated)
     return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Hopline Terminal keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
 
@@ -218,6 +227,45 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
   const del = ops.filter((o) => o.op === 'del').length
   const add = ops.length - del
   return { ...b, outcome: 'changed', mode: 'text', summary: [`${before.label}: ${del} line${del === 1 ? '' : 's'} gone, ${add} new (compared as text)`], lines: ops.slice(0, MAX_LINES_SHOWN) }
+}
+
+const countOf = (t: CheckTable | undefined): Map<string, number> => new Map((t?.rows ?? []).map((r) => [r[0] ?? '', Number(r[1])]))
+
+/**
+ * Route counts per protocol (the routing table was larger than Hopline Terminal keeps). Both reads
+ * must be counts: a full table on one side and counts on the other cannot be compared.
+ */
+function compareCounts(b: ReturnType<typeof base>, before: CheckRead, after: CheckRead): CheckDiff {
+  const out = { ...b, command: after.counts ? after.command : before.command, mode: 'counts' as const }
+  if (!before.counts || !after.counts || !before.table || !after.table) {
+    const reason = before.counts
+      ? 'the before snapshot has route counts only (its routing table was too large to keep), but the routing table was read in full after the change. Take a new before snapshot.'
+      : 'the routing table grew larger than Hopline Terminal keeps (64 KB) after the change, so only route counts were read. Take a new before snapshot to compare counts.'
+    return { ...out, outcome: 'unreadable', reason, summary: [`${before.label}: ${before.counts ? 'route counts before, full table after' : 'too large after the change, compare again from a new before snapshot'}`] }
+  }
+  const was = countOf(before.table)
+  const now = countOf(after.table)
+  const added: string[][] = []
+  const removed: string[][] = []
+  const changed: RowChange[] = []
+  for (const [k, v] of now) {
+    const old = was.get(k)
+    if (old === undefined) added.push([k, String(v)])
+    else if (old !== v) changed.push({ key: k, changes: [{ column: 'ROUTES', before: String(old), after: String(v) }] })
+  }
+  for (const [k, v] of was) if (!now.has(k)) removed.push([k, String(v)])
+  // The total first: it is what moved; then each protocol that changed.
+  const isTotal = (k: string) => /(^| )total$/.test(k)
+  changed.sort((x, y) => Number(!isTotal(x.key)) - Number(!isTotal(y.key)))
+  // `total` → "Routes, total", `inet.0 total` → "Routes in inet.0, total", `ospf 1` → "Routes from ospf 1".
+  const label = (k: string) => (isTotal(k) ? `Routes${k === 'total' ? '' : ` in ${k.replace(/ total$/, '')}`}, total` : `Routes from ${k}`)
+  const summary = [
+    ...changed.slice(0, 6).map((c) => `${label(c.key)}: ${c.changes[0]!.before} → ${c.changes[0]!.after}`),
+    ...removed.slice(0, 3).map((r) => `${label(r[0]!)}: ${r[1]} → none`),
+    ...added.slice(0, 3).map((r) => `${label(r[0]!)}: none → ${r[1]}`)
+  ]
+  const outcome: CheckOutcome = added.length || removed.length || changed.length ? 'changed' : 'same'
+  return { ...out, outcome, headers: [...after.table.headers], summary, added, removed, changed }
 }
 
 /** A row's key as the user reads it: `10.1.0.0/16`, `blue 10.1.0.0/16`, `Gi1/0/3`. */
