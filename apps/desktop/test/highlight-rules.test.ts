@@ -38,7 +38,7 @@ describe('checkRegex', () => {
     ['\\s*\\s*\\s*x', /one open-ended repeat/],
     ['a*a*a*b', /one open-ended repeat/],
     ['a+a+b', /one open-ended repeat/],
-    ['.*\\w{0,31}\\w{0,31}x', /too many ways|few choices/],
+    ['.*\\w{0,31}\\w{0,31}x', /too many ways|slow on long lines/],
     // Exponential with no groups at all, through the repeat count.
     ['a?'.repeat(30) + 'a'.repeat(30), /at most 8 repeats/],
     // Exponential through alternation without repeats.
@@ -75,30 +75,44 @@ describe('checkRegex', () => {
     expect(checkRegex(p)).toMatch(msg)
   })
 
-  it('never lets a pattern take long on a hostile line, at the limits', () => {
-    // The worst shapes the validator still accepts, on lines built to make them backtrack.
-    const worst = [
-      '.*\\w{0,3}x',
-      '\\s*\\w?\\w?y$',
-      '.*(?:a|b)(?:a|b)x',
-      '\\w{0,7}\\w{0,7}\\w{0,3}a?x',
-      'a?'.repeat(8) + 'a'.repeat(8) + 'b',
-      '%.*-[0-2]-',
-      '[\\w-]+-[0-2]-[A-Z0-9_]+'
-    ]
+  it.each([
+    // Long fixed repeats add no choices but lengthen every attempt.
+    ['.*\\w?\\w?\\w{100}\\w{100}x', /slow on long lines/],
+    ['.*\\w{100}x', /slow on long lines/],
+    ['\\w{0,100}\\w{0,4}\\w{100}\\w{100}x', /too many ways/],
+    ['.*\\w{0,4}\\w{0,4}x', /slow on long lines/]
+  ])('refuses the slow but group-free %s', (p, msg) => {
+    expect(checkRegex(p)).toMatch(msg)
+  })
+
+  // The most expensive shapes the validator still accepts, each on lines built to make it backtrack.
+  it.each([
+    '.*\\w{0,3}x',
+    '.*\\w{15}x',
+    '.*aaaaaaaaaaaaaaab',
+    '.*\\w{0,2}x',
+    '\\s*\\w?\\w?y$',
+    '.*(?:a|b)x',
+    '\\w{0,100}\\w{0,4}x',
+    '\\w{0,63}\\w{0,7}x',
+    '\\w{0,7}\\w{0,7}\\w{0,3}a?x',
+    'a?'.repeat(8) + 'a'.repeat(8) + 'b',
+    '\\w{100}\\w{100}\\w{100}x',
+    '%.*-[0-2]-',
+    '%[\\w-]+-[0-2]-[A-Z0-9_]+'
+  ])('a full terminal of %s stays fast on any hostile line', (p) => {
+    expect(checkRegex(p)).toBeNull()
+    const re = ruleRegExp(rule(p, 'regex', { caseSensitive: false }))!
     const lines = ['a'.repeat(LIMITS.scan), ' '.repeat(LIMITS.scan), 'ab'.repeat(LIMITS.scan / 2), '%-'.repeat(LIMITS.scan / 2), 'a-0-'.repeat(LIMITS.scan / 4)]
-    for (const p of worst) expect(checkRegex(p), p).toBeNull()
-    const res = worst.map((p) => ruleRegExp(rule(p))!)
-    const t0 = performance.now()
-    for (let i = 0; i < LIMITS.active; i++) {
-      const re = res[i % res.length]!
-      for (const line of lines) {
+    for (const line of lines) {
+      const t0 = performance.now()
+      for (let i = 0; i < LIMITS.active; i++) {
         re.lastIndex = 0
         for (let m = re.exec(line); m; m = re.exec(line)) if (!m[0]) re.lastIndex++
       }
+      // The most rules a terminal uses, all of this shape, on one line. Refused shapes take several seconds.
+      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(1000)
     }
-    // A full set of the worst rules on five hostile lines: well under a second even on a slow CI box.
-    expect(performance.now() - t0).toBeLessThan(1000)
   })
 })
 

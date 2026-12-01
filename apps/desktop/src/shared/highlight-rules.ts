@@ -10,7 +10,9 @@
  * - groups `( )` and `(?: )` for alternation, but a group is never repeated (`(ab)+` is refused:
  *   nested repeats and repeated alternation are where exponential backtracking comes from);
  * - repeats `* + ? {n} {n,} {n,m}` on a single character or class only, at most {@link LIMITS}.repeats
- *   of them, at most one open-ended (`* + {n,}`), and a bounded "ways to match" product;
+ *   of them, at most one open-ended (`* + {n,}`), and a bounded backtracking cost: the product of
+ *   the choices (alternatives, `{n,m}` ranges) times the characters one attempt can step through,
+ *   kept much smaller when there is an open-ended repeat (each start position then tries every length);
  * - no back-references, lookarounds, named groups or Unicode property escapes.
  *
  * The scan is capped too: rules only look at the first {@link LIMITS}.scan characters of a line.
@@ -60,10 +62,12 @@ export const LIMITS = {
   unbounded: 1,
   /** Largest `{n,m}` bound. */
   bound: 100,
-  /** Product of the choices a regex has (group alternatives, bounded repeat ranges)... */
+  /** Product of the choices a regex has (group alternatives, bounded repeat ranges). */
   ways: 512,
-  /** ...and the much smaller product allowed next to an open-ended repeat. */
-  waysUnbounded: 4,
+  /** Choices × characters one attempt steps through: a worst-case work estimate per start position... */
+  cost: 65_536,
+  /** ...and after an open-ended repeat, retried for every length it tries, so far smaller. */
+  costUnbounded: 16,
   /** Characters of a line the rules look at. */
   scan: 512,
   /** Rules in effect in one terminal (all selected sets together); the rest are ignored. */
@@ -119,6 +123,10 @@ export function checkRegex(p: string): string | null {
   let repeats = 0
   let unbounded = 0
   let ways = 1
+  // Characters one attempt can step through: each atom's largest repeat count, all alternatives summed.
+  let steps = 0
+  // Steps counted when the open-ended repeat was met: only what follows it is retried per length.
+  let stepsAtOpen = -1
   // The latest repeat, so it can be let off when it turns out to end the pattern (or a top-level
   // alternative): nothing follows it, so it never backtracks.
   let tail: { unbounded: boolean; factor: number } | null = null
@@ -129,6 +137,7 @@ export function checkRegex(p: string): string | null {
   }
   const top = () => stack[stack.length - 1]!
   const atom = () => {
+    steps += 1
     top().cur += 1
     last = 'atom'
   }
@@ -230,6 +239,8 @@ export function checkRegex(p: string): string | null {
       repeats++
       if (max === null) unbounded++
       else ways *= max - min + 1
+      steps += (max ?? 1) - 1
+      if (max === null && stepsAtOpen < 0) stepsAtOpen = steps
       tail = { unbounded: max === null, factor: max === null ? 1 : max - min + 1 }
       top().cur += min - 1
       last = 'repeat'
@@ -249,8 +260,10 @@ export function checkRegex(p: string): string | null {
   freeTail()
   if (repeats > LIMITS.repeats) return `Use at most ${LIMITS.repeats} repeats (* + ? {n,m}).`
   if (unbounded > LIMITS.unbounded) return 'Use at most one open-ended repeat (* + or {n,}). Bound the others, like \\w{1,30}.'
-  if (unbounded > 0 && ways > LIMITS.waysUnbounded) return 'Next to an open-ended repeat (* + or {n,}), use at most a few choices: fewer alternatives and smaller {n,m} ranges.'
-  if (ways > LIMITS.ways) return 'The pattern has too many ways to match. Use fewer alternatives or smaller {n,m} ranges.'
+  if (ways > LIMITS.ways || (unbounded ? ways * (steps - stepsAtOpen) > LIMITS.costUnbounded : ways * steps > LIMITS.cost))
+    return unbounded
+      ? 'The pattern could be slow on long lines. Next to an open-ended repeat (* + or {n,}), use fewer alternatives and smaller {n,m} counts.'
+      : 'The pattern has too many ways to match. Use fewer alternatives or smaller {n,m} counts.'
   const f = top()
   if (Math.min(f.minLen, f.cur) < 1) return 'The pattern can match empty text. It must match at least one character.'
   try {

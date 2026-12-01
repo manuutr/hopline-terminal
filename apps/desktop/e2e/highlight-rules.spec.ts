@@ -54,7 +54,29 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await dlg.getByLabel('Preview text').fill('GigabitEthernet1/0/1 is up')
   await expect(preview.locator('span', { hasText: /^Ethernet1\/0\/1$/ })).toHaveCSS('background-color', /rgb/)
   await expect(preview.locator('span', { hasText: /^Gigabit$/ })).toBeVisible()
+  // Reordering by keyboard keeps focus on the moved rule.
+  await editor.getByRole('button', { name: 'Add rule' }).click()
+  await editor.getByLabel('Rule 2 pattern').fill('up')
+  await editor.getByRole('button', { name: 'Move rule 2 up' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(editor.getByLabel('Rule 1 pattern')).toHaveValue('up')
+  await expect(editor.getByRole('button', { name: 'Move rule 1 down' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(editor.getByLabel('Rule 2 pattern')).toHaveValue('up')
+  await expect(editor.getByRole('button', { name: 'Move rule 2 up' })).toBeFocused()
+  await editor.getByRole('button', { name: 'Delete rule 2' }).click()
+
+  // Turning on the Network examples goes through the Settings form and main.
+  await sets.getByRole('switch', { name: 'Use Network examples' }).click()
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dlg).toBeHidden()
+  const selection = () => page.evaluate(() => (window as unknown as { hopline: { settings: { get: () => Promise<{ termHighlightSets: string[] }> } } }).hopline.settings.get().then((s) => s.termHighlightSets))
+  expect(await selection()).toEqual(['mine', 'network'])
+  await page.keyboard.press(`${MOD}+Comma`)
+  await dlg.getByRole('tab', { name: 'Terminal' }).click()
+  await expect(sets.getByRole('switch', { name: 'Use Network examples' })).toHaveAttribute('aria-checked', 'true')
+  await expect(dlg.getByLabel('Rule 1 pattern')).toHaveValue('Ethernet1/0/\\d')
+  await page.keyboard.press('Escape')
   await expect(dlg).toBeHidden()
 
   // The terminal: built-in blue on "Gigabit", the rule's black on yellow from "Ethernet" on.
@@ -73,7 +95,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await page.getByRole('menuitem', { name: 'Overrides…' }).click()
   const od = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
   const row = od.locator('[data-override="termHighlightSets"]')
-  await expect(row).toContainText('My rules · Settings')
+  await expect(row).toContainText('My rules, Network examples · Settings')
   await row.getByRole('switch', { name: 'Override highlight rules' }).click()
   await row.getByRole('button', { name: 'My rules' }).click()
   await expect(row.getByRole('button', { name: 'My rules' })).toHaveAttribute('aria-pressed', 'false')

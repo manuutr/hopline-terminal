@@ -58,11 +58,11 @@ Turn on **Log session output to a file** on a session (or for a whole folder wit
 
 ### Your own highlight rules
 
-**Settings › Terminal › Highlight rules** adds your own patterns on top of the built-in colours. A rule has a pattern, a match type, a colour from the terminal theme's palette, an optional background, bold, underline and **Match case**. Rules paint after the built-in colours and win where they overlap; between your own rules, the one higher in the list wins. Like the built-in colouring, rules are display-only, stop under a flood, and are off while **Output highlighting** is off.
+**Settings › Terminal › Highlight rules** adds your own patterns on top of the built-in colours. A rule has a pattern, a match type, a colour from the terminal theme's palette, an optional background, bold, underline and **Match case**. Rules paint after the built-in colours and win where they overlap; between your own rules, the one higher in the list wins. Like the built-in colouring, rules are display-only, stop under a flood, leave output that carries its own colours alone, and are off while **Output highlighting** is off.
 
 - **Whole word** matches the text with nothing joined to it, where `-` counts as part of a word: `disabled` does not match inside `err-disabled`.
 - **Text** matches the text anywhere.
-- **Regex** accepts a safe subset, so no pattern can stall the terminal: characters, classes such as `[0-2]` and `\d`, `^`, `$`, `\b` and groups with `|`. Repeats (`*`, `+`, `?`, `{n,m}`) apply to one character or class, never to a group. Back-references and lookarounds are refused. A pattern may have one open-ended repeat besides one at its very end. The editor says why a pattern is refused, and nothing is saved until every rule is valid.
+- **Regex** accepts a safe subset, so no pattern can stall the terminal: characters, classes such as `[0-2]` and `\d`, `^`, `$`, `\b` and groups with `|`. Repeats (`*`, `+`, `?`, `{n,m}`) apply to one character or class, never to a group. Back-references and lookarounds are refused. A pattern may have one open-ended repeat besides one at its very end, and only a short pattern after it; long fixed repeats and many alternatives are refused too. The editor says why a pattern is refused, and nothing is saved until every rule is valid.
 
 Rules only look at the first 512 characters of a line, and a terminal uses at most 64 rules.
 

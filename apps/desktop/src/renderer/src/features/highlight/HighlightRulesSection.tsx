@@ -52,17 +52,19 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
       return false
     }
   }
+  // Always from the store at the moment of saving: an edit may have saved while a dialog was open.
+  const latest = () => useHighlightRules.getState().list
   const addSet = async (set: HighlightRuleSet) => {
-    if (list.length >= LIMITS.sets) return void toast.error(`You can keep up to ${LIMITS.sets} rule sets.`)
-    if (await save([...list, set])) setEditing(set.id)
+    if (latest().length >= LIMITS.sets) return void toast.error(`You can keep up to ${LIMITS.sets} rule sets.`)
+    if (await save([...latest(), set])) setEditing(set.id)
   }
   const importFile = async () => {
     try {
       const got = await window.hopline.ux.rules.import()
       if (!got) return
-      const room = LIMITS.sets - list.length
+      const room = LIMITS.sets - latest().length
       if (got.length > room) return void toast.error(`That file has ${got.length} sets; there is room for ${room} more.`)
-      if (await save([...list, ...got])) {
+      if (await save([...latest(), ...got])) {
         setEditing(got[0]!.id)
         toast.success(got.length === 1 ? `Imported ${got[0]!.name}. Turn it on to use it.` : `Imported ${got.length} rule sets. Turn them on to use them.`)
       }
@@ -80,7 +82,8 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
   const removeSet = async (s: HighlightRuleSet) => {
     if (!(await askConfirm(`Delete ${s.name}?`, 'Hosts and folders that use it stop using it. Export it first to keep a copy.', 'Delete'))) return
     if (inUse(s.id)) use(s.id, false)
-    if (await save(list.filter((x) => x.id !== s.id))) setEditing(list.find((x) => x.id !== s.id)?.id ?? NETWORK_SET_ID)
+    const rest = latest().filter((x) => x.id !== s.id)
+    if (await save(rest)) setEditing(rest[0]?.id ?? NETWORK_SET_ID)
   }
 
   return (
@@ -188,6 +191,11 @@ function SetEditor({ set, form, onExport, onDelete }: { set: HighlightRuleSet; f
     const [r] = rules.splice(i, 1)
     rules.splice(i + by, 0, r!)
     change({ ...draft, rules })
+    // Keep the keyboard on the moved rule: the same arrow if it can go further, else the other one.
+    requestAnimationFrame(() => {
+      const li = document.querySelector(`[data-rule="${r!.id}"]`)
+      ;(li?.querySelector<HTMLButtonElement>(`[data-move="${by}"]:not(:disabled)`) ?? li?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)'))?.focus()
+    })
   }
 
   return (
@@ -273,10 +281,10 @@ function RuleRow({ rule: r, index, count, error, onChange, onMove, onRemove }: {
         <Toggle inline label="Underline" checked={r.underline} onChange={(v) => onChange({ underline: v })} />
         <Toggle inline label="Match case" checked={r.caseSensitive} onChange={(v) => onChange({ caseSensitive: v })} />
         <span className="ml-auto flex items-center">
-          <Button size="icon-sm" variant="ghost" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move rule ${n} up`}>
+          <Button size="icon-sm" variant="ghost" data-move="-1" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move rule ${n} up`}>
             <ArrowUp aria-hidden />
           </Button>
-          <Button size="icon-sm" variant="ghost" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move rule ${n} down`}>
+          <Button size="icon-sm" variant="ghost" data-move="1" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move rule ${n} down`}>
             <ArrowDown aria-hidden />
           </Button>
           <Button size="icon-sm" variant="ghost" className="hover:text-danger" onClick={onRemove} aria-label={`Delete rule ${n}`}>
