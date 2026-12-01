@@ -1,6 +1,6 @@
 import { ArrowDownToLine, ArrowUpFromLine, Check, Copy, FolderSearch, RotateCcw, X } from 'lucide-react'
 import { toast } from '../../lib/notify'
-import type { TransferItem } from '@shared/files'
+import { isModem, type TransferItem } from '@shared/files'
 import { useShallow } from 'zustand/react/shallow'
 import { Button, cn, Toggle, Tooltip } from '../../design'
 import { isCaptureName } from '@shared/packets'
@@ -62,7 +62,7 @@ function Row({ it }: { it: TransferItem }): React.JSX.Element {
               </Button>
             </Tooltip>
           )}
-          {(it.state === 'error' || it.state === 'cancelled') && (
+          {(it.state === 'error' || it.state === 'cancelled') && !isModem(it.protocol) && (
             <Tooltip label={it.protocol === 'sftp' ? 'Retry (resumes where it stopped)' : 'Retry (SCP starts over)'}>
               <Button
                 variant="ghost"

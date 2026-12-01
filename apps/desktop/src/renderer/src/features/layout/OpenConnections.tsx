@@ -14,6 +14,7 @@ import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
 import { openForwards } from '../forwards/ForwardsDialog'
+import { MODEM_ENTRIES, startModem } from '../files/modem'
 import { backupNow, openBackups } from '../backups/store'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
@@ -195,6 +196,23 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   <ContextItem label="Port forwarding…" onSelect={() => openForwards(focused.tabId)} />
                 </>
               )}
+              <CM.Sub>
+                <CM.SubTrigger className={menuItem} disabled={focused.state !== 'connected'}>
+                  <MenuText label="XMODEM / YMODEM" />
+                  <MenuChevron />
+                </CM.SubTrigger>
+                <CM.Portal>
+                  <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
+                    {MODEM_ENTRIES.filter((m) => m.direction === 'upload').map((m) => (
+                      <ContextItem key={m.id} label={m.title} keys={sc(m.id)} onSelect={() => void startModem(focused.tabId, m)} />
+                    ))}
+                    <CM.Separator className={menuSeparator} />
+                    {MODEM_ENTRIES.filter((m) => m.direction === 'download').map((m) => (
+                      <ContextItem key={m.id} label={m.title} keys={sc(m.id)} onSelect={() => void startModem(focused.tabId, m)} />
+                    ))}
+                  </CM.SubContent>
+                </CM.Portal>
+              </CM.Sub>
               <ContextItem label="Run on…" onSelect={() => useMulti.getState().show('run', { tabs: [focused.tabId] })} />
               <ContextItem label="Send to…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
