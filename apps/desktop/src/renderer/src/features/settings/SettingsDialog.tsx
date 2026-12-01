@@ -522,6 +522,23 @@ export function SettingsDialog(): React.JSX.Element {
                   <Toggle label="Autocomplete" checked={form.termAutocomplete} onChange={(v) => up('termAutocomplete', v)} />
                 </Row>
               </Section>
+              <Section id="paste" title="Paste">
+                <Row k="pasteLineDelayMs" label="Line delay" hint="Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it.">
+                  <div className="flex items-center gap-2">
+                    <Input type="number" min={0} max={5000} step={50} value={form.pasteLineDelayMs} onChange={(e) => up('pasteLineDelayMs', Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-24" aria-label="Line delay in milliseconds" />
+                    <span className="text-xs text-fg-subtle">ms</span>
+                  </div>
+                </Row>
+                <Row k="pasteCharDelayMs" label="Character delay" hint="Wait between characters of a multi-line paste. Single keystrokes are never delayed.">
+                  <div className="flex items-center gap-2">
+                    <Input type="number" min={0} max={100} value={form.pasteCharDelayMs} onChange={(e) => up('pasteCharDelayMs', Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-24" aria-label="Character delay in milliseconds" />
+                    <span className="text-xs text-fg-subtle">ms</span>
+                  </div>
+                </Row>
+                <Row k="pasteWaitPrompt" label="Wait for the prompt between lines" hint="Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway.">
+                  <Toggle label="Wait for the prompt between lines" checked={form.pasteWaitPrompt} onChange={(v) => up('pasteWaitPrompt', v)} />
+                </Row>
+              </Section>
               <HighlightRulesSection form={form} up={up} />
             </>
           )}

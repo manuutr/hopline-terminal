@@ -31,6 +31,7 @@ export const SETTINGS_SECTIONS = {
   connections: { tab: 'connections', title: 'Connections' },
   logging: { tab: 'connections', title: 'Logging' },
   terminal: { tab: 'terminal', title: 'Terminal' },
+  paste: { tab: 'terminal', title: 'Paste' },
   appearance: { tab: 'general', title: 'Appearance' },
   notifications: { tab: 'general', title: 'Notifications' },
   themes: { tab: 'themes', title: 'Themes and fonts' },
@@ -93,6 +94,10 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'termHighlightSets', section: 'terminal', label: 'Highlight rules', keywords: 'keyword custom pattern regex colour color highlight rule set import export' },
   { key: 'termScreenReader', section: 'terminal', label: 'Screen reader mode', keywords: 'accessibility a11y screen reader nvda jaws voiceover orca narrator announce blind' },
   { key: 'termAutocomplete', section: 'terminal', label: 'Autocomplete', keywords: 'ghost text completion hints suggestions' },
+  // Terminal → Paste
+  { key: 'pasteLineDelayMs', section: 'paste', label: 'Line delay', keywords: 'paste pacing line send delay securecrt slow dropped characters' },
+  { key: 'pasteCharDelayMs', section: 'paste', label: 'Character delay', keywords: 'paste pacing character send delay securecrt slow dropped characters' },
+  { key: 'pasteWaitPrompt', section: 'paste', label: 'Wait for the prompt between lines', keywords: 'paste pacing prompt wait slow device config' },
   // Workspace → Appearance
   { key: 'theme', section: 'appearance', label: 'Theme', keywords: 'dark light app ui mode' },
   { key: 'buttonBar', section: 'appearance', label: 'Button bar', keywords: 'snippets buttons toolbar' },

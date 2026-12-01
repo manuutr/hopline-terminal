@@ -86,6 +86,14 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`hopline://settings/terminal/termScreenReader` |
 | **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`hopline://settings/terminal/termAutocomplete` |
 
+### Terminal › Paste
+
+| Setting | What it does | Default | Key and deep link |
+| --- | --- | --- | --- |
+| **Line delay** | Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it. | 0 ms (off) | `pasteLineDelayMs`<br>`hopline://settings/paste/pasteLineDelayMs` |
+| **Character delay** | Wait between characters of a multi-line paste. Single keystrokes are never delayed. | 0 ms (off) | `pasteCharDelayMs`<br>`hopline://settings/paste/pasteCharDelayMs` |
+| **Wait for the prompt between lines** | Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway. | Off | `pasteWaitPrompt`<br>`hopline://settings/paste/pasteWaitPrompt` |
+
 ### Themes and fonts
 
 | Setting | What it does | Default | Key and deep link |
@@ -140,6 +148,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-60 settings in 13 sections.
+63 settings in 14 sections.
 
 <!-- /generated:settings -->

@@ -46,6 +46,16 @@ Layouts are stored on this machine with the app's other local settings. They are
 - Pasting more than one line asks first, with a preview: each line is sent as a command. The preview marks each line with what the guard makes of it (**config**, **disruptive**, **deny-listed**), following the modes the lines enter (`configure terminal`, `interface …`, `exit`, `end`) from the mode the prompt shows, and counts them above. With a disruptive or deny-listed line, the **Paste** button is red and Cancel has focus, so Enter does not paste by accident. It only informs: Hopline Terminal does not filter what you paste or type yourself.
 
   ![A five-line paste: the shutdown line is marked disruptive](img/paste-preflight.png)
+- **Paste pacing** helps when a device drops characters because text arrives faster than it can read it, often on a console server or an older switch. You can set three things under Settings › Terminal › Paste, or for a session or folder with [overrides](sessions.md#per-host-overrides):
+  - **Line delay**: how long to wait after each line, from 0 to 5,000 ms.
+  - **Character delay**: how long to wait between characters, from 0 to 100 ms.
+  - **Wait for the prompt between lines**: the next line goes when the device shows its prompt again. If no prompt appears within 10 seconds, it goes anyway, for example after a question such as `Destination filename [startup-config]?`. The line delay still applies. Hopline Terminal skips this wait when the session isn't at a prompt it recognises at the moment you paste, such as a Unix shell. That paste uses only the line delay.
+
+  All three are off by default, so a paste is sent at full speed. Pacing applies only to a paste of more than one line, after you confirm it. Single keystrokes are never delayed. The session host does the pacing, so a busy window does not change its timing.
+
+  While a paced paste is running, the connection strip shows how many lines have been sent, for example *Pasting · 3 of 12 lines sent*. To stop it, press Esc or click **Stop paste**: the line being typed finishes, nothing more is sent, and the terminal says how far it got. Ctrl+C stops it at once and is sent to the device as usual. Keys you type during the paste are sent after it. The assistant does not type on that session until the paste ends.
+
+  Run snippets and button bar buttons are not paced. They already send one line at a time and wait for the device's prompt after each one. An insert snippet is always a single line.
 - The terminal's right-click menu has copy, paste, **Explain this output** for a selection, and the block actions for the command under the pointer.
 
 Links (OSC 8 hyperlinks and plain URLs) open with Ctrl+click (⌘-click), after a confirmation that shows the address.

@@ -33,7 +33,7 @@ export const ONBOARDING_DEFAULT: OnboardingState = { stepsDone: false, done: {},
  * Settings a session or folder may override. Display and connection settings only: never
  * read-only mode, the egress log, budgets or anything a team policy can lock.
  */
-export const OVERRIDE_KEYS = ['termTheme', 'termFontFamily', 'termFontSize', 'termLineHeight', 'termCursorStyle', 'termHighlight', 'termHighlightSets', 'termAutocomplete', 'keepAliveSec', 'autoReconnect', 'logToFile'] as const
+export const OVERRIDE_KEYS = ['termTheme', 'termFontFamily', 'termFontSize', 'termLineHeight', 'termCursorStyle', 'termHighlight', 'termHighlightSets', 'termAutocomplete', 'keepAliveSec', 'autoReconnect', 'logToFile', 'pasteLineDelayMs', 'pasteCharDelayMs', 'pasteWaitPrompt'] as const
 export type OverrideKey = (typeof OVERRIDE_KEYS)[number]
 
 export type HostOverrides = Partial<Pick<Settings, Exclude<OverrideKey, 'logToFile'>> & { logToFile: boolean }>
