@@ -38,8 +38,9 @@ export default defineConfig(({ command, mode }) => {
       // Crash reports (D7): the DSN built into a release, from the CI secret; '' leaves reports without a
       // destination until the user or the team policy sets one.
       define: { ...lab, __HOPLINE_RELEASES_URL__: JSON.stringify(releasesUrl), __HOPLINE_SENTRY_DSN__: JSON.stringify(process.env['HOPLINE_SENTRY_DSN'] ?? ''), __HOPLINE_BENCH_BUILD__: JSON.stringify(benchBuild) },
-      // The session host is a second entry: a utilityProcess that owns all device connections.
-      build: { rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts'), 'session-host': resolve(__dirname, 'src/session-host/index.ts'), 'packet-decoder': resolve(__dirname, 'src/main/packets/decoder-process.ts') } } }
+      // The session host is a second entry: a utilityProcess that owns all device connections. The
+      // tftp-host is another, forked only while a TFTP server runs (docs/design/TFTP.md).
+      build: { rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts'), 'session-host': resolve(__dirname, 'src/session-host/index.ts'), 'packet-decoder': resolve(__dirname, 'src/main/packets/decoder-process.ts'), 'tftp-host': resolve(__dirname, 'src/tftp-host/index.ts') } } }
     },
     preload: {
       define: lab,

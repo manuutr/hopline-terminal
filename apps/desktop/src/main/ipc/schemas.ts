@@ -356,3 +356,22 @@ export const ImportPayload = z.object({
     )
     .max(200_000)
 })
+
+/**
+ * The TFTP server (docs/design/TFTP.md). No path field anywhere: the folder is main's own (review B2).
+ * Addresses are strict dotted quads; main also checks the bind against the machine's interfaces.
+ */
+const tftpIpv4 = z
+  .string()
+  .max(15)
+  .regex(/^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/, 'an IPv4 address like 10.0.0.1')
+export const TftpStart = z.strictObject({
+  iface: z.string().min(1).max(64),
+  address: tftpIpv4,
+  port: z.number().int().min(0).max(65535),
+  allow: z.array(tftpIpv4).min(1).max(16),
+  receive: z.boolean(),
+  minutes: z.union([z.literal(5), z.literal(15), z.literal(30), z.literal(60)]),
+  wildcardToken: z.string().regex(/^[0-9a-f]{32}$/).optional()
+})
+export const TftpTabId = z.string().min(1).max(80)

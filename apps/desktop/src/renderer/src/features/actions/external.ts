@@ -1,10 +1,13 @@
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, SquareTerminal } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, Server, SquareTerminal } from 'lucide-react'
 import { registerActions } from '../../lib/actions'
 import { BACKUP_ACTIONS } from '../backups/actions'
 import { activeBlocks, BLOCK_ACTIONS } from '../blocks/actions'
 import { closeFiles, openFiles, useFiles } from '../files/store'
 import { closeDevice, openDevice, useDevice } from '../device/store'
 import { openForwards } from '../forwards/ForwardsDialog'
+import { openTftp, stopTftp, tftpRunning } from '../tftp/TftpDialog'
+import { useTrust } from '../trust/store'
+import { toast } from '../../lib/notify'
 import { MODEM_ENTRIES, modemTab, startModem } from '../files/modem'
 import { sessionById, useUi } from '../../store'
 
@@ -81,6 +84,24 @@ export function installExternalActions(): void {
       keywords: 'notes memo circuit contact quirks',
       when: () => !!useUi.getState().activeTabId,
       run: () => openDevice('notes')
+    },
+    {
+      id: 'tftp.open',
+      // The built-in TFTP server (docs/design/TFTP.md): palette and status bar only, no default key.
+      title: () => (useTrust.getState().policy.locks.tftpDisabled ? 'TFTP server (turned off by your team policy)' : tftpRunning() ? 'TFTP server' : 'Start TFTP server…'),
+      category: 'Sessions',
+      icon: Server,
+      keywords: 'tftp server serve image firmware upgrade copy flash bootflash',
+      run: () => (useTrust.getState().policy.locks.tftpDisabled ? toast('The TFTP server is turned off by your team policy.') : openTftp())
+    },
+    {
+      id: 'tftp.stop',
+      title: 'Stop TFTP server',
+      category: 'Sessions',
+      icon: Server,
+      keywords: 'tftp stop server',
+      when: tftpRunning,
+      run: stopTftp
     },
     {
       id: 'forwards.open',
