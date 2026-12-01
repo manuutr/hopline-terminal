@@ -522,6 +522,17 @@ describe('TelnetTransport against a scripted server', () => {
     t.end()
   })
 
+  it('sends one line end for pasted CR LF split across two writes', async () => {
+    const { t, peer } = await open()
+    await waitFor(() => peer.received().length >= 15, 'initial offers')
+    peer.clear()
+    t.write('line1\r')
+    t.write('\nline2\r')
+    await waitFor(() => peer.received().length >= 14, 'written bytes')
+    expect(peer.received()).toEqual(Buffer.from('line1\r\0line2\r\0'))
+    t.end()
+  })
+
   it('sends IAC BRK for sendBreak()', async () => {
     const { t, peer } = await open()
     await waitFor(() => peer.received().length >= 15, 'initial offers')
