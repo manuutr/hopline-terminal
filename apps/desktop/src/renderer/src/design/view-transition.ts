@@ -33,9 +33,18 @@ export function canViewTransition(): boolean {
   return typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && document.visibilityState === 'visible' && !reducedMotion()
 }
 
+// Updates of the transition whose old state is being captured. A request arriving in that window
+// joins it instead of starting a second transition (which would skip the first and run its update
+// late, after the newer change).
+let pending: (() => void)[] | null = null
+
 export function viewTransition(kind: VtKind, update: () => void, options: VtOptions = {}): ViewTransition | null {
   if (depth > 0 || !canViewTransition()) {
     update()
+    return null
+  }
+  if (pending) {
+    pending.push(update)
     return null
   }
   const root = document.documentElement
@@ -43,16 +52,19 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
   root.dataset.vt = kind
   root.dataset.vtPhase = 'old'
   options.before?.()
-  const transition = document.startViewTransition(() => {
+  const updates = (pending = [update])
+  const run = () => {
+    if (pending === updates) pending = null
     depth++
     try {
-      flushSync(update)
+      flushSync(() => { for (const u of updates.splice(0)) u() })
       root.dataset.vtPhase = 'new'
       options.after?.()
     } finally {
       depth--
     }
-  })
+  }
+  const transition = document.startViewTransition(run)
   transition.ready.then(() => options.ready?.(transition), () => {})
   void transition.finished.catch(() => {}).finally(() => {
     options.done?.()

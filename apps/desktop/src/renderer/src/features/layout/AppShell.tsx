@@ -59,8 +59,13 @@ export function AppShell(): React.JSX.Element {
   // stays live. `shown*` lags the store until the transition's update so the old state is captured.
   const [shownSidebar, setShownSidebar] = useState(sidebarOpen)
   const [shownAi, setShownAi] = useState(aiOpen)
+  // What our own transitions last set: a late resize report of that move is not a divider gesture.
+  const shown = useRef({ sidebar: shownSidebar, ai: shownAi })
+  shown.current = { sidebar: shownSidebar, ai: shownAi }
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
+    // A divider already collapsed or expanded the panel: nothing left to animate.
+    if (left.current && left.current.isCollapsed() === !sidebarOpen) return setShownSidebar(sidebarOpen)
     viewTransition('panels', () => {
       const open = useUi.getState().sidebarOpen
       setShownSidebar(open)
@@ -71,6 +76,8 @@ export function AppShell(): React.JSX.Element {
   }, [sidebarOpen, shownSidebar])
   useLayoutEffect(() => {
     if (aiOpen === shownAi) return
+    // A divider already collapsed or expanded the panel: nothing left to animate.
+    if (right.current && right.current.isCollapsed() === !aiOpen) return setShownAi(aiOpen)
     viewTransition('panels', () => {
       const open = useUi.getState().aiOpen
       setShownAi(open)
@@ -149,7 +156,7 @@ export function AppShell(): React.JSX.Element {
             const open = size.inPixels > 0
             // Only a real collapse or expand (a divider drag) updates the store: a resize while the
             // close fade plays must not reopen it.
-            if (previous && (previous.inPixels === 0) === open && open !== useUi.getState().sidebarOpen) useUi.getState().set({ sidebarOpen: open })
+            if (previous && (previous.inPixels === 0) === open && open !== shown.current.sidebar && open !== useUi.getState().sidebarOpen) useUi.getState().set({ sidebarOpen: open })
           }}
         >
           {/* Collapsed to zero width, its contents stay mounted: inert keeps Tab and screen readers out. */}
@@ -194,7 +201,7 @@ export function AppShell(): React.JSX.Element {
           onResize={(size, _id, previous) => {
             savePanelSize('ai', size.inPixels, 300)
             const open = size.inPixels > 0
-            if (previous && (previous.inPixels === 0) === open && open !== useUi.getState().aiOpen) useUi.getState().set({ aiOpen: open })
+            if (previous && (previous.inPixels === 0) === open && open !== shown.current.ai && open !== useUi.getState().aiOpen) useUi.getState().set({ aiOpen: open })
           }}
         >
           <aside role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock h-full" inert={!(aiOpen || shownAi)}>

@@ -130,17 +130,17 @@ function focusProposal(id: string, tries = 30): void {
 
 /** Continue in panel: one View Transition carries the card into the assistant's thread. */
 function openPanel(scope: 'device' | 'workspace', setup = false): void {
-  viewTransition('handoff', () => {
-    if (scope === 'workspace') {
-      if (setup) useWorkspaceChat.setState({ setupRequest: true })
-      showWorkspaceChat()
-    }
-    else {
-      selectDeviceChat()
-      useUi.getState().set({ aiOpen: true })
-    }
-    closeSummon()
-  })
+  // Only the card's exit waits for the transition; the store changes now, so a key pressed in the
+  // meantime (Mod+I) sees the panel open. The dock's own transition joins this one (AppShell).
+  viewTransition('handoff', () => closeSummon())
+  if (scope === 'workspace') {
+    if (setup) useWorkspaceChat.setState({ setupRequest: true })
+    showWorkspaceChat()
+  }
+  else {
+    selectDeviceChat()
+    useUi.getState().set({ aiOpen: true })
+  }
 }
 
 function SummonBar(): React.JSX.Element | null {
