@@ -46,7 +46,8 @@ test('auto-detect: a quick connect to IOS-XE is identified with one audited prob
   await shot(page, 'detect-toast')
   // The probe ran in the terminal, through the guard, as the app's own read.
   await expect.poll(hop.termText).toMatch(/show version[\s\S]*Cisco IOS XE Software/)
-  const rows = (await audit(page)).filter((r) => r.source === 'app')
+  // The host key trusted on first use is audited too (1.5.1 review H1); the probe is the one command.
+  const rows = (await audit(page)).filter((r) => r.source === 'app' && r.kind !== 'host-key')
   expect(rows).toHaveLength(1)
   expect(rows[0]).toMatchObject({ command: 'show version', kind: 'read', decision: 'executed', reason: expect.stringMatching(/^auto-detect/) })
 
