@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { CLOUD, isModelId, type Effort } from '@shared/providers'
 import type { AiTestResult } from '@shared/types'
-import { CloudError, failure, httpError, providerEvent, readJson, readSse } from './cloud-http'
+import { CloudError, failure, httpError, namesSetting, providerEvent, readJson, readSse, settingRung } from './cloud-http'
 import { fitContext } from './context'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 
@@ -149,20 +149,21 @@ export class GeminiProvider implements LlmProvider {
    * A model that refuses one (HTTP 400: a level it lacks, or no thinking at all) is asked again
    * with the next; the one that works is kept for later turns.
    */
-  private ladder: (Record<string, unknown> | null)[] | null = null
-
   async turn(req: TurnRequest): Promise<TurnResult> {
-    let ladder = (this.ladder ??= this.effort ? [geminiThinking(this.model, this.effort), { includeThoughts: true }, null] : [{ includeThoughts: true }, null])
+    const all = this.effort ? [geminiThinking(this.model, this.effort), { includeThoughts: true }, null] : [{ includeThoughts: true }, null]
+    const key = `gemini\0${this.model}\0${this.effort ?? ''}`
+    let ladder = all.slice(Math.min(settingRung.get(key), all.length - 1))
     for (;;) {
       try {
         return await this.stream(req, 16_384, ladder[0] ?? null)
       } catch (e) {
-        const refused = e instanceof CloudError && e.code === 'other' && /HTTP 400/.test(e.message)
+        const refused = e instanceof CloudError && e.setting
         if (!refused || ladder.length < 2) {
           if (refused && this.effort) throw new CloudError('other', `${(e as Error).message} The model may not take an effort setting: choose Model default under Effort.`)
           throw e
         }
-        ladder = this.ladder = ladder.slice(1)
+        ladder = ladder.slice(1)
+        settingRung.set(key, all.length - ladder.length)
       }
     }
   }
@@ -183,7 +184,12 @@ export class GeminiProvider implements LlmProvider {
       method: 'POST', headers: { 'x-goog-api-key': this.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       redirect: 'error', signal: req.signal, body: JSON.stringify(body)
     })
-    if (!r.ok) throw httpError(r, await readJson(r), HOST)
+    if (!r.ok) {
+      const data = await readJson(r)
+      const err = httpError(r, data, HOST)
+      if (r.status === 400 && thinking && namesSetting(data, /thinking|thought/i)) err.setting = true
+      throw err
+    }
     const st: { text: string; finish: string; blocked: boolean; model?: string; usage?: TurnResult['usage']; calls: Extract<Part, { type: 'tool_call' }>[]; chunks: number } = { text: '', finish: '', blocked: false, calls: [], chunks: 0 }
     await readSse(r, (data) => {
       const c = chunkSchema.safeParse(data)

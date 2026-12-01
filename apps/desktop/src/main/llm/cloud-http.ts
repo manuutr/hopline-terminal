@@ -8,7 +8,35 @@ import type { AiTestCode, AiTestResult } from '@shared/types'
  */
 
 export class CloudError extends Error {
+  /** An HTTP 400 whose error names a request setting (reasoning, effort, thinking): sent again with less. */
+  setting = false
   constructor(readonly code: AiTestCode, message: string) { super(message) }
+}
+
+/**
+ * Whether a refused request's error names a setting (its `param`, message or details match `words`).
+ * Read only to decide on a retry; the text is never shown.
+ */
+export function namesSetting(data: unknown, words: RegExp): boolean {
+  const e = data && typeof data === 'object' ? (data as { error?: unknown }).error : undefined
+  if (!e || typeof e !== 'object') return false
+  const { param, message, details } = e as { param?: unknown; message?: unknown; details?: unknown }
+  const text = [param, message, Array.isArray(details) ? JSON.stringify(details) : ''].filter((x) => typeof x === 'string').join(' ').slice(0, 4000)
+  return words.test(text)
+}
+
+/**
+ * The reasoning or thinking setting that worked, per provider and model (an index into the
+ * provider's list, best first), so a later request starts there instead of being refused again.
+ */
+const rungs = new Map<string, number>()
+export const settingRung = {
+  get: (key: string): number => rungs.get(key) ?? 0,
+  set(key: string, rung: number): void {
+    rungs.delete(key)
+    rungs.set(key, rung)
+    while (rungs.size > 200) rungs.delete(rungs.keys().next().value!)
+  }
 }
 
 export function failure(error: unknown): AiTestResult {
