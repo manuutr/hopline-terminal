@@ -143,6 +143,8 @@ export interface CredentialInfo {
   /** A password or private key is stored. */
   hasSecret: boolean
   hasPassphrase: boolean
+  /** Password profiles: the password is read from 1Password on connect (the vault holds only the reference). */
+  from1Password: boolean
   /** Key profiles: "ssh-ed25519", "ssh-rsa"… */
   keyType: string | null
   /** Key profiles: "SHA256:…" of the public key (null when it can only be read with the passphrase). */
@@ -165,6 +167,8 @@ export interface CredentialInput {
   passphrase?: string
   /** A key file picked with credentials.importKey (main read it; the renderer never sees the key). */
   keyToken?: string
+  /** Password profiles: read the password from this 1Password reference (op://Vault/Item/field) on connect, instead of `secret`. */
+  secretRef?: string
 }
 
 /** A private key file main read and parsed. The key itself stays in main behind `token`. */
@@ -947,6 +951,10 @@ export interface HoplineApi {
     list(): Promise<CredentialInfo[]>
     save(c: CredentialInput): Promise<CredentialInfo>
     replacePasswords(ids: string[], password: string): Promise<number>
+    /** The 1Password reference a password profile reads from (not a secret), or null. Needs the vault unlocked. */
+    reference(id: string): Promise<string | null>
+    /** Main runs `op read` and drops the value: only whether it worked comes back. */
+    test1Password(reference: string): Promise<{ ok: true } | { ok: false; message: string }>
     remove(id: string): Promise<void>
     /** Main shows a file picker, reads and parses the key, and keeps it; null if cancelled. */
     importKey(): Promise<KeyImportInfo | null>

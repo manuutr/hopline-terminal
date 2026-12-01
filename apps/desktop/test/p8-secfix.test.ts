@@ -40,7 +40,7 @@ describe('D-L1: the Anthropic base URL is always explicit', () => {
 describe('D-L6: the session host does not inherit ANTHROPIC_*', () => {
   it('strips cloud provider credentials and preserves the SSH environment', async () => {
     const { hostEnv } = await import('../src/main/host/client')
-    const env = hostEnv({ ANTHROPIC_API_KEY: 'sk-ant-x', ANTHROPIC_BASE_URL: 'http://evil', anthropic_auth_token: 't', OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'y', GOOGLE_API_KEY: 'z', SSH_AUTH_SOCK: '/tmp/agent', HOPLINE_E2E: '1', PATH: '/bin' })
+    const env = hostEnv({ ANTHROPIC_API_KEY: 'sk-ant-x', ANTHROPIC_BASE_URL: 'http://evil', anthropic_auth_token: 't', OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'y', GOOGLE_API_KEY: 'z', OP_SERVICE_ACCOUNT_TOKEN: 'ops_x', OP_SESSION_team: 't', SSH_AUTH_SOCK: '/tmp/agent', HOPLINE_E2E: '1', PATH: '/bin' })
     expect(env).toEqual({ SSH_AUTH_SOCK: '/tmp/agent', HOPLINE_E2E: '1', PATH: '/bin' })
   })
   it('the fork passes that environment', () => {
@@ -233,6 +233,29 @@ describe('C-L1: a stored credential goes only where the user agreed', () => {
     const out = await call<(Saved & { favorite: boolean })[]>('sessions:bulkUpdate', { ids: [a.id, b.id], patch: { credentialId: c.id, favorite: true } })
     expect(asked).toEqual([expect.stringMatching(/with 2 sessions\?/)])
     expect(out.map((x) => [x.credentialId, x.favorite])).toEqual([[null, true], [null, true]])
+  })
+
+  it('a 1Password reference is never "fresh": its first binding asks, and so does repointing a bound profile', async () => {
+    let yes = true
+    const { call, asked } = await core(() => yes)
+    // The renderer never knew what the reference points at, so binding it anywhere is the user's call.
+    const c = await call<{ id: string }>('credentials:save', { name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
+    const s = await call<Saved>('sessions:save', sess({ credentialId: c.id }))
+    expect(asked).toEqual([expect.stringMatching(/Use the saved credential "op" with 10\.0\.0\.1:22\?/)])
+    expect(s.credentialId).toBe(c.id)
+    // Same reference again: nothing to ask.
+    await call('credentials:save', { id: c.id, name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
+    expect(asked).toHaveLength(1)
+    // Another item for a profile sessions use: asked; declined → not saved.
+    yes = false
+    await expect(call('credentials:save', { id: c.id, name: 'op', username: 'netops', kind: 'password', secretRef: 'op://Private/Bank/password' })).rejects.toThrow(/not confirmed/)
+    expect(asked[1]).toMatch(/Read "op" from 1Password\?/)
+    // A plain password profile turned into a reference asks too.
+    yes = true
+    const p = await call<{ id: string }>('credentials:save', { name: 'pw', username: 'netops', kind: 'password', secret: 'P' })
+    await call('sessions:save', sess({ host: '10.0.0.9', credentialId: p.id }))
+    await call('credentials:save', { id: p.id, name: 'pw', username: 'netops', kind: 'password', secretRef: 'op://Private/Router/password' })
+    expect(asked.at(-1)).toMatch(/Read "pw" from 1Password\?/)
   })
 
   it('turning on agent forwarding asks; declining saves it off', async () => {

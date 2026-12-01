@@ -26,6 +26,7 @@ import { isPpk, ppkInfo, ppkToOpenSsh } from '@hopline/transports/src/ppk.ts'
 import type { UnlockBroker } from '../vault/unlock'
 import type { Vault } from '../vault/vault'
 import * as S from './schemas'
+import { OnePassword } from '../secrets/onepassword'
 import { trustedSender } from './sender'
 
 export { setTrustedPage, trustedSender } from './sender'
@@ -68,6 +69,8 @@ export interface Services {
    */
   skipVaultConfirm?: boolean
   developmentLab?: boolean
+  /** Reads 1Password references. Omitted (tests): no `op` is ever found. */
+  onePassword?: OnePassword
 }
 
 /** Picker settings per import source. */
@@ -180,6 +183,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     staged.clear((st) => !!st.netbox?.token)
   })
   const netbox = svc.netbox ?? new NetBoxStore(repo, vault.key, svc.fetch)
+  const onePassword = svc.onePassword ?? new OnePassword({ candidates: () => [] })
   const stage = (st: StagedImport, opts = { targetFolderId: null as string | null, keepFolders: true }): SessionImportPlan => {
     const token = staged.put(st)
     return view(token, st, opts)
@@ -344,13 +348,34 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         fresh.add(saved.id)
         return saved
       }
+      if (c.secretRef !== undefined) {
+        // The renderer never knew what a reference points at, so a reference is never "fresh" (P8
+        // C-L1 above): its first binding is confirmed in main, and pointing a profile that sessions
+        // already use at another 1Password item is confirmed here.
+        const old = c.id ? repo.getCredential(c.id) : undefined
+        const before = old?.from1Password ? (await repo.resolveCredential(old.id))?.secretRef : undefined
+        if (old && old.usedBy > 0 && before !== c.secretRef) {
+          const n = old.usedBy
+          const ok = await pickers.confirm(
+            `Read "${old.name}" from 1Password?`,
+            `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to ${n === 1 ? 'the session' : `the ${n} sessions`} that use this profile when ${n === 1 ? 'it connects' : 'they connect'}. Cancel leaves the profile as it was.`,
+            'Use 1Password'
+          )
+          if (!ok) throw new Error('Not saved: the 1Password reference was not confirmed.')
+        }
+      }
       const saved = await repo.saveCredential(c)
       // A new credential, or one whose password the renderer just set: its first binding needs no confirmation.
-      if (!c.id || (c.kind === 'password' && c.secret)) fresh.add(saved.id)
+      if (c.secretRef !== undefined) fresh.delete(saved.id)
+      else if (!c.id || (c.kind === 'password' && c.secret)) fresh.add(saved.id)
       return saved
     }),
     'credentials:replacePasswords': h(S.ReplacePasswords, ({ ids, password }) => repo.replacePasswords(ids, password)),
     'credentials:remove': h(S.Id, (id) => repo.removeCredential(id)),
+    // The reference is not a secret (what it points at is); it needs the vault unlocked to read.
+    'credentials:reference': h(S.Id, async (id) => (await repo.resolveCredential(id))?.secretRef ?? null),
+    // Runs `op read` in main and drops the value: only success or a fixed message comes back.
+    'credentials:test1Password': h(S.OpReference, (reference) => onePassword.test(reference)),
     'credentials:importKey': h(none, async (): Promise<KeyImportInfo | null> => {
       const path = await pickers.openKeyFile()
       if (!path) return null
