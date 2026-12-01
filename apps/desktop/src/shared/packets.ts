@@ -80,4 +80,5 @@ export interface PacketsApi {
   cancel(): Promise<void>
   close(): Promise<void>
   onStage(cb: (stage: string, canFinish: boolean) => void): () => void
+  onProgress(cb: (e: import('./workspace-chat').ChatProgress) => void): () => void
 }

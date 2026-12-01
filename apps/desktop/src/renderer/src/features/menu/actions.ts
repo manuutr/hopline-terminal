@@ -31,6 +31,7 @@ import { useSnippets } from '../snippets/store'
 import { useTrust } from '../trust/store'
 import { usePrivacy } from '../privacy/store'
 import { useAbout } from './AboutDialog'
+import { useModelMenu } from '../ai/ModelMenu'
 import { clearRecent } from './recent'
 import type { SessionImportSource } from '@shared/types'
 
@@ -310,6 +311,20 @@ export const MENU_ACTIONS: Action[] = [
       const h = activeHandle()
       const id = ui().activeTabId
       if (h && id) explainSelection(id, selectionWholeLines(h.term))
+    }
+  },
+  {
+    id: 'ai.switchModel',
+    title: 'Switch model…',
+    category: 'Assistant',
+    keywords: 'ai model effort provider change pick claude gpt chatgpt copilot gemini ollama',
+    run: () => {
+      if (!ui().settings?.aiConfigured) return openSettings('aiProvider')
+      ui().set({ aiOpen: true })
+      // The panel expands on the next frame; then the composer pill (or the header chip) opens the menu.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => useModelMenu.getState().setOpen(document.querySelector('[data-testid=model-pill]') ? 'composer' : 'header'))
+      )
     }
   },
   { id: 'ai.settings', title: 'AI settings…', category: 'Assistant', keywords: 'provider model api key ollama anthropic openai gemini', run: () => openSettings('assistant') }

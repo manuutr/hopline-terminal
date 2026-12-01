@@ -22,6 +22,16 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
           clearInterval(poll)
           fs.writeFileSync(auth, '{"account":"synthetic-secret-credential"}')
         }, 40)
+      } else if (process.argv.includes('app-server')) {
+        if (!fs.existsSync(auth)) process.exit(1)
+        // Codex turns: the app-server (JSON-RPC), answering in deltas.
+        require(${JSON.stringify(join(__dirname, 'codex-app-server.cjs'))})(({ prompt, emit, done }) => {
+          if (prompt.includes('core-sw1') || !prompt.includes('interface status')) return done('failed', 'unmasked prompt')
+          for (const d of ['The fixture ', 'link is up.']) emit('item/agentMessage/delta', { itemId: 'm', delta: d })
+          emit('item/completed', { item: { id: 'm', type: 'agentMessage', text: 'The fixture link is up.' } })
+          emit('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 71, outputTokens: 6 } } })
+          done()
+        })
       } else {
         if (!fs.existsSync(auth)) process.exit(1)
         let input = ''
@@ -72,6 +82,7 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
       await composer.press('Enter')
       await expect(page.getByText('The fixture link is up.', { exact: true })).toBeVisible()
       await page.getByTestId('ai-provider').click()
+      await page.getByRole('button', { name: 'Assistant settings' }).click()
       const dialog = page.getByRole('dialog', { name: 'Settings' })
       await dialog.getByRole('button', { name: 'Disconnect account' }).click()
       await expect(dialog.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()
@@ -101,11 +112,9 @@ test('ChatGPT investigates with tools: calls go through the guard and the audit 
       return
     }
     const off = ['shell_tool', 'unified_exec', 'apps', 'computer_use'].every(f => args.some((a, i) => a === f && args[i - 1] === '--disable'))
-    if (!off || !args.includes('permissions.hopline.filesystem={":root"="deny"}') || !args.includes('approval_policy="never"')) process.exit(5)
-    let input = ''
-    process.stdin.on('data', chunk => { input += chunk })
-    process.stdin.on('end', () => {
-      if (!input.includes('hopline-tool-calls')) process.exit(6)
+    if (args[0] !== 'app-server' || !off || !args.includes('permissions.hopline.filesystem={":root"="deny"}') || !args.includes('approval_policy="never"')) process.exit(5)
+    require(${JSON.stringify(join(__dirname, 'codex-app-server.cjs'))})(({ prompt: input, params, emit, done }) => {
+      if (!input.includes('hopline-tool-calls')) return done('failed', 'no tool protocol')
       const fence = '\`\`\`hopline-tool-calls\\n'
       const conversation = input.split('\\nCONVERSATION ')[1] || ''
       const text = conversation.includes('"result_of"')
@@ -114,8 +123,9 @@ test('ChatGPT investigates with tools: calls go through the guard and the audit 
             { name: 'run_show_command', input: { command: 'show version', reason: 'Identify the release' } },
             { name: 'run_show_command', input: { command: 'configure terminal', reason: 'Not a read' } }
           ]) + '\\n\`\`\`'
-      console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } }))
-      console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 80, output_tokens: 20 } }))
+      emit('item/completed', { item: { id: 'm', type: 'agentMessage', text } })
+      emit('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 80, outputTokens: 20 } } })
+      done()
     })
   `)
   try {
