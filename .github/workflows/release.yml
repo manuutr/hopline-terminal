@@ -342,7 +342,8 @@ jobs:
   # kept as one workflow artifact. No environment, no GPG key, no GitHub Release.
   dry-run-bundle:
     needs: package
-    if: github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/')
+    # release-source is skipped on a branch: without a status function this job would be skipped too.
+    if: "!cancelled() && needs.package.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/')"
     runs-on: ubuntu-latest
     permissions:
       contents: read

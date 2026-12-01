@@ -156,7 +156,7 @@ describe('M5: signing secrets only reach tag builds', () => {
     for (const v of read) expect(unset, v).toMatch(new RegExp(`\\b${v}\\b`))
     // The dry-run bundle publishes nothing: no environment, no write token, no release.
     const bundle = wf.slice(wf.indexOf('\n  dry-run-bundle:\n'), wf.indexOf('\n  release:\n'))
-    expect(bundle).toContain("if: github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/')")
+    expect(bundle).toContain("if: \"!cancelled() && needs.package.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/')\"")
     expect(bundle).not.toMatch(/environment:|contents: write|secrets\.|gh release/)
   })
   it('checks the owner, reviewed source and version before signing, and creates a new draft', () => {
