@@ -190,7 +190,8 @@ describe('TFTP start', () => {
     expect(await t.svc.start(REQ, 'win1')).toMatchObject({ ok: false, code: 'cancelled' })
     expect(t.hosts).toHaveLength(0)
     expect(t.confirms[0]!.message).toBe('Start a TFTP server on 10.20.0.5:69?')
-    expect(t.confirms[0]!.detail).toContain(`Folder: ${folder}`)
+    // The dialog names the real path (macOS /var is /private/var; Windows tmp may be an 8.3 alias).
+    expect(t.confirms[0]!.detail).toContain(`Folder: ${realpathSync.native(folder)}`)
     expect(t.confirms[0]!.detail).toContain('Files served: 1')
     expect(t.confirms[0]!.detail).toContain('Devices allowed: 10.20.0.9')
     expect(t.confirms[0]!.detail).toContain('Receiving files: off')
@@ -326,14 +327,14 @@ describe('TFTP folder refusals (rerun on every start)', () => {
     expect(await checkFolder(join(root, 'home'), { ...o(), home: join(root, 'up', 'home') })).toHaveProperty('refusal')
     // A fine folder behind a linked ancestor is pinned and sent by its real path.
     const ok = await checkFolder(join(root, 'up', 'home', 'Hopline TFTP'), o())
-    expect(ok).toEqual({ spec: expect.objectContaining({ path: realpathSync(folder) }) })
+    expect(ok).toEqual({ spec: expect.objectContaining({ path: realpathSync.native(folder) }) })
   })
 
   it('the host is sent the real path', async () => {
     symlinkSync(root, join(root, 'up'))
     folder = join(root, 'up', 'home', 'Hopline TFTP')
     await started()
-    expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', folder: { path: realpathSync(join(root, 'home', 'Hopline TFTP')) } })
+    expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', folder: { path: realpathSync.native(join(root, 'home', 'Hopline TFTP')) } })
   })
 
   it.runIf(process.platform === 'win32')('Windows: a junction as the folder is refused', async () => {
