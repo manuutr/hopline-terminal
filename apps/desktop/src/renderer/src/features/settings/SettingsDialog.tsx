@@ -26,6 +26,7 @@ import { Row, Section, Toggle } from './parts'
 import { SecurityPanel } from './SecurityPanel'
 import { PrivacyPanel } from './PrivacyPanel'
 import { ThemesPanel } from '../themes/ThemesPanel'
+import { HighlightRulesSection } from '../highlight/HighlightRulesSection'
 import { useThemes } from '../themes/store'
 import { GettingStartedRow } from '../onboarding/Checklist'
 import { startTour, useTour } from '../onboarding/tour'
@@ -538,6 +539,7 @@ export function SettingsDialog(): React.JSX.Element {
                   <Toggle label="Wait for the prompt between lines" checked={form.pasteWaitPrompt} onChange={(v) => up('pasteWaitPrompt', v)} />
                 </Row>
               </Section>
+              <HighlightRulesSection form={form} up={up} />
             </>
           )}
           {tab === 'general' && (

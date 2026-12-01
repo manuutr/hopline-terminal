@@ -84,6 +84,22 @@ Turn on **Log session output to a file** on a session (or for a whole folder wit
 
 **Output highlighting** colours interfaces, IP and MAC addresses, up and down states, errors and syslog severities. It is display-only: logs and copied text stay plain. Under a heavy flood it backs off so output keeps up. Turn it off from Settings, the palette or per host.
 
+### Your own highlight rules
+
+**Settings › Terminal › Highlight rules** adds your own patterns on top of the built-in colours. A rule has a pattern, a match type, a colour from the terminal theme's palette, an optional background, bold, underline and **Match case**. Rules paint after the built-in colours and win where they overlap; between your own rules, the one higher in the list wins. Like the built-in colouring, rules are display-only, stop under a flood, leave output that carries its own colours alone, and are off while **Output highlighting** is off.
+
+- **Whole word** matches the text with nothing joined to it, where `-` counts as part of a word: `disabled` does not match inside `err-disabled`.
+- **Text** matches the text anywhere.
+- **Regex** accepts a safe subset, so no pattern can stall the terminal: characters, classes such as `[0-2]` and `\d`, `^`, `$`, `\b` and groups with `|`. Repeats (`*`, `+`, `?`, `{n,m}`) apply to one character or class, never to a group. Back-references and lookarounds are refused. A pattern may have one open-ended repeat besides one at its very end, and only a short pattern after it; long fixed repeats and many alternatives are refused too. The editor says why a pattern is refused, and nothing is saved until every rule is valid.
+
+Rules only look at the first 512 characters of a line, and a terminal uses at most 64 rules.
+
+Rules come in sets. A fresh install has an empty **My rules** set, turned on. **New set** adds another. The switch beside a set turns it on everywhere when you **Save** Settings; a host or folder can choose its own sets under **Overrides… › Highlight rules** ([overrides](sessions.md#per-host-overrides)). Rule edits save as you make them. The preview line under the editor shows a line of your choice, painted as the terminal would.
+
+The built-in **Network examples** set adds emphasis the built-in colours do not: a red background on severity 0 to 2 syslog messages and `err-disabled`, a yellow background on `%LINK-3-UPDOWN`, and `deny` in bold, underlined red. It is off until you turn it on. **Copy to my sets** makes an editable copy.
+
+**Export…** saves a set as JSON. **Import…** reads such a file, checks every pattern against the same rules and adds the sets turned off.
+
 ## Themes and fonts
 
 Open **Settings › Themes and fonts** to compare 20 built-in terminal palettes. Choose **Dark** or **Light** to filter the list. Click a palette or use the arrow keys to preview the same interface table, link status and ANSI colours. **Save** applies it to open terminals that use the global theme. **Cancel** discards the selection. You can also choose a palette under **Terminal › Theme**, or override it for a folder or session.

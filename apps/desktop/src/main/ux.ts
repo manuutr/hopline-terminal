@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import { CHECKLIST_ITEMS, CUSTOM_PREFIX, LAYOUT_LIMITS, LAYOUTS_DEFAULT, ONBOARDING_DEFAULT, OVERRIDES_DEFAULT, TERM_COLOR_KEYS, UI_TOKEN_KEYS, isQuickSessionId, treeDepth, treePanes, type CustomTheme, type LayoutStore, type LayoutTree, type OnboardingState, type OverrideStore, type SavedLayout } from '@shared/ux'
+import { checkPattern, DEFAULT_SETS, LIMITS, MATCH_TYPES, NETWORK_SET_ID, PALETTE_SLOTS, SET_ID, type HighlightRuleSet } from '@shared/highlight-rules'
 import type { Repo } from './db/repo'
 
 const Hex = z.string().regex(/^#[0-9a-f]{6}$/i)
@@ -26,6 +27,7 @@ export const HostOverridesSchema = z
     termLineHeight: z.number().min(1).max(2),
     termCursorStyle: z.enum(['bar', 'block', 'underline']),
     termHighlight: z.boolean(),
+    termHighlightSets: z.array(z.string().regex(SET_ID)).max(LIMITS.sets + 1),
     termAutocomplete: z.boolean(),
     keepAliveSec: z.number().int().min(0).max(3600),
     autoReconnect: z.boolean(),
@@ -57,6 +59,74 @@ export const CustomThemeSchema = z
 
 export const CustomThemes = z.array(CustomThemeSchema).max(64)
 
+// Highlight rules: every pattern goes through the same validator as the editor, here in main, so a
+// renderer or an imported file can never store a pattern that could hang the paint path.
+const RuleBody = z.strictObject({
+  pattern: z.string().min(1).max(LIMITS.pattern),
+  match: z.enum(MATCH_TYPES),
+  caseSensitive: z.boolean(),
+  fg: z.enum(PALETTE_SLOTS).nullable(),
+  bg: z.enum(PALETTE_SLOTS).nullable(),
+  bold: z.boolean(),
+  underline: z.boolean(),
+  enabled: z.boolean()
+})
+const validPattern = (r: { pattern: string; match: (typeof MATCH_TYPES)[number] }, ctx: z.RefinementCtx) => {
+  const why = checkPattern(r.pattern, r.match)
+  if (why) ctx.addIssue({ code: 'custom', message: why, path: ['pattern'] })
+}
+const RuleSchema = RuleBody.extend({ id: Id }).superRefine(validPattern)
+const RuleSetName = z.string().trim().min(1).max(60)
+
+export const HighlightRuleSetSchema = z.strictObject({
+  id: z.string().regex(SET_ID).refine((id) => id !== NETWORK_SET_ID, 'That id is reserved for the built-in set'),
+  name: RuleSetName,
+  rules: z.array(RuleSchema).max(LIMITS.rules)
+})
+export const HighlightRuleSets = z.array(HighlightRuleSetSchema).max(LIMITS.sets)
+/** What may be exported: the engineer's sets or the built-in one. */
+export const ExportRuleSets = z
+  .array(z.strictObject({ id: z.string().regex(SET_ID), name: RuleSetName, rules: z.array(RuleSchema).max(LIMITS.rules) }))
+  .min(1)
+  .max(LIMITS.sets)
+
+/** An exported rules file (shared/highlight-rules.ts RulesFile). */
+export const RulesFileSchema = z.strictObject({
+  hoplineHighlightRules: z.literal(1),
+  sets: z
+    .array(z.strictObject({ name: RuleSetName, rules: z.array(RuleBody.superRefine(validPattern)).max(LIMITS.rules) }))
+    .min(1)
+    .max(LIMITS.sets)
+})
+
+export const RULES_FILE_MAX_BYTES = 256 * 1024
+
+/**
+ * Parse an exported rules file into new sets (fresh ids; nothing is stored). A refused pattern is
+ * named with its set and rule number so the engineer can fix the file.
+ */
+export function parseRulesFile(text: string, newId: () => string): HighlightRuleSet[] {
+  let json: unknown
+  try {
+    json = JSON.parse(text.replace(/^\uFEFF/, ''))
+  } catch {
+    throw new Error('That file is not JSON.')
+  }
+  const r = RulesFileSchema.safeParse(json)
+  if (!r.success) {
+    const issue = r.error.issues.find((i) => i.path.at(-1) === 'pattern' && i.code === 'custom')
+    if (issue) {
+      const [, si, , ri] = issue.path as [string, number, string, number]
+      const raw = json as { sets: { name?: unknown }[] }
+      const name = typeof raw.sets[si]?.name === 'string' ? raw.sets[si].name : `set ${si + 1}`
+      throw new Error(`Rule ${ri + 1} in ${name}: ${issue.message}`)
+    }
+    throw new Error('That file is not a Hopline Terminal highlight rules file.')
+  }
+  return r.data.sets.map((s) => ({ id: `set-${newId()}`, name: s.name, rules: s.rules.map((x) => ({ id: newId(), ...x })) }))
+}
+
+const KEYS = { onboarding: 'ux.onboarding', overrides: 'ux.hostOverrides', themes: 'ux.customThemes', rules: 'ux.highlightRules', layouts: 'ux.layouts' } as const
 /** A pane's saved session: never a quick-connect one (those end with their tab). */
 const PaneSession = Id.refine((v) => !isQuickSessionId(v), 'quick connect sessions are not stored')
 
@@ -103,7 +173,6 @@ export const LayoutStoreSchema = z
   })
   .strict()
 
-const KEYS = { onboarding: 'ux.onboarding', overrides: 'ux.hostOverrides', themes: 'ux.customThemes', layouts: 'ux.layouts' } as const
 
 export class UxStore {
   constructor(private readonly repo: Pick<Repo, 'getSetting' | 'setSetting'>) {}
@@ -147,6 +216,17 @@ export class UxStore {
     if (new Set(parsed.map((t) => t.id)).size !== parsed.length) throw new Error('Two themes have the same id')
     this.repo.setSetting(KEYS.themes, JSON.stringify(parsed))
     return this.themes()
+  }
+
+  /** The engineer's highlight rule sets (the built-in Network set lives in code). */
+  highlightRules(): HighlightRuleSet[] {
+    return this.read(KEYS.rules, HighlightRuleSets, DEFAULT_SETS) as HighlightRuleSet[]
+  }
+  setHighlightRules(list: HighlightRuleSet[]): HighlightRuleSet[] {
+    const parsed = HighlightRuleSets.parse(list)
+    if (new Set(parsed.map((t) => t.id)).size !== parsed.length) throw new Error('Two rule sets have the same id')
+    this.repo.setSetting(KEYS.rules, JSON.stringify(parsed))
+    return this.highlightRules()
   }
 
   layouts(): LayoutStore {

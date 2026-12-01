@@ -44,7 +44,15 @@ export interface TabHooks {
   makeTransport(spec: OpenSpec, password: string | undefined, notice: (text: string) => void): Transport
   /** Messages for main from this tab's file transfers and forwards (absent in tests that don't need them). */
   post?(m: HostToMain): void
+  /**
+   * Fresh credentials from main for a tab whose password comes from 1Password (AuthSpec.transient),
+   * put into `spec` in place. Resolves with why it failed, or null.
+   */
+  refreshAuth?(spec: OpenSpec): Promise<string | null>
 }
+
+/** Whether any password of the tab (target or jump host) was read from 1Password for one attempt only. */
+const hasTransient = (spec: OpenSpec): boolean => !!spec.auth.transient || !!spec.jump?.some((j) => j.auth.transient)
 
 /**
  * One terminal tab inside the session host: a transport, its output stream, logging,
@@ -112,6 +120,8 @@ export class HostTab implements ExecTarget {
   })
   /** Keys the user typed during a paced paste, sent once it ends (Ctrl-C excepted: it cancels). */
   private held = ''
+  /** Spec credentials from 1Password are still the ones main read for the current attempt. */
+  private authFresh = true
 
   constructor(
     readonly spec: OpenSpec,
@@ -296,15 +306,30 @@ export class HostTab implements ExecTarget {
 
   /** Opened without connecting: show why, and let Enter connect. */
   idle(reason: string): void {
+    // Nothing connects until Enter: a password read from 1Password for this open is not kept.
+    this.forgetTransient()
+    this.authFresh = false
     this.output(DIM(`${reason}. Press Enter to reconnect.`))
     this.setState('down', reason)
   }
 
-  async connect(password = this.spec.auth.password): Promise<void> {
+  /** `typed`: a password the user just typed; it wins over a stored one, and 1Password is not asked. */
+  async connect(typed?: string): Promise<void> {
     if (this.disposed) return
     const protocol = this.spec.session.protocol
     this.vitals = { steps: [protocol === 'serial' ? 'Opening port' : 'Connecting to ' + this.spec.session.host] }
     this.setState(this.retry ? 'reconnecting' : 'connecting')
+    if (typed === undefined && !this.authFresh && hasTransient(this.spec) && this.hooks.refreshAuth) {
+      const why = await this.hooks.refreshAuth(this.spec)
+      if (this.disposed) return this.forgetTransient()
+      if (why) {
+        this.output(DIM(`Cannot connect: ${why}`))
+        this.setState('down', why)
+        throw new Error(why)
+      }
+    }
+    this.authFresh = false
+    const password = typed ?? this.spec.auth.password
     const s = this.spec.session
     if (s.logToFile && !this.logger && !this.logFailed) {
       try {
@@ -323,6 +348,7 @@ export class HostTab implements ExecTarget {
     try {
       t = this.hooks.makeTransport(this.spec, password, (text) => this.output(DIM(text)))
     } catch (e) {
+      this.forgetTransient()
       const msg = e instanceof Error ? e.message : String(e)
       this.output(DIM(`Cannot connect: ${msg}`))
       this.setState('down', msg)
@@ -355,6 +381,7 @@ export class HostTab implements ExecTarget {
     try {
       await t.connect()
     } catch (e) {
+      this.forgetTransient()
       // A newer attempt (reconnect) or dispose replaced this one: its failure is not ours to report.
       if (this.transport !== t) return
       this.transport = null
@@ -366,6 +393,7 @@ export class HostTab implements ExecTarget {
       this.setState('down', msg)
       throw e
     }
+    this.forgetTransient()
     if (this.transport !== t || this.disposed) {
       // Superseded while connecting (reconnect, close): drop this connection.
       t.end()
@@ -439,7 +467,13 @@ export class HostTab implements ExecTarget {
     this.transport = null
     old?.end()
     this.retry = 0
-    await this.connect()
+    await this.connect(password || undefined)
+  }
+
+  /** A 1Password password lives for one connection attempt: forget it (target and jump hosts). */
+  private forgetTransient(): void {
+    if (this.spec.auth.transient) this.spec.auth.password = undefined
+    for (const j of this.spec.jump ?? []) if (j.auth.transient) j.auth.password = undefined
   }
 
   dispose(): void {

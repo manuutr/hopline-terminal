@@ -3,10 +3,11 @@
 //   node scripts/release/cli.mjs stage <dir> <percent>   set stagingPercentage in the feeds (100 removes it)
 //   node scripts/release/cli.mjs sums <dir>              write SHA256SUMS.txt
 //   node scripts/release/cli.mjs refresh <dir>           fix sha512/size in the feeds after files changed
+//   node scripts/release/cli.mjs merge <dir>             merge the Windows arm64 feeds (*.yml.arm64) into latest.yml/beta.yml
 import { existsSync, statSync } from 'node:fs'
-import { checksums, refreshFeeds, stage } from './lib.mjs'
+import { checksums, mergeArchFeeds, refreshFeeds, stage } from './lib.mjs'
 
-const USAGE = 'usage: cli.mjs stage <dir> <percent> | sums <dir> | refresh <dir>'
+const USAGE = 'usage: cli.mjs stage <dir> <percent> | sums <dir> | refresh <dir> | merge <dir>'
 const [cmd, dir, arg] = process.argv.slice(2)
 
 function fail(msg) {
@@ -37,6 +38,12 @@ try {
       const changed = await refreshFeeds(dir)
       if (!changed.length) console.log('feeds already match the files')
       for (const c of changed) console.log(`updated ${c}`)
+      break
+    }
+    case 'merge': {
+      const merged = mergeArchFeeds(dir)
+      if (!merged.length) console.log('no arm64 feeds to merge')
+      for (const f of merged) console.log(`${f}: arm64 installer added`)
       break
     }
     default:

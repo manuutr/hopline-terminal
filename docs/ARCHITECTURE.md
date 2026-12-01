@@ -221,6 +221,7 @@ erDiagram
 | Asset | Threats | Controls |
 | --- | --- | --- |
 | Device credentials, keys, API keys | Renderer compromise (XSS via device output or AI text), malware reading the DB, leakage to the LLM | Secrets only in main; vault encryption; redaction before the LLM; no secret in IPC responses; React text rendering only (no `innerHTML`); strict CSP |
+| Passwords read from 1Password | A renderer or an imported file pointing a profile at another 1Password item and a session at its own host; a planted `op`; argument injection; the value lingering | Main alone runs `op read <reference>` (`main/secrets/onepassword.ts`): absolute path from a fixed list, no shell, argument array, strict reference pattern (never an option), allowlisted environment, 30 s timeout, 64 KB output cap, `op`'s stderr only classified, never shown. A reference is never a "fresh" credential: its first binding and any repointing of a bound profile are confirmed in main. Hand-imported files drop references; only folder sync (with secrets) carries them. The value goes into the connect spec only; the session host forgets it after the attempt and asks main again before a reconnect (HostAsk `auth`). Audit row with the reference, never the value |
 | Devices (production network) | AI-issued destructive commands, prompt injection, hallucinated commands, renderer forging approvals | Guard (default-deny, platform trees); deny-list survives approval; approvals bound to stored lines; verdict tokens checked in the session host; executor prompt checks; per-command timeout and cap |
 | Audit integrity | Tampering, gaps, secrets at rest | Append-only triggers log every attempt. Copy CSV exports redacted commands and reasons. A vault-derived HMAC correlates original commands when the key is available. Startup redacts older rows once per ruleset version. |
 | Device output | Escape-sequence attacks (OSC 52 clipboard read, title spoofing), terminal DoS | xterm with clipboard read disabled; OSC 52 write only with opt-in; flow control; output caps |
@@ -290,7 +291,7 @@ interface LlmProvider {
 }
 ```
 
-- **ChatGPT and Copilot accounts.** The official CLI owns device authorization. Main restores its account files from the vault into a temporary profile for each turn. The client receives a masked transcript on stdin and returns suggestions to Hopline. Exact-wire-log policies exclude these adapters because the final HTTP body belongs to the CLI.
+- **ChatGPT and Copilot accounts.** The official CLI owns device authorization. Main restores its account files from the vault into a temporary profile for each turn. The client receives a masked transcript on stdin, with its own tools switched off, and returns an answer or device tool calls in a `hopline-tool-calls` block that main runs through the guard like any API tool call. Exact-wire-log policies exclude these adapters because the final HTTP body belongs to the CLI.
 - **Anthropic.**
   - Default model `claude-opus-5-5`; Sonnet/Haiku are selectable.
   - The API key lives in the vault.

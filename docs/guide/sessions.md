@@ -47,7 +47,7 @@ The platform starts as Auto-detect. **Save as session** in the tab menu keeps it
 - **MobaXterm**: an `.mxtsessions` or `.mobaconf` export, or the bookmarks in `MobaXterm.ini`;
 - **PuTTY**: a `.reg` export of its sessions;
 - **ssh_config**: your OpenSSH config. `Host` entries become sessions and `ProxyJump` becomes a jump host chain; port forwards are kept in the notes only;
-- **CSV**: one row per device. Headers are matched loosely: `ip`, `host`, `hostname` or `address` for the address; `name`, `device` or `label` for the name; `port`, `protocol`, `username`, `folder` (or `site`, `group`), `platform` (or `os`), `tags`, `notes`, `baud`;
+- **CSV**: one row per device. Headers are matched loosely: `ip`, `host`, `hostname` or `address` for the address; `name`, `device` or `label` for the name; `port`, `protocol`, `username`, `folder` (or `site`, `group`), `platform` (or `os`), `tags`, `notes`, `baud`. An address written as `host:port` or `[2001:db8::1]:port` is split into host and port; a port column, when filled, wins;
 - **NetBox or Nautobot**: from the API, with a token kept in the vault.
 
 ![The import review](img/import-review.png)
@@ -65,6 +65,19 @@ A **credential profile** is a username plus one of: a password, a private key, t
 After a password changes on your devices or identity provider, select **Settings › Credentials › Update saved passwords…**. Select up to 200 password profiles, review the number of linked sessions, enter the new password twice and choose **Update**. Hopline Terminal applies the whole selection together. Existing connections stay open.
 
 Saved secrets are never sent back to the window. The dialog shows that a secret exists, never its value.
+
+### Password from 1Password
+
+A password profile can read its password from 1Password instead of the vault. In the profile, set **Password** to **From 1Password** and enter a secret reference such as `op://Network/core-sw admin/password` (`op://Vault/Item/field`, or `op://Vault/Item/section/field`). Copy it from the 1Password app with **Copy secret reference**. Names may contain letters, digits, spaces, `-`, `_` and `.`; for anything else, use the item's ID. **Test** reads the reference once and says only whether it worked.
+
+Hopline Terminal runs the official 1Password CLI (`op read`) each time a session that uses the profile connects or reconnects, including background connections such as multi-device runs and backups. You need:
+
+- 1Password CLI 2 ([install it](https://developer.1password.com/docs/cli/get-started/)), in your PATH or a usual install folder: Homebrew, `/usr/local/bin`, `/usr/bin`, WinGet, or `C:\Program Files\1Password CLI`;
+- in the 1Password app, **Settings › Developer › Integrate with 1Password CLI** turned on, so 1Password asks you to approve with Touch ID, Windows Hello or your system password. A service account (`OP_SERVICE_ACCOUNT_TOKEN`) or `OP_ACCOUNT` in Hopline Terminal's environment work too.
+
+The password goes from `op` to the device and nowhere else: it is not stored, logged, shown or kept after the connection attempt. Each read is in the audit log as **(credential from 1Password)** with the profile name and the reference. The reference itself is stored in the vault like a password: a session-only vault forgets it when Hopline Terminal quits. If 1Password is not installed, not signed in, does not find the item, or does not answer within 30 seconds, the tab stays disconnected and says which one. Fix it and choose **Reconnect**.
+
+Changing the reference of a profile that sessions already use asks for confirmation, and a new 1Password profile asks before its first session uses it. Folder sync with secrets included carries the reference to your other machines; a `.hopline` file you import by hand does not (those profiles ask for the password on connect). **Update saved passwords** does not list 1Password profiles.
 
 ### The vault
 
@@ -96,7 +109,7 @@ Right-click a session or folder › **Overrides…** (also **Overrides for this 
 
 ![The overrides dialog](img/overrides-dialog.png)
 
-You can set: terminal theme, font, font size, line height, cursor, output highlighting, autocomplete, keep-alive, auto-reconnect, [paste pacing](terminal.md#copy-and-paste) (line delay, character delay, wait for the prompt), and (folders only) log to file.
+You can set: terminal theme, font, font size, line height, cursor, output highlighting, [highlight rule sets](terminal.md#your-own-highlight-rules), autocomplete, keep-alive, auto-reconnect, [paste pacing](terminal.md#copy-and-paste) (line delay, character delay, wait for the prompt), and (folders only) log to file.
 
 - A folder's values apply to everything below it, unless a nearer folder or the session sets its own. The dialog shows where each inherited value comes from.
 - Terminal settings apply to open tabs at once, paste pacing from the next paste, connection settings on the next connect.

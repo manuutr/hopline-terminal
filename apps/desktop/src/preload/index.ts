@@ -105,6 +105,8 @@ const api: HoplineApi = {
     replacePasswords: (ids, password) => inv('credentials:replacePasswords', { ids, password }),
     save: (c) => inv('credentials:save', c),
     remove: (id) => inv('credentials:remove', id),
+    reference: (id) => inv('credentials:reference', id),
+    test1Password: (reference) => inv('credentials:test1Password', reference),
     importKey: () => inv('credentials:importKey')
   },
   vault: {
@@ -365,6 +367,12 @@ const api: HoplineApi = {
       set: (list) => inv('ux:themes:set', list),
       import: () => inv('ux:themes:import'),
       export: (t) => inv('ux:themes:export', t)
+    },
+    rules: {
+      get: () => inv('ux:rules:get'),
+      set: (list) => inv('ux:rules:set', list),
+      import: () => inv('ux:rules:import'),
+      export: (sets) => inv('ux:rules:export', sets)
     },
     onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
   },

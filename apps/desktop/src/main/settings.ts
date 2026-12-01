@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { join } from 'node:path'
 import { insecureAcked, isInsecureEndpoint } from '@shared/ollama'
 import { DEFAULT_OLLAMA_ENDPOINT, type DerivedSettings, type Settings, type SettingsPatch } from '@shared/types'
+import { DEFAULT_SET_ID } from '@shared/highlight-rules'
 import { DEFAULT_LOG_TEMPLATE } from '../session-host/logger'
 import type { Repo, SecretCipher } from './db/repo'
 import type { PolicyLocks } from '@shared/policy'
@@ -31,6 +32,7 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   filesOnConnect: false,
   autoReconnect: true,
   termHighlight: true,
+  termHighlightSets: [DEFAULT_SET_ID],
   termAutocomplete: true,
   termFontFamily: '',
   termFontSize: 13,

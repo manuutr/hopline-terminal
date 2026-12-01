@@ -14,6 +14,11 @@ export interface AuthSpec {
   privateKey?: string
   passphrase?: string
   useAgent?: boolean
+  /**
+   * The password was read from 1Password for this attempt: the host forgets it once the attempt
+   * ends and asks main for a fresh one (HostAsk 'auth') before the next.
+   */
+  transient?: boolean
 }
 
 /** Everything the host needs to open a tab. Secrets are resolved by main from the vault. */
@@ -150,7 +155,11 @@ export type FwdOp = { op: 'start'; spec: ForwardSpec } | { op: 'stop'; fid: stri
 /** Questions the host needs main (and maybe the user) to answer. */
 export type HostAsk =
   | { kind: 'host-key'; host: string; port: number; fingerprint: string }
+  /** Credentials again, for a reconnect of a tab whose password is read from 1Password (answer: HostAuthAnswer). */
+  | { kind: 'auth' }
   | (Extract<HostPrompt, { kind: 'keyboard-interactive' | 'secret' }> & { retry?: PromptRetry })
+
+export type HostAuthAnswer = { auth: AuthSpec; jump: AuthSpec[] } | { error: string }
 
 /** The device rejected the previous answer (see Prompter in @hopline/transports). */
 export interface PromptRetry {

@@ -5,7 +5,7 @@ import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
 
 export function ReplacePasswordsDialog({ close }: { close(): void }): React.JSX.Element {
-  const profiles = useUi((s) => s.credentials).filter((c) => c.kind === 'password')
+  const profiles = useUi((s) => s.credentials).filter((c) => c.kind === 'password' && !c.from1Password)
   const vault = useUi((s) => s.vault)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [password, setPassword] = useState('')
