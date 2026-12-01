@@ -11,6 +11,7 @@ import { isLocked } from '../vault/datakey'
 import { retryMeta, type PromptBroker } from '../prompts'
 import type { SettingsService } from '../settings'
 import { effectiveLogToFile, effectiveSettings, type HostOverrides } from '@shared/ux'
+import { paceOf } from '@shared/paste-pace'
 
 /** What the agent needs from tabs. Implemented here over the session host, and directly in tests. */
 export interface AgentTab {
@@ -349,8 +350,19 @@ export class SessionHostClient implements TabControl {
       settings: {
         keepAliveSec: settings.keepAliveSec,
         autoReconnect: tab.wc ? settings.autoReconnect : false,
-        log: { dir: settings.logDir, template: settings.logTemplate, timestamps: settings.logTimestamps, rotateDaily: settings.logRotateDaily }
+        log: { dir: settings.logDir, template: settings.logTemplate, timestamps: settings.logTimestamps, rotateDaily: settings.logRotateDaily },
+        // Pastes come from a person at a window: a background connection never paces.
+        ...(tab.wc ? { pace: paceOf(settings) } : {})
       }
+    }
+  }
+
+  /** Settings or overrides changed: every open window tab gets its paste pacing again (applies to the next paste). */
+  refreshPace(): void {
+    const all = this.settings.get()
+    for (const tab of this.tabs.values()) {
+      if (!tab.wc) continue
+      this.post({ t: 'pace', tabId: tab.tabId, pace: paceOf(effectiveSettings(all, this.overridesFor(this.fresh(tab)))) })
     }
   }
 

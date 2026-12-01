@@ -29,7 +29,10 @@ export const HostOverridesSchema = z
     termAutocomplete: z.boolean(),
     keepAliveSec: z.number().int().min(0).max(3600),
     autoReconnect: z.boolean(),
-    logToFile: z.boolean()
+    logToFile: z.boolean(),
+    pasteLineDelayMs: z.number().int().min(0).max(5000),
+    pasteCharDelayMs: z.number().int().min(0).max(100),
+    pasteWaitPrompt: z.boolean()
   })
   .partial()
   .strict()
@@ -127,8 +130,12 @@ export class UxStore {
   overrides(): OverrideStore {
     return this.read(KEYS.overrides, OverrideStoreSchema, OVERRIDES_DEFAULT) as OverrideStore
   }
+  /** Called after the overrides were saved (open tabs pick up their paste pacing). */
+  onOverridesChange?: () => void
+
   setOverrides(s: OverrideStore): OverrideStore {
     this.repo.setSetting(KEYS.overrides, JSON.stringify(OverrideStoreSchema.parse(s)))
+    this.onOverridesChange?.()
     return this.overrides()
   }
 

@@ -584,6 +584,7 @@ if (primary) void app.whenReady().then(async () => {
     }
   }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values
+  ux.onOverridesChange = () => term.refreshPace()
   const e2eNotes = !!process.env['HOPLINE_E2E'] && !app.isPackaged
   const notifier = new Notifier({
     settings: () => settings.get(),
@@ -689,6 +690,12 @@ if (primary) void app.whenReady().then(async () => {
   registerFleetIpc(fleet)
   // Phase 7: update checks (D8, the only phone-home) and opt-in crash reports (D7).
   const privacy = setupPrivacy({ repo, settings, policy, liveSessions: () => term.liveCount(), freezeSessions: (on) => (term.installingUpdate = on), otherSessions: () => term.sessionsSeen(), broadcast, confirm: pickers.confirm, egress })
+  // Paste pacing follows Settings at once on open tabs (privacy owns onChange first; chain after it).
+  const privacyOnChange = settings.onChange
+  settings.onChange = (s) => {
+    privacyOnChange?.(s)
+    term.refreshPace()
+  }
   app.on('before-quit', (e) => {
     // Review L8: first save every window's scrollback (the vault and the store must still be up),
     // then quit for real.
