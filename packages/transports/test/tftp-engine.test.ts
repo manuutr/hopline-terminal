@@ -346,6 +346,18 @@ describe('TFTP engine: wind-down and stop', () => {
     expect(t.events).toContainEqual(expect.objectContaining({ t: 'transfer', state: 'done' }))
   })
 
+  it('stop resolves only after the part file of an upload is removed', async () => {
+    const t = setup({ receive: true })
+    t.engine.onRequest(wrq('crash.txt'), DEVICE)
+    await flush()
+    t.net.toTransfer(DEVICE, encode.data(1, bytes(512)))
+    await flush()
+    expect(t.files.partial.has('crash.txt')).toBe(true)
+    await t.engine.stop()
+    expect(t.files.aborted).toBe(1)
+    expect(t.files.partial.has('crash.txt')).toBe(false)
+  })
+
   it('stop cancels verified transfers with an ERROR and closes every socket', async () => {
     const t = setup()
     t.files.files.set('f.bin', bytes(3000))

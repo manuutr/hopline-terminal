@@ -261,7 +261,8 @@ export class TftpEngine {
     }
     const x = new Xfer(this, key, src, from, dir, name, p.options)
     this.xfers.set(key, x)
-    void x.open()
+    x.opening = x.open()
+    void x.opening.catch(() => {})
   }
 
   /** @internal */
@@ -391,6 +392,9 @@ class Xfer {
     await this.sendBlock(1)
   }
 
+  /** The open() in flight, so a stop can wait for it to clean up. */
+  opening: Promise<void> | null = null
+
   /** The client asked again before it was verified: answer that request with the same first packet. */
   private repeats = 0
   repeatFirst(): void {
@@ -413,7 +417,7 @@ class Xfer {
       // Never verified: the device did not answer (or the request was forged). Counted as a
       // refusal, so a stream of forged requests cannot fill the audit log with transfer rows.
       this.finished = true
-      this.release()
+      void this.release()
       this.e.opts.emit({ t: 'refused', client: this.client, dir: this.dir, file: this.file, why: 'no reply from the device' })
     }, this.L.unverifiedMs)
   }
@@ -581,7 +585,7 @@ class Xfer {
 
   private finish(): void {
     this.complete()
-    this.release()
+    void this.release()
   }
 
   /** Done: one event; the write handle is already committed (or this was a read). */
@@ -594,14 +598,19 @@ class Xfer {
     this.e.done(this)
   }
 
-  private release(): void {
+  /** Close everything; resolves once the file is closed and any part file is removed. */
+  private release(): Promise<void> {
     this.clearTimer()
     this.sock?.close()
-    void this.read?.close()
+    const read = this.read
+    const write = this.write
     this.read = null
-    if (this.write) void this.write.abort()
     this.write = null
     this.e.done(this)
+    return Promise.all([read?.close(), write?.abort()]).then(
+      () => {},
+      () => {}
+    )
   }
 
   private async fail(state: 'error' | 'timeout', message: string, tellPeer: boolean): Promise<void> {
@@ -610,12 +619,12 @@ class Xfer {
     if (tellPeer && this.verified) this.sock?.send(encode.error(ERR.UNDEFINED, state === 'timeout' ? 'Timed out' : 'Transfer failed'))
     if (!this.verified && state === 'error') {
       // Never verified: a refusal, not a transfer row.
-      this.release()
+      void this.release()
       this.e.opts.emit({ t: 'refused', client: this.client, dir: this.dir, file: this.file, why: message })
       return
     }
     this.event(state, { error: message })
-    this.release()
+    void this.release()
   }
 
   async cancel(): Promise<void> {
@@ -623,6 +632,8 @@ class Xfer {
     this.finished = true
     if (this.verified) this.sock?.send(encode.error(ERR.UNDEFINED, 'Server stopped'))
     if (this.verified) this.event('cancelled', { error: 'server stopped' })
-    this.release()
+    await this.release()
+    // Stopped while still opening: wait for open() to close what it opened (a part file included).
+    await this.opening?.catch(() => {})
   }
 }
