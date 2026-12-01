@@ -113,6 +113,8 @@ export type MainToHost =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'xfer-cancel'; xferId: string }
   | { t: 'fwd'; id: number; tabId: string; op: FwdOp }
+  /** XMODEM/YMODEM on the tab's own connection; answered when done. Bytes travel as xfer-data/xfer-ack. */
+  | { t: 'modem'; id: number; tabId: string; spec: ModemSpec }
 
 export type HostToMain =
   | { t: 'ready' }
@@ -126,6 +128,8 @@ export type HostToMain =
   /** Upload flow control: the host wrote `n` more bytes to the device. */
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'fwd-state'; tabId: string; forwards: ForwardStatus[] }
+  /** XMODEM/YMODEM progress (blocks, bytes, retries). */
+  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number }
 
 /** One file transfer, as main asks the host to run it. Local files never reach the host. */
 export interface XferSpec {
@@ -138,6 +142,34 @@ export interface XferSpec {
   offset?: number
   /** Upload: refuse to replace an existing remote file. */
   exclusive?: boolean
+}
+
+/** Serial-console file transfer protocols (session-host/modem.ts). */
+export type ModemVariant = 'xmodem' | 'xmodem-1k' | 'ymodem'
+
+/** One XMODEM/YMODEM transfer, as main asks the host to run it. Local files never reach the host. */
+export interface ModemSpec {
+  xferId: string
+  direction: Direction
+  /** Receive: `xmodem` (CRC, checksum fallback) or `ymodem`. */
+  variant: ModemVariant
+  /** Upload: the base name YMODEM announces in block 0. */
+  name?: string
+  /** Upload: the local file's size. */
+  size?: number
+  /** Download: refuse a larger file. */
+  maxBytes?: number
+}
+
+export interface ModemResult {
+  blocks: number
+  bytes: number
+  retries: number
+  /** YMODEM receive: what block 0 said (device input, not yet a safe local name). */
+  name?: string
+  size?: number
+  /** YMODEM receive: the device offered more files; they were refused. */
+  moreFiles?: boolean
 }
 
 export type FwdOp = { op: 'start'; spec: ForwardSpec } | { op: 'stop'; fid: string } | { op: 'remove'; fid: string } | { op: 'list' }

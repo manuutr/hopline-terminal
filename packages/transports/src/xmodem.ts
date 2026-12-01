@@ -314,10 +314,11 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
     }
   }
 
-  const sendFrame = async (frame: Uint8Array, first: boolean, what: string): Promise<void> => {
+  /** `free`: answers that are part of the protocol, not errors (a YMODEM receiver NAKs the first EOT). */
+  const sendFrame = async (frame: Uint8Array, first: boolean, what: string, free = 0): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
-      if (attempt > maxRetries) throw new ModemError('retries', `${what}: no ACK after ${maxRetries} retries`)
-      if (attempt > 0) {
+      if (attempt > maxRetries + free) throw new ModemError('retries', `${what}: no ACK after ${maxRetries} retries`)
+      if (attempt > free) {
         p.retries++
         report()
       }
@@ -370,7 +371,7 @@ export async function sendFile(io: ModemIO, opts: SendOptions): Promise<ModemPro
       report()
     }
     // End of file: EOT until ACKed (YMODEM receivers NAK the first one on purpose).
-    await sendFrame(Uint8Array.of(EOT), false, 'End of file')
+    await sendFrame(Uint8Array.of(EOT), false, 'End of file', ymodem ? 1 : 0)
     if (ymodem) {
       // End of batch: an empty block 0. The file is complete either way, so a receiver that
       // stops listening here is not an error.
