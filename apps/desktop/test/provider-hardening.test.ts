@@ -250,6 +250,12 @@ describe('the reasoning and thinking retry ladders', () => {
     expect([0, 1, 2].map((i) => body(send, i).reasoning)).toEqual([{ summary: 'detailed' }, { summary: 'auto' }, { summary: 'auto' }])
   })
 
+  it('Gemini: a 400 about a missing thought signature is not a thinking setting', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Function call is missing a thought_signature in functionCall parts.' } }, { status: 400 }))
+    await expect(new GeminiProvider('k', 'gemini-ladder-sig', send, 'low').turn(req())).rejects.toThrow(/HTTP 400/)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('Gemini: a 400 that does not name thinking is not sent again; one that does is remembered', async () => {
     const other = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Request contains an invalid argument.' } }, { status: 400 }))
     await expect(new GeminiProvider('k', 'gemini-ladder-a', other).turn(req())).rejects.toThrow(/HTTP 400/)

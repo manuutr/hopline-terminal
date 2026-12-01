@@ -155,7 +155,10 @@ export class GeminiProvider implements LlmProvider {
     let ladder = all.slice(Math.min(settingRung.get(key), all.length - 1))
     for (;;) {
       try {
-        return await this.stream(req, 16_384, ladder[0] ?? null)
+        const r = await this.stream(req, 16_384, ladder[0] ?? null)
+        // The setting that worked is remembered for this model, once it has worked.
+        if (ladder.length < all.length) settingRung.set(key, all.length - ladder.length)
+        return r
       } catch (e) {
         const refused = e instanceof CloudError && e.setting
         if (!refused || ladder.length < 2) {
@@ -163,7 +166,6 @@ export class GeminiProvider implements LlmProvider {
           throw e
         }
         ladder = ladder.slice(1)
-        settingRung.set(key, all.length - ladder.length)
       }
     }
   }
@@ -187,7 +189,7 @@ export class GeminiProvider implements LlmProvider {
     if (!r.ok) {
       const data = await readJson(r)
       const err = httpError(r, data, HOST)
-      if (r.status === 400 && thinking && namesSetting(data, /thinking|thought/i)) err.setting = true
+      if (r.status === 400 && thinking && namesSetting(data, /thinking[ _]?(config|level|budget)|include[ _]?thoughts/i)) err.setting = true
       throw err
     }
     const st: { text: string; finish: string; blocked: boolean; model?: string; usage?: TurnResult['usage']; calls: Extract<Part, { type: 'tool_call' }>[]; chunks: number } = { text: '', finish: '', blocked: false, calls: [], chunks: 0 }
