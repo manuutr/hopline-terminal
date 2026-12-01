@@ -76,7 +76,7 @@ let root: string
 let folder: string
 let t: ReturnType<typeof setup>
 
-function setup(o: { platform?: NodeJS.Platform; locks?: Partial<PolicyLocks>; confirm?: boolean | (() => Promise<boolean>); owns?: boolean; screenLocked?: boolean } = {}) {
+function setup(o: { platform?: NodeJS.Platform; locks?: Partial<PolicyLocks>; confirm?: boolean | (() => Promise<boolean>); owns?: boolean; screenLocked?: boolean; vaultLocked?: boolean } = {}) {
   const clock = new Clock()
   const hosts: FakeHost[] = []
   const audit: AuditEntry[] = []
@@ -115,6 +115,7 @@ function setup(o: { platform?: NodeJS.Platform; locks?: Partial<PolicyLocks>; co
     allowPort0: false,
     broadcast: (s) => void statuses.push(s),
     screenLocked: () => !!o.screenLocked,
+    vaultLocked: () => !!o.vaultLocked,
     clock
   }
   const svc = new TftpService<string>(deps)
@@ -364,10 +365,11 @@ describe('TFTP lifetime', () => {
   it('an extension moves main’s backstop kill too', async () => {
     await started({}, { minutes: 60 })
     for (let i = 0; i < 4; i++) expect(t.svc.extend()).toEqual({ ok: true })
-    // A silent host (no events): main must not stop it at the original 60 + 30 min.
-    t.clock.advance(95 * 60_000)
+    // A silent host (never winds down): main must not stop it at the original 60 min, and gives it
+    // no grace either: stopped just after the extended 120.
+    t.clock.advance(119 * 60_000)
     expect(t.hosts[0]!.posts.some((p) => p.t === 'stop')).toBe(false)
-    t.clock.advance(55 * 60_000 + 5000)
+    t.clock.advance(60_000 + 15_000)
     expect(t.hosts[0]!.posts.some((p) => p.t === 'stop' && p.reason === 'time limit')).toBe(true)
   })
 
@@ -419,13 +421,78 @@ describe('TFTP lifetime', () => {
     expect(t.hosts[0]!.posts).toContainEqual({ t: 'wind-down', reason: 'screen locked' })
   })
 
-  it('pings every 2 s, and kills by deadline + grace + 5 s whatever the host does', async () => {
+  it('pings every 2 s, and kills by grace + 5 s after the wind-down whatever the host does', async () => {
     await started({}, { minutes: 5 })
     t.clock.advance(4000)
     expect(t.hosts[0]!.posts.filter((p) => p.t === 'ping')).toHaveLength(2)
     t.hosts[0]!.send({ t: 'winding-down', reason: 'time limit' })
     t.clock.advance(5 * 60_000 + 30 * 60_000 + 5000 - 4000 + 3000)
     expect(t.hosts[0]!.kills).toBe(1)
+  })
+
+  it('refuses to start while the vault is locked', async () => {
+    t = setup({ vaultLocked: true })
+    await t.svc.chooseFolder('win1')
+    expect(await t.svc.start(REQ, 'win1')).toMatchObject({ ok: false, error: 'Unlock the vault first: a locked vault ends the TFTP server.' })
+    expect(t.confirms).toHaveLength(0)
+  })
+
+  it('a lock while the host is still starting is not lost', async () => {
+    t = setup()
+    await t.svc.chooseFolder('win1')
+    const p = t.svc.start(REQ, 'win1')
+    await spawned(0)
+    t.svc.windDown('vault locked')
+    expect(t.hosts[0]!.posts.some((m) => m.t === 'wind-down')).toBe(false)
+    t.hosts[0]!.send({ t: 'started', port: 69 })
+    expect(await p).toEqual({ ok: true })
+    expect(t.hosts[0]!.posts).toContainEqual({ t: 'wind-down', reason: 'vault locked' })
+  })
+
+  it('an early wind-down re-arms the backstop to grace from now', async () => {
+    await started({}, { minutes: 60 })
+    t.clock.advance(60_000)
+    t.svc.windDown('screen locked')
+    t.hosts[0]!.send({ t: 'winding-down', reason: 'screen locked' })
+    t.clock.advance(30 * 60_000 + 5000)
+    expect(t.hosts[0]!.posts).toContainEqual({ t: 'stop', reason: 'screen locked; grace period over' })
+  })
+
+  it('the 30-minute grace applies only once winding down', async () => {
+    await started({}, { minutes: 5 })
+    // Wall time past the time box with no wind-down from the host (a paused monotonic clock):
+    // stopped, without waiting for a grace it never entered.
+    t.clock.w += 5 * 60_000 + 20_000
+    t.svc.check('tick')
+    expect(t.hosts[0]!.posts.some((p) => p.t === 'stop' && p.reason === 'the clock jumped')).toBe(true)
+    // Winding down: the grace is measured from the wind-down.
+    await started({}, { minutes: 5 })
+    t.hosts[0]!.send({ t: 'winding-down', reason: 'time limit' })
+    t.clock.w += 29 * 60_000
+    t.svc.check('tick')
+    expect(t.hosts[0]!.posts.some((p) => p.t === 'stop')).toBe(false)
+    t.clock.w += 2 * 60_000
+    t.svc.check('tick')
+    expect(t.hosts[0]!.posts.some((p) => p.t === 'stop' && p.reason === 'the clock jumped')).toBe(true)
+  })
+
+  it('a malformed message from the host is dropped, never thrown', async () => {
+    await started()
+    const h = t.hosts[0]!
+    const bad: unknown[] = [null, 42, 'x', {}, { t: 'nope' }, { t: 'transfer' }, { t: 'transfer', id: 'a', dir: 'get', client: '1.2.3.4', file: 'x'.repeat(10_000), bytes: 1, state: 'done', blksize: 512, durationMs: 1 }, { t: 'drops', drops: null, rateDrops: 0 }, { t: 'started', port: 'x' }, { t: 'refused', client: '1.2.3.4', dir: 'get', file: 'a', why: 'b', extra: 1 }]
+    const before = t.audit.length
+    for (const m of bad) expect(() => h.send(m as TftpHostToMain)).not.toThrow()
+    expect(t.audit.length).toBe(before)
+    expect(t.svc.status()).toMatchObject({ state: 'running' })
+  })
+
+  it('transfer rows are capped per run; the rest are counted in the stop row', async () => {
+    await started()
+    for (let i = 0; i < 250; i++) t.hosts[0]!.send({ t: 'transfer', id: `x${i}`, dir: 'get', client: '10.20.0.9', file: 'image.bin', bytes: 1, state: 'done', blksize: 512, durationMs: 1, sha256: 'ab'.repeat(32) })
+    expect(t.audit.filter((r) => r.command === 'tftp get image.bin')).toHaveLength(200)
+    t.svc.stop('user')
+    t.hosts[0]!.die()
+    expect(t.audit.pop()!.reason).toContain('250 transfers; 50 more transfers not logged one by one')
   })
 
   it('an unexpected exit is audited as an error', async () => {
@@ -440,7 +507,7 @@ describe('TFTP audit', () => {
     await started()
     expect(t.audit[0]).toMatchObject({ source: 'tftp', command: 'tftp start 10.20.0.5:69', kind: 'server', decision: 'executed', reason: expect.stringContaining('allow 10.20.0.9') })
     const h = t.hosts[0]!
-    h.send({ t: 'transfer', id: 'x1', dir: 'get', client: '10.20.0.9', file: '=HYPERLINK("x")\x1b[2J', bytes: 10, state: 'done', blksize: 1468, durationMs: 12, sha256: 'ab' })
+    h.send({ t: 'transfer', id: 'x1', dir: 'get', client: '10.20.0.9', file: '=HYPERLINK("x")\x1b[2J', bytes: 10, state: 'done', blksize: 1468, durationMs: 12, sha256: 'ab'.repeat(32) })
     h.send({ t: 'transfer', id: 'x2', dir: 'put', client: '10.20.0.9', file: 'c.txt', bytes: 3, state: 'error', blksize: 512, durationMs: 5, error: 'the device sent an error: \u202eevil' })
     for (let i = 0; i < 60; i++) h.send({ t: 'refused', client: '10.20.0.9', dir: 'get', file: `nope\n${i}`, why: 'not found' })
     h.send({ t: 'drops', drops: { packets: 9, distinct: 2, overflow: false, sources: [{ address: '10.0.0.66', count: 7 }, { address: '10.0.0.67', count: 2 }] }, rateDrops: 0 })
@@ -448,7 +515,7 @@ describe('TFTP audit', () => {
     h.die()
     const rows = t.audit
     const get = rows.find((r) => r.command.startsWith('tftp get ='))!
-    expect(get).toMatchObject({ kind: 'read', decision: 'executed', bytes: 10, reason: 'sha256 ab; blksize 1468', host: '10.20.0.9' })
+    expect(get).toMatchObject({ kind: 'read', decision: 'executed', bytes: 10, reason: `sha256 ${'ab'.repeat(32)}; blksize 1468`, host: '10.20.0.9' })
     expect(get.command).toBe('tftp get =HYPERLINK("x")?[2J')
     expect(rows.find((r) => r.command === 'tftp put c.txt')).toMatchObject({ decision: 'error', reason: 'the device sent an error: ?evil' })
     const refused = rows.filter((r) => r.decision === 'refused')

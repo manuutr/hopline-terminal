@@ -31,6 +31,7 @@ import {
   type TftpStatus,
   type TftpTransferView
 } from '@shared/tftp'
+import { z } from 'zod'
 import type { AuditEntry } from '../db/audit'
 import { cleanupParts, listFolder, probeLinks, type FolderSpec } from '../../tftp-host/files'
 
@@ -72,10 +73,45 @@ export interface TftpDeps<W = unknown> {
   /** Port 0 (an ephemeral port) is only for e2e in unpackaged builds. */
   allowPort0: boolean
   broadcast(status: TftpStatus): void
+  /** A locked vault ends a run (it winds down), so a run can't start while it is locked. */
+  vaultLocked(): boolean
   /** Whether the screen is locked right now (Linux has no lock-screen event). */
   screenLocked(): boolean
   clock: MainClock
 }
+
+const hostText = (max: number) => z.string().max(max)
+const Drops = z.strictObject({
+  packets: z.number().int().min(0),
+  distinct: z.number().int().min(0),
+  overflow: z.boolean(),
+  sources: z.array(z.strictObject({ address: hostText(15), count: z.number().int().min(0) })).max(64)
+})
+const Dir = z.enum(['get', 'put'])
+/** What main accepts from a tftp-host (shared/tftp.ts TftpHostToMain). Anything else is dropped. */
+const HostMessage = z.discriminatedUnion('t', [
+  z.strictObject({ t: z.literal('started'), port: z.number().int().min(1).max(65535) }),
+  z.strictObject({ t: z.literal('bind-error'), code: z.enum(['EACCES', 'EADDRINUSE', 'EADDRNOTAVAIL', 'other']), message: hostText(400) }),
+  z.strictObject({
+    t: z.literal('transfer'),
+    id: hostText(40),
+    dir: Dir,
+    client: hostText(15),
+    file: hostText(512),
+    bytes: z.number().int().min(0),
+    total: z.number().int().min(0).optional(),
+    state: z.enum(['running', 'done', 'error', 'cancelled', 'timeout']),
+    blksize: z.number().int().min(8).max(65464),
+    durationMs: z.number().min(0),
+    error: hostText(400).optional(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/).optional()
+  }),
+  z.strictObject({ t: z.literal('refused'), client: hostText(15), dir: Dir, file: hostText(512), why: hostText(400) }),
+  z.strictObject({ t: z.literal('drops'), drops: Drops, rateDrops: z.number().int().min(0) }),
+  z.strictObject({ t: z.literal('winding-down'), reason: hostText(200) }),
+  z.strictObject({ t: z.literal('folder-replaced') }),
+  z.strictObject({ t: z.literal('stopped'), reason: hostText(200), drops: Drops, rateDrops: z.number().int().min(0) })
+])
 
 /** The tftp-host's environment: just enough to run, never a secret (review B9). */
 export function tftpHostEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, e2e: boolean): Record<string, string> {
@@ -151,6 +187,15 @@ interface Run {
   rateDrops: number
   refusedRows: number
   refusedMore: number
+  /** Transfer rows written, and the rest counted into the stop row. */
+  transferRows: number
+  transfersMore: number
+  /** A lock arrived while the host was still starting: wind down as soon as it has. */
+  pendingWindDown: string | null
+  /** stop() has run: the host was asked to stop and its kill is scheduled. */
+  stopping: boolean
+  /** Wall-clock time the wind-down began (the grace is measured from it). */
+  windWall: number | null
   done: number
   quiet: boolean
   stopReason: string | null
@@ -162,6 +207,7 @@ interface Run {
 
 const NO_DROPS: TftpDrops = { packets: 0, distinct: 0, overflow: false, sources: [] }
 const MAX_REFUSED_ROWS = 50
+const MAX_TRANSFER_ROWS = 200
 const TICK_MS = 5000
 const PING_MS = 2000
 const KILL_AFTER_MS = 3000
@@ -260,6 +306,7 @@ export class TftpService<W = unknown> {
   async start(req: TftpStartRequest, wc: W): Promise<TftpStartResult> {
     if (this.d.locks().tftpDisabled) return { ok: false, code: 'refused', error: 'The TFTP server is turned off by your team policy.' }
     if (this.run || this.pending) return { ok: false, code: 'refused', error: 'A TFTP server is already running.' }
+    if (this.d.vaultLocked()) return { ok: false, code: 'refused', error: 'Unlock the vault first: a locked vault ends the TFTP server.' }
     this.pending = true
     try {
       return await this.startChecked(req, wc)
@@ -341,6 +388,11 @@ export class TftpService<W = unknown> {
       rateDrops: 0,
       refusedRows: 0,
       refusedMore: 0,
+      transferRows: 0,
+      transfersMore: 0,
+      pendingWindDown: null,
+      stopping: false,
+      windWall: null,
       done: 0,
       quiet: true,
       stopReason: null,
@@ -361,14 +413,21 @@ export class TftpService<W = unknown> {
         if (!settled) settle({ ok: false, code: 'other', error: 'The TFTP server process ended before it started.' })
         this.ended(run)
       })
-      host.onMessage((m) => {
+      host.onMessage((raw) => {
+        // The host is ours, but a malformed message must never throw here: drop it.
+        const parsed = HostMessage.safeParse(raw)
+        if (!parsed.success) return
+        const m = parsed.data as TftpHostToMain
         if (m.t === 'started') {
+          if (run.state !== 'starting') return
           run.port = m.port
           run.state = 'running'
           this.auditServer(run, `tftp start ${run.wildcard ? '0.0.0.0' : run.address}:${run.port}`, 'executed', this.describe(run))
           this.armTimers(run)
           this.publish()
           settle({ ok: true })
+          // A lock that arrived while starting is not lost.
+          if (run.pendingWindDown !== null) this.windDown(run.pendingWindDown)
         } else if (m.t === 'bind-error') {
           const r: TftpStartResult = { ok: false, code: m.code, error: bindMessage(m.code, o.port, this.d.platform) }
           this.auditServer(run, `tftp start ${o.address}:${o.port}`, 'error', `${bindMessage(m.code, o.port, this.d.platform)} ${this.describe(run)}`)
@@ -440,24 +499,39 @@ export class TftpService<W = unknown> {
   private armBackstop(run: Run): void {
     const c = this.d.clock
     if (run.backstop !== null) c.clearTimeout(run.backstop)
-    run.backstop = c.setTimeout(() => this.stop('time limit'), Math.max(0, run.started + run.deadline + TFTP_GRACE_MS + 5000 - c.now()))
+    // While running there is no grace: the host winds down at the deadline and main then re-arms
+    // this to the grace (winding-down); a host that never says so is stopped just after the deadline.
+    run.backstop = c.setTimeout(() => this.stop('time limit'), Math.max(0, run.started + run.deadline + WALL_SLACK_MS - c.now()))
   }
 
   /**
-   * The checks of every tick and of a resume: wall time since the start beyond the total plus grace
+   * The checks of every tick and of a resume: wall time beyond the time box (or the grace, once winding down)
    * (a suspend main never heard about, a monotonic clock that paused), a locked screen.
    */
   check(why: 'tick' | 'resume'): void {
     const r = this.run
     if (!r) return
-    const wallElapsed = this.d.clock.wall() - r.wallStart
-    if (wallElapsed < -WALL_SLACK_MS || wallElapsed > r.totalMin * 60_000 + TFTP_GRACE_MS + WALL_SLACK_MS) return void this.stop('the clock jumped')
+    const wall = this.d.clock.wall()
+    const wallElapsed = wall - r.wallStart
+    // The grace counts only once winding down: while running, the time box is the limit.
+    const over = r.windWall !== null ? wall - r.windWall > TFTP_GRACE_MS + WALL_SLACK_MS : wallElapsed > r.totalMin * 60_000 + WALL_SLACK_MS
+    if (wallElapsed < -WALL_SLACK_MS) return void this.stop('the clock jumped')
+    if (over) {
+      // Main's monotonic clock agrees: just the limit. Otherwise a suspend or a paused clock.
+      const mono = r.windWall !== null ? this.d.clock.now() - (r.graceEnd ?? 0) > WALL_SLACK_MS : this.d.clock.now() - r.started > r.deadline + WALL_SLACK_MS
+      return void this.stop(mono ? 'time limit' : 'the clock jumped')
+    }
     if (why === 'tick' && r.state === 'running' && this.d.screenLocked()) this.windDown('screen locked')
   }
 
   windDown(reason: string): void {
     const r = this.run
-    if (!r || r.state !== 'running') return
+    if (!r) return
+    if (r.state === 'starting') {
+      r.pendingWindDown ??= reason
+      return
+    }
+    if (r.state !== 'running') return
     r.host.post({ t: 'wind-down', reason })
   }
 
@@ -466,6 +540,9 @@ export class TftpService<W = unknown> {
     const r = this.run
     if (!r) return
     if (r.stopReason === null) r.stopReason = reason
+    // Once: later stops (every tick past the limit, a lock, quit) must not stack more kills.
+    if (r.stopping) return
+    r.stopping = true
     if (r.state === 'starting') return this.kill(r)
     r.host.post({ t: 'stop', reason })
     this.kill(r, KILL_AFTER_MS)
@@ -513,7 +590,8 @@ export class TftpService<W = unknown> {
         `${r.done} transfer${r.done === 1 ? '' : 's'}`,
         ...(r.drops.packets ? [`dropped ${r.drops.packets} packets from ${r.drops.distinct}${r.drops.overflow ? '+' : ''} addresses${firstFive ? ` (${firstFive})` : ''}`] : []),
         ...(r.rateDrops ? [`${r.rateDrops} over the rate limit`] : []),
-        ...(r.refusedMore ? [`refused ${r.refusedMore} more requests`] : [])
+        ...(r.refusedMore ? [`refused ${r.refusedMore} more requests`] : []),
+        ...(r.transfersMore ? [`${r.transfersMore} more transfers not logged one by one`] : [])
       ]
       this.auditServer(r, 'tftp stop', r.stopReason === null ? 'error' : 'executed', parts.join('; '))
       this.lastStop = reason
@@ -533,6 +611,11 @@ export class TftpService<W = unknown> {
         while (r.transfers.size > 200) r.transfers.delete(r.transfers.keys().next().value!)
         if (m.state !== 'running') {
           if (m.state === 'done') r.done++
+          if (r.transferRows >= MAX_TRANSFER_ROWS) {
+            r.transfersMore++
+            return this.publish()
+          }
+          r.transferRows++
           this.d.audit.append({
             sessionId: null,
             sessionName: 'TFTP server',
@@ -577,8 +660,13 @@ export class TftpService<W = unknown> {
         r.rateDrops = m.rateDrops
         return this.publish()
       case 'winding-down':
+        if (r.state === 'winding-down') return
         r.state = 'winding-down'
         r.graceEnd = this.d.clock.now() + TFTP_GRACE_MS
+        r.windWall = this.d.clock.wall()
+        // The backstop follows: grace from now, not from the original deadline (an early lock).
+        if (r.backstop !== null) this.d.clock.clearTimeout(r.backstop)
+        r.backstop = this.d.clock.setTimeout(() => this.stop(`${m.reason}; grace period over`), TFTP_GRACE_MS + 5000)
         if (r.stopReason === null) r.stopReason = m.reason
         return this.publish()
       case 'folder-replaced':
