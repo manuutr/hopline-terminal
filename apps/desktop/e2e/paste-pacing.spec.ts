@@ -6,6 +6,19 @@ const setClipboard = (page: Page, text: string) =>
 
 const strip = (page: Page) => page.locator('[data-paste-progress]')
 
+/** Paste the test clipboard and confirm the preflight with Enter once its Paste button has focus. */
+async function pasteLines(page: Page, text: string, n: number) {
+  await setClipboard(page, text)
+  await page.keyboard.press('Control+Shift+V')
+  const ask = page.getByRole('dialog', { name: `Paste ${n} lines into core-sw1?` })
+  await expect(ask).toBeVisible()
+  await expect(ask.getByRole('button', { name: 'Paste' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(ask).toBeHidden()
+  // The closed dialog hands the keyboard back to the terminal (Esc must reach it, and the next dialog must not lose focus to it).
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+}
+
 test('paste pacing: lines go one by one in order with progress in the strip; Esc stops after the current line', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
@@ -13,12 +26,8 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
   await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 700 }))
 
   // 1. Four lines, 700 ms apart: in order, with "n of 4 lines sent" while it runs.
-  await setClipboard(page, 'show clock\nshow privilege\nshow users\nshow history\n')
-  await page.keyboard.press('Control+Shift+V')
-  const ask = page.getByRole('dialog', { name: 'Paste 4 lines into core-sw1?' })
-  await expect(ask).toBeVisible()
-  await page.keyboard.press('Enter')
   const started = Date.now()
+  await pasteLines(page, 'show clock\nshow privilege\nshow users\nshow history\n', 4)
   await expect(strip(page)).toContainText(/[0-3] of 4 lines sent/)
   await expect(strip(page)).toContainText('2 of 4 lines sent')
   await expect(page.getByRole('button', { name: /Stop paste/ })).toBeVisible()
@@ -29,10 +38,7 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
 
   // 2. Esc while it runs: the line being sent finishes, nothing after it goes, the terminal says so.
   await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 1500 }))
-  await setClipboard(page, 'show inventory\nshow arp\nshow cdp neighbors\nshow interfaces status\n')
-  await page.keyboard.press('Control+Shift+V')
-  await expect(page.getByRole('dialog', { name: 'Paste 4 lines into core-sw1?' })).toBeVisible()
-  await page.keyboard.press('Enter')
+  await pasteLines(page, 'show inventory\nshow arp\nshow cdp neighbors\nshow interfaces status\n', 4)
   await expect(strip(page)).toContainText('1 of 4 lines sent')
   await page.keyboard.press('Escape')
   await expect(strip(page)).toBeHidden()
@@ -44,10 +50,7 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
 
   // 3. Back to the default (0): the same paste goes at once, with no progress strip.
   await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 0 }))
-  await setClipboard(page, 'show clock\nshow users\n')
-  await page.keyboard.press('Control+Shift+V')
-  await expect(page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1?' })).toBeVisible()
-  await page.keyboard.press('Enter')
+  await pasteLines(page, 'show clock\nshow users\n', 2)
   await expect.poll(hop.termText).toMatch(/Paste stopped[\s\S]*show clock[\s\S]*show users[\s\S]*core-sw1#\s*$/)
   await expect(strip(page)).toHaveCount(0)
 
@@ -58,10 +61,7 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
     const store = await h.ux.overrides.get()
     await h.ux.overrides.set({ ...store, sessions: { ...store.sessions, [s.id]: { pasteLineDelayMs: 800 } } })
   })
-  await setClipboard(page, 'show privilege\nshow history\n')
-  await page.keyboard.press('Control+Shift+V')
-  await expect(page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1?' })).toBeVisible()
-  await page.keyboard.press('Enter')
+  await pasteLines(page, 'show privilege\nshow history\n', 2)
   await expect(strip(page)).toContainText('1 of 2 lines sent')
   await expect(strip(page)).toBeHidden()
 })

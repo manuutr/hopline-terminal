@@ -49,7 +49,7 @@ Layouts are stored on this machine with the app's other local settings. They are
 - **Paste pacing** helps when a device drops characters because text arrives faster than it can read it, often on a console server or an older switch. You can set three things under Settings › Terminal › Paste, or for a session or folder with [overrides](sessions.md#per-host-overrides):
   - **Line delay**: how long to wait after each line, from 0 to 5,000 ms.
   - **Character delay**: how long to wait between characters, from 0 to 100 ms.
-  - **Wait for the prompt between lines**: the next line goes when the device shows its prompt again. If no prompt appears within 10 seconds, it goes anyway, for example after a question such as `Destination filename [startup-config]?`. The line delay still applies.
+  - **Wait for the prompt between lines**: the next line goes when the device shows its prompt again. If no prompt appears within 10 seconds, it goes anyway, for example after a question such as `Destination filename [startup-config]?`. The line delay still applies. Hopline Terminal skips this wait when the session isn't at a prompt it recognises at the moment you paste, such as a Unix shell. That paste uses only the line delay.
 
   All three are off by default, so a paste is sent at full speed. Pacing applies only to a paste of more than one line, after you confirm it. Single keystrokes are never delayed. The session host does the pacing, so a busy window does not change its timing.
 
