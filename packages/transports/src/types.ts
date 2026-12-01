@@ -46,6 +46,16 @@ export interface Transport extends EventEmitter {
   sendBreak?(ms?: number): Promise<void>
   /** Serial only: set modem control lines. */
   setSignals?(s: { dtr?: boolean; rts?: boolean }): Promise<void>
+  /**
+   * The local and remote addresses of a direct TCP connection to the device (no jump host, no
+   * proxy), for the TFTP server's defaults. Undefined or null when there isn't one.
+   */
+  peerAddresses?(): PeerAddresses | null
+}
+
+export interface PeerAddresses {
+  local: string | null
+  remote: string | null
 }
 
 export type TransportErrorCode =

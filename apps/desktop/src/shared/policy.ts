@@ -32,6 +32,10 @@ export interface PolicyLocks {
   crashReportsDisabled: boolean
   /** Crash reports, when a user opts in, go to this DSN (a self-hosted Sentry or GlitchTip); null: the user's or the built-in one. */
   crashReportDsn: string | null
+  /** The built-in TFTP server cannot be started (docs/design/TFTP.md § 8). */
+  tftpDisabled: boolean
+  /** The TFTP server may serve files but never receive them. */
+  tftpReceiveDisabled: boolean
 }
 
 export type UpdateChannel = 'stable' | 'beta'
@@ -55,7 +59,9 @@ export const NO_LOCKS: PolicyLocks = {
   updatesDisabled: false,
   updateChannel: null,
   crashReportsDisabled: false,
-  crashReportDsn: null
+  crashReportDsn: null,
+  tftpDisabled: false,
+  tftpReceiveDisabled: false
 }
 
 export const MANAGED_BY_POLICY = 'Managed by policy'
