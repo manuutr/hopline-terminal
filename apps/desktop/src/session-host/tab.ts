@@ -235,9 +235,9 @@ export class HostTab implements ExecTarget {
     this.queued = 0
     this.updateFlow()
     if (this.state === 'connected') this.postLines()
-    // A reloaded window gets the running paste's progress (and its Cancel) back.
-    const paste = this.pacer.status()
-    if (paste) port.postMessage({ t: 'paste', ...paste })
+    // A reloaded window gets the running paste's progress (and its Cancel) back; with none running,
+    // a strip left over from before (a restarted host) is cleared.
+    port.postMessage({ t: 'paste', ...(this.pacer.status() ?? { sent: 0, total: 0, done: true }) })
   }
 
   /** Serial tabs: tell the window the modem lines (status bar). Other transports have none. */
@@ -592,8 +592,10 @@ export class HostTab implements ExecTarget {
    */
   paste(data: string): void {
     if (this.pacer.active) return this.notice('A paste is still being sent here. Wait for it, or press Esc to stop it, then paste again.')
-    if (!isPaced(this.pace) || this.lock || !this.connected || data.includes('\x1b[200~') || !/[\r\n][^]*\S/.test(data))
-      return this.userInput(data)
+    // More than one line: something other than whitespace after the first line break (linear, not a regex scan).
+    const br = data.search(/[\r\n]/)
+    const multiLine = br >= 0 && /\S/.test(data.slice(br))
+    if (!isPaced(this.pace) || this.lock || !this.connected || data.includes('\x1b[200~') || !multiLine) return this.userInput(data)
     this.lastUserInput = Date.now()
     if (this.unsentText !== null) this.unsentText = null
     this.pacer.start(data, this.pace)
@@ -602,6 +604,8 @@ export class HostTab implements ExecTarget {
   /** Bytes for the device on the user's behalf (keystrokes, paced paste lines). */
   private deviceWrite(data: string): void {
     if (!this.transport || !this.connected) return
+    // A pasted `exit` that closes the session is deliberate, like a typed one (closeKind).
+    this.lastUserInput = Date.now()
     this.activity('txAt')
     this.transport.write(data)
   }

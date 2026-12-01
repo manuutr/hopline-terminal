@@ -359,7 +359,7 @@ describe('paced paste in the session host', () => {
     const { t, port } = await open()
     port.fromRenderer({ t: 'p', d: 'show clock\rshow version\r' })
     expect(t.written).toEqual(['show clock\rshow version\r'])
-    expect(pasteMsgs(port)).toEqual([])
+    expect(pasteMsgs(port).filter((m) => !m.done)).toEqual([])
   })
 
   it('on: lines go one by one, with progress; single lines and keystrokes are never delayed', async () => {
@@ -376,7 +376,7 @@ describe('paced paste in the session host', () => {
     expect(t.written).toEqual(['one\r'])
     await tick(150)
     expect(t.written).toEqual(['one\r', 'two\r', 'three\r', 'x'])
-    expect(pasteMsgs(port)).toEqual([
+    expect(pasteMsgs(port).slice(1)).toEqual([
       { t: 'paste', sent: 0, total: 3 },
       { t: 'paste', sent: 1, total: 3 },
       { t: 'paste', sent: 2, total: 3 },
@@ -441,5 +441,18 @@ describe('paced paste in the session host', () => {
     tab.attach(next)
     expect(next.sent.filter((m) => m.t === 'paste')).toEqual([{ t: 'paste', sent: 1, total: 2 }])
     tab.dispose()
+    // With none running, a new window is told so (a strip left from a restarted host clears).
+    const quiet = await open()
+    expect(quiet.port.sent.filter((m) => m.t === 'paste')).toEqual([{ t: 'paste', sent: 0, total: 0, done: true }])
+  })
+
+  it('a huge paste of blank lines is classified in linear time', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 10, charMs: 0, waitPrompt: false })
+    const blank = 'x' + '\r '.repeat(400_000)
+    const at = performance.now()
+    port.fromRenderer({ t: 'p', d: blank })
+    expect(performance.now() - at).toBeLessThan(500)
+    expect(t.written).toEqual([blank])
   })
 })

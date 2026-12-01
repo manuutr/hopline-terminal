@@ -49,7 +49,9 @@ export class PastePacer {
     this.char = 0
     this.stopAfterLine = false
     this.wait = null
-    this.cfg = cfg
+    // Not at a recognised prompt now (a Unix shell, an unmodelled platform): no prompt would be
+    // recognised later either, so this paste uses the line delay only instead of 10 s per line.
+    this.cfg = cfg.waitPrompt && !this.deps.atPrompt() ? { ...cfg, waitPrompt: false } : cfg
     this.deps.progress({ sent: 0, total: lines.length })
     this.typeLine()
   }
@@ -111,8 +113,8 @@ export class PastePacer {
     this.char = 0
     this.sent++
     this.deps.progress({ sent: this.sent, total: this.lines.length })
-    if (this.stopAfterLine) return this.finish(true)
     if (this.sent >= this.lines.length) return this.finish(false)
+    if (this.stopAfterLine) return this.finish(true)
     const cfg = this.cfg!
     this.wait = { delay: cfg.lineMs <= 0, prompt: !cfg.waitPrompt, sawBreak: false }
     if (cfg.lineMs > 0)

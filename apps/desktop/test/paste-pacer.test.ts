@@ -83,13 +83,12 @@ describe('PastePacer', () => {
   })
 
   it('waits for a line break and then the prompt before the next line', () => {
-    let screen = ''
+    let screen = 'core-sw1(config)#'
     const { pacer, writes, prompt } = make()
     prompt.at = () => /core-sw1\(config\)#$/.test(screen)
     pacer.start('interface Gi1/0/1\rdescription uplink\r', cfg({ waitPrompt: true }))
     expect(writes).toHaveLength(1)
     // The echo of the line itself sits on the prompt line: not a new prompt yet.
-    screen = 'core-sw1(config)#'
     pacer.output('interface Gi1/0/1')
     vi.advanceTimersByTime(1000)
     expect(writes).toHaveLength(1)
@@ -110,13 +109,30 @@ describe('PastePacer', () => {
   })
 
   it('falls back after the prompt timeout when no prompt comes', () => {
-    const { pacer, writes } = make(() => false)
+    const { pacer, writes, prompt } = make(() => true)
     pacer.start('copy run start\rshow clock\r', cfg({ waitPrompt: true, lineMs: 200 }))
+    prompt.at = () => false
     pacer.output('\r\nDestination filename [startup-config]? ')
     vi.advanceTimersByTime(PROMPT_WAIT_MS - 1)
     expect(writes).toHaveLength(1)
     vi.advanceTimersByTime(1)
     expect(writes.map((w) => [w.at, w.d])).toEqual([[0, 'copy run start\r'], [PROMPT_WAIT_MS, 'show clock\r']])
+  })
+
+  it('not at a recognised prompt when the paste starts: the line delay only, never 10 s per line', () => {
+    const { pacer, writes } = make(() => false)
+    pacer.start('ls\rpwd\r', cfg({ waitPrompt: true, lineMs: 100 }))
+    vi.advanceTimersByTime(100)
+    expect(writes.map((w) => [w.at, w.d])).toEqual([[0, 'ls\r'], [100, 'pwd\r']])
+  })
+
+  it('a cancel during the last line is a finished paste, not a stopped one', () => {
+    const { pacer, progress } = make()
+    pacer.start('ab\rcd\r', cfg({ charMs: 10 }))
+    vi.advanceTimersByTime(40) // into "cd"
+    pacer.cancel('line')
+    vi.advanceTimersByTime(100)
+    expect(progress.at(-1)).toEqual({ sent: 2, total: 2, done: true })
   })
 
   it('cancel between lines sends nothing more and reports it', () => {
@@ -150,7 +166,7 @@ describe('PastePacer', () => {
   })
 
   it('a prompt-wait timeout timer left over from a cancelled paste does not fire into the next one', () => {
-    const { pacer, writes } = make(() => false)
+    const { pacer, writes } = make(() => true)
     pacer.start('a\rb\r', cfg({ waitPrompt: true }))
     pacer.cancel('line')
     pacer.start('c\rd\r', cfg({ lineMs: 20_000 }))
