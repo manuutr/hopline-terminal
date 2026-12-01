@@ -9,11 +9,13 @@ import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
 import { MentionList, mentionComplete, mentionKey } from '../fleet/MentionList'
 import { askWithMentions, hasMentions } from '../fleet/mentions'
+import { ModelPill } from './ModelMenu'
 import { useAi } from './store'
 import { useDrafts } from './drafts'
 
 export function AssistantComposer({ tabId, sessionName, running }: { tabId: string; sessionName: string; running: boolean }): React.JSX.Element {
   const sessions = useUi((s) => s.sessions)
+  const settings = useUi((s) => s.settings)
   const folders = useUi((s) => s.folders)
   const input = useRef<HTMLTextAreaElement>(null)
   const composer = useDrafts((s) => s.byTab[tabId])
@@ -150,9 +152,12 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the attachment to ask across devices.</p>
       )}
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      <button type="button" className="mt-1 flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring" onClick={attach}>
-        <Paperclip aria-hidden className="size-3.5" />{attachment ? 'Replace attached output' : 'Attach command output'}
-      </button>
+      <div className="flex min-w-0 items-center gap-2">
+        <button type="button" className="mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring" onClick={attach}>
+          <Paperclip aria-hidden className="size-3.5" />{attachment ? 'Replace attached output' : 'Attach command output'}
+        </button>
+        {settings?.aiConfigured && <ModelPill settings={settings} />}
+      </div>
     </>
   )
 }

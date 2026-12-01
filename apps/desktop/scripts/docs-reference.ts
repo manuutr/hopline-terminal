@@ -44,7 +44,8 @@ const code = (s: string) => '`' + s + '`'
  */
 const DEFAULTS: Record<string, string> = {
   aiProvider: 'Anthropic',
-  aiModel: '`claude-opus-5-5` (Claude Opus 5.5)',
+  aiModel: '`claude-opus-5-5` (Claude Opus 5.5); ChatGPT and GitHub Copilot: the account default',
+  aiEffort: 'Model default (Anthropic: medium)',
   ollamaEndpoint: '`http://127.0.0.1:11434`',
   aiReadOnly: 'On',
   aiRunTokenBudget: '200,000 tokens',
@@ -88,7 +89,9 @@ const DEFAULTS: Record<string, string> = {
 /** Text for rows whose Settings hint is missing or computed at run time. */
 const DESCRIPTIONS: Record<string, string> = {
   workspaceTour: 'Take a four-stop tour of saved sessions, the terminal, workspace chat and packet captures.',
-  aiModel: 'Choose a Claude model, enter an OpenAI or Gemini model ID, or select a model from your Ollama server.',
+  aiModel: 'Pick a model from the provider\'s list (Anthropic, OpenAI and Gemini list the models your key can use; Codex CLI lists ChatGPT\'s; Ollama lists the server\'s), or choose Other model… and type its ID. ChatGPT and GitHub Copilot can keep the account default. The header chip in the Assistant panel changes it too.',
+  aiEffort: 'How long the model thinks before it answers: Model default (Hopline Terminal sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort.',
+  aiAccount: 'Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it.',
   aiRunTokenBudget: 'Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum.',
   termFontSize: 'Font size and line height of the terminal.',
   termCursorStyle: 'Block, bar or underline, and whether it blinks. Reduced motion stops the blink.',
