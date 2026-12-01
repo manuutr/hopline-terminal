@@ -14,7 +14,7 @@ import { RawTcpTransport, SerialTransport, SshTransport, TelnetTransport, listSe
 import { SERIAL_DEFAULTS } from '@shared/types'
 import { HostTab, type TabPort } from './tab'
 import type { TabModem } from './modem'
-import { bindingRefusal, hostExpanded, hostRefusal, netRefusal, policyRefusal, readOnlyRefusal } from './guard-check'
+import { bindingRefusal, filesChangeRefusal, hostExpanded, hostRefusal, netRefusal, policyRefusal, readOnlyRefusal } from './guard-check'
 import { completesOnSpace } from '@shared/cli'
 import { evidenceOf, probeRefusal, screenKey, settled } from './detect'
 
@@ -255,6 +255,8 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       if (!files) return err(m.id, new Error('Files need an SSH session'))
       if (m.op.op === 'scp-directory') return ok(m.id, await files.listDirectory(m.op.path, m.op.platform, policyRules))
       if (m.op.op === 'preview') return ok(m.id, await files.preview(m.op.path, m.op.platform))
+      const refused = filesChangeRefusal(m.op.op, m.writable)
+      if (refused) return err(m.id, new Error(refused))
       return ok(m.id, m.op.op === 'open' ? await files.open() : await files.op(m.op))
     }
     case 'xfer': {

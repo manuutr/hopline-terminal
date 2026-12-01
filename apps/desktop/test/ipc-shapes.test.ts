@@ -336,6 +336,8 @@ describe('IPC never returns secrets', () => {
     await expect(svcSettings.apiKey()).resolves.toBe('sk-ant-CANARY-API-KEY-3e7f')
     await call('settings:get')
     await call('settings:update', { termFontSize: 14 })
+    // Review H3: the log folder only through main's dialog (none here: nothing changes).
+    expect(await call('settings:chooseLogDir')).toBeNull()
     await expect(call('vault:setAutoLock', { minutes: 30 })).rejects.toThrow(/current master password/)
     await call('vault:setAutoLock', { minutes: 30, current: 'CANARY-MASTER-PW-c4d8' })
     // Only for a broken keychain: a working vault says so (the error is scanned too).

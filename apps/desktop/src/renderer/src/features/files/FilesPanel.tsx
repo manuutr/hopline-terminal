@@ -25,9 +25,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from '../../lib/notify'
 import type { FilesInfo, OverwritePolicy, RemoteEntry } from '@shared/files'
-import { remoteJoin, remoteParent } from '@shared/files'
+import { remoteBase, remoteJoin, remoteParent } from '@shared/files'
 import { Badge, Button, cn, EmptyState, Input, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
-import { askConfirm } from '../../lib/confirm'
 import { askText } from '../../lib/prompt'
 import { sessionById, useUi } from '../../store'
 import { supportsScpDirectory } from '@shared/scp-directory'
@@ -394,15 +393,13 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
   const remove = async () => {
     const items = targets()
     if (!items.length) return
-    const what = items.length === 1 ? items[0]!.name : `${items.length} items`
-    const ok = await askConfirm(`Delete ${what}?`, `This deletes ${items.length === 1 ? `${items[0]!.type === 'dir' ? 'the folder' : 'the file'} on the device` : 'them on the device'}. It cannot be undone.`, 'Delete')
-    if (!ok) return
-    for (const e of items) {
-      try {
-        await api.op(tabId, { op: 'remove', path: pathOf(e), dir: e.type === 'dir' })
-      } catch (err) {
-        toast.error(`Could not delete ${e.name}`, { description: cleanError(err) })
-      }
+    // Main asks (a native dialog, one for the whole selection) and refuses in read-only mode.
+    try {
+      const r = await api.removeMany(tabId, items.map((e) => ({ path: pathOf(e), dir: e.type === 'dir' })))
+      if (!r) return
+      for (const f of r.failed) toast.error(`Could not delete ${remoteBase(f.path)}`, { description: cleanError(f.error) })
+    } catch (err) {
+      return void toast.error('Could not delete', { description: cleanError(err) })
     }
     setSelected(new Set())
     await load()

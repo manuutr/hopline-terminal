@@ -195,7 +195,10 @@ export interface TransferApi {
   open(tabId: string): Promise<FilesInfo>
   listScpDirectory(tabId: string, path: string): Promise<ScpDirectoryEntry[]>
   preview(tabId: string, path: string): Promise<FilePreview>
+  /** A delete is confirmed by main (a native dialog); null when the user cancels it. */
   op(tabId: string, op: FilesOp): Promise<RemoteEntry[] | RemoteEntry | null>
+  /** Delete several entries: one native confirmation in main. Null when cancelled. */
+  removeMany(tabId: string, items: { path: string; dir: boolean }[]): Promise<{ removed: number; failed: { path: string; error: string }[] } | null>
   /** Pick local files with the OS dialog and upload them into `remoteDir` (or to `remotePath` for one SCP file). */
   pickUpload(req: { tabId: string; remoteDir?: string; remotePath?: string; policy: OverwritePolicy }): Promise<QueueResult | null>
   /** Upload files the user dropped (File objects; the preload resolves their paths, the page never sees them). */

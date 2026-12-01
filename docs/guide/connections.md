@@ -39,11 +39,11 @@ A credential profile (see [Sessions › Credentials](sessions.md#credential-prof
 
 ### Host keys
 
-Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and shows the trusted and the offered fingerprints. **Don't connect** has the focus; **Replace key and connect** trusts the new key.
+Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and asks in a system dialog that shows the trusted and the offered fingerprints. **Cancel** is the default; **Replace key and connect** trusts the new key.
 
-![The host key changed warning](img/host-key-prompt.png)
+**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file. Forgetting a key asks in a system dialog first: the next connection trusts whatever key the device offers. Every key trusted, replaced, refused or forgotten on a tab you opened is in the audit log.
 
-**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file.
+A saved password or key goes only where you agreed it may go. Adding or changing a jump host counts as a new destination: Hopline Terminal asks before the session keeps its credential, and Cancel saves it without. Pointing a jump host at another address asks for every session with a saved credential that connects through it.
 
 ### Keep-alive and reconnect
 
@@ -99,6 +99,7 @@ Save forwards on the session (Edit session › SSH › Saved port forwards), or 
 
 - Binds default to `127.0.0.1`. `localhost` binds `127.0.0.1`.
 - A bind that is not loopback (`0.0.0.0`, `::`, `0`, a LAN address) shows a warning, and a saved one never starts by itself: you start it by hand.
+- A remote forward, and any forward whose bind is not loopback, asks in a system dialog that shows the bind and the destination: when you start it, and when you save it on a session. Cancel starts nothing (or saves the session without it), and the refusal is in the audit log.
 - Forwards come back after a reconnect: local listeners stay bound, remote forwards are requested again.
 - Background connections (multi-device runs, backups, fleet workers) never start forwards.
 - A remote forward bound to the server's loopback can still be reached by every user of that server. Treat it as exposed to that machine.
@@ -113,7 +114,7 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 ![The files panel](img/files-panel.png)
 
 - **Follow folder** appears in the SFTP toolbar when the SSH shell reports its working directory with OSC 7. Turn it on to follow directory changes in that tab. Browsing to another folder yourself switches it off. On devices with no directory reports, use the breadcrumbs.
-- **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete (with an in-app confirmation). Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
+- **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete. A delete is confirmed in a system dialog that lists every path, one dialog for the whole selection. Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
 - **Preview file** opens the selected UTF-8 text file up to 256 KiB. Press F3 in the SFTP list to open it. Hopline Terminal masks recognised secrets before showing the text and reads it directly from the SSH connection. Download larger or binary files.
 - **Upload** from the file picker or by dropping files from the desktop onto the list. **Download** to a folder you choose once (Change at any time), or drag a finished download out to the desktop.
 - **The transfer queue** shows progress, speed and time left, with cancel and retry. An SFTP retry resumes where it stopped. [XMODEM and YMODEM](#xmodem-and-ymodem) transfers show here too; to retry one, start it again on the device first.
@@ -122,7 +123,7 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 
 **SCP for devices without SFTP** (IOS with `ip scp server enable`, NX-OS, EOS, Junos). Hopline Terminal detects the refused SFTP subsystem and offers **Preview**, **Download** and upload by full path, with presets for common filesystem roots. On IOS, IOS XE and Catalyst 9800, **Browse device directory** uses the read-only `dir` command on a separate SSH channel. Pick a folder to navigate or a file to preview. When the device or team policy prevents directory listing, enter the file path directly. Common device errors are explained: SCP server off, privilege, no space, no such file, permission. On devices whose SCP server parses the path itself (IOS, NX-OS, FortiOS), a path that would need quoting is refused. SCP to a Windows OpenSSH server whose shell is `cmd.exe` is not supported.
 
-Uploads are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
+Uploads, new folders, renames and deletes are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
 
 ## TFTP server
 

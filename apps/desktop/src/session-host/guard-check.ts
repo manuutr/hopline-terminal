@@ -31,6 +31,14 @@ export function policyRefusal(rules: BlockRules, platform: AnyPlatform, command:
 }
 
 /** Read-only mode was on when main signed: anything but a read is refused here too (review Low 5). */
+/**
+ * SFTP mkdir, rename and delete change the device: run only when main says read-only mode is off
+ * (review M1). Main checks first; this is the session host's own check that it did.
+ */
+export function filesChangeRefusal(op: string, writable: boolean | undefined): string | null {
+  return (op === 'mkdir' || op === 'rename' || op === 'remove') && writable !== true ? 'refused by session host: read-only mode is on, so nothing on the device is changed' : null
+}
+
 export function readOnlyRefusal(kind: HostKind, readOnly: boolean | undefined): string | null {
   return readOnly && kind !== 'read' ? 'refused by session host: read-only mode is on, so only read-only commands are sent' : null
 }

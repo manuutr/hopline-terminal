@@ -64,12 +64,17 @@ export async function launchHopline(opts: { production?: boolean; dir?: string; 
     shell.showItemInFolder = ((p: string) => void opened.push(p)) as typeof shell.showItemInFolder
     dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as unknown as typeof dialog.showOpenDialog
     dialog.showSaveDialog = (async () => ({ canceled: true, filePath: '' })) as unknown as typeof dialog.showSaveDialog
+    // Every question main asks, for specs that check one was asked (message, then detail).
+    const asked: string[] = []
+    ;(globalThis as { __hoplineAsked?: string[] }).__hoplineAsked = asked
     dialog.showMessageBox = (async (...args: unknown[]) => {
-      const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { cancelId?: number; message?: string } | undefined
+      const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { cancelId?: number; message?: string; detail?: string } | undefined
+      asked.push(`${o?.message ?? ''}\n${o?.detail ?? ''}`)
       // Specs save sessions on the simulators' random ports with the seeded credential: main asks
       // before a credential meets a new address (P8 C-L1), and here that question is answered yes.
-      // p8-security.spec covers the Cancel path.
-      if (o?.message?.startsWith('Use the saved credential')) return { response: 0, checkboxChecked: false }
+      // So is saving a 1Password reference profile (1.5.1 review M10). p8-security.spec covers the
+      // Cancel path.
+      if (o?.message?.startsWith('Use the saved credential') || /^Read ".*" from 1Password\?$/.test(o?.message ?? '')) return { response: 0, checkboxChecked: false }
       return { response: o?.cancelId ?? 0, checkboxChecked: false }
     }) as unknown as typeof dialog.showMessageBox
     dialog.showMessageBoxSync = (() => 0) as unknown as typeof dialog.showMessageBoxSync

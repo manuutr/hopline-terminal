@@ -6,6 +6,7 @@ import type { AppInfo } from '@shared/types'
 import { openConfirmedLink, type ConfirmLink } from './ipc/links'
 import { registerMenuIpc } from './ipc/menu'
 import { writePrivateFile } from './private-file'
+import { openLogFolder } from './log-folder'
 import { displayKey, readStateFile, restoreBounds, withState, writeStateFile, type WindowState } from './window-state'
 
 /**
@@ -104,7 +105,8 @@ function runMainCommand(id: MainCommand, sender: Electron.WebContents, logDir: (
       // Fixed URLs (shared/menu.ts): nothing from the renderer is opened.
       return openConfirmedLink(HELP_URLS[id], confirm).then(() => {})
     case 'help.logsFolder':
-      return void shell.openPath(logDir())
+      // Review H3: only an existing local directory is handed to the OS.
+      return void openLogFolder(logDir(), shell.openPath)
     case 'help.devTools':
       if (!app.isPackaged) sender.toggleDevTools()
       return

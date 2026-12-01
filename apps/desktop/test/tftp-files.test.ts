@@ -88,9 +88,12 @@ describe('TFTP folder listing', () => {
   })
 
   it('serves a new file after a refresh on a miss', async () => {
-    const f = await files({ now: () => 10_000 + Math.random() * 1e9 })
+    // A clock that moves forward: the miss comes more than the 1 s throttle after the last listing.
+    let t = 10_000
+    const f = await files({ now: () => t })
     await f.refresh(true)
     writeFileSync(join(dir, 'late.bin'), 'late')
+    t += 1_500
     expect((await f.openRead('late.bin')).ok).toBe(true)
   })
 })

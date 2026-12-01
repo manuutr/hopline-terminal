@@ -111,6 +111,13 @@ export class SessionHostClient implements TabControl {
    * the trust decision is on record (P8 D-L4).
    */
   onBackgroundHostKey: ((tab: AgentTab | null, key: { host: string; port: number; fingerprint: string }) => void) | null = null
+  /**
+   * A changed host key on a tab the user has open: main asks in a native dialog the window can't
+   * answer (review H1). index.ts sets it; unset, a changed key is refused.
+   */
+  confirmHostKeyChange: ((q: { sessionName: string; host: string; port: number; known: string[]; offered: string }) => Promise<boolean>) | null = null
+  /** A host-key decision on a user's tab (trusted on first use, replaced, or refused): index.ts audits it. */
+  onHostKey: ((tab: AgentTab, key: { host: string; port: number; fingerprint: string; previous?: string[] }, what: 'trusted' | 'replaced' | 'refused') => void) | null = null
   /** Reads passwords of profiles that keep them in 1Password (index.ts sets the real one). */
   onePassword = new OnePassword({ candidates: () => [] })
   /** A connection's password was read from 1Password (index.ts writes an audit row: the reference, never the value). */
@@ -208,16 +215,20 @@ export class SessionHostClient implements TabControl {
     switch (q.kind) {
       case 'host-key': {
         const known = this.repo.hostKeys(q.host, q.port)
+        const key = { host: q.host, port: q.port, fingerprint: q.fingerprint }
         if (known.length === 0) {
           this.repo.addHostKey(q.host, q.port, q.fingerprint)
-          if (!tab?.wc) this.onBackgroundHostKey?.(tab ? { tabId: tab.tabId, session: tab.session } : null, { host: q.host, port: q.port, fingerprint: q.fingerprint })
+          if (!tab?.wc) this.onBackgroundHostKey?.(tab ? { tabId: tab.tabId, session: tab.session } : null, key)
+          else this.onHostKey?.({ tabId: tab.tabId, session: tab.session }, key, 'trusted')
           return { accept: true, notice: `Trusted new host key ${q.fingerprint}` }
         }
         if (known.includes(q.fingerprint)) return { accept: true }
         // A changed key is never accepted without the user: a background connection just fails.
         if (!tab?.wc) return { accept: false }
-        const replace = await this.prompts.ask(tab.wc, { kind: 'host-key-changed', host: q.host, port: q.port, known: known.join('\n'), offered: q.fingerprint }, meta)
-        if (replace !== true) return { accept: false }
+        // Asked by main, natively (review H1): the window that would connect can't answer for the user.
+        const replace = this.confirmHostKeyChange ? await this.confirmHostKeyChange({ sessionName: tab.session.name, host: q.host, port: q.port, known, offered: q.fingerprint }) : false
+        this.onHostKey?.({ tabId: tab.tabId, session: tab.session }, { ...key, previous: known }, replace ? 'replaced' : 'refused')
+        if (!replace) return { accept: false }
         this.repo.replaceHostKeys(q.host, q.port, q.fingerprint)
         return { accept: true, notice: `Replaced the stored host key with ${q.fingerprint} (approved by you)` }
       }
