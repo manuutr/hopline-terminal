@@ -7,6 +7,8 @@
  * apps (alternate screen), pass through untouched.
  */
 
+import { LIMITS, PALETTE_SLOTS, ruleRegExp, type HighlightRule, type PaletteSlot } from '@shared/highlight-rules'
+
 const ESC = '\x1b'
 const FG = (n: number) => `${ESC}[${n}m`
 const OFF = `${ESC}[39m`
@@ -105,9 +107,130 @@ const DEVICE_ERROR = /^\s*% ?(?:Invalid|Incomplete|Ambiguous|Unknown|Unrecognize
 const SYSLOG = /%[A-Z0-9_]+(?:-[A-Z0-9_]+)?-([0-7])-[A-Z0-9_]+/
 const SECTION = /^(interface|router|line|vlan|vrf definition|vrf context|ip vrf|route-map|ip access-list|ipv6 access-list|ip prefix-list|policy-map|class-map|key chain|crypto|tacacs server|radius server|aaa|ntp|snmp-server|logging|hostname|username|spanning-tree|management api|daemon|banner)\b/
 
-/** Highlight one line (no newline inside). `bol` is false when it continues a line already on screen. */
-export function highlightLine(line: string, bol: boolean): string {
+// ---------------------------------------------------------------- user rules
+
+/** A user rule ready to paint: its RegExp (validated, global) and the SGR that turns its style on. */
+export interface PaintRule {
+  re: RegExp
+  on: string
+}
+
+const slot = (s: PaletteSlot, base: number) => {
+  const i = PALETTE_SLOTS.indexOf(s)
+  return i < 8 ? base + i : base + 60 + i - 8
+}
+
+/** The SGR for a rule's style. It starts from plain text, so a user rule replaces built-in colour. */
+export function ruleSgr(r: Pick<HighlightRule, 'fg' | 'bg' | 'bold' | 'underline'>): string {
+  const codes = [22, 24, 39, 49]
+  if (r.fg) codes.push(slot(r.fg, 30))
+  if (r.bg) codes.push(slot(r.bg, 40))
+  if (r.bold) codes.push(1)
+  if (r.underline) codes.push(4)
+  return `${ESC}[${codes.join(';')}m`
+}
+
+/** Compile rules for painting; refused or disabled ones are dropped. */
+export function compileRules(rules: readonly HighlightRule[]): PaintRule[] {
+  return rules.flatMap((r) => {
+    const re = r.enabled ? ruleRegExp(r) : null
+    return re ? [{ re, on: ruleSgr(r) }] : []
+  })
+}
+
+interface Span { start: number; end: number; on: string }
+
+/** Where user rules paint a line: earlier rules win where matches overlap. */
+function ruleSpans(line: string, rules: readonly PaintRule[]): Span[] {
+  const text = line.length > LIMITS.scan ? line.slice(0, LIMITS.scan) : line
+  let owner: Int16Array | null = null
+  for (let r = 0; r < rules.length; r++) {
+    const re = rules[r]!.re
+    re.lastIndex = 0
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      const end = m.index + m[0].length
+      if (end === m.index) {
+        re.lastIndex++ // the validator refuses empty matches; never loop on one anyway
+        continue
+      }
+      owner ??= new Int16Array(text.length).fill(-1)
+      for (let k = m.index; k < end; k++) if (owner[k]! < 0) owner[k] = r
+    }
+  }
+  if (!owner) return []
+  const spans: Span[] = []
+  for (let k = 0; k < owner.length; ) {
+    const r = owner[k]!
+    let e = k + 1
+    while (e < owner.length && owner[e] === r) e++
+    if (r >= 0) spans.push({ start: k, end: e, on: rules[r]!.on })
+    k = e
+  }
+  return spans
+}
+
+// eslint-disable-next-line no-control-regex
+const SGR_AT = /\x1b\[([0-9;]*)m/y
+const RULE_OFF = `${ESC}[22;24;39;49m`
+
+/**
+ * Lay user rule spans over the built-in output. The built-in only emits SGR (bold 1/22, colour
+ * 3x/9x/39), so its state is tracked through the string: inside a user span its codes are dropped,
+ * and after the span the state in effect there is restored. Text is never added or removed.
+ */
+function overlay(painted: string, spans: Span[]): string {
+  let out = ''
+  let plain = 0
+  let si = 0
+  let inSpan = false
+  let fg: string | null = null
+  let bold = false
+  const restore = () => RULE_OFF + (bold ? BOLD : '') + (fg ? `${ESC}[${fg}m` : '')
+  for (let i = 0; i < painted.length; ) {
+    if (painted.charCodeAt(i) === 0x1b) {
+      SGR_AT.lastIndex = i
+      const m = SGR_AT.exec(painted)
+      if (m) {
+        for (const code of m[1]!.split(';')) {
+          if (code === '1') bold = true
+          else if (code === '22') bold = false
+          else if (code === '39') fg = null
+          else if (/^(3[0-7]|9[0-7])$/.test(code)) fg = code
+        }
+        if (!inSpan) out += m[0]
+        i += m[0].length
+        continue
+      }
+    }
+    if (inSpan && plain === spans[si]!.end) {
+      out += restore()
+      inSpan = false
+      si++
+    }
+    if (!inSpan && si < spans.length && plain === spans[si]!.start) {
+      out += spans[si]!.on
+      inSpan = true
+    }
+    out += painted[i]
+    plain++
+    i++
+  }
+  return inSpan ? out + restore() : out
+}
+
+/**
+ * Highlight one line (no newline inside). `bol` is false when it continues a line already on screen.
+ * User rules, when given, paint over the built-in colours and win where they overlap.
+ */
+export function highlightLine(line: string, bol: boolean, rules?: readonly PaintRule[]): string {
   if (!line) return line
+  const painted = builtinLine(line, bol)
+  if (!rules?.length) return painted
+  const spans = ruleSpans(line, rules)
+  return spans.length ? overlay(painted, spans) : painted
+}
+
+function builtinLine(line: string, bol: boolean): string {
   if (bol) {
     if (DEVICE_ERROR.test(line)) return paint(line, C.red)
     const prompt = PROMPT.exec(line)
@@ -167,7 +290,9 @@ export class StreamHighlighter {
   constructor(
     private readonly write: (s: string) => void,
     private readonly enabled: () => boolean,
-    private readonly now: () => number = () => performance.now()
+    private readonly now: () => number = () => performance.now(),
+    /** The engineer's rules for this terminal (compiled; cached by the caller). */
+    private readonly rules: () => readonly PaintRule[] = () => []
   ) {}
 
   /** True while the input rate is above the flood threshold. */
@@ -247,6 +372,7 @@ export class StreamHighlighter {
   }
 
   private render(data: string): string {
+    const rules = this.rules()
     let out = ''
     let bol = this.atLineStart
     let last = 0
@@ -256,7 +382,7 @@ export class StreamHighlighter {
           out += part
           bol = true
         } else if (part) {
-          out += highlightLine(part, bol)
+          out += highlightLine(part, bol, rules)
           bol = false
         }
       }

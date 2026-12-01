@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { highlightLine, StreamHighlighter } from '../src/renderer/src/lib/highlight'
+import { compileRules, highlightLine, StreamHighlighter } from '../src/renderer/src/lib/highlight'
+import { LIMITS, type HighlightRule } from '../src/shared/highlight-rules'
 
 // eslint-disable-next-line no-control-regex
 const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
@@ -166,5 +167,65 @@ describe('highlighter speed', () => {
       best = Math.max(best, mb / ((performance.now() - t) / 1000))
     }
     expect(best).toBeGreaterThan(8)
+  })
+})
+
+describe('user rules', () => {
+  const r = (pattern: string, style: Partial<HighlightRule> = {}, match: HighlightRule['match'] = 'regex'): HighlightRule => ({
+    id: pattern, pattern, match, caseSensitive: true, fg: 'magenta', bg: null, bold: false, underline: false, enabled: true, ...style
+  })
+
+  it('paints a match on top of the built-in colours and keeps the rest', () => {
+    const rules = compileRules([r('deny', { fg: 'red', underline: true }, 'word')])
+    const out = highlightLine('10 deny ip any host 10.0.0.1 log', false, rules)
+    expect(plain(out)).toBe('10 deny ip any host 10.0.0.1 log')
+    expect(out).toContain('\x1b[22;24;39;49;31;4mdeny\x1b[22;24;39;49m')
+    expect(out).toMatch(painted('10.0.0.1', 36))
+  })
+
+  it('wins over a built-in token it overlaps, and the built-in colour resumes after it', () => {
+    const rules = compileRules([r('Ethernet1/0', { bg: 'yellow', fg: 'black' }, 'text')])
+    const out = highlightLine('GigabitEthernet1/0/2 is up', false, rules)
+    expect(out).toBe('\x1b[34mGigabit\x1b[22;24;39;49;30;43mEthernet1/0\x1b[22;24;39;49m\x1b[34m/2\x1b[39m is \x1b[32mup\x1b[39m')
+  })
+
+  it('restores bold after a span inside a bold syslog token', () => {
+    const rules = compileRules([r('LINK', { fg: 'cyan' }, 'text')])
+    const out = highlightLine('%LINK-3-UPDOWN: Interface Gi1/0/1, changed state to down', false, rules)
+    expect(out).toMatch(/\x1b\[22;24;39;49;36mLINK\x1b\[22;24;39;49m\x1b\[1m\x1b\[31m-3-UPDOWN/)
+  })
+
+  it('earlier rules win where two overlap', () => {
+    const rules = compileRules([r('abc', { fg: 'red' }, 'text'), r('bcd', { fg: 'green' }, 'text')])
+    expect(highlightLine('xabcdx', false, rules)).toBe('x\x1b[22;24;39;49;31mabc\x1b[22;24;39;49m\x1b[22;24;39;49;32md\x1b[22;24;39;49mx')
+  })
+
+  it('never changes the text, whatever the rules', () => {
+    const rules = compileRules([r('\\d+'), r('up|down', { bold: true }), r('[A-Z]{2,5}', { bg: 'blue' }), r('Gi', {}, 'text')])
+    for (const line of ['Gi1/0/1 is up, line protocol is down', '%SYS-5-CONFIG_I: Configured from console', 'R1#show ip int br', '  no shutdown', 'description uplink to CORE-1'])
+      for (const bol of [true, false]) expect(plain(highlightLine(line, bol, rules))).toBe(line)
+  })
+
+  it('drops disabled rules and refused patterns', () => {
+    expect(compileRules([r('x', { enabled: false }), r('(a+)+')])).toEqual([])
+  })
+
+  it('only looks at the start of very long lines', () => {
+    const rules = compileRules([r('zz', {}, 'text')])
+    const line = 'a'.repeat(LIMITS.scan) + 'zz'
+    expect(highlightLine(line, false, rules)).toBe(line)
+  })
+
+  it('apply through the stream, and step aside under a flood like the built-in', () => {
+    const out: string[] = []
+    const rules = compileRules([r('deny', { fg: 'red' }, 'word')])
+    const h = new StreamHighlighter((s) => out.push(s), () => true, () => 0, () => rules)
+    h.push('permit any\r\ndeny any\r\n')
+    expect(out.join('')).toContain('\x1b[22;24;39;49;31mdeny')
+    out.length = 0
+    const chunk = 'deny any\r\n'.repeat(60_000)
+    h.push(chunk)
+    expect(h.flooding).toBe(true)
+    expect(out.at(-1)).toBe(chunk)
   })
 })
