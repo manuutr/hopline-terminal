@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decode, encode } from '@hopline/transports/src/tftp/packet.ts'
 import type { TftpHostToMain } from '@shared/tftp'
 import { realClock, runHost } from '../src/tftp-host/runtime'
+import { tftpGet, tftpPut } from '@hopline/simulator/src/tftp-client.ts'
 
 let dir: string
 let host: ReturnType<typeof startHost> | null = null
@@ -193,5 +194,15 @@ describe('tftp-host runtime (loopback)', () => {
     c.close()
     await host.until('transfer')
     expect(await fs.readFile(join(dir, 'crash.txt'), 'utf8')).toBe('core dump')
+  })
+
+  it("the simulator's TFTP client fetches and sends through it (what the e2e spec drives)", async () => {
+    host = startHost()
+    const port = await start(host, { receive: true })
+    expect((await tftpGet({ host: '127.0.0.1', port, file: 'image.bin' })).length).toBe(3000)
+    await tftpPut({ host: '127.0.0.1', port, file: 'running.cfg' }, Buffer.alloc(1100, 65))
+    await host.until('transfer')
+    expect((await fs.readFile(join(dir, 'running.cfg'))).length).toBe(1100)
+    await expect(tftpGet({ host: '127.0.0.1', port, file: 'running.cfg' })).rejects.toThrow('File not found')
   })
 })
