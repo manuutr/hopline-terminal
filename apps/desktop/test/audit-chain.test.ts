@@ -85,6 +85,14 @@ describe('chain construction', () => {
     expect(JSON.stringify(r)).not.toContain('S3cr3t!')
   })
 
+  it('values SQLite would change on the way in (a lone surrogate, NaN, a NUL) do not cause a false break', async () => {
+    const { audit } = filled(1)
+    audit.append(entry('show clock', { sessionName: 'core-\ud83d', host: '\udc00h', approver: 'a\u0000b', lane: 'x\ud83d\ude00' }))
+    audit.append(entry('show clock', { durationMs: Number.NaN, bytes: Number.POSITIVE_INFINITY }))
+    audit.append(entry('show clock', { durationMs: 1.25, bytes: 2 ** 40 }))
+    expect(await audit.verify()).toMatchObject({ ok: true, rows: 4 })
+  })
+
   it('two AuditLogs on one database share one chain (the head is read from the table)', async () => {
     const db = openDb(':memory:')
     new AuditLog(db).append(entry('a'))

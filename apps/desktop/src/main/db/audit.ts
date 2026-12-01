@@ -86,8 +86,8 @@ export class AuditLog {
     const reason = redact(e.reason)
     const removed = cmd.count + reason.count
     // Exactly the values bound below: the hash is computed from them, and verify recomputes it from
-    // what SQLite gives back.
-    const chained: ChainedFields = {
+    // what SQLite gives back, so each value is first put in the form SQLite returns (`storable`).
+    const chained: ChainedFields = storable({
       ts: e.ts ?? Date.now(),
       session_id: e.sessionId ?? null,
       session_name: e.sessionName,
@@ -101,7 +101,7 @@ export class AuditLog {
       run_id: e.runId ?? null,
       lane: e.lane ?? null,
       command_hmac: hmac
-    }
+    })
     // Read the head and insert in one transaction: the head is never cached, so two AuditLogs on one
     // database (tests, and nothing else) still chain correctly.
     this.db.transaction(() => {
@@ -202,9 +202,9 @@ export function redactAuditLog(db: DB, opts: { redactFn?: typeof redact } = {}):
  * are NOT chained, because a new redaction ruleset (`REDACT_RULESET_VERSION`) rewrites them once at
  * startup (`redactAuditLog`), and that must not break the chain or the anchors already exported.
  * The alternative (re-chain on re-redaction) would invalidate every head hash anyone had saved.
- * `command_hmac`, the keyed hash of the original command, IS chained, so a row whose command was
- * written while the vault was unlocked still ties its command to the chain. Consequence, stated in the
- * guide: an edit to only the command or reason text of a row is not detected by the chain. The raw
+ * `command_hmac`, the keyed hash of the original command, IS chained (verify cannot compare it with
+ * the redacted text: that needs the key and the original). Consequence, stated in the guide: an edit
+ * to only the command or reason text of a row is not detected by the chain. The raw
  * command is never hashed unkeyed (it would be brute-forceable from `row_hash`, see `command_hmac`).
  *
  * Rows written before the chain existed are chained once by the migration (`chainExistingAuditRows`),
@@ -221,6 +221,23 @@ export const CHAINED_COLUMNS = ['ts', 'session_id', 'session_name', 'host', 'sou
 type ChainedFields = Record<(typeof CHAINED_COLUMNS)[number], string | number | null>
 /** Settings key: `{ at, rows, lastId }` of the one-time chaining of rows from before 1.5. */
 export const AUDIT_CHAIN_GENESIS_SETTING = 'audit_chain_genesis'
+
+/**
+ * A value as SQLite gives it back. Without this a row could fail verification the moment it was
+ * written, and an append-only row can never be repaired: a lone UTF-16 surrogate (a cut emoji in a
+ * session name) is stored as U+FFFD, and NaN is stored as NULL. (Infinity survives as REAL, and
+ * JSON writes both as null anyway; integers are exact up to 2^53.)
+ */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+function storable(row: ChainedFields): ChainedFields {
+  const out = { ...row }
+  for (const c of CHAINED_COLUMNS) {
+    const v = out[c]
+    if (typeof v === 'string') out[c] = v.replace(LONE_SURROGATE, '\uFFFD')
+    else if (typeof v === 'number' && Number.isNaN(v)) out[c] = null
+  }
+  return out
+}
 
 export function chainHash(prev: string, row: ChainedFields): string {
   const record = JSON.stringify([AUDIT_CHAIN_VERSION, ...CHAINED_COLUMNS.map((c) => row[c] ?? null)])
