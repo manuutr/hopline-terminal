@@ -221,8 +221,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       } else void window.hopline.scrollback.clear(tab.sessionId).catch(() => {})
     }
     const el = host.current!
-    // Measure with the real font, not the fallback.
-    void document.fonts.load(`13px ${BUNDLED_FONT}`).finally(async () => {
+    // Measure with the real font, not the fallback. A failed load (it rejects with NetworkError)
+    // opens the terminal on the fallback font instead of surfacing as an unhandled rejection.
+    void document.fonts.load(`13px ${BUNDLED_FONT}`).catch(() => []).then(async () => {
       if (disposed) return
       term.open(el)
       el.dataset.renderer = 'dom'
