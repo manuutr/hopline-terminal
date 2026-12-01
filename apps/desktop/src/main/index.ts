@@ -559,6 +559,7 @@ if (primary) void app.whenReady().then(async () => {
     userData: app.getPath('userData'),
     allowPort0: e2eKeys,
     broadcast: (status) => broadcast('tftp:event', status),
+    vaultLocked: () => vault.info().locked,
     screenLocked: () => {
       try {
         return powerMonitor.getSystemIdleState(60) === 'locked'

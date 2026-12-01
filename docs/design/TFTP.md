@@ -54,7 +54,7 @@ ARCHITECTURE § 2.4 says "main owns every local file". TFTP is an exception, on 
 
 Bounds on the exception:
 
-- Main resolves the folder (`realpath`) on every start. It sends the resolved path and its identity (`dev`, `ino` as decimal strings from a `{ bigint: true }` stat, B4).
+- Main resolves the folder (`realpath`) on every start. The § 6.1 refusals compare real paths, so a symlinked ancestor can't disguise home or Hopline's data folder; home and the data folder are realpath'ed too and also compared by identity. It sends the resolved path and its identity (`dev`, `ino` as decimal strings from a `{ bigint: true }` stat, B4).
 - `tftp-host` opens only `join(folder, name)`, where `name` is a byte-exact entry of its own listing of that folder (§ 6.2). It re-checks the folder's identity before each open.
 - The host receives no other path, and no message type carries one after `start`.
 
@@ -70,7 +70,7 @@ Bounds on the exception:
 Messages go over a dedicated `MessageChannelMain` port that main sends at fork time. Every message is validated with zod in the host.
 
 - Main → host:
-  - `start {bind, port, wildcard, allow: string[], folder: {path, dev, ino}, receive, durationMs, graceMs}` (serving is always on)
+  - `start {bind, port, wildcard, allow: string[], folder: {path, dev, ino}, receive, durationMs, graceMs}` (serving is always on; the host refuses `wildcard` together with `receive`)
   - `extend {durationMs}`, which carries the new **remaining** duration, never a wall-clock time (B7)
   - `wind-down {reason}` (a locked screen or vault)
   - `stop {reason}`
@@ -121,7 +121,7 @@ There is no auto-start, no restore after restart, no saved server on a session, 
 - Choices are 5, 15 (default), 30 and 60 minutes.
 - **Extend 15 min** is available while running. A run's total, counting extensions, never exceeds 120 minutes; main refuses an extension past that.
 - Both processes measure durations with a monotonic clock (`performance.now()`), never by comparing to a wall-clock deadline.
-- Main also records the wall-clock start. On every 5-second tick, and on `powerMonitor` `resume`, it stops the run if wall time since start exceeds the allowed total plus grace. This catches a suspend main never heard about, and a monotonic clock that paused while the machine slept.
+- Main also records the wall-clock start. On every 5-second tick, and on `powerMonitor` `resume`, it stops the run if wall time since start exceeds the allowed total (plus slack), or, once winding down, wall time since the wind-down exceeds the grace. The grace applies only once winding down. Main's monotonic backstop works the same way: the deadline plus slack while running, re-armed to the grace plus 5 seconds when the host reports winding down. This catches a suspend main never heard about, and a monotonic clock that paused while the machine slept.
 
 ### 3.3 Deadline and wind-down
 
@@ -145,7 +145,7 @@ At the deadline, the host **closes the request socket**, so no new request is ev
 | `tftp-host` exiting unexpectedly | audited as `error` |
 | The deadline | wind-down |
 
-Wind-down is the same as the deadline: the request socket closes and in-flight transfers finish within the grace period. The sleep and lock hooks are wired directly, because a keychain-mode vault never locks.
+Wind-down is the same as the deadline: the request socket closes and in-flight transfers finish within the grace period. The sleep and lock hooks are wired directly, because a keychain-mode vault never locks. A lock that arrives while the host is still starting is kept and applied as soon as it has started. A run can't start while the vault is locked. A second stop (a later lock, the tick, quit) never stacks another kill.
 
 The idle auto-lock of a master-password vault can fire during a long transfer with no keyboard input. The transfer then completes, but the server ends with it. The guide says so.
 
@@ -325,7 +325,7 @@ A local attacker who can write to the served folder and race these checks is out
 
 Node exposes no file attributes. On Windows, the host lists hidden, system and reparse-point entries with PowerShell (`powershell.exe -NoProfile -NonInteractive`). The folder path is passed in an environment variable, never in the command text. The script is `Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force` filtered on those three attributes.
 
-If PowerShell fails, the listing is empty: fail closed, nothing is served. These checks run only on Windows, and their tests are marked to run there.
+If PowerShell fails, the listing is empty: fail closed, nothing is served. The script sets `$ErrorActionPreference='Stop'` (a partial listing is an error) and writes UTF-8 without a BOM; output that starts with a BOM anyway is treated as a failure. These checks run only on Windows, and their tests are marked to run there.
 
 ## 7. Policy, read-only mode, audit
 
@@ -365,7 +365,7 @@ Source `tftp` is added to the `AuditRow['source']` union. The `audit.source` col
 | Refused | `tftp get <file>` | `read` / `write` | `refused` | client | `not found`, `invalid name`, `exists`, `too large`, `receiving is off`, `busy` |
 
 - **Sanitising.** File names from the wire and ERROR text from the peer are untrusted. Before they reach the audit row, the window or a CSV, every byte outside `0x20`–`0x7E` becomes `?`, and the text is truncated (names to 128 characters, peer messages to 120). `AuditLog.append` redacts as usual. CSV export already quotes fields. No TFTP cell can start a spreadsheet formula: every field begins with fixed text (`tftp get …`, an address, a fixed reason), and a test sends a name beginning with `=` and checks every field.
-- **Flood resistance.** Drops are counted, never one row each. Refusals are capped at 50 rows per run, and the rest are counted into the stop row.
+- **Flood resistance.** Drops are counted, never one row each. Refusals are capped at 50 rows per run and transfers at 200; the rest are counted into the stop row. Main validates every message from the host with a strict schema and drops a malformed one.
 
 ## 8. Robustness
 
@@ -387,7 +387,7 @@ Source `tftp` is added to the `AuditRow['source']` union. The `audit.source` col
 ### 8.2 Amplification
 
 - Replies go only to allowlisted addresses.
-- **At most one packet per request before the peer is verified.** Until the client's first valid ACK or DATA, the server never retransmits. Each received request produces exactly one packet. A duplicate request from the same `address:port` for the same file maps to the pending transfer.
+- **At most one packet per request before the peer is verified.** Until the client's first valid ACK or DATA, the server never retransmits. Each received request produces exactly one packet. A duplicate request from the same `address:port` for the same file maps to the pending transfer. Duplicates pass the request rate limits first, like any request, and repeat the first packet at most 5 times, so a forged, replayed request can't make the server resend DATA 1 at the datagram rate.
 - `blksize` is capped, and there is no `windowsize`.
 - The request-rate limits apply.
 
@@ -548,7 +548,7 @@ The `:port` form is a simulator convenience; real IOS uses 69.
 | This machine on the network | An unauthenticated UDP listener: scanning, parser bugs, floods, a listener left running | Off unless started through a main-owned native confirmation. One listed IPv4 address (wildcard only in the main-derived macOS case, serve-only). A byte-level allowlist gate before parsing. Connected transfer sockets. A fuzzed parser in a separate process with a minimal environment and no secrets. Rate and concurrency limits. A monotonic time box in two processes, plus a wall-clock check. Stop on sleep, resume, lock, vault lock, last window and quit. The host dies with its parent. |
 | Other hosts (reflection) | Forged requests aimed at a victim | Replies only to allowlisted addresses. At most one packet per request before verification. `blksize` ≤ 1468. Request rate limits. |
 | Served file contents | Disclosure to someone forging an allowlisted source who can see the replies | Inherent to TFTP and documented. The listing is shown before start and in the confirmation. The time box. |
-| Audit and window | A flood filling the append-only log; hostile names or ERROR text | Drops aggregated; refusals capped at 50 per run; wire text sanitised to printable ASCII and truncated. |
+| Audit and window | A flood filling the append-only log; hostile names or ERROR text | Drops aggregated; refusals capped at 50 and transfer rows at 200 per run; wire text sanitised to printable ASCII and truncated. |
 
 **SECURITY.md:**
 
