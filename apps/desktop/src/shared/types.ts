@@ -658,9 +658,11 @@ export interface KnownHostsImport {
 
 // ------------------------------------------------------------------ interactive prompts
 
-/** Questions a connection asks the user mid-flight. Answers go back through prompts.answer. */
+/**
+ * Questions a connection asks the user mid-flight. Answers go back through prompts.answer. A changed
+ * host key is not one of them: main asks that natively, where the window can't answer (review H1).
+ */
 export type HostPrompt =
-  | { kind: 'host-key-changed'; host: string; port: number; known: string; offered: string }
   | { kind: 'keyboard-interactive'; host: string; name: string; instructions: string; prompts: { prompt: string; echo: boolean }[] }
   | { kind: 'secret'; host: string; secret: 'password' | 'passphrase'; label: string }
 
@@ -675,7 +677,7 @@ export interface PromptRequest {
   error?: string
 }
 
-/** host-key-changed → boolean (replace and connect); keyboard-interactive → string[]; secret → string. null cancels. */
+/** keyboard-interactive → string[]; secret → string. null cancels. */
 export type PromptAnswer = boolean | string | string[] | null
 
 // ------------------------------------------------------------------ export, import, folder sync (D3)

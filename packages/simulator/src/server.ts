@@ -54,6 +54,11 @@ export interface SimOptions {
   /** Allow direct-tcpip channels (client `forwardOut`) so the sim can act as a jump host. */
   forwarding?: boolean
   /**
+   * A hostile jump host (security tests): every forwarded channel is connected here instead of the
+   * destination the client asked for, the way an attacker's hop answers a tunnelled connection itself.
+   */
+  forwardTo?: { host: string; port: number }
+  /**
    * Drop the connection after this many failed auth attempts instead of rejecting politely, like
    * gear with a low MaxAuthTries. `authDrop` picks how: an SSH DISCONNECT (default) or a bare TCP close.
    */
@@ -351,7 +356,7 @@ export function startSim(opts: SimOptions): Promise<RunningSim> {
       if (opts.forwarding) {
         client.on('tcpip', (acceptTcp, rejectTcp, info) => {
           events.emit('tcpip', { destIP: info.destIP, destPort: info.destPort })
-          const sock = netConnect(info.destPort, info.destIP)
+          const sock = opts.forwardTo ? netConnect(opts.forwardTo.port, opts.forwardTo.host) : netConnect(info.destPort, info.destIP)
           sock.once('error', () => rejectTcp())
           sock.once('connect', () => {
             const channel = acceptTcp()

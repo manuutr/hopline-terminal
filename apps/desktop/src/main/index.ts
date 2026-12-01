@@ -64,6 +64,7 @@ import { isSmoke, runSmoke } from './smoke'
 import { flushAll } from './flush'
 import windowIcon from '../../build/icons/256x256.png?asset'
 import { installMenu, openArg, savedPlacement, sendCommand, setupAppMenu, trackPlacement } from './app-menu'
+import { dialogText } from './dialog-text'
 
 // The vault reads its own records before the repo exists (the repo needs the vault's key).
 const peekSetting = (db: DB, k: string): string | undefined => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value
@@ -636,6 +637,33 @@ if (primary) void app.whenReady().then(async () => {
       decision: 'confirmed',
       reason: `trusted a new host key on first use on a background connection, without asking: ${k.fingerprint}`,
       approver: null,
+      durationMs: null,
+      bytes: null,
+      redactions: null
+    })
+  // Review H1: a changed host key is asked natively by main, and every key decision on a user's tab is audited.
+  term.confirmHostKeyChange = (q) =>
+    pickers.confirm(
+      `The host key of ${dialogText(q.host, 80)}:${q.port} has changed`,
+      `"${dialogText(q.sessionName)}" offered a different key than the one you trusted before. This happens after a device is replaced, re-imaged or its keys are regenerated. It can also mean someone is intercepting the connection: replace the key only if you know why it changed.\n\nTrusted: ${q.known.join(', ')}\nOffered now: ${q.offered}`,
+      'Replace key and connect'
+    )
+  term.onHostKey = (tab, k, what) =>
+    audit.append({
+      sessionId: tab.session.ephemeral ? null : tab.session.id,
+      sessionName: tab.session.name,
+      host: `${k.host}:${k.port}`,
+      source: 'app',
+      command: '(host key)',
+      kind: 'host-key',
+      decision: what === 'refused' ? 'rejected' : 'confirmed',
+      reason:
+        what === 'trusted'
+          ? `trusted a new host key on first use: ${k.fingerprint}`
+          : what === 'replaced'
+            ? `replaced the stored host key ${k.previous?.join(', ') ?? ''} with ${k.fingerprint}`
+            : `refused a changed host key ${k.fingerprint} (stored: ${k.previous?.join(', ') ?? ''})`,
+      approver: what === 'trusted' ? null : 'user',
       durationMs: null,
       bytes: null,
       redactions: null

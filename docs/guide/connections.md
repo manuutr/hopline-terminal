@@ -39,11 +39,11 @@ A credential profile (see [Sessions › Credentials](sessions.md#credential-prof
 
 ### Host keys
 
-Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and shows the trusted and the offered fingerprints. **Don't connect** has the focus; **Replace key and connect** trusts the new key.
+Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and asks in a system dialog that shows the trusted and the offered fingerprints. **Cancel** is the default; **Replace key and connect** trusts the new key.
 
-![The host key changed warning](img/host-key-prompt.png)
+**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file. Forgetting a key asks in a system dialog first: the next connection trusts whatever key the device offers. Every key trusted, replaced, refused or forgotten on a tab you opened is in the audit log.
 
-**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file.
+A saved password or key goes only where you agreed it may go. Adding or changing a jump host counts as a new destination: Hopline Terminal asks before the session keeps its credential, and Cancel saves it without. Pointing a jump host at another address asks for every session with a saved credential that connects through it.
 
 ### Keep-alive and reconnect
 

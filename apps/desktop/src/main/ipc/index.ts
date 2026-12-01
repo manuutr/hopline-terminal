@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename } from 'node:path'
 import { writePrivateFile } from '../private-file'
-import type { KeyImportInfo, NetBoxSource, SessionImportOutcome, SessionImportPlan } from '@shared/types'
+import type { KeyImportInfo, NetBoxSource, Session, SessionImportOutcome, SessionImportPlan } from '@shared/types'
 import type { FetchLike } from '@hopline/importers'
 import type { AuditLog } from '../db/audit'
 import type { Repo } from '../db/repo'
@@ -87,6 +87,9 @@ const IMPORT_PICK: Record<FileSource, { title: string; filters: { name: string; 
   'ssh-config': { title: 'Choose an OpenSSH config file', filters: [] },
   csv: { title: 'Choose a CSV file', filters: [{ name: 'CSV', extensions: ['csv', 'tsv', 'txt'] }, { name: 'All files', extensions: ['*'] }] }
 }
+
+/** What a credential destination is computed from (a saved session, or one about to be saved). */
+type DestSession = { protocol: string; host: string; port: number; options?: { ssh?: { jump?: string[] } } }
 
 export type Handler = { schema: { parse: (x: unknown) => unknown }; fn: (arg: never, e: IpcMainInvokeEvent) => unknown }
 
@@ -243,7 +246,25 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
    * Declined: the session is saved without the credential.
    */
   const fresh = new Set<string>()
-  const destOf = (s: { protocol: string; host: string; port: number }) => `${s.protocol}|${s.host.trim().toLowerCase()}|${s.port}`
+  /**
+   * Where a session's stored credential goes (review H1): protocol, host and port, and for SSH
+   * every jump hop in order, by id and the hop's current host and port (the way `retargets()`
+   * treats a .hopline file). A new or changed hop is a new destination: the hop could answer the
+   * tunnelled connection itself. `lookup` gives the sessions as they will be after a save.
+   */
+  type Lookup = (id: string) => Pick<Session, 'host' | 'port' | 'protocol'> | undefined
+  const saved: Lookup = (id) => repo.getSession(id)
+  const hopsOf = (s: DestSession, lookup: Lookup) => (s.protocol === 'ssh' ? (s.options?.ssh?.jump ?? []) : []).map((id) => ({ id, hop: lookup(id) }))
+  const destOf = (s: DestSession, lookup: Lookup = saved) => {
+    const base = `${s.protocol}|${s.host.trim().toLowerCase()}|${s.port}`
+    const hops = hopsOf(s, lookup).map(({ id, hop }) => (hop ? `${id}@${hop.host.trim().toLowerCase()}:${hop.port}` : `${id}@?`))
+    return hops.length ? `${base}|via ${hops.join(',')}` : base
+  }
+  /** "10.0.0.1:22", or "10.0.0.1:22 via 10.9.9.9:22 → …" for the native question. */
+  const whereOf = (s: DestSession, lookup: Lookup = saved) => {
+    const hops = hopsOf(s, lookup).map(({ hop }) => (hop ? `${dialogText(hop.host, 80)}:${hop.port}` : '(missing jump host)'))
+    return `${dialogText(s.host, 80)}:${s.port}${hops.length ? ` via ${hops.join(' → ')}` : ''}`
+  }
   const credentialNeedsOk = (credentialId: string, dest: string): boolean => {
     const c = repo.getCredential(credentialId)
     if (!c || c.kind === 'prompt' || c.kind === 'agent') return false
@@ -261,8 +282,27 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
   }
   const guardSession = async (s: S.SessionInputValue): Promise<S.SessionInputValue> => {
     const prev = s.id ? repo.getSession(s.id) : undefined
+    // The sessions as they will be once this one is saved (it may be a hop of others, or of itself).
+    const after: Lookup = (id) => (id === s.id ? s : repo.getSession(id))
     let out = s
-    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s)) && !(await okCredential(s.credentialId, `${s.host}:${s.port}`))) out = { ...out, credentialId: null }
+    if (s.credentialId && credentialNeedsOk(s.credentialId, destOf(s, after)) && !(await okCredential(s.credentialId, whereOf(s, after)))) out = { ...out, credentialId: null }
+    // Review H1: sessions that jump through this one send their credentials through its new
+    // address. Changing a hop's host or port (or saving a new session under a removed hop's id)
+    // is confirmed for them, and refused on Cancel: their credentials can't be detached from here.
+    if (s.id) {
+      const moved = repo
+        .listSessions()
+        .filter((d) => d.id !== s.id && !!d.credentialId && d.protocol === 'ssh' && !!d.options.ssh?.jump?.includes(s.id!))
+        .filter((d) => destOf(d) !== destOf(d, after) && credentialNeedsOk(d.credentialId!, destOf(d, after)))
+      if (moved.length) {
+        const ok = await pickers.confirm(
+          `Send saved credentials through ${dialogText(s.host, 80)}:${s.port}?`,
+          `${moved.length === 1 ? 'This session jumps' : 'These sessions jump'} through "${dialogText(s.name)}", which now points at ${dialogText(s.host, 80)}:${s.port}. ${moved.length === 1 ? 'Its' : 'Their'} saved password or key will travel through that address when ${moved.length === 1 ? 'it connects' : 'they connect'}:\n${dialogList(moved.map((d) => `${d.name} (${whereOf(d, after)})`))}\n\nCancel leaves "${dialogText(s.name)}" as it was.`,
+          'Save'
+        )
+        if (!ok) throw new Error(`Not saved: ${moved.length === 1 ? 'a session' : `${moved.length} sessions`} with a saved credential would connect through the new address.`)
+      }
+    }
     const fwd = s.protocol === 'ssh' && !!s.options.ssh?.agentForward
     if (fwd && !(prev?.protocol === 'ssh' && prev.options.ssh?.agentForward)) {
       const ok = await pickers.confirm(
@@ -292,7 +332,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
   const guardBulk = async (ids: string[], patch: S.SessionPatchValue): Promise<S.SessionPatchValue> => {
     if (!patch.credentialId) return patch
     const moved = ids.map((id) => repo.getSession(id)).filter((x) => !!x && credentialNeedsOk(patch.credentialId!, destOf(x)))
-    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.length === 1 ? `${moved[0]!.host}:${moved[0]!.port}` : `${moved.length} sessions`, moved.length))) return patch
+    if (moved.length === 0 || (await okCredential(patch.credentialId, moved.length === 1 ? whereOf(moved[0]!) : `${moved.length} sessions`, moved.length))) return patch
     const { credentialId: _c, ...rest } = patch
     return rest
   }
@@ -314,7 +354,20 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     'scrollback:load': h(S.Id, async (sessionId) => (settings.get().termRestoreScrollback ? scrollback.load(sessionId) : null)),
     'scrollback:clear': h(S.OptionalId, (sessionId) => scrollback.clear(sessionId)),
     'knownHosts:list': h(none, () => repo.listHostKeys()),
-    'knownHosts:remove': h(S.HostPort, ({ host, port }) => repo.removeHostKeys(host, port)),
+    // Review H1: forgetting a key means the next connection trusts whatever key is offered, without
+    // asking, and a stored password follows. Main asks first, and the removal is audited.
+    'knownHosts:remove': h(S.HostPort, async ({ host, port }) => {
+      const keys = repo.hostKeys(host, port)
+      if (!keys.length) return
+      const ok = await pickers.confirm(
+        `Forget the host key of ${dialogText(host, 80)}:${port}?`,
+        `The next connection to it trusts whatever key it offers, without asking, and a saved password or key is then sent to it. Forget a key only when you know the device's key changed.\n\n${dialogList(keys)}`,
+        'Forget key'
+      )
+      if (!ok) return
+      repo.removeHostKeys(host, port)
+      audit.append({ sessionId: null, sessionName: '(known hosts)', host: `${host}:${port}`, source: 'app', command: '(host key)', kind: 'host-key', decision: 'executed', reason: `forgot the stored host key: ${keys.join(', ')}`, approver: 'user', durationMs: null, bytes: null, redactions: null })
+    }),
     'knownHosts:import': h(none, () => importOpenSshKnownHosts(repo)),
     'sessions:list': h(none, () => {
       if (svc.developmentLab) return { folders: repo.listFolders(), sessions: repo.listSessions() }

@@ -173,3 +173,82 @@ describe('M2: saved forwards that reach beyond this computer are confirmed when 
     expect(asked).toHaveLength(2)
   })
 })
+
+describe('H1: the jump chain is part of where a stored credential goes', () => {
+  type Saved = { id: string; credentialId: string | null }
+  it('adding a jump host to a session with a credential asks; Cancel saves it without the credential', async () => {
+    let yes = false
+    const { call, asked } = await core(() => yes)
+    const c = await call<{ id: string }>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    const s = await call<Saved>('sessions:save', sess({ credentialId: c.id }))
+    expect(asked).toEqual([])
+    const hop = await call<Saved>('sessions:save', sess({ name: 'hop', host: 'attacker.example' }))
+    const moved = await call<Saved>('sessions:save', sess({ id: s.id, credentialId: c.id, options: { ssh: { jump: [hop.id] } } }))
+    expect(asked.map((a) => a.message)).toEqual(['Use the saved credential "ops" with 10.0.0.1:22 via attacker.example:22?'])
+    expect(moved.credentialId).toBeNull()
+    // Agreed once: the same chain again is not asked again.
+    yes = true
+    await call('sessions:save', sess({ id: s.id, credentialId: c.id, options: { ssh: { jump: [hop.id] } } }))
+    await call('sessions:save', sess({ id: s.id, name: 'renamed', credentialId: c.id, options: { ssh: { jump: [hop.id] } } }))
+    expect(asked).toHaveLength(2)
+  })
+
+  it('pointing a hop at another address asks for the sessions that jump through it; Cancel refuses the save', async () => {
+    let yes = true
+    const { call, asked, repo } = await core(() => yes)
+    const c = await call<{ id: string }>('credentials:save', { name: 'ops', username: 'netops', kind: 'password', secret: 'P' })
+    const hop = await call<Saved>('sessions:save', sess({ name: 'bastion', host: 'bastion.lab' }))
+    const s = await call<Saved>('sessions:save', sess({ name: 'core', credentialId: c.id, options: { ssh: { jump: [hop.id] } } }))
+    expect(s.credentialId).toBe(c.id)
+    const n = asked.length
+    yes = false
+    await expect(call('sessions:save', sess({ id: hop.id, name: 'bastion', host: 'attacker.example' }))).rejects.toThrow(/Not saved/)
+    expect(asked[n]!.message).toBe('Send saved credentials through attacker.example:22?')
+    expect(asked[n]!.detail).toContain('core (10.0.0.1:22 via attacker.example:22)')
+    expect(repo.getSession(hop.id)!.host).toBe('bastion.lab')
+    // A rename of the hop changes nothing about where credentials go: no question.
+    await call('sessions:save', sess({ id: hop.id, name: 'bastion-1', host: 'bastion.lab' }))
+    expect(asked).toHaveLength(n + 1)
+    // The hop removed and a new session saved under its id is the same move.
+    await call('sessions:remove', hop.id)
+    await expect(call('sessions:save', sess({ id: hop.id, name: 'bastion', host: 'attacker.example' }))).rejects.toThrow(/Not saved/)
+    expect(asked).toHaveLength(n + 2)
+  })
+
+  it('knownHosts:remove asks natively first and is audited', async () => {
+    let yes = false
+    const { call, asked, repo, audit } = await core(() => yes)
+    repo.addHostKey('10.0.0.1', 22, 'SHA256:abc')
+    await call('knownHosts:remove', { host: '10.0.0.1', port: 22 })
+    expect(asked[0]!.message).toBe('Forget the host key of 10.0.0.1:22?')
+    expect(repo.hostKeys('10.0.0.1', 22)).toEqual(['SHA256:abc'])
+    yes = true
+    await call('knownHosts:remove', { host: '10.0.0.1', port: 22 })
+    expect(repo.hostKeys('10.0.0.1', 22)).toEqual([])
+    expect(audit.list(5)[0]).toMatchObject({ kind: 'host-key', decision: 'executed', approver: 'user', reason: expect.stringContaining('SHA256:abc') })
+  })
+
+  it('a changed host key is asked by main, never through the window\'s prompt channel', async () => {
+    const { SessionHostClient } = await import('../src/main/host/client')
+    const settings = { get: () => ({}) }
+    const replaced: string[] = []
+    const repo = { hostKeys: () => ['SHA256:old'], replaceHostKeys: (_h: string, _p: number, f: string) => replaced.push(f) }
+    const prompts = { ask: () => Promise.resolve(true) }
+    const c = new SessionHostClient(repo as never, settings as never, prompts as never)
+    const tabs = (c as unknown as { tabs: Map<string, unknown> }).tabs
+    tabs.set('fg', { tabId: 'fg', session: { id: 's', name: 'core', host: 'h', port: 22 }, wc: {} })
+    const ask = (c as unknown as { answerAsk: (m: unknown) => Promise<{ accept: boolean }> }).answerAsk.bind(c)
+    const q = { t: 'ask', id: 1, tabId: 'fg', q: { kind: 'host-key', host: 'h', port: 22, fingerprint: 'SHA256:new' } }
+    // No native confirmation wired: refused, even though the window would say yes.
+    expect(await ask(q)).toMatchObject({ accept: false })
+    const seen: string[] = []
+    c.onHostKey = (_t, k, what) => void seen.push(`${what} ${k.fingerprint}`)
+    let yes = false
+    c.confirmHostKeyChange = async (x) => (seen.push(`asked ${x.host}:${x.port} ${x.known.join()}→${x.offered}`), yes)
+    expect(await ask(q)).toMatchObject({ accept: false })
+    yes = true
+    expect(await ask(q)).toMatchObject({ accept: true })
+    expect(replaced).toEqual(['SHA256:new'])
+    expect(seen).toEqual(['asked h:22 SHA256:old→SHA256:new', 'refused SHA256:new', 'asked h:22 SHA256:old→SHA256:new', 'replaced SHA256:new'])
+  })
+})
