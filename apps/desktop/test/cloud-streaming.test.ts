@@ -65,12 +65,15 @@ describe('OpenAI Responses API (streamed)', () => {
     ])
   })
 
-  it('a model without reasoning is asked once, and its 400 names the effort fix', async () => {
-    const refuse = () => Response.json({ error: { message: 'bad effort' } }, { status: 400 })
-    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(refuse()).mockResolvedValueOnce(refuse())
-    // A model without reasoning: one attempt, and the error says how to go back.
-    await expect(new OpenAIResponsesProvider('k', 'gpt-4.1', send, 'high').turn(recorder().req)).rejects.toThrow(/choose Model default under Effort/)
+  it('a model without reasoning is asked once; a reasoning model tries each setting once', async () => {
+    const refuse = () => Response.json({ error: { message: 'Unsupported parameter: reasoning.effort', param: 'reasoning.effort' } }, { status: 400 })
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => refuse())
+    await expect(new OpenAIResponsesProvider('k', 'gpt-4.1', send, 'high').turn(recorder().req)).rejects.toThrow(/HTTP 400/)
     expect(send).toHaveBeenCalledTimes(1)
+    // A reasoning model: the last rung (no reasoning) is refused too, and the error says how to go back.
+    const strict = vi.fn<typeof fetch>().mockImplementation(async () => refuse())
+    await expect(new OpenAIResponsesProvider('k', 'strict-model', strict, 'high').turn(recorder().req)).rejects.toThrow(/HTTP 400/)
+    expect(strict).toHaveBeenCalledTimes(4)
   })
 
   it('falls back to Chat Completions where /v1/responses does not exist', async () => {
@@ -117,7 +120,7 @@ describe('Gemini native API (streamed)', () => {
     expect(geminiThinking('gemini-2.5-flash-lite', 'medium')).toEqual({ includeThoughts: true, thinkingBudget: 8192 })
     expect(geminiThinking('gemini-3.8-flash')).toEqual({ includeThoughts: true })
     const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT' } }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'thinking_config is not supported by this model' } }, { status: 400 }))
       .mockResolvedValueOnce(geminiStream({ text: ['Up.'] }))
     const { seen, req } = recorder()
     await new GeminiProvider('k', 'gemini-3.5-flash-lite', send).turn(req)
@@ -126,7 +129,7 @@ describe('Gemini native API (streamed)', () => {
     expect(seen).toEqual(['text:Up.'])
     // A refused level keeps the thoughts: the next try drops only the level.
     const levels = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT' } }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'thinking_config is not supported by this model' } }, { status: 400 }))
       .mockResolvedValueOnce(geminiStream({ thoughts: ['Hmm.'], text: ['Up.'] }))
     const r2 = recorder()
     await new GeminiProvider('k', 'gemini-3.8-flash', levels, 'low').turn(r2.req)

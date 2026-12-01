@@ -8,7 +8,8 @@ import { Repo } from '../src/main/db/repo'
 import { EgressLog } from '../src/main/egress/store'
 import { egressProvider } from '../src/main/llm/egress'
 import { OpenAIResponsesProvider } from '../src/main/llm/responses'
-import { openaiStream } from './fake-cloud-sse'
+import { GeminiProvider } from '../src/main/llm/gemini'
+import { geminiStream, openaiStream } from './fake-cloud-sse'
 import { AccountClients, codexError, serve } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
 import { SettingsService } from '../src/main/settings'
@@ -148,5 +149,40 @@ describe('the egress log on a retried request', () => {
       // Newest first: the retry succeeded, the refused send is an error (not left "sending").
       expect(rows.map((r) => r.status)).toEqual(['ok', 'error'])
     } finally { db.close() }
+  })
+})
+
+describe('the reasoning and thinking retry ladders', () => {
+  const body = (send: ReturnType<typeof vi.fn<typeof fetch>>, i: number) => JSON.parse(String(send.mock.calls[i]![1]!.body))
+
+  it('OpenAI: a 400 that does not name the reasoning setting is not sent again', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { message: 'Invalid input[3].content: too long', param: 'input' } }, { status: 400 }))
+    await expect(new OpenAIResponsesProvider('k', 'ladder-a', send).turn(req())).rejects.toThrow(/HTTP 400/)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('OpenAI: the setting that worked is remembered for the model (a new provider starts there)', async () => {
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error: { message: "Unsupported value: 'detailed'", param: 'reasoning.summary' } }, { status: 400 }))
+      .mockResolvedValueOnce(openaiStream({ text: ['Up.'] }))
+      .mockResolvedValueOnce(openaiStream({ text: ['Up again.'] }))
+    await new OpenAIResponsesProvider('k', 'ladder-b', send).turn(req())
+    await new OpenAIResponsesProvider('k', 'ladder-b', send).turn(req())
+    expect([0, 1, 2].map((i) => body(send, i).reasoning)).toEqual([{ summary: 'detailed' }, { summary: 'auto' }, { summary: 'auto' }])
+  })
+
+  it('Gemini: a 400 that does not name thinking is not sent again; one that does is remembered', async () => {
+    const other = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Request contains an invalid argument.' } }, { status: 400 }))
+    await expect(new GeminiProvider('k', 'gemini-ladder-a', other).turn(req())).rejects.toThrow(/HTTP 400/)
+    expect(other).toHaveBeenCalledTimes(1)
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Thinking level is not supported for this model.' } }, { status: 400 }))
+      .mockResolvedValueOnce(geminiStream({ text: ['Up.'] }))
+      .mockResolvedValueOnce(geminiStream({ text: ['Up again.'] }))
+    await new GeminiProvider('k', 'gemini-ladder-b', send, 'high').turn(req())
+    await new GeminiProvider('k', 'gemini-ladder-b', send, 'high').turn(req())
+    expect([0, 1, 2].map((i) => body(send, i).generationConfig.thinkingConfig)).toEqual([
+      { includeThoughts: true, thinkingLevel: 'HIGH' }, { includeThoughts: true }, { includeThoughts: true }
+    ])
   })
 })

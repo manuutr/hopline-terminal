@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CLOUD, isModelId, type Effort } from '@shared/providers'
 import type { AiTestResult } from '@shared/types'
 import { ChatCompletionsProvider } from './chat-completions'
-import { CloudError, failure, httpError, providerEvent, readJson, readSse } from './cloud-http'
+import { CloudError, failure, httpError, namesSetting, providerEvent, readJson, readSse, settingRung } from './cloud-http'
 import { fitContext } from './context'
 import { parseArgs } from './ollama'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
@@ -75,17 +75,17 @@ export class OpenAIResponsesProvider implements LlmProvider {
 
   /**
    * The reasoning settings to try, best first: a detailed summary with the effort, then the
-   * default summary, then the summary without the effort, then none. A model that refuses one
-   * (HTTP 400) is asked again with the next; the one that works is kept for later turns.
+   * default summary, then the summary without the effort, then none. A model whose HTTP 400 names
+   * the reasoning setting is asked again with the next; the one that works is remembered per model.
    */
-  private ladder: (Record<string, string> | null)[] | null = null
-
   async turn(req: TurnRequest): Promise<TurnResult> {
     if (this.noResponses) return this.fallback().turn(req)
     const effort: Record<string, string> = this.effort ? { effort: this.effort } : {}
-    let ladder = (this.ladder ??= openaiReasons(this.model)
+    const all = openaiReasons(this.model)
       ? [{ summary: 'detailed', ...effort }, { summary: 'auto', ...effort }, ...(this.effort ? [{ summary: 'auto' }] : []), null]
-      : [null])
+      : [null]
+    const key = `openai\0${this.model}\0${this.effort ?? ''}`
+    let ladder = all.slice(Math.min(settingRung.get(key), all.length - 1))
     for (;;) {
       try {
         return await this.stream(req, 16_384, ladder[0] ?? null)
@@ -96,12 +96,12 @@ export class OpenAIResponsesProvider implements LlmProvider {
           this.noResponses = true
           return this.fallback().turn(req)
         }
-        const refused = e.code === 'other' && /HTTP 400/.test(e.message)
-        if (!refused || ladder.length < 2) {
-          if (refused && this.effort) throw new CloudError('other', `${e.message} The model may not take an effort setting: choose Model default under Effort.`)
+        if (!e.setting || ladder.length < 2) {
+          if (e.setting && this.effort) throw new CloudError('other', `${e.message} The model may not take an effort setting: choose Model default under Effort.`)
           throw e
         }
-        ladder = this.ladder = ladder.slice(1)
+        ladder = ladder.slice(1)
+        settingRung.set(key, all.length - ladder.length)
       }
     }
   }
@@ -126,8 +126,10 @@ export class OpenAIResponsesProvider implements LlmProvider {
       redirect: 'error', signal: req.signal, body: JSON.stringify(body)
     })
     if (!r.ok) {
-      const err = httpError(r, await readJson(r), HOST)
+      const data = await readJson(r)
+      const err = httpError(r, data, HOST)
       if (r.status === 404) Object.assign(err, { path: 'responses' })
+      if (r.status === 400 && reasoning && namesSetting(data, /\b(reasoning|effort|summary)\b/i)) err.setting = true
       throw err
     }
     const parts: Part[] = []
