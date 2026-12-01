@@ -34,6 +34,7 @@ import { wirePrivacy } from './features/privacy/store'
 import { wireMenu } from './features/menu/model'
 import { AboutDialog } from './features/menu/AboutDialog'
 import { Summon } from './features/summon/Summon'
+import { LayoutsDialog } from './features/layouts/LayoutsDialog'
 
 import { usePackets } from './features/packets/store'
 
@@ -111,6 +112,7 @@ export function App(): React.JSX.Element {
       <AppShell />
       <PromptDialog />
       <KnownHostsDialog />
+      <LayoutsDialog />
       <FindAll />
       <UnlockDialog />
       <VaultSetupDialog />

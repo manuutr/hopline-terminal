@@ -117,6 +117,11 @@ interface UiState {
   splitWorkspace: (sourceId: string, targetPane: string, dir: SplitDir) => void
   moveWs: (wsId: string, to: number) => void
   reopenClosed: () => void
+  /**
+   * Add a saved layout's tabs after the open ones (nothing open is closed). `hold` sees each new
+   * terminal before it mounts. Returns each new tab's terminals in reading order and its focused one.
+   */
+  openLayout: (tabs: { tree: SerializedNode; focusSession: string | null }[], active: number, hold?: (tabId: string) => void) => { tabIds: string[]; focusedTabId: string | null }[]
   set: (patch: Partial<UiState>) => void
 }
 
@@ -153,6 +158,21 @@ function derive(s: Pick<Core, 'tabs' | 'workspaces' | 'activeWsId' | 'mru'>): Co
   const ids = s.workspaces.map((w) => w.id)
   const mru = activeWsId ? touchMru(s.mru, activeWsId, ids) : s.mru.filter((x) => ids.includes(x))
   return { tabs: changed ? tabs : s.tabs, workspaces: s.workspaces, activeWsId, activeTabId, mru }
+}
+
+/** Rebuild a stored tree with a new terminal for each saved session in it. */
+function buildWorkspace(layout: SerializedNode, sessions: Session[], focusSession: string | null = null): { ws: Workspace; added: Tab[] } {
+  const added: Tab[] = []
+  const root = deserialize(layout, (sessionId) => {
+    const session = sessions.find((x) => x.id === sessionId)
+    if (!session) return null
+    const t = newTab(session)
+    added.push(t)
+    return t.tabId
+  })
+  const focusTab = focusSession ? added.find((t) => t.sessionId === focusSession)?.tabId : undefined
+  const first = (focusTab && paneOfTab(root, focusTab)) || panes(root).find((p) => p.tabId) || panes(root)[0]!
+  return { ws: { id: nodeId('w'), root, focusedPaneId: first.id, zoomedPaneId: null }, added }
 }
 
 const wsOfPane = (workspaces: Workspace[], paneId: string) => workspaces.find((w) => findPane(w.root, paneId))
@@ -365,17 +385,28 @@ export const useUi = create<UiState>((set, get) => {
         })
         return
       }
-      const added: Tab[] = []
-      const root = deserialize(layout, (sessionId) => {
-        const session = s.sessions.find((x) => x.id === sessionId)
-        if (!session) return null
-        const t = newTab(session)
-        added.push(t)
-        return t.tabId
-      })
-      const first = panes(root).find((p) => p.tabId) ?? panes(root)[0]!
-      const ws: Workspace = { id: nodeId('w'), root, focusedPaneId: first.id, zoomedPaneId: null }
+      const { ws, added } = buildWorkspace(layout, s.sessions)
       commit({ tabs: [...s.tabs, ...added], workspaces: [...s.workspaces, ws], activeWsId: ws.id, closed: s.closed.slice(0, -1) })
+    },
+
+    openLayout: (items, active, hold) => {
+      const s = get()
+      const built = items.flatMap((it) => {
+        try {
+          return [buildWorkspace(it.tree, s.sessions, it.focusSession)]
+        } catch {
+          return [] // validated in main; a tree that still fails to rebuild is skipped, not fatal
+        }
+      })
+      if (!built.length) return []
+      const added = built.flatMap((b) => b.added)
+      for (const t of added) hold?.(t.tabId)
+      const activeWs = built[Math.min(Math.max(0, active), built.length - 1)]!.ws
+      commit({ tabs: [...s.tabs, ...added], workspaces: [...s.workspaces, ...built.map((b) => b.ws)], activeWsId: activeWs.id })
+      return built.map((b) => ({
+        tabIds: panes(b.ws.root).flatMap((p) => (p.tabId ? [p.tabId] : [])),
+        focusedTabId: findPane(b.ws.root, b.ws.focusedPaneId)?.tabId ?? null
+      }))
     },
 
     set: (patch) => set(patch)

@@ -137,18 +137,41 @@ export type NewlineMode = 'crnul' | 'crlf'
 /**
  * Encodes user data for the wire: doubles IAC, and outside BINARY mode encodes a bare CR as CR NUL
  * (or CR LF) as NVT requires. An existing CR LF is left alone so pasted text keeps its lines.
+ * Stateless: a CR at the end of one call and an LF at the start of the next encode as two line
+ * ends. Use TelnetEncoder for a stream of writes.
  */
 export function encodeData(data: Buffer, opts: { binary?: boolean; newline?: NewlineMode } = {}): Buffer {
-  const binary = opts.binary ?? false
-  const bareCR = opts.newline === 'crlf' ? 10 : 0
-  const out: number[] = []
-  for (let i = 0; i < data.length; i++) {
-    const b = data[i]!
-    out.push(b)
-    if (b === IAC) out.push(IAC)
-    else if (b === 13 && !binary && data[i + 1] !== 10) out.push(bareCR)
+  return new TelnetEncoder().encode(data, opts)
+}
+
+/**
+ * Stateful encodeData for one connection. A write that ends in a bare CR still goes out at once
+ * with its filler (CR NUL or CR LF), so the Enter key is never held back. If the next write starts
+ * with the LF that belonged to that CR (pasted CR LF split across writes), the LF is dropped: the
+ * line end is already on the wire, and sending it again would add an empty line. In CR LF mode the
+ * wire then reads exactly CR LF; in CR NUL mode it reads CR NUL, one line end.
+ */
+export class TelnetEncoder {
+  private afterBareCR = false
+
+  encode(data: Buffer, opts: { binary?: boolean; newline?: NewlineMode } = {}): Buffer {
+    const binary = opts.binary ?? false
+    const bareCR = opts.newline === 'crlf' ? 10 : 0
+    const out: number[] = []
+    let i = 0
+    if (this.afterBareCR && !binary && data.length > 0 && data[0] === 10) i = 1
+    if (data.length > 0) this.afterBareCR = false
+    for (; i < data.length; i++) {
+      const b = data[i]!
+      out.push(b)
+      if (b === IAC) out.push(IAC)
+      else if (b === 13 && !binary && data[i + 1] !== 10) {
+        out.push(bareCR)
+        this.afterBareCR = i === data.length - 1
+      }
+    }
+    return Buffer.from(out)
   }
-  return Buffer.from(out)
 }
 
 /** Doubles IAC bytes, for subnegotiation payloads. */

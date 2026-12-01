@@ -570,7 +570,7 @@ if (primary) void app.whenReady().then(async () => {
   registerLinksIpc(pickers.confirm)
   registerWindowIpc()
   setupAppMenu({ firstRecent: app.isPackaged ? openArg(process.argv) : undefined, confirm: pickers.confirm, logDir: () => settings.get().logDir, newWindow: () => createWindow(term) })
-  // Phase 6: onboarding, overrides, custom themes and the bundled simulator lab.
+  // Phase 6: onboarding, overrides, custom themes, saved layouts and the bundled simulator lab.
   const ux = new UxStore(repo)
   const lab = development ? new development.SimulatorLab(repo, join(app.getPath('userData'), 'lab_host_key')) : undefined
   registerUxIpc(ux, lab, {
@@ -590,7 +590,7 @@ if (primary) void app.whenReady().then(async () => {
       const r = await dialog.showSaveDialog({ title: 'Export highlight rules', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Highlight rules', extensions: ['json'] }] })
       return r.canceled ? null : (r.filePath ?? null)
     }
-  })
+  }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values
   const e2eNotes = !!process.env['HOPLINE_E2E'] && !app.isPackaged
   const notifier = new Notifier({

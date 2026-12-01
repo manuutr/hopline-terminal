@@ -20,6 +20,24 @@ Splits are unlimited. `Mod+D` splits right and `Mod+E` splits down; each new pan
 
 ![Three panes](img/splits.png)
 
+## Layouts
+
+A layout is a named set of tabs: each tab's splits, their sizes, and the saved session in each pane. Save the window you use for a job (the core switches side by side, the edge routers in a second tab) and open the same set again later.
+
+- **View → Layouts → Save layout as…** (or **Save layout as…** in the command palette) asks for a name and stores the open tabs. Saving with a name that exists asks before replacing it.
+- **View → Layouts → Open layout…** lists your layouts. Click one, or filter and press Enter, to open it. Its tabs are added after the ones already open; nothing open is closed.
+- **Update layout with current** replaces the last layout you opened or saved with the open tabs, keeping its name. Each row in the list also has **Update with current tabs**, **Rename** and **Delete**.
+- Only saved sessions are stored. Quick connect panes are left out, and the toast after saving names them; use **Save as session** on the tab to keep one. Empty "Connect to…" panes are kept.
+- A session deleted after the layout was saved is skipped when you open it, and a toast names it. Its pane is removed and the split closes up. A tab with no sessions left is not opened.
+
+Opening a layout does not log in everywhere at once. The focused pane of the active tab connects first. When it has connected (or after eight seconds), the other panes follow one at a time, a third of a second apart: the rest of the active tab, then the other tabs left to right. Clicking a pane that is still waiting connects it straight away. This was chosen over connecting each tab only when you first look at it, so a tab you switch to later is already logged in.
+
+With a master password vault that is locked, the unlock dialog appears once before anything connects, and only when a pane uses a stored credential. If you choose **Continue without**, none of the layout's panes ask again; each device prompts for what it needs.
+
+**Settings → Connections → Reopen last layout on launch** (off by default) opens the layout you saved or opened last when the app starts. It applies to the first window only; **New window** starts empty.
+
+Layouts are stored on this machine with the app's other local settings. They are not part of the encrypted export or folder sync.
+
 ## Copy and paste
 
 - Selecting text copies it.

@@ -2,7 +2,7 @@
 
 **A desktop workbench for network engineers.** Connect to routers, switches and firewalls over SSH, Telnet or serial. Compare the same check across vendors, inspect a packet capture offline, or ask an optional assistant to gather evidence. Each finding stays with the device, command or frame that produced it.
 
-[Download Hopline Terminal 1.3.1](https://github.com/manuutr/hopline-terminal/releases/tag/v1.3.1) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
+[Download Hopline Terminal 1.4.1](https://github.com/manuutr/hopline-terminal/releases/tag/v1.4.1) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
 
 [![Hopline Terminal workspace showing the saved border switch, its live IOS XE terminal, and a local assistant checking two BGP peers](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
 
@@ -33,13 +33,15 @@ The four device walkthroughs use reconstructed incidents over loopback SSH. The 
 
 ## Install
 
-| Platform | Hopline Terminal 1.3.1 |
+| Platform | Hopline Terminal 1.4.1 |
 | --- | --- |
-| Windows 10/11 x64 | [Windows installer](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-win-x64.exe) |
-| Linux x86-64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-linux-x86_64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-linux-amd64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-linux-x86_64.rpm) |
-| macOS | [Apple Silicon DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-mac-arm64.dmg) · [Intel DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/Hopline-Terminal-1.3.1-mac-x64.dmg) |
+| Windows 10/11 x64 | [Windows installer](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-win-x64.exe) |
+| Linux x86-64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-linux-x86_64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-linux-amd64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-linux-x86_64.rpm) |
+| macOS | [Apple Silicon DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-mac-arm64.dmg) · [Intel DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/Hopline-Terminal-1.4.1-mac-x64.dmg) |
 
-The Mac apps are ad-hoc signed and have no Apple notarization. Gatekeeper may block the first launch. The Windows and Linux downloads are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/hopline-terminal/releases/download/v1.3.1/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
+The Mac apps are signed with an Apple Developer ID and notarized. The Windows installer is not signed yet (signing through SignPath Foundation is in progress), and the Linux packages are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/hopline-terminal/releases/download/v1.4.1/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
+
+Windows code signing will be provided by [SignPath.io](https://about.signpath.io), with a certificate by the [SignPath Foundation](https://signpath.org).
 
 A fresh install opens with an empty inventory. Choose **Add host…**, enter a device you manage, and verify its SSH host key when you connect. [First connection](docs/guide/getting-started.md)
 
@@ -48,7 +50,7 @@ A fresh install opens with an empty inventory. Choose **Add host…**, enter a d
 Install Git, Node.js 24.11 or later, and npm 11. To build the same source as the release, open a shell on the OS you want to package for and run the following.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/manuutr/hopline-terminal.git
+git clone --branch v1.4.1 https://github.com/manuutr/hopline-terminal.git
 cd hopline-terminal
 npm ci
 npm run build
@@ -59,7 +61,9 @@ npm run build
 | Build machine | Command | Output |
 | --- | --- | --- |
 | Windows x64 | `npm run dist:win -w @hopline/desktop` | NSIS installer |
+| Windows on Arm (arm64) | `npm run dist:win:arm64 -w @hopline/desktop` | NSIS installer |
 | Linux x86-64 | `npm run dist:linux -w @hopline/desktop` | AppImage |
+| Linux arm64 | `npm run dist:linux:all:arm64 -w @hopline/desktop` | AppImage, deb and rpm (needs `rpmbuild`) |
 | macOS with Xcode command-line tools | `npm run dist:mac -w @hopline/desktop` | Apple Silicon and Intel DMG and ZIP files |
 
 For development, clone the default branch and use `npm run dev` after `npm ci`. Choose **Open the simulator lab** from the command palette to try a local device. [Platform setup and tests](docs/contributing/development.md) · [Signing credentials](docs/SIGNING.md)

@@ -72,6 +72,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'keepAliveSec', section: 'connections', label: 'Keep-alive', keywords: 'ssh keepalive idle timeout anti-idle' },
   { key: 'filesOnConnect', section: 'connections', label: 'Open Files on SSH connect', keywords: 'sftp scp files browser moba connect automatically' },
   { key: 'autoReconnect', section: 'connections', label: 'Auto-reconnect', keywords: 'retry drop reconnect backoff' },
+  { key: 'reopenLastLayout', section: 'connections', label: 'Reopen last layout on launch', keywords: 'layouts restore tabs splits startup session' },
   { key: 'knownHosts', section: 'connections', label: 'Known hosts', keywords: 'host keys fingerprint tofu ssh' },
   // Connections → Logging
   { key: 'logDir', section: 'logging', label: 'Log folder', keywords: 'session log directory path' },

@@ -135,3 +135,42 @@ it('replaces port 0 with the protocol default and says so (audit 2026-11-28)', (
   expect(r.sessions.map((s) => s.port)).toEqual([22, 23])
   expect(r.warnings.filter((w) => /Invalid port "0"/.test(w.message))).toHaveLength(2)
 })
+
+describe('host:port in the host column (1.5)', () => {
+  it('splits host:port and [v6]:port, and leaves a bare IPv6 address whole', () => {
+    const r = importCsv(
+      'name,host,protocol\nr1,10.0.0.1:2222,ssh\nr2,[2001:db8::1]:2223,ssh\nr3,2001:db8::3,ssh\nr4,[2001:db8::4],telnet\nr5,sw5.example.net:23,telnet\nr6,10.0.0.6/24,ssh\nr7,fe80::1%eth0,ssh\n'
+    )
+    expect(r.sessions.map((s) => [s.name, s.host, s.port])).toEqual([
+      ['r1', '10.0.0.1', 2222],
+      ['r2', '2001:db8::1', 2223],
+      ['r3', '2001:db8::3', 22],
+      ['r4', '2001:db8::4', 23],
+      ['r5', 'sw5.example.net', 23],
+      ['r6', '10.0.0.6', 22],
+      ['r7', 'fe80::1%eth0', 22]
+    ])
+    expect(r.warnings.filter((w) => /port/i.test(w.message))).toEqual([])
+  })
+
+  it('names the session after the host without its port', () => {
+    expect(importCsv('host\n10.0.0.1:2222\n').sessions[0]).toMatchObject({ name: '10.0.0.1', host: '10.0.0.1', port: 2222 })
+  })
+
+  it('an explicit port column wins over the suffix, with a warning when they differ', () => {
+    const r = importCsv('name,host,port\nr1,10.0.0.1:2222,22\nr2,10.0.0.2:2222,2222\nr3,10.0.0.3:2222,\n')
+    expect(r.sessions.map((s) => s.port)).toEqual([22, 2222, 2222])
+    expect(r.warnings.filter((w) => /port/i.test(w.message)).map((w) => w.message)).toEqual(['Host "10.0.0.1:2222" names port 2222; using the port column (22)'])
+  })
+
+  it('an out-of-range suffix is an invalid port, not part of the host', () => {
+    const r = importCsv('name,host\nr1,10.0.0.1:99999\n')
+    expect(r.sessions[0]).toMatchObject({ host: '10.0.0.1', port: 22 })
+    expect(r.warnings.some((w) => /Invalid port "99999"/.test(w.message))).toBe(true)
+  })
+
+  it('never splits a serial device path', () => {
+    const r = importCsv('name,host,protocol\ncon,COM3:9600,serial\n')
+    expect(r.sessions[0]).toMatchObject({ host: 'COM3:9600', protocol: 'serial' })
+  })
+})

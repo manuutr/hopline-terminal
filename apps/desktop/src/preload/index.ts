@@ -348,6 +348,7 @@ const api: HoplineApi = {
   ux: {
     onboarding: { get: () => inv('ux:onboarding:get'), set: (st) => inv('ux:onboarding:set', st) },
     overrides: { get: () => inv('ux:overrides:get'), set: (st) => inv('ux:overrides:set', st) },
+    layouts: { get: () => inv('ux:layouts:get'), set: (st) => inv('ux:layouts:set', st), launch: () => inv('ux:layouts:launch') },
     themes: {
       get: () => inv('ux:themes:get'),
       set: (list) => inv('ux:themes:set', list),

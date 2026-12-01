@@ -15,7 +15,7 @@ export function changeReportTicket(r: ChangeReport, session: string): string {
   const out = head('# Change check', [`Device: ${r.after.device || session}`, `Session: ${session}`, `Platform: ${r.after.platform}`, `Before: ${iso(r.before.at)}`, `After: ${iso(r.after.at)}`])
   out.push('**Findings**', r.headline.length ? literal(r.headline.map(scrubTerminalText).join('\n')) : 'No change in the checks since the before snapshot.')
   for (const c of r.checks) {
-    const lines = [`${c.label}: ${c.outcome === 'same' ? 'no change' : c.outcome === 'changed' ? 'changed' : c.outcome === 'unreadable' ? 'could not compare' : 'not available'}`, `Command: ${c.command}${c.mode === 'text' && c.outcome !== 'unavailable' ? ' (compared as text)' : ''}`]
+    const lines = [`${c.label}: ${c.outcome === 'same' ? 'no change' : c.outcome === 'changed' ? 'changed' : c.outcome === 'unreadable' ? 'could not compare' : 'not available'}`, `Command: ${c.command}${c.mode === 'text' && c.outcome !== 'unavailable' ? ' (compared as text)' : c.mode === 'counts' ? ' (route counts per protocol)' : ''}`]
     if (c.reason) lines.push(`Detail: ${c.reason}`)
     for (const row of c.removed) lines.push(`- ${row.filter((x) => x.trim()).join('  ')}`)
     for (const x of c.changed) lines.push(`~ ${x.key}: ${x.changes.map((ch) => `${ch.column.toLowerCase().replace(/_/g, ' ')} ${ch.before || '(empty)'} -> ${ch.after || '(empty)'}`).join(', ')}`)

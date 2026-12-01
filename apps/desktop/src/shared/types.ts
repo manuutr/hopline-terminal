@@ -289,6 +289,8 @@ export interface Settings {
   termTheme: string
   /** Save each session's terminal history (encrypted) and show it again on the next connect. */
   termRestoreScrollback: boolean
+  /** Open the last saved layout (its tabs, splits and sessions) when the app starts. */
+  reopenLastLayout: boolean
   /**
    * Screen reader mode: xterm exposes its rows to assistive technology and new output is announced
    * through a polite, throttled live region. Offered when the OS reports a screen reader.
@@ -877,6 +879,13 @@ export interface HoplineApi {
   ux: {
     onboarding: { get(): Promise<import('./ux').OnboardingState>; set(s: import('./ux').OnboardingState): Promise<import('./ux').OnboardingState> }
     overrides: { get(): Promise<import('./ux').OverrideStore>; set(s: import('./ux').OverrideStore): Promise<import('./ux').OverrideStore> }
+    /** Saved layouts (Layouts in the UI), validated in main. */
+    layouts: {
+      get(): Promise<import('./ux').LayoutStore>
+      set(s: import('./ux').LayoutStore): Promise<import('./ux').LayoutStore>
+      /** The layout to reopen at launch: once per app run, only with "Reopen last layout on launch" on. */
+      launch(): Promise<import('./ux').SavedLayout | null>
+    }
     themes: {
       get(): Promise<import('./ux').CustomTheme[]>
       set(list: import('./ux').CustomTheme[]): Promise<import('./ux').CustomTheme[]>

@@ -83,3 +83,68 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 }
+
+test('ChatGPT investigates with tools: calls go through the guard and the audit log, a refused call stays refused', async ({ hop }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-codex-tools-'))
+  const client = join(dir, 'codex' + (process.platform === 'win32' ? '.exe' : ''))
+  const shim = join(dir, 'provider.cjs')
+  writeFileSync(client, '', { mode: 0o700 })
+  // A stand-in for Codex CLI: the first turn asks for two device tools in the fenced protocol, the
+  // second answers once the results are back. It refuses to run unless its own tools are off.
+  writeFileSync(shim, `
+    const fs = require('node:fs'), path = require('node:path')
+    const auth = path.join(process.env.CODEX_HOME, 'auth.json')
+    const args = process.argv.slice(2)
+    if (args.includes('login')) {
+      console.log('https://auth.openai.com/codex/device ABCD-1234')
+      fs.writeFileSync(auth, '{"account":"synthetic-secret-credential"}')
+      return
+    }
+    const off = ['shell_tool', 'unified_exec', 'apps', 'computer_use'].every(f => args.some((a, i) => a === f && args[i - 1] === '--disable'))
+    if (!off || !args.includes('permissions.hopline.filesystem={":root"="deny"}') || !args.includes('approval_policy="never"')) process.exit(5)
+    let input = ''
+    process.stdin.on('data', chunk => { input += chunk })
+    process.stdin.on('end', () => {
+      if (!input.includes('hopline-tool-calls')) process.exit(6)
+      const fence = '\`\`\`hopline-tool-calls\\n'
+      const conversation = input.split('\\nCONVERSATION ')[1] || ''
+      const text = conversation.includes('"result_of"')
+        ? (/"result_of"[^}]*Cisco IOS/.test(conversation) ?'The switch answered show version through Hopline Terminal.' : 'No result came back.')
+        : 'Reading the version.\\n' + fence + JSON.stringify([
+            { name: 'run_show_command', input: { command: 'show version', reason: 'Identify the release' } },
+            { name: 'run_show_command', input: { command: 'configure terminal', reason: 'Not a read' } }
+          ]) + '\\n\`\`\`'
+      console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text } }))
+      console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 80, output_tokens: 20 } }))
+    })
+  `)
+  try {
+    await hop.app.evaluate((_electron, { dir, delimiter, client, shim, node }) => {
+      process.env.PATH = dir + delimiter + process.env.PATH
+      const cp = process.getBuiltinModule('node:child_process') as typeof import('node:child_process')
+      const original = cp.spawn
+      cp.spawn = ((command: string, args: string[], opts: object) => command === client
+        ? original(node, [shim, ...args], opts)
+        : original(command, args, opts)) as typeof original
+      const mod = process.getBuiltinModule('node:module') as typeof import('node:module')
+      mod.syncBuiltinESMExports()
+    }, { dir, delimiter, client, shim, node: process.execPath })
+    await hop.connect('core-sw1')
+    const { page } = hop
+    await page.keyboard.press(`${MOD}+I`)
+    const setup = page.getByRole('form', { name: 'Connect a model' })
+    await setup.getByRole('radio', { name: 'ChatGPT', exact: true }).click()
+    await expect(setup.getByText(/runs read-only commands itself/)).toBeVisible()
+    await setup.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
+    await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
+    const composer = page.getByPlaceholder(/Ask about core-sw1/)
+    await composer.fill('Which software release does this switch run?')
+    await composer.press('Enter')
+    await expect(page.getByText('The switch answered show version through Hopline Terminal.', { exact: true })).toBeVisible({ timeout: 20_000 })
+    const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string; decision: string }[]> } } }).hopline.audit.list(50))
+    const agent = audit.filter((a) => a.source === 'agent')
+    expect(agent.find((a) => a.command === 'show version')).toMatchObject({ kind: 'read' })
+    expect(agent.find((a) => a.command === 'show version')?.decision).not.toBe('refused')
+    expect(agent.find((a) => a.command === 'configure terminal')).toMatchObject({ kind: 'config', decision: 'refused' })
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

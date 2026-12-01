@@ -18,9 +18,13 @@ const SHOW: Entry[] = [
   C('show tech ...', undefined, { reason: 'show tech is very long and CPU-heavy; run it only with approval' })
 ]
 
+/** `job` stores CLI and `schedule` runs it later, outside approval (like IOS kron, NX-OS scheduler, EOS schedule). */
+const SCHEDULED: Entry[] = [B('{job|schedule} ...', undefined, { reason: 'jobs and schedules run stored CLI later, outside approval' })]
+
 const EXEC: Entry[] = [
   ...SHOW,
   B('alias ...', undefined, { reason: 'aliases run stored CLI and can shadow commands' }),
+  ...SCHEDULED,
   ...['boot', 'erase', 'copy', 'start-shell', 'diag', 'diagnostics', 'debug-shell', 'delete', 'reload', 'ssh', 'telnet', 'zeroize', 'rename', 'mkdir', 'rmdir', 'checkpoint', 'vsx', 'vsf', 'factory-reset'].map((h) =>
     B(`${h} ...`, undefined, { reason: `"${h}" is on the deny-list` })
   ),
@@ -56,6 +60,7 @@ const CONFIG: Entry[] = [
   C('no ...'),
   // Phase 8 M1: an alias runs stored CLI (`alias x reload`).
   B('alias ...', undefined, { reason: 'aliases run stored CLI and can shadow commands' }),
+  ...SCHEDULED,
   C('hostname <name>'),
   C('interface <if>', 'Select an interface', { enters: 'config-if' }),
   C('interface {vlan|lag|loopback|tunnel} <word>', undefined, { enters: 'config-if' }),

@@ -81,9 +81,12 @@ module.exports = {
 
   win: {
     executableName: 'hopline',
-    // x64 only: NsisUpdater serves one installer per feed, so arm64 would need a combined
-    // (twice as large) installer or its own feed. Windows on Arm runs the x64 build.
-    target: [{ target: 'nsis', arch: ['x64'] }],
+    // One installer per arch, each built on its own native runner (dist:win, dist:win:arm64), so
+    // --smoke runs on the arch it ships. Both write latest.yml; release.yml renames the arm64 one
+    // and scripts/release/lib.mjs (mergeArchFeeds) adds its installer to the x64 feed's `files:`.
+    // NsisUpdater picks the .exe whose name contains process.arch, as MacUpdater does with the
+    // two zips in latest-mac.yml. The CLI arch flag decides what a run builds.
+    target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
     icon: 'build/icon.ico',
     ...winSigning
   },

@@ -5,6 +5,7 @@
  */
 export { PLATFORM_MAP } from './platforms'
 export { NTC_COMMIT } from './index.generated'
+import { canonicalize, PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
 import { BUNDLED, INDEX_ROWS } from './index.generated'
 import { PLATFORM_MAP } from './platforms'
 import { compilePyRegex, pyMatch } from './pyre'
@@ -52,17 +53,40 @@ export function normalizeCommand(command: string): string | null {
 }
 
 /**
+ * The spellings of a command to try against the index, in order: as typed (what ntc itself would
+ * match), lower-case (the index is case-sensitive, devices are not), and with its keywords expanded
+ * through the cli-model command tree (`sh cdp nei` → `show cdp neighbors`), because the index often
+ * requires a longer abbreviation than the device does. Parameters stay as typed.
+ */
+export function commandSpellings(platform: string, command: string): string[] {
+  const c = normalizeCommand(command)
+  if (!c) return []
+  const out = [c, c.toLowerCase()]
+  if ((PLATFORM_IDS as readonly string[]).includes(platform)) {
+    try {
+      const k = canonicalize(platform as PlatformId, 'exec', c)
+      if (k.head.length) out.push([...k.head, ...k.rest].join(' ').toLowerCase())
+    } catch {
+      // An unparseable line keeps the spellings above.
+    }
+  }
+  return [...new Set(out)]
+}
+
+/**
  * The index row ntc would pick for this command (first match wins, anchored at the start, like
- * clitable), bundled or not. Null for an unmapped platform, an empty command or a pipe.
+ * clitable), bundled or not. Null for an unmapped platform, an empty command or a pipe. Each
+ * spelling from `commandSpellings` is tried in turn; the first that matches any row wins.
  */
 export function lookup(platform: string, command: string): IndexEntry | null {
-  const c = normalizeCommand(command)
   const ntc = PLATFORM_MAP[platform]
-  if (!c || !ntc) return null
-  for (const p of ntc) {
-    for (const e of getIndex()) {
-      if (!pyMatch(e.platform, p)) continue
-      if (pyMatch(e.command, c)) return { template: e.template, ntcPlatform: p, commandSpec: e.commandSpec }
+  if (!ntc) return null
+  for (const c of commandSpellings(platform, command)) {
+    for (const p of ntc) {
+      for (const e of getIndex()) {
+        if (!pyMatch(e.platform, p)) continue
+        if (pyMatch(e.command, c)) return { template: e.template, ntcPlatform: p, commandSpec: e.commandSpec }
+      }
     }
   }
   return null

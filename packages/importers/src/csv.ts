@@ -114,6 +114,19 @@ const PROTOCOLS: Record<string, Protocol> = { ssh: 'ssh', ssh2: 'ssh', telnet: '
  * only be recognised by their title, which a headerless file lacks, so the app
  * should warn that a mapped column might hold secrets.
  */
+/**
+ * `host:port` → host and port; `[2001:db8::1]:2222` → the address and port; `[2001:db8::1]` → the
+ * address. A bare IPv6 address (`2001:db8::1`, more than one colon) is left whole: its last group
+ * is not a port.
+ */
+export function splitHostPort(raw: string): { host: string; port?: string } {
+  const v6 = /^\[([0-9A-Fa-f:.]+(?:%[\w.-]+)?)\](?::(\d{1,5}))?$/.exec(raw)
+  if (v6) return v6[2] ? { host: v6[1]!, port: v6[2] } : { host: v6[1]! }
+  const hp = /^([^:\s]+):(\d{1,5})$/.exec(raw)
+  if (hp) return { host: hp[1]!, port: hp[2]! }
+  return { host: raw }
+}
+
 export interface CsvImportResult extends ImportResult {
   headerless?: true
 }
@@ -168,8 +181,10 @@ export function importCsv(text: string, mapping?: CsvMapping, options: CsvOption
     const get = (f: CsvField) => (col[f] === undefined || (f !== 'password' && secret.has(col[f]!)) ? '' : (row[col[f]!] ?? '').trim())
     const protoRaw = get('protocol').toLowerCase()
     const protocol = protoRaw ? lookup(PROTOCOLS, protoRaw) : 'ssh'
-    // Strip a NetBox-style prefix length ("10.0.0.1/24"), but never from a serial device path.
-    const host = protocol === 'serial' ? get('host') : get('host').replace(/\/\d{1,3}$/, '')
+    // Split a `host:port` / `[v6]:port` suffix and strip a NetBox-style prefix length ("10.0.0.1/24"),
+    // but never from a serial device path.
+    const target = protocol === 'serial' ? { host: get('host') } : splitHostPort(get('host'))
+    const host = protocol === 'serial' ? target.host : target.host.replace(/\/\d{1,3}$/, '')
     const name = get('name') || host
     const item = name || `row ${r + 1}`
     if (!host) {
@@ -181,7 +196,9 @@ export function importCsv(text: string, mapping?: CsvMapping, options: CsvOption
       b.warn(item, `Skipped: protocol "${protoRaw}" is not supported`)
       continue
     }
-    const portRaw = get('port')
+    // An explicit port column wins over a `host:port` suffix.
+    const portRaw = get('port') || (target.port ?? '')
+    if (get('port') && target.port && Number(get('port')) !== Number(target.port)) b.warn(item, `Host "${get('host')}" names port ${target.port}; using the port column (${get('port')})`)
     let port = protocol === 'serial' ? 0 : Number(portRaw || DEFAULT_PORTS[protocol])
     if (protocol !== 'serial' && !(Number.isInteger(port) && port > 0 && port < 65536)) {
       b.warn(item, `Invalid port "${portRaw}"; using ${DEFAULT_PORTS[protocol]}`)

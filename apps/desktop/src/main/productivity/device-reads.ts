@@ -149,6 +149,109 @@ export function builtinTable(platform: string, command: string, output: string):
   return null
 }
 
+/**
+ * Per-protocol route counts, read instead of the routing table when the table is larger than
+ * Hopline Terminal keeps (a router with about 900 routes or more). Counts compare on any size.
+ */
+export const ROUTE_SUMMARY: Partial<Record<PlatformId, string>> = {
+  ios: 'show ip route summary',
+  iosxe: 'show ip route summary',
+  nxos: 'show ip route summary',
+  eos: 'show ip route summary',
+  asa: 'show route summary',
+  iosxr: 'show route summary',
+  junos: 'show route summary'
+}
+
+/** Headers of a route-count table (one row per protocol, and a total). */
+export const COUNT_HEADERS = ['PROTOCOL', 'ROUTES']
+
+/**
+ * Per-protocol route counts from a route summary, as a table keyed by protocol (`ospf 1`,
+ * `bgp 65000`, Junos `inet.0 BGP`) with a `total` row. Null when the output has no counts.
+ * Device text is untrusted: names are capped and only digits are taken as counts.
+ */
+export function routeCounts(platform: string, output: string): CheckTable | null {
+  const rows: string[][] = []
+  const seen = new Set<string>()
+  const add = (name: string, count: number) => {
+    const key = name.trim().replace(/\s+/g, ' ').slice(0, 64).toLowerCase()
+    if (!key || seen.has(key) || !Number.isSafeInteger(count)) return
+    seen.add(key)
+    rows.push([key, String(count)])
+  }
+  const lines = output.split(/\r?\n/)
+  // A source name, then numbers: `ospf 1          0           12`, `connected       0   4`.
+  const SOURCE_ROW = /^([A-Za-z][\w-]{0,31}(?: [\w.:-]{1,32})?)\s+(\d{1,10})(?:\s+(\d{1,10}))?(?:\s|$)/
+  if (platform === 'junos') {
+    let table = ''
+    for (const line of lines) {
+      const t = /^(\S{1,64}): (\d{1,10}) destinations, (\d{1,10}) routes/.exec(line)
+      if (t) {
+        table = t[1]!
+        add(`${table} total`, Number(t[3]))
+        continue
+      }
+      const p = /^\s+([\w-]{1,32}):\s+(\d{1,10}) routes,/.exec(line)
+      if (p && table) add(`${table} ${p[1]}`, Number(p[2]))
+    }
+  } else if (platform === 'nxos') {
+    let inBest = false
+    for (const line of lines) {
+      const total = /^Total number of routes:\s*(\d{1,10})/.exec(line)
+      if (total) add('total', Number(total[1]))
+      if (/^Best paths per protocol:/.test(line)) {
+        inBest = true
+        continue
+      }
+      if (!inBest) continue
+      const m = /^\s+(\S{1,64})\s*:\s*(\d{1,10})/.exec(line)
+      if (m) add(m[1]!, Number(m[2]))
+      else inBest = false
+    }
+  } else if (platform === 'eos') {
+    let vrf = ''
+    let inTable = false
+    for (const line of lines) {
+      const v = /^VRF:\s*(\S{1,64})/.exec(line)
+      if (v) {
+        vrf = v[1] === 'default' ? '' : `${v[1]} `
+        continue
+      }
+      if (/Route Source\s+Number Of Routes/.test(line)) {
+        inTable = true
+        continue
+      }
+      if (!inTable) continue
+      const m = /^\s{1,8}([A-Za-z][\w ()/-]{0,48}?)\s{2,}(\d{1,10})\s*$/.exec(line)
+      if (m) add(vrf + (/^total routes$/i.test(m[1]!) ? 'total' : m[1]!), Number(m[2]))
+    }
+  } else if (platform === 'iosxr') {
+    let inTable = false
+    for (const line of lines) {
+      if (/^\s*Route Source\s+Routes\s+Backup/.test(line)) {
+        inTable = true
+        continue
+      }
+      const m = inTable ? SOURCE_ROW.exec(line) : null
+      if (m) add(m[1]!, Number(m[2]))
+    }
+  } else {
+    // IOS, IOS-XE, ASA: networks plus subnets per source; `internal` is the router's own entries.
+    let inTable = false
+    for (const line of lines) {
+      if (/^\s*Route Source\s+Networks\s+Subnets/.test(line)) {
+        inTable = true
+        continue
+      }
+      const m = inTable ? SOURCE_ROW.exec(line) : null
+      if (!m || m[3] === undefined || /^internal$/i.test(m[1]!)) continue
+      add(m[1]!, Number(m[2]) + Number(m[3]))
+    }
+  }
+  return rows.length ? { headers: [...COUNT_HEADERS], rows } : null
+}
+
 /** The change-check commands for a platform (none for an unknown one). */
 export function checkCommands(platform: string): { id: CheckId; label: string; command: string }[] {
   const out: { id: CheckId; label: string; command: string }[] = []
@@ -251,7 +354,8 @@ export class DeviceReads {
       const was = this.snapshots.get(tab.session.id)
       if (!was) throw new Error('Take a before snapshot first')
       // The same checks as the before snapshot.
-      const now = await this.snapshot(tabId, 'after', was.reads.map((r) => r.id))
+      // A check the before snapshot read as counts is read as counts again.
+      const now = await this.snapshot(tabId, 'after', was.reads.map((r) => r.id), new Set(was.reads.filter((r) => r.counts).map((r) => r.id)))
       if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
         throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
       const { checks, headline } = compareSnapshots(was.reads, now.reads)
@@ -270,20 +374,24 @@ export class DeviceReads {
     this.snapshots.delete(tab.session.id)
   }
 
-  private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[]): Promise<Snapshot> {
+  /** `counts`: checks to read as per-protocol route counts straight away (the before snapshot did). */
+  private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
     const tab = this.tab(tabId)
     const platform = tab.session.platform
     const all = checkCommands(platform)
     if (!all.length) throw new Error(`Hopline Terminal has no change-check commands for this platform (${platform || 'not set'})`)
-    const checks = only?.length ? all.filter((c) => only.includes(c.id)) : all
+    const summary = ROUTE_SUMMARY[platform as PlatformId]
+    const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
     if (!checks.length) throw new Error('Choose at least one check')
     const { hostname, results } = await this.read(tabId, checks.map((c) => c.command), 'change-check', `change check, ${phase}`)
     const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
     const reads: CheckRead[] = []
     for (const [i, c] of checks.entries()) {
       const r = results[i]!
-      const read: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
-      if (r.status === 'ok') {
+      let read: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
+      if (r.status === 'ok' && c.command === summary && c.id === 'routes') {
+        read = this.countsRead(read, platform, r)
+      } else if (r.status === 'ok') {
         if (r.output.startsWith('…\n')) read.truncated = true
         const t = await parseTable(platform, c.command, r.output, budget)
         if (t?.rows.length) {
@@ -294,16 +402,32 @@ export class DeviceReads {
           if (own) read.table = own
         }
       }
+      // The routing table is larger than Hopline Terminal keeps (cut to 64 KB, stopped at the output
+      // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
+      // that fails or has no counts leaves the read as it was, so it still cannot be compared.
+      if (read.id === 'routes' && summary && c.command !== summary && (read.truncated || r.status === 'capped' || r.status === 'timeout')) {
+        const { results: more } = await this.read(tabId, [summary], 'change-check', `change check, ${phase}, route counts`)
+        const s = more[0]
+        if (s?.status === 'ok' && routeCounts(platform, s.output)) read = this.countsRead({ ...read, command: summary }, platform, s)
+      }
       reads.push(read)
     }
-    const summary: SnapshotSummary = {
+    const snapshotSummary: SnapshotSummary = {
       sessionId: tab.session.id,
       device: hostname,
       platform,
       at: Date.now(),
-      checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}) }))
+      checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
     }
-    return { summary, reads }
+    return { summary: snapshotSummary, reads }
+  }
+
+  /** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
+  private countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
+    const table = routeCounts(platform, r.output)
+    const { truncated: _t, table: _old, reason: _r, ...rest } = base
+    if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Hopline Terminal could read' }
+    return { ...rest, status: 'ok', output: r.output, table, counts: true }
   }
 
   /** Run read-only commands one by one on the open tab, through the guard. */

@@ -348,6 +348,23 @@ describe('stored automation and state-changing diagnostics (audit 2026-11-28)', 
   })
   it.each([['diagnose sys ha checksum recalculate', 'config'], ['diag sys ha checksum recalc', 'config'], ['diagnose sys top-summary', 'blocked'], ['diagnose sys ha checksum cluster', 'read']] as const)(
     'fortios: %s → %s', (cmd, expected) => expect(kind(cmd, 'fortios')).toBe(expected))
+  it.each([
+    ['job nightly', 'config'],
+    ['schedule nightly', 'config'],
+    ['sched nightly', 'config'],
+    ['JOB nightly', 'config'],
+    ['do job nightly', 'config'],
+    ['job nightly', 'exec']
+  ] as const)('aoscx: %s (%s mode) → blocked, not an unknown command left to approval', (cmd, mode) => {
+    const c = classify(cmd, 'aoscx', { mode })
+    expect(c.kind).toBe('blocked')
+    expect(c.reason).toMatch(/run stored CLI later/)
+  })
+  it('aoscx: a pasted job and its schedule are refused', () => {
+    const kinds = classifyConfigLines(['job nightly', '10 cli reload', 'exit', 'schedule s1', 'job nightly', 'exit'], 'aoscx').map((c) => c.kind)
+    expect(kinds[0]).toBe('blocked')
+    expect(kinds[3]).toBe('blocked')
+  })
 })
 
 describe('PAN-OS lookups that leave the network need approval (audit 2026-11-28)', () => {

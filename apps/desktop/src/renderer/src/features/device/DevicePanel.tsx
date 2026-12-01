@@ -231,7 +231,8 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
           const b = before?.checks.find((x) => x.id === c.id)
           // Before a snapshot, each check can be left out; after it, only the ones it took are listed.
           if (before && !b) return null
-          const note = b ? (b.truncated ? 'too large' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
+          const note = b ? (b.truncated ? 'too large' : b.counts ? 'route counts' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
+          const hint = b?.truncated ? 'Larger than Hopline Terminal keeps (64 KB): it cannot be compared. Discard and leave it out.' : b?.counts ? `The routing table is larger than Hopline Terminal keeps (64 KB), so route counts per protocol are compared instead (${b.command}).` : b?.reason
           return (
             <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
               {before ? (
@@ -243,7 +244,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
                 </label>
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-fg-subtle" title={c.command}>{c.command}</span>
-              {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={b.truncated ? 'Larger than Hopline Terminal keeps (64 KB): it cannot be compared. Discard and leave it out.' : b.reason}>{note}</span>}
+              {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={hint}>{note}</span>}
             </li>
           )
         })}
@@ -308,7 +309,7 @@ function CheckResult({ c }: { c: CheckDiff }) {
         <Badge tone={o.tone}>{o.text}</Badge>
       </summary>
       <div className="space-y-1 pt-1 pl-1 text-xs">
-        <div className="truncate font-mono text-fg-subtle" title={c.command}>{c.command}{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : ''}</div>
+        <div className="truncate font-mono text-fg-subtle" title={c.command}>{c.command}{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : c.mode === 'counts' ? ' · route counts per protocol' : ''}</div>
         {c.reason && <p className={cn('break-words', c.outcome === 'unreadable' ? 'text-danger' : 'text-fg-muted')}>{c.reason}</p>}
         {c.removed.map((row, i) => <DiffRow key={`r${i}`} op="del" text={rowText(row)} />)}
         {c.changed.map((x) => (

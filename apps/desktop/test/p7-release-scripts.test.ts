@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs without types
-import { checksums, refreshFeeds, stage } from '../../../scripts/release/lib.mjs'
+import { checksums, mergeArchFeeds, refreshFeeds, stage } from '../../../scripts/release/lib.mjs'
 
 const ROOT = join(__dirname, '../../..')
 
@@ -63,6 +63,56 @@ describe('release scripts', () => {
     if (process.platform === 'linux') expect(execFileSync('sha256sum', ['-c', 'SHA256SUMS.txt'], { cwd: dir, encoding: 'utf8' })).toMatch(/AppImage: OK[\s\S]*exe: OK/)
   })
 
+  it('merge: the Windows arm64 feed joins latest.yml; electron-updater then picks each install its own installer', async () => {
+    const { dir, sha } = release()
+    writeFileSync(join(dir, 'Hopline-0.7.0-win-arm64.exe'), 'arm installer')
+    writeFileSync(
+      join(dir, 'latest.yml.arm64'),
+      `version: 0.7.0\nfiles:\n  - url: Hopline-0.7.0-win-arm64.exe\n    sha512: ${sha('arm installer')}\n    size: 13\npath: Hopline-0.7.0-win-arm64.exe\nsha512: ${sha('arm installer')}\nreleaseDate: '2026-11-25T00:00:00.000Z'\n`
+    )
+    // Not in the sums while unmerged, and never a feed of its own.
+    expect(stage(dir, 100)).toEqual(['latest-linux.yml', 'latest.yml'])
+    expect(mergeArchFeeds(dir)).toEqual(['latest.yml'])
+    expect(existsSync(join(dir, 'latest.yml.arm64'))).toBe(false)
+    expect(mergeArchFeeds(dir)).toEqual([])
+    const yml = readFileSync(join(dir, 'latest.yml'), 'utf8')
+    // x64 stays first and stays the top-level path: older updaters that ignore `files:` are unaffected.
+    expect(yml).toMatch(/^path: Hopline-0\.7\.0-win-x64\.exe$/m)
+    expect(yml.indexOf('win-x64.exe')).toBeLessThan(yml.indexOf('win-arm64.exe'))
+    expect(await refreshFeeds(dir)).toEqual([])
+
+    const { parseUpdateInfo, resolveFiles, findFile } = await import('electron-updater/out/providers/Provider')
+    const info = parseUpdateInfo(yml, 'latest.yml', new URL('https://example.invalid/latest.yml'))
+    const files = resolveFiles(info, new URL('https://github.com/manuutr/hopline-terminal/releases/download/v0.7.0/'))
+    const pick = (arch: string) => {
+      const real = Object.getOwnPropertyDescriptor(process, 'arch')!
+      Object.defineProperty(process, 'arch', { value: arch })
+      try { return findFile(files, 'exe') } finally { Object.defineProperty(process, 'arch', real) }
+    }
+    expect(pick('x64')?.info.url).toBe('Hopline-0.7.0-win-x64.exe')
+    expect(pick('arm64')?.info.url).toBe('Hopline-0.7.0-win-arm64.exe')
+    expect(pick('arm64')?.info.sha512).toBe(sha('arm installer'))
+    // Anything else falls back to the first entry: the x64 installer, as before.
+    expect(pick('ia32')?.info.url).toBe('Hopline-0.7.0-win-x64.exe')
+
+    const rows = await checksums(dir)
+    expect(rows.some((r: string) => r.endsWith('  Hopline-0.7.0-win-arm64.exe'))).toBe(true)
+    expect(rows.some((r: string) => r.includes('.arm64'))).toBe(false)
+  })
+
+  it('merge: refuses a version mismatch, a missing x64 feed and a non-arm64 file', () => {
+    const feed = (v: string, file: string) => `version: ${v}\nfiles:\n  - url: ${file}\n    sha512: abc\n    size: 1\npath: ${file}\nsha512: abc\n`
+    let { dir } = release()
+    writeFileSync(join(dir, 'latest.yml.arm64'), feed('0.7.1', 'Hopline-0.7.1-win-arm64.exe'))
+    expect(() => mergeArchFeeds(dir)).toThrow(/does not match/)
+    ;({ dir } = release())
+    writeFileSync(join(dir, 'beta.yml.arm64'), feed('0.7.0', 'Hopline-0.7.0-win-arm64.exe'))
+    expect(() => mergeArchFeeds(dir)).toThrow(/x64 build is missing/)
+    ;({ dir } = release())
+    writeFileSync(join(dir, 'latest.yml.arm64'), feed('0.7.0', 'Hopline-0.7.0-win-x64.exe'))
+    expect(() => mergeArchFeeds(dir)).toThrow(/already in latest\.yml/)
+  })
+
   it.runIf(process.platform === 'linux' && spawnSync('gpg', ['--version']).status === 0)('gpg-sign: no key is a no-op; with a key every Linux package and the sums get a verifiable .asc', async () => {
     const { dir } = release()
     await checksums(dir)
@@ -85,5 +135,42 @@ describe('release scripts', () => {
     expect(spawnSync('gpg', ['--batch', '--verify', join(dir, 'SHA256SUMS.txt.asc'), join(dir, 'SHA256SUMS.txt')], { env: v }).status).toBe(0)
     writeFileSync(join(dir, 'SHA256SUMS.txt'), 'tampered\n')
     expect(spawnSync('gpg', ['--batch', '--verify', join(dir, 'SHA256SUMS.txt.asc'), join(dir, 'SHA256SUMS.txt')], { env: v }).status).not.toBe(0)
+  })
+})
+
+describe('check-arch: a package is built for the CPU it is named after', () => {
+  const pe = (machine: number) => {
+    const b = Buffer.alloc(0x100)
+    b.write('MZ', 0, 'latin1')
+    b.writeUInt32LE(0x80, 0x3c)
+    b.write('PE\0\0', 0x80, 'latin1')
+    b.writeUInt16LE(machine, 0x84)
+    return b
+  }
+  const elf = (machine: number) => {
+    const b = Buffer.alloc(64)
+    b.write('\x7fELF', 0, 'latin1')
+    b[5] = 1
+    b.writeUInt16LE(machine, 18)
+    return b
+  }
+  it('reads PE and ELF machine fields', async () => {
+    // @ts-expect-error plain .mjs without types
+    const { machineOf } = await import('../scripts/check-arch.mjs')
+    expect(machineOf(pe(0x8664))).toBe('x64')
+    expect(machineOf(pe(0xaa64))).toBe('arm64')
+    expect(machineOf(pe(0x14c))).toBeNull()
+    expect(machineOf(elf(0x3e))).toBe('x64')
+    expect(machineOf(elf(0xb7))).toBe('arm64')
+    expect(machineOf(Buffer.from('#!/bin/sh\n'))).toBeNull()
+  })
+  it('the CLI fails on a mismatch', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hopline-arch-'))
+    writeFileSync(join(dir, 'hopline.exe'), pe(0x8664))
+    const script = join(ROOT, 'apps/desktop/scripts/check-arch.mjs')
+    expect(spawnSync(process.execPath, [script, join(dir, 'hopline.exe'), 'x64']).status).toBe(0)
+    const bad = spawnSync(process.execPath, [script, join(dir, 'hopline.exe'), 'arm64'], { encoding: 'utf8' })
+    expect(bad.status).toBe(1)
+    expect(bad.stderr).toMatch(/built for x64, expected arm64/)
   })
 })
