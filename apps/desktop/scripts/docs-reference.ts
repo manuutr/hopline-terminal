@@ -65,6 +65,7 @@ const DEFAULTS: Record<string, string> = {
   termRestoreScrollback: 'On',
   termScrollback: '20,000 lines',
   termHighlight: 'On',
+  termHighlightSets: 'My rules',
   termScreenReader: 'Off',
   termAutocomplete: 'On',
   theme: 'Dark',

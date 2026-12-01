@@ -19,7 +19,7 @@ const theme = { id: 'custom-harbor', label: 'Harbor / night', mode: 'dark', term
 
 describe('ux IPC: main picks and reads the file; a renderer never names a path', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hop-ux-'))
-  const pickers = (open: string | null, save: string | null = null): UxPickers => ({ openTheme: async () => open, saveTheme: async () => save })
+  const pickers = (open: string | null, save: string | null = null): UxPickers => ({ openTheme: async () => open, saveTheme: async () => save, openRules: async () => open, saveRules: async () => save })
 
   it('import: cancelled is null, too large is refused, a bad file explains itself, a good one is parsed but not saved', async () => {
     const store = mem()
@@ -44,7 +44,7 @@ describe('ux IPC: main picks and reads the file; a renderer never names a path',
   it('export writes JSON that reads back, under a safe default name; cancel writes nothing', async () => {
     let asked = ''
     const out = join(dir, 'out.json')
-    const h = uxHandlers(mem(), lab, { openTheme: async () => null, saveTheme: async (n) => ((asked = n), out) })
+    const h = uxHandlers(mem(), lab, { ...pickers(null), saveTheme: async (n) => ((asked = n), out) })
     expect(await call(h, 'ux:themes:export', theme)).toBe(true)
     expect(asked).toBe('Harbor-night.hopline-theme.json')
     expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ hoplineTheme: 1, id: 'custom-harbor', term: { background: '#123456' } })
@@ -60,6 +60,56 @@ describe('ux IPC: main picks and reads the file; a renderer never names a path',
     expect(() => h['ux:onboarding:set']!.schema.parse({ stepsDone: 'yes' })).toThrow()
     await call(h, 'ux:overrides:set', { folders: { f: { termFontSize: 16 } }, sessions: {} })
     expect(await call(h, 'ux:overrides:get')).toEqual({ folders: { f: { termFontSize: 16 } }, sessions: {} })
+  })
+})
+
+describe('ux IPC: highlight rules', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hop-rules-'))
+  const rule = { id: 'r1', pattern: 'deny', match: 'word', caseSensitive: false, fg: 'red', bg: null, bold: true, underline: false, enabled: true }
+  const pickers = (open: string | null, save: string | null = null): UxPickers => ({ openTheme: async () => null, saveTheme: async () => null, openRules: async () => open, saveRules: async () => save })
+
+  it('starts with an empty "My rules" set and refuses a hostile pattern on every write', async () => {
+    const h = uxHandlers(mem(), lab, pickers(null))
+    expect(await call(h, 'ux:rules:get')).toEqual([{ id: 'mine', name: 'My rules', rules: [] }])
+    expect(() => h['ux:rules:set']!.schema.parse([{ id: 'mine', name: 'Mine', rules: [{ ...rule, match: 'regex', pattern: '(a+)+$' }] }])).toThrow(/group cannot be repeated/)
+    // The built-in set's id is reserved; ids are unique.
+    expect(() => h['ux:rules:set']!.schema.parse([{ id: 'network', name: 'Mine', rules: [] }])).toThrow()
+    await expect(call(h, 'ux:rules:set', [{ id: 'a', name: 'A', rules: [] }, { id: 'a', name: 'B', rules: [] }])).rejects.toThrow(/same id/)
+    await call(h, 'ux:rules:set', [{ id: 'mine', name: 'Mine', rules: [rule] }])
+    expect(await call(h, 'ux:rules:get')).toEqual([{ id: 'mine', name: 'Mine', rules: [rule] }])
+  })
+
+  it('export then import round-trips with new ids; nothing is stored by an import', async () => {
+    const out = join(dir, 'rules.json')
+    let asked = ''
+    const store = mem()
+    const h = uxHandlers(store, lab, { ...pickers(out), saveRules: async (n) => ((asked = n), out) })
+    expect(await call(h, 'ux:rules:export', [{ id: 'mine', name: 'Core / ACLs', rules: [rule] }])).toBe(true)
+    expect(asked).toBe('Core-ACLs.hopline-rules.json')
+    const file = JSON.parse(readFileSync(out, 'utf8'))
+    const { id: _id, ...plain } = rule
+    expect(file).toEqual({ hoplineHighlightRules: 1, sets: [{ name: 'Core / ACLs', rules: [plain] }] })
+    const sets = (await call(h, 'ux:rules:import')) as { id: string; name: string; rules: { id: string; pattern: string }[] }[]
+    expect(sets).toHaveLength(1)
+    expect(sets[0]!.id).toMatch(/^set-[0-9a-f]{8}$/)
+    expect(sets[0]!.rules[0]!.id).not.toBe('r1')
+    expect(sets[0]!.rules[0]!.pattern).toBe('deny')
+    expect(store.highlightRules()).toEqual([{ id: 'mine', name: 'My rules', rules: [] }])
+    expect(await call(uxHandlers(mem(), lab, pickers(null)), 'ux:rules:import')).toBeNull()
+  })
+
+  it('import names the rule whose pattern is refused, and refuses other files', async () => {
+    const evil = join(dir, 'evil.json')
+    const bad = { ...rule, match: 'regex', pattern: '(\\w+\\s?)+$' }
+    delete (bad as { id?: string }).id
+    writeFileSync(evil, JSON.stringify({ hoplineHighlightRules: 1, sets: [{ name: 'Evil', rules: [{ ...bad, pattern: 'ok' }, bad] }] }))
+    await expect(call(uxHandlers(mem(), lab, pickers(evil)), 'ux:rules:import')).rejects.toThrow(/Rule 2 in Evil: A group cannot be repeated/)
+    const other = join(dir, 'other.json')
+    writeFileSync(other, JSON.stringify({ hoplineTheme: 1 }))
+    await expect(call(uxHandlers(mem(), lab, pickers(other)), 'ux:rules:import')).rejects.toThrow(/not a Hopline Terminal highlight rules file/)
+    const big = join(dir, 'big.json')
+    writeFileSync(big, 'x'.repeat(256 * 1024 + 1))
+    await expect(call(uxHandlers(mem(), lab, pickers(big)), 'ux:rules:import')).rejects.toThrow(/too large/)
   })
 })
 

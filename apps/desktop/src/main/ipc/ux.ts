@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto'
 import { open, writeFile } from 'node:fs/promises'
+import { toRulesFile } from '@shared/highlight-rules'
 import { parseThemeFile, themeFileLimit } from '@shared/theme-file'
 import type { SimulatorLab } from '../lab'
-import { CustomThemeSchema, CustomThemes, Onboarding, OverrideStoreSchema, type UxStore } from '../ux'
+import { CustomThemeSchema, CustomThemes, ExportRuleSets, HighlightRuleSets, Onboarding, OverrideStoreSchema, parseRulesFile, RULES_FILE_MAX_BYTES, type UxStore } from '../ux'
 import { handler as h, registerAll, type Handler } from '.'
 
 const none = { parse: (): undefined => undefined }
@@ -11,6 +13,27 @@ export interface UxPickers {
   openTheme(): Promise<string | null>
   /** Where to save an exported theme; null when cancelled. */
   saveTheme(defaultName: string): Promise<string | null>
+  /** Pick a highlight rules file, or null when cancelled. */
+  openRules(): Promise<string | null>
+  /** Where to save exported highlight rules; null when cancelled. */
+  saveRules(defaultName: string): Promise<string | null>
+}
+
+/** Read at most `limit` bytes of a picked file, refusing anything larger or not a plain file. */
+async function readCapped(path: string, limit: number, tooLarge: string): Promise<Buffer> {
+  const file = await open(path, 'r')
+  try {
+    const st = await file.stat()
+    if (!st.isFile() || st.size > limit) throw new Error(tooLarge)
+    const chunks: Buffer[] = []
+    let length = 0
+    for await (const chunk of file.createReadStream({ end: limit, autoClose: false })) {
+      length += chunk.length
+      if (length > limit) throw new Error(tooLarge)
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks, length)
+  } finally { await file.close() }
 }
 
 /** Onboarding, per-host overrides, custom themes and the bundled lab. Exported for the IPC contract test. */
@@ -26,27 +49,29 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
     'ux:themes:import': h(none, async () => {
       const path = await pickers.openTheme()
       if (!path) return null
-      const file = await open(path, 'r')
-      try {
-        const limit = themeFileLimit(path)
-        const st = await file.stat()
-        if (!st.isFile() || st.size > limit) throw new Error('That file is too large for a theme')
-        const chunks: Buffer[] = []
-        let length = 0
-        for await (const chunk of file.createReadStream({ end: limit, autoClose: false })) {
-          length += chunk.length
-          if (length > limit) throw new Error('That file is too large for a theme')
-          chunks.push(chunk)
-        }
-        const bytes = Buffer.concat(chunks, length)
-        const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe
-        return parseThemeFile(path, bytes.toString(utf16 ? 'utf16le' : 'utf8'))
-      } finally { await file.close() }
+      const bytes = await readCapped(path, themeFileLimit(path), 'That file is too large for a theme')
+      const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe
+      return parseThemeFile(path, bytes.toString(utf16 ? 'utf16le' : 'utf8'))
     }),
     'ux:themes:export': h(CustomThemeSchema, async (t) => {
       const path = await pickers.saveTheme(`${t.label.replace(/[^\w.-]+/g, '-')}.hopline-theme.json`)
       if (!path) return false
       await writeFile(path, JSON.stringify({ hoplineTheme: 1, ...t }, null, 2) + '\n', 'utf8')
+      return true
+    }),
+    'ux:rules:get': h(none, () => store.highlightRules()),
+    'ux:rules:set': h(HighlightRuleSets, (list) => store.setHighlightRules(list)),
+    /** Main's picker; every pattern is validated and every set gets new ids. Nothing is stored. */
+    'ux:rules:import': h(none, async () => {
+      const path = await pickers.openRules()
+      if (!path) return null
+      const bytes = await readCapped(path, RULES_FILE_MAX_BYTES, 'That file is too large for highlight rules')
+      return parseRulesFile(bytes.toString('utf8'), () => randomBytes(4).toString('hex'))
+    }),
+    'ux:rules:export': h(ExportRuleSets, async (sets) => {
+      const path = await pickers.saveRules(`${sets[0]!.name.replace(/[^\w.-]+/g, '-')}.hopline-rules.json`)
+      if (!path) return false
+      await writeFile(path, JSON.stringify(toRulesFile(sets), null, 2) + '\n', 'utf8')
       return true
     }),
     ...(__HOPLINE_DEV_LAB__ && lab ? {
