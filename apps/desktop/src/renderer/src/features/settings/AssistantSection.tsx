@@ -8,7 +8,8 @@ import { hintsEnabled, setHintsEnabled, subscribeHints } from '../../lib/hints'
 import { isMac } from '../../lib/keys'
 import { doubleTapEnabled, setDoubleTap, subscribeSummonPrefs } from '../summon/prefs'
 import { insecureAcked, isInsecureEndpoint, normalizeEndpoint } from '@shared/ollama'
-import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from '../ai/setup-parts'
+import { EFFORT_HINT, EffortField, ModelField, useModelList, type ModelPatch } from '../ai/ModelPicker'
+import { ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from '../ai/setup-parts'
 import { Row } from './parts'
 import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
@@ -45,6 +46,13 @@ export function AssistantSection({
   const discovery = useOllamaModels(form.ollamaEndpoint, ollama)
   const models = discovery.result?.ok ? discovery.result.models : []
   const reset = () => setTest({ kind: 'idle' })
+  // A provider the policy or Local only refuses: its model and effort are shown but cannot change, and no list is fetched.
+  const refused = !allowed(form.aiProvider)
+  const modelList = useModelList(form.aiProvider, form.aiProvider !== 'ollama' && !refused)
+  const ollamaThinking = models.find((m) => m.name === form.ollamaModel)?.thinking === true
+  const apply = (patch: ModelPatch) => {
+    for (const [k, v] of Object.entries(patch)) up(k as keyof ModelPatch, v as never)
+  }
   // Saved with the form: the acknowledgement names the endpoint, so editing the address voids it.
   const endpoint = normalizeEndpoint(form.ollamaEndpoint)
   const insecure = isInsecureEndpoint(endpoint)
@@ -84,7 +92,12 @@ export function AssistantSection({
         {(locks.allowedProviders || locks.aiDisabled) && <Managed className="mt-1" what="Allowed providers" />}
       </Row>
 
-      {isAccount(form.aiProvider) ? <Row k="aiModel" label="Account"><AccountSignIn key={form.aiProvider} provider={form.aiProvider} /></Row> : cloud ? (
+      {isAccount(form.aiProvider) ? <>
+        <Row k="aiAccount" label="Account"><AccountSignIn key={form.aiProvider} provider={form.aiProvider} /></Row>
+        <Row k="aiModel" label="Model" hint={form.aiProvider === 'copilot' ? 'Default model uses the model your Copilot plan picks. Type another model id your plan includes.' : 'Default model uses the model your ChatGPT plan picks.'}>
+          <fieldset disabled={refused} className="contents"><ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={apply} /></fieldset>
+        </Row>
+      </> : cloud ? (
         <>
           <Row k="apiKey" label="API key" hint="Encrypted in your vault. Never sent to the window or put in a prompt.">
             {keyState?.saved && !replacing ? (
@@ -115,27 +128,7 @@ export function AssistantSection({
             {vaultLocked && <div className="mt-1.5 text-2xs text-warn">The vault is locked: unlock it to change the key.</div>}
           </Row>
           <Row k="aiModel" label="Model" hint={`Use a model with function calling at ${cloud.host}.`}>
-            {form.aiProvider === 'anthropic' ? (
-              <SelectMenu
-                aria-label="Claude model"
-                value={form.aiModel}
-                onValueChange={(v) => {
-                  up('aiModel', v)
-                  reset()
-                }}
-                options={anthropicOptions(form.aiModel)}
-              />
-            ) : (
-              <Input
-                aria-label={`${cloud.label} model ID`}
-                value={model}
-                onChange={(e) => {
-                  up(cloud.modelField, e.target.value)
-                  reset()
-                }}
-                className="font-mono"
-              />
-            )}
+            <fieldset disabled={refused} className="contents"><ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={(patch) => { apply(patch); reset() }} /></fieldset>
           </Row>
         </>
       ) : (
@@ -185,6 +178,12 @@ export function AssistantSection({
             )}
           </Row>
         </>
+      )}
+
+      {(form.aiProvider !== 'ollama' || ollamaThinking) && (
+        <Row k="aiEffort" label="Effort" hint={EFFORT_HINT}>
+          <fieldset disabled={refused} className="contents"><EffortField provider={form.aiProvider} settings={form} list={modelList} ollamaThinking={ollamaThinking} onChange={apply} /></fieldset>
+        </Row>
       )}
 
       {!isAccount(form.aiProvider) && <Row k="aiConnection" label="Connection" hint="Makes one minimal request with the values above. Nothing is saved until you press Save.">

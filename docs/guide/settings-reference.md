@@ -39,7 +39,9 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | --- | --- | --- | --- |
 | **Provider** | Choose a cloud API, a ChatGPT or GitHub Copilot account, or an Ollama server you control. | Anthropic | `aiProvider`<br>`hopline://settings/assistant/aiProvider` |
 | **API key** | Encrypted in your vault. Never sent to the window or put in a prompt. | — | `apiKey`<br>`hopline://settings/assistant/apiKey` |
-| **Model** | Choose a Claude model, enter an OpenAI or Gemini model ID, or select a model from your Ollama server. | `claude-opus-5-5` (Claude Opus 5.5) | `aiModel`<br>`hopline://settings/assistant/aiModel` |
+| **Account** | Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it. | — | `aiAccount`<br>`hopline://settings/assistant/aiAccount` |
+| **Model** | Pick a model from the provider's list (Anthropic, OpenAI and Gemini list the models your key can use; Codex CLI lists ChatGPT's; Ollama lists the server's), or choose Other model… and type its ID. ChatGPT and GitHub Copilot can keep the account default. The header chip in the Assistant panel changes it too. | `claude-opus-5-5` (Claude Opus 5.5); ChatGPT and GitHub Copilot: the account default | `aiModel`<br>`hopline://settings/assistant/aiModel` |
+| **Effort** | How long the model thinks before it answers: Model default (Hopline Terminal sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort. | Model default (Anthropic: medium) | `aiEffort`<br>`hopline://settings/assistant/aiEffort` |
 | **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`hopline://settings/assistant/ollamaEndpoint` |
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`hopline://settings/assistant/aiConnection` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`hopline://settings/assistant/aiReadOnly` |
@@ -149,6 +151,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
 
-64 settings in 14 sections.
+66 settings in 14 sections.
 
 <!-- /generated:settings -->

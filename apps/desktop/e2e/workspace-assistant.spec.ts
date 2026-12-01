@@ -92,3 +92,23 @@ test('workspace chat takes a question to the chosen device and brings its findin
   await expect(page.getByRole('log', { name: 'Assistant conversation' })).toContainText('Gi1/0/2 is disabled')
   expect(requestCount()).toBe(beforeDraft + 1)
 })
+
+test('workspace chat shows the phase and its timer while a model without reasoning answers', async ({ hop }) => {
+  const { page, llm } = hop
+  await page.evaluate((endpoint) => window.hopline.settings.update({
+    aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b', aiReadOnly: true
+  }), llm.ollama.url)
+  await page.reload()
+  await waitForWorkspace(page)
+  await page.keyboard.press(MOD + '+I')
+  const input = page.getByRole('textbox', { name: 'Workspace question' })
+  llm.ollama.script.push({ text: 'Start with the access switch uplink.', delayMs: 2500 })
+  await input.fill('Where should I start?')
+  await input.press('Enter')
+  // The same live block as the assistant panel: a Thinking header at once, then the phase and timer.
+  const log = page.getByRole('log', { name: 'Workspace messages' })
+  await expect(log.getByTestId('ai-thinking')).toContainText('Thinking…')
+  await expect(log.getByTestId('ai-status')).toContainText(/Thinking\s*·\s*\d+\.\ds/)
+  await expect(log).toContainText('Start with the access switch uplink.')
+  await expect(log.getByTestId('ai-status')).toHaveCount(0)
+})

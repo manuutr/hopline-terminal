@@ -1,7 +1,8 @@
 import { isIP } from 'node:net'
 import { SESSION_PLATFORM_LABELS } from '@hopline/guard'
 import type { Folder, Session } from '@shared/types'
-import type { WorkspaceChatReply, WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
+import type { ChatProgress, WorkspaceChatReply, WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
+import { chatProgress } from '../llm/chat-progress'
 import { z } from 'zod'
 import { fitContext } from '../llm/context'
 import { NetworkPrivacy } from '../llm/network-privacy'
@@ -141,7 +142,7 @@ export class WorkspaceChat {
   private privacy = new NetworkPrivacy()
   private active?: AbortController
 
-  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>) {}
+  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>, private readonly progress?: (e: ChatProgress) => void) {}
 
   cancel(): void {
     this.active?.abort(new Error('Workspace question cancelled.'))
@@ -183,7 +184,7 @@ export class WorkspaceChat {
       const input = message('user', untrustedText(question).text)
       const { messages } = fitContext(system, [...this.history, input], [], inner.capabilities?.maxContext ?? 32_000)
       const result = await safeProvider(inner, { privacy }).turn({
-        system, messages, tools: [], signal: controller.signal, onText: () => {}, onThinking: () => {}, meta: { source: 'workspace' }
+        system, messages, tools: [], signal: controller.signal, ...chatProgress(this.progress), meta: { source: 'workspace' }
       })
       controller.signal.throwIfAborted()
       const raw = result.message.parts.flatMap(p => p.type === 'text' ? [p.text] : []).join('\n').slice(0, 32_000)

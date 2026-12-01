@@ -1,15 +1,16 @@
 import type { AccountClients } from './account-clients'
-import { ACCOUNTS, CLOUD, isAccount, modelFor, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
-import { ChatCompletionsProvider } from './chat-completions'
+import { ACCOUNTS, accountModel, CLOUD, CURATED_MODELS, effortFor, isAccount, isModelId, modelFor, type AccountAction, type AccountProvider, type AccountState, type Effort } from '@shared/providers'
+import { GeminiProvider } from './gemini'
+import { OpenAIResponsesProvider } from './responses'
 import { INSECURE_ENDPOINT_WARNING, insecureAcked, isInsecureEndpoint, parseOrigin } from '@shared/ollama'
 import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
 import Anthropic from '@anthropic-ai/sdk'
-import type { AiHealth, AiTestRequest, AiTestResult, OllamaModelsResult } from '@shared/types'
+import { ANTHROPIC_MODELS, type AiHealth, type AiProviderId, type AiTestRequest, type AiTestResult, type ModelChoice, type ModelList, type OllamaModelsResult } from '@shared/types'
 import type { EgressLog } from '../egress/store'
 import type { PolicyService } from '../policy/policy'
 import type { SettingsService } from '../settings'
 import { isLocked } from '../vault/datakey'
-import { anthropicBaseURL, anthropicHostOf, anthropicLabel, AnthropicProvider, classifyAnthropicError, testAnthropic } from './anthropic'
+import { anthropicBaseURL, anthropicDrivable, anthropicHostOf, anthropicLabel, AnthropicProvider, classifyAnthropicError, testAnthropic } from './anthropic'
 import { egressProvider } from './egress'
 import { listOllamaModels, modelInfo, numCtxFor, OllamaError, ollamaHealth, OllamaProvider, testOllama, type ModelInfo } from './ollama'
 import type { CheckRequest, LlmProvider } from './types'
@@ -107,28 +108,33 @@ export class AiService {
       // remote plain-http server.
       if (isInsecureEndpoint(s.ollamaEndpoint) && !insecureAcked(s.ollamaEndpoint, s.ollamaInsecureAck)) throw new Error(INSECURE_REFUSAL)
       const info = await this.ollamaInfo(s.ollamaEndpoint, s.ollamaModel)
-      inner = new OllamaProvider(s.ollamaEndpoint, s.ollamaModel, { tools: info.tools, numCtx: numCtxFor(info.contextLength), contextLength: info.contextLength })
+      inner = new OllamaProvider(s.ollamaEndpoint, s.ollamaModel, { tools: info.tools, numCtx: numCtxFor(info.contextLength), contextLength: info.contextLength, thinking: info.thinking }, effortFor('ollama', s))
       target = { provider: 'ollama', model: s.ollamaModel, destination: u.host }
     } else if (isAccount(s.aiProvider)) {
       if (!s.connectedAccounts?.[s.aiProvider] || !this.opts.accounts) throw new Error(NO_PROVIDER)
-      inner = this.opts.accounts.adapter(s.aiProvider)
-      target = { provider: s.aiProvider, model: modelFor(s.aiProvider), destination: ACCOUNTS[s.aiProvider].destination }
+      inner = this.opts.accounts.adapter(s.aiProvider, { model: accountModel(s.aiProvider, s), effort: effortFor(s.aiProvider, s) })
+      target = { provider: s.aiProvider, model: modelFor(s.aiProvider, s), destination: ACCOUNTS[s.aiProvider].destination }
     } else if (s.aiProvider === 'openai' || s.aiProvider === 'gemini') {
       const id = s.aiProvider
       const key = await this.settings.apiKey(id)
       if (!key) throw new Error(NO_PROVIDER)
       const model = modelFor(id, s)
-      inner = new ChatCompletionsProvider(id, key, model, this.opts.cloudFetch)
+      inner = this.cloud(id, key, model, effortFor(id, s))
       target = { provider: id, model, destination: CLOUD[id].host }
     } else {
       const key = await this.settings.apiKey()
       if (!key) throw new Error(NO_PROVIDER)
-      inner = new AnthropicProvider(key, s.aiModel, { baseURL: this.opts.anthropicBaseURL })
+      inner = new AnthropicProvider(key, s.aiModel, { baseURL: this.opts.anthropicBaseURL }, effortFor('anthropic', s))
       target = { provider: 'anthropic', model: s.aiModel, destination: this.anthropicHost() }
     }
     const required = !!this.opts.policy?.locks.egressLogRequired
     const log = s.egressLog || required ? (this.opts.egress ?? null) : null
     return this.recheck(egressProvider(inner, { log, required, target }), s.aiProvider, s.aiProvider === 'ollama' ? s.ollamaEndpoint : undefined)
+  }
+
+  /** OpenAI (Responses API, streamed) or Gemini (native API, streamed). */
+  private cloud(id: 'openai' | 'gemini', key: string, model: string, effort?: Effort): OpenAIResponsesProvider | GeminiProvider {
+    return id === 'openai' ? new OpenAIResponsesProvider(key, model, this.opts.cloudFetch, effort) : new GeminiProvider(key, model, this.opts.cloudFetch, effort)
   }
 
   /**
@@ -140,6 +146,7 @@ export class AiService {
       id: p.id,
       capabilities: p.capabilities,
       logsWire: p.logsWire,
+      ...(p.selection ? { selection: p.selection } : {}),
       turn: (req) => {
         const refusal = this.policyRefusal(provider, endpoint)
         return refusal ? Promise.reject(new Error(refusal)) : p.turn(req)
@@ -191,13 +198,13 @@ export class AiService {
       const u = parseOrigin(s.ollamaEndpoint)
       if (refusal) return { ok: false, provider: 'ollama', destination: u?.host ?? '', local: false, model: s.ollamaModel, message: refusal, policy: refusal }
       const h = await ollamaHealth(s.ollamaEndpoint, s.ollamaModel)
-      if (h.ok) this.infoCache.set(`${s.ollamaEndpoint}\n${s.ollamaModel}`, { at: Date.now(), info: { tools: h.tools ?? null, contextLength: h.contextLength ?? null } })
+      if (h.ok) this.infoCache.set(`${s.ollamaEndpoint}\n${s.ollamaModel}`, { at: Date.now(), info: { tools: h.tools ?? null, contextLength: h.contextLength ?? null, thinking: h.thinking } })
       return h
     }
     const id = s.aiProvider
     if (isAccount(id)) {
       const ok = !refusal && !!s.connectedAccounts?.[id] && !!this.opts.accounts
-      return { provider: id, destination: ACCOUNTS[id].destination, local: false, model: modelFor(id), tools: false, ok, message: refusal ?? (ok ? 'Account connected locally. Model access is checked when you ask a question.' : 'Sign in to your account.'), ...(refusal ? { policy: refusal } : {}) }
+      return { provider: id, destination: ACCOUNTS[id].destination, local: false, model: modelFor(id, s), tools: false, ok, message: refusal ?? (ok ? 'Account connected locally. Model access is checked when you ask a question.' : 'Sign in to your account.'), ...(refusal ? { policy: refusal } : {}) }
     }
     const base = { provider: id, destination: id === 'anthropic' ? this.anthropicHost() : CLOUD[id].host, local: false, model: modelFor(id, s) }
     if (refusal) return { ...base, ok: false, message: refusal, policy: refusal }
@@ -211,7 +218,7 @@ export class AiService {
     if (!key) return { ...base, ok: false, message: 'No API key is saved.' }
     const t0 = Date.now()
     if (id !== 'anthropic') {
-      const h = await new ChatCompletionsProvider(id, key, base.model, this.opts.cloudFetch).health()
+      const h = await this.cloud(id, key, base.model).health()
       return { ...base, ok: h.ok, message: h.message, latencyMs: Date.now() - t0 }
     }
     try {
@@ -258,7 +265,7 @@ export class AiService {
     if (req.provider !== 'anthropic') {
       const id = req.provider
       const check = this.checkLog({ provider: id, model: req.model, destination: CLOUD[id].host })
-      const r = await new ChatCompletionsProvider(id, k.key, req.model, this.opts.cloudFetch).check(check.onSend)
+      const r = await this.cloud(id, k.key, req.model).check(check.onSend)
       check.done(r.ok)
       return r
     }
@@ -284,6 +291,47 @@ export class AiService {
     } catch (e) {
       if (isLocked(e)) return { ok: false, code: 'vault_locked', message: 'The key works, but the vault is locked, so it could not be saved. Unlock the vault and connect again.' }
       return { ok: false, code: 'other', message: `The key works, but could not be saved: ${e instanceof Error ? e.message : String(e)}` }
+    }
+  }
+
+  /**
+   * The models a picker offers for a provider: the provider's own list when it gives one (a model
+   * lookup only, no prompt), else the curated list. Every id is checked against MODEL_ID_RE, so a
+   * list from a server can never offer a value that would become a flag.
+   */
+  async models(provider: AiProviderId): Promise<ModelList> {
+    const curated = (): ModelChoice[] => provider === 'anthropic' ? ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label })) : CURATED_MODELS[provider].map((m) => ({ ...m }))
+    const fallback = (note: string): ModelList => ({ source: 'curated', models: curated(), note })
+    if (provider === 'ollama') return fallback('Ollama models are listed from the server.')
+    // The team policy and Local only: no list is fetched for a provider that may not be used.
+    const refusal = this.policyRefusal(provider)
+    if (refusal) return fallback(refusal)
+    const clean = (list: ModelChoice[]): ModelChoice[] => {
+      const seen = new Set<string>()
+      return list.filter((m) => isModelId(m.id) && !seen.has(m.id) && !!seen.add(m.id)).slice(0, 200).map((m) => ({ ...m, label: m.label.replace(/[\u0000-\u001f]/g, '').slice(0, 80) || m.id }))
+    }
+    try {
+      if (isAccount(provider)) {
+        const live = provider === 'chatgpt' ? await this.opts.accounts?.models(provider) : undefined
+        return live?.length ? { source: 'live', models: clean(live) } : fallback(provider === 'copilot' ? 'Models GitHub documents for Copilot, not confirmed by the CLI (it has no list command); your plan decides which answer. Type any other id it takes.' : 'Codex CLI did not list its models.')
+      }
+      const key = await this.settings.apiKey(provider).catch(() => undefined)
+      if (!key) return fallback('Save an API key to see the models your account can use.')
+      if (provider === 'anthropic') {
+        const client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: 15_000, baseURL: anthropicBaseURL(this.opts.anthropicBaseURL) })
+        const out: ModelChoice[] = []
+        for await (const m of client.models.list({ limit: 100 })) {
+          if (anthropicDrivable(m.id)) out.push({ id: m.id, label: m.display_name || m.id })
+          if (out.length >= 200) break
+        }
+        return out.length ? { source: 'live', models: clean(out) } : fallback('The API listed no models.')
+      }
+      const listed = provider === 'gemini'
+        ? await new GeminiProvider(key, modelFor(provider, this.settings.get()), this.opts.cloudFetch).listModels()
+        : (await new OpenAIResponsesProvider(key, modelFor(provider, this.settings.get()), this.opts.cloudFetch).listModels()).map((id) => ({ id, label: id }))
+      return listed.length ? { source: 'live', models: clean(listed) } : fallback('The API listed no chat models.')
+    } catch {
+      return fallback('The model list could not be read.')
     }
   }
 

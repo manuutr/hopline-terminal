@@ -1,3 +1,5 @@
+import type { Effort } from '@shared/providers'
+
 /**
  * Provider-neutral chat types. Adapters (Anthropic now, Ollama next) translate to/from these.
  * Runs only in the main process: prompts and keys never touch the renderer.
@@ -74,6 +76,11 @@ export interface TurnRequest {
    * 429/5xx up to twice): the egress row records the attempt count (review L4).
    */
   onAttempt?: () => void
+  /**
+   * The provider sent something (any streamed event, a client's progress line), even when it
+   * carries no text: the panel's "no response for 45 s" notice watches this. Cheap; call freely.
+   */
+  onActivity?: () => void
 }
 
 export interface TurnResult {
@@ -83,6 +90,8 @@ export interface TurnResult {
   detail?: string
   /** Tokens the provider reported for this turn (Anthropic `usage`, Ollama eval counts), when it did. */
   usage?: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number }
+  /** The model that answered, as the provider reported it (a valid model id only). */
+  model?: string
 }
 
 export interface ProviderCapabilities {
@@ -100,5 +109,7 @@ export interface LlmProvider {
   readonly capabilities?: ProviderCapabilities
   /** The adapter calls `beforeSend` with its request body (the egress log depends on it). */
   readonly logsWire?: boolean
+  /** What the user selected for this provider ('' model: the account's default), shown while a request runs. */
+  readonly selection?: { model: string; effort?: Effort }
   turn(req: TurnRequest): Promise<TurnResult>
 }

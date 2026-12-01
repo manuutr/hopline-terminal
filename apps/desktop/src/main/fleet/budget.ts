@@ -195,6 +195,7 @@ export function meteredProvider(inner: LlmProvider, meter: TokenMeter, account: 
   return {
     id: inner.id,
     capabilities: inner.capabilities,
+    selection: inner.selection,
     logsWire: inner.logsWire,
     async turn(req: TurnRequest): Promise<TurnResult> {
       const estimate = estimateTokens(req) + OUTPUT_RESERVE * OUTPUT_WEIGHT

@@ -141,6 +141,7 @@ function limited(inner: LlmProvider, slots: Semaphore, clock?: LaneClock): LlmPr
   return {
     id: inner.id,
     capabilities: inner.capabilities,
+    selection: inner.selection,
     logsWire: inner.logsWire,
     async turn(req: TurnRequest): Promise<TurnResult> {
       clock?.pause()
