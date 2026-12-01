@@ -99,19 +99,35 @@ function within(parent: string, child: string, platform: NodeJS.Platform): boole
   return r === '' || (!r.startsWith('..') && !isAbsolute(r))
 }
 
-/** § 6.1: the folder refusals, re-run on every start. Returns the pinned identity, or why not. */
+/** The real path (links in every component resolved), or the resolved path when it doesn't exist. */
+async function real(p: string): Promise<string> {
+  return fs.realpath(resolve(p)).catch(() => resolve(p))
+}
+
+/**
+ * § 6.1: the folder refusals, re-run on every start. Every comparison is on real paths (an ancestor
+ * that is a link can't disguise home or Hopline's data), and home and the data folder are also
+ * compared by identity. Returns the real path, pinned by its identity, or why not.
+ */
 export async function checkFolder(path: string, o: { home: string; userData: string; platform: NodeJS.Platform }): Promise<{ spec: FolderSpec } | { refusal: string }> {
   if (!isAbsolute(path)) return { refusal: 'The folder must be an absolute path.' }
-  const p = resolve(path)
-  if (p === parse(p).root) return { refusal: 'Choose a folder, not the root of a drive.' }
-  if (sameish(p, resolve(o.home), o.platform)) return { refusal: 'Choose a folder, not your home folder.' }
-  const data = resolve(o.userData)
-  if (within(data, p, o.platform) || within(p, data, o.platform)) return { refusal: "Hopline Terminal's own data folder can't be served." }
-  const st = await fs.lstat(p, { bigint: true }).catch(() => null)
+  const st = await fs.lstat(resolve(path), { bigint: true }).catch(() => null)
   if (!st) return { refusal: 'The folder does not exist.' }
   if (st.isSymbolicLink()) return { refusal: 'The folder is a link. Choose the folder it points to.' }
   if (!st.isDirectory()) return { refusal: 'That is not a folder.' }
   if (st.ino === 0n) return { refusal: "This kind of drive can't be served (no file identity)." }
+  const p = await real(path)
+  if (p === parse(p).root) return { refusal: 'Choose a folder, not the root of a drive.' }
+  const [home, data] = await Promise.all([real(o.home), real(o.userData)])
+  const same = async (other: string) => {
+    const x = await fs.stat(other, { bigint: true }).catch(() => null)
+    return !!x && x.dev === st.dev && x.ino === st.ino
+  }
+  if (sameish(p, home, o.platform) || (await same(home))) return { refusal: 'Choose a folder, not your home folder.' }
+  if (within(data, p, o.platform) || within(p, data, o.platform) || (await same(data))) return { refusal: "Hopline Terminal's own data folder can't be served." }
+  // The real path must still be the folder that was checked (nothing swapped in between).
+  const again = await fs.lstat(p, { bigint: true }).catch(() => null)
+  if (!again || again.dev !== st.dev || again.ino !== st.ino) return { refusal: 'The folder changed while it was being checked. Try again.' }
   return { spec: { path: p, dev: String(st.dev), ino: String(st.ino) } }
 }
 

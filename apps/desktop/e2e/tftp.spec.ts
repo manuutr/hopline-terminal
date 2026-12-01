@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, stubDialogs, test } from './fixtures'
@@ -38,7 +38,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
       }) as unknown as typeof dialog.showMessageBox
     })
     await dlg.getByRole('button', { name: 'Choose…' }).click()
-    await expect(dlg.getByTestId('tftp-folder')).toHaveText(folder)
+    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync(folder))
     await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin')
     await dlg.getByLabel('Port').fill('0')
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
