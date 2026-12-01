@@ -224,6 +224,10 @@ describe('model ids from the renderer', () => {
   it('the connection check takes only a model id', () => {
     for (const v of hostile) expect(AiTestRequest.safeParse({ provider: 'openai', model: v }).success, JSON.stringify(v)).toBe(false)
     expect(AiTestRequest.safeParse({ provider: 'openai', model: ' gpt-5.4-mini ' }).data?.model).toBe('gpt-5.4-mini')
+    // '' is an account's default model, and only that.
+    expect(AiTestRequest.safeParse({ provider: 'chatgpt', model: '' }).success).toBe(true)
+    expect(AiTestRequest.safeParse({ provider: 'openai', model: '' }).success).toBe(false)
+    expect(AiTestRequest.safeParse({ provider: 'chatgpt', model: 'Account default' }).success).toBe(false)
   })
 })
 
