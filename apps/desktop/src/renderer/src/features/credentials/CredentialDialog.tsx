@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { FileKey2 } from 'lucide-react'
 import type { CredentialInfo, CredentialInput, CredentialKind, KeyImportInfo } from '@shared/types'
-import { Badge, Button, Dialog, Input, Label, PasswordInput, Select } from '../../design'
+import { isOpReference } from '@shared/onepassword'
+import { Badge, Button, Dialog, Input, Label, PasswordInput, Segmented, Select } from '../../design'
 import { useUi } from '../../store'
 import { errorText } from '../settings/parts'
 
@@ -42,6 +43,10 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const [picked, setPicked] = useState<KeyImportInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** Password profiles: saved here, or read from 1Password on connect. */
+  const [source, setSource] = useState<'vault' | '1password'>('vault')
+  const [reference, setReference] = useState('')
+  const [test, setTest] = useState<{ state: 'idle' | 'busy' } | { state: 'ok' } | { state: 'error'; message: string }>({ state: 'idle' })
 
   useEffect(() => {
     if (!open) return
@@ -53,7 +58,32 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
     setClear(false)
     setPicked(null)
     setError(null)
+    setSource(editing?.kind === 'password' && editing.from1Password ? '1password' : 'vault')
+    setReference('')
+    setTest({ state: 'idle' })
+    if (!editing?.from1Password) return
+    // The reference is not a secret; main reads it from the vault (unlocked) for editing.
+    let live = true
+    window.hopline.credentials
+      .reference(editing.id)
+      .then((r) => live && setReference(r ?? ''))
+      .catch((e) => live && setError(errorText(e)))
+    return () => {
+      live = false
+    }
   }, [open, editing])
+
+  const ref = reference.trim()
+  const refValid = isOpReference(ref)
+  const runTest = async () => {
+    setTest({ state: 'busy' })
+    try {
+      const r = await window.hopline.credentials.test1Password(ref)
+      setTest(r.ok ? { state: 'ok' } : { state: 'error', message: r.message })
+    } catch (e) {
+      setTest({ state: 'error', message: errorText(e) })
+    }
+  }
 
   const sameKind = editing?.kind === kind
   const storedKey = sameKind && kind === 'key' && editing?.hasSecret
@@ -75,9 +105,11 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
     setError(null)
     try {
       const input: CredentialInput = { id: editing?.id, name: name.trim(), username: username.trim(), kind }
-      if (kind === 'password') {
+      if (kind === 'password' && source === '1password') input.secretRef = ref
+      else if (kind === 'password') {
         if (secret) input.secret = secret
-        else if (clear) input.secret = ''
+        // Leaving 1Password without typing a password: forget the reference (asked on connect).
+        else if (clear || (sameKind && editing?.from1Password)) input.secret = ''
       }
       if (kind === 'key') {
         if (picked) input.keyToken = picked.token
@@ -97,7 +129,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
 
   const keyInfo = picked ?? (storedKey ? { keyType: editing!.keyType ?? '', fingerprint: editing!.keyFingerprint, encrypted: editing!.keyEncrypted, file: '' } : null)
   const needsKey = kind === 'key' && !picked && !storedKey
-  const valid = name.trim().length > 0 && !needsKey
+  const valid = name.trim().length > 0 && !needsKey && (kind !== 'password' || source !== '1password' || refValid)
   const locked = vault?.locked && (kind === 'password' || kind === 'key')
 
   return (
@@ -144,6 +176,67 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
         {kind !== 'password' && <p className="col-span-2 -mt-1 text-xs text-fg-subtle">{KIND_HINT[kind]}</p>}
 
         {kind === 'password' && (
+          <div className="col-span-2 flex items-center justify-between gap-3">
+            <span className="text-xs text-fg-muted">Password</span>
+            <Segmented
+              label="Password source"
+              size="sm"
+              value={source}
+              onChange={(v) => {
+                setSource(v)
+                setTest({ state: 'idle' })
+              }}
+              items={[
+                { value: 'vault', label: 'Saved here' },
+                { value: '1password', label: 'From 1Password' }
+              ]}
+            />
+          </div>
+        )}
+
+        {kind === 'password' && source === '1password' && (
+          <div className="col-span-2">
+            <Field label="1Password reference" htmlFor="cred-ref">
+              <div className="flex gap-2">
+                <Input
+                  id="cred-ref"
+                  className="font-mono"
+                  aria-describedby="cred-ref-hint"
+                  aria-invalid={(!!ref && !refValid) || undefined}
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={reference}
+                  maxLength={512}
+                  onChange={(e) => {
+                    setReference(e.target.value)
+                    setTest({ state: 'idle' })
+                  }}
+                  placeholder="op://Vault/Item/password"
+                />
+                <Button disabled={!refValid || test.state === 'busy'} onClick={() => void runTest()}>
+                  {test.state === 'busy' ? 'Testing…' : 'Test'}
+                </Button>
+              </div>
+            </Field>
+            <p id="cred-ref-hint" className="mt-1 text-xs text-fg-subtle">
+              {ref && !refValid
+                ? 'Use op://Vault/Item/field. Names may hold letters, digits, spaces, "-", "_" and "."; use the ID for anything else.'
+                : 'Read with 1Password CLI (op) each time a session connects. Only the reference is saved here; the password is never stored or shown.'}
+            </p>
+            {test.state === 'ok' && (
+              <p role="status" className="mt-1 text-xs text-ok">
+                Read from 1Password. The value was not kept.
+              </p>
+            )}
+            {test.state === 'error' && (
+              <p role="alert" className="mt-1 text-xs text-danger">
+                {test.message}
+              </p>
+            )}
+          </div>
+        )}
+
+        {kind === 'password' && source === 'vault' && (
           <div className="col-span-2">
             <Field label="Password" htmlFor="cred-secret">
               <PasswordInput
@@ -151,13 +244,13 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
                 aria-describedby="cred-secret-hint"
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
-                placeholder={sameKind && editing?.hasSecret ? 'Saved. Type to replace it.' : 'Empty: ask on connect'}
+                placeholder={sameKind && editing?.hasSecret && !editing.from1Password ? 'Saved. Type to replace it.' : 'Empty: ask on connect'}
               />
             </Field>
             <p id="cred-secret-hint" className="mt-1 text-xs text-fg-subtle">
               {KIND_HINT.password}
             </p>
-            {sameKind && editing?.hasSecret && !secret && (
+            {sameKind && editing?.hasSecret && !editing.from1Password && !secret && (
               <label className="mt-1.5 flex items-center gap-2 text-xs text-fg-muted">
                 <input type="checkbox" className="accent-[var(--c-accent)]" checked={clear} onChange={(e) => setClear(e.target.checked)} />
                 Forget the saved password (ask on connect)
@@ -210,7 +303,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
 
         {locked && <p className="col-span-2 text-xs text-warn">Unlock the vault to save passwords or keys.</p>}
         {vault?.mode === 'session' && (kind === 'password' || kind === 'key') && (
-          <p className="col-span-2 text-xs text-warn">Session-only vault: this secret is forgotten when Hopline Terminal quits.</p>
+          <p className="col-span-2 text-xs text-warn">Session-only vault: this {kind === 'password' && source === '1password' ? '1Password reference' : 'secret'} is forgotten when Hopline Terminal quits.</p>
         )}
         {error && (
           <p role="alert" className="col-span-2 text-xs text-danger">
