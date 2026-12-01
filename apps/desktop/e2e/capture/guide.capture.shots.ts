@@ -195,7 +195,8 @@ test('guide: sessions, terminal, palette, splits, find', async ({ hop }) => {
   await step(page, 'session-dialog-ssh', async () => {
     await showSessions(page)
     await treeRow(page, 'fra-core-01').first().click({ button: 'right' })
-    await page.getByRole('menuitem', { name: /^Edit/ }).first().click()
+    // Scoped to the context menu: since 1.4 the menu bar's "Edit" is a menuitem too.
+    await page.getByRole('menu').getByRole('menuitem', { name: /^Edit/ }).first().click()
     const dlg = page.getByRole('dialog', { name: /Edit fra-core-01/ })
     await expect(dlg).toBeVisible()
     await dlg.getByText(/bastion/i).first().scrollIntoViewIfNeeded().catch(() => {})
