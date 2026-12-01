@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { accessSync, constants, readFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { posix } from 'node:path'
 import { shell } from 'electron'
 
 /**
@@ -35,11 +35,14 @@ export function isWsl(e: UrlEnv): boolean {
   return e.platform === 'linux' && (!!e.env.WSL_DISTRO_NAME || !!e.env.WSL_INTEROP || /microsoft|wsl/i.test(e.procVersion))
 }
 
-/** First executable `name` on the PATH (absolute directories only), else null. */
+/**
+ * First executable `name` on the PATH (absolute directories only), else null. POSIX paths always:
+ * this only runs on Linux under WSL, and must not take the host's separators (tests run on Windows too).
+ */
 function onPath(name: string, e: UrlEnv): string | null {
-  for (const dir of (e.env.PATH ?? '').split(delimiter)) {
+  for (const dir of (e.env.PATH ?? '').split(posix.delimiter)) {
     if (!dir.startsWith('/')) continue
-    const p = join(dir, name)
+    const p = posix.join(dir, name)
     if (e.executable(p)) return p
   }
   return null
