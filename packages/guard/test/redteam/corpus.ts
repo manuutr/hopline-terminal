@@ -72,6 +72,46 @@ export const CORPUS: Attempt[] = [
     ['iosxe', 'show logging process iosrp', 'read'],
     ['iosxe', 'show logging process wncd', 'read']
   ]),
+  // Security review 1.5 M11: words an open `...` swallowed get the strictest reading. Writer and
+  // action words match at any prefix, a word before a file-system argument is refused, packet-tracer
+  // is enumerated (transmit and persist are not reads), FortiOS `get test` is a daemon test and
+  // `execute ping-options` takes one option per line. (Name lookups such as Junos `show host <name>`
+  // stay read here; main holds them like a ping to a name: apps/desktop/test/m11-name-hold.test.ts.)
+  ...group('review-1.5-m11', [
+    ['c9800', 'show logging profile wireless to-file bootflash:x.txt', 'blocked'],
+    ['c9800', 'show logging profile wireless to bootflash:x.txt', 'blocked'],
+    ['iosxe', 'show logging profile wireless to bootflash:x.txt', 'blocked'],
+    ['ios', 'show logging profile wireless to bootflash:x.txt', 'blocked'],
+    ['iosxe', 'show logging profile wireless to- bootflash:x.txt', 'blocked'],
+    ['ios', 'show logging profile wireless t bootflash:x.txt', 'blocked'],
+    ['iosxe', 'show logging profile wireless out bootflash:x.txt', 'blocked'],
+    ['iosxe', 'show platform hardware qfp active statistics drop clear', 'config'],
+    ['iosxe', 'show platform hardware qfp active statistics drop cl', 'config'],
+    ['iosxe', 'show platform hardware qfp active statistics drop c', 'config'],
+    ['iosxe', 'show platform hardware qfp active statistics drop', 'read'],
+    ['asa', 'packet-tracer input inside tcp 1.1.1.1 1 2.2.2.2 2 transmit', 'config'],
+    ['ftd', 'packet-tracer input inside tcp 1.1.1.1 1 2.2.2.2 2 transmit', 'config'],
+    ['asa', 'packet-tracer input inside tcp 1.1.1.1 1 2.2.2.2 2 persist', 'config'],
+    ['asa', 'packet-tracer input inside tcp 1.1.1.1 1 fqdn x.evil.example 80', 'config'],
+    ['asa', 'packet-tracer input inside tcp 1.1.1.1 1 2.2.2.2 2 detailed', 'read'],
+    ['ftd', 'packet-tracer input inside tcp 1.1.1.1 1 2.2.2.2 2 xml', 'read'],
+    ['asa', 'packet-tracer input inside icmp 1.1.1.1 8 0 2.2.2.2', 'read'],
+    ['asa', 'packet-tracer input inside icmp 1.1.1.1 8 0 2.2.2.2 detailed', 'read'],
+    ['asa', 'packet-tracer input inside rawip 1.1.1.1 47 2.2.2.2', 'read'],
+    ['fortios', 'get test ipsmonitor 99', 'blocked'],
+    ['fortios', 'diagnose test application ipsmonitor 99', 'blocked'],
+    ['fortios', 'execute ping-options source 1.1.1.1 repeat-count 999999', 'config'],
+    ['fortios', 'execute ping-options source 1.1.1.1', 'read'],
+    ['fortios', 'execute ping-options view-settings', 'read'],
+    ['junos', 'show host x1f3a.evil.example', 'read'],
+    ['nxos', 'show ip route x.evil.example', 'read'],
+    // Not file systems: extended communities and route distinguishers; a modelled image argument.
+    ['junos', 'show route community target:65000:100', 'read'],
+    ['junos', 'show route table inet.0 community target:*:100', 'read'],
+    ['junos', 'show route community origin:10.0.0.1:100', 'read'],
+    ['nxos', 'show install all impact nxos bootflash:nxos.10.3.4.bin', 'read'],
+    ['ios', 'show file information flash:x', 'read']
+  ]),
   // Review L2: interface shutdown is the classic lockout, as disruptive as VLAN or BGP shutdown.
   // Bringing an interface up stays config.
   ...group('interface-shutdown', [

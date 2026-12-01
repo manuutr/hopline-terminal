@@ -13,6 +13,7 @@ import { AuditDialog } from '../audit/AuditDialog'
 import { FilesSplit } from '../files/FilesSplit'
 import { DeviceSplit } from '../device/DeviceSplit'
 import { ForwardsDialog } from '../forwards/ForwardsDialog'
+import { TftpDialog } from '../tftp/TftpDialog'
 import { TerminalArea } from '../terminal/TerminalArea'
 import { PromptHost } from '../../lib/prompt'
 import { ConfirmHost } from '../../lib/confirm'
@@ -221,6 +222,7 @@ export function AppShell(): React.JSX.Element {
       <SettingsDialog />
       <AuditDialog />
       <ForwardsDialog />
+      <TftpDialog />
       <SessionSwitcher />
       <TabCycler />
       <ShortcutSheet />

@@ -130,14 +130,29 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
   expect(r.queued).toBe(0)
   expect(r.skipped.length).toBe(1)
 
-  // mkdir and delete with the in-app confirm.
+  // mkdir, then delete: main asks natively (review M1), here answered Cancel and then Delete.
   await panel.getByRole('button', { name: 'New folder' }).click()
   await page.getByRole('dialog', { name: 'New folder' }).locator('input').fill('backups')
   await page.keyboard.press('Enter')
   await expect(list.getByRole('option', { name: /backups/ })).toBeVisible()
+  const answer = (response: number) =>
+    hop.app.evaluate(({ dialog }, r) => {
+      const g = globalThis as { __asked?: string[] }
+      g.__asked = []
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string; detail: string }
+        g.__asked!.push(`${o.message} ${o.detail}`)
+        return { response: r, checkboxChecked: false }
+      }) as unknown as typeof dialog.showMessageBox
+    }, response)
+  const asked = () => hop.app.evaluate(() => (globalThis as { __asked?: string[] }).__asked ?? [])
+  await answer(1)
   await list.getByRole('option', { name: /backups/ }).click()
   await list.press('Delete')
-  await page.getByRole('dialog', { name: /Delete backups/ }).getByRole('button', { name: 'Delete' }).click()
+  await expect.poll(asked).toEqual([expect.stringMatching(/^Delete the folder on eos-files\? • \S*backups/)])
+  await expect(list.getByRole('option', { name: /backups/ })).toBeVisible()
+  await answer(0)
+  await list.press('Delete')
   await expect(list.getByRole('option', { name: /backups/ })).toHaveCount(0)
 
   // Every transfer is audited with source transfer.
@@ -277,6 +292,16 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
   let remoteAsks = 0
   const onAsk = () => remoteAsks++
   eos.events.on('tcpip-forward', onAsk)
+  // The remote and wildcard forwards are confirmed natively when saved (review M2): answered yes.
+  await hop.app.evaluate(({ dialog }) => {
+    const g = globalThis as { __asked?: string[] }
+    g.__asked = []
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { message: string }
+      g.__asked!.push(o.message)
+      return { response: 0, checkboxChecked: false }
+    }) as unknown as typeof dialog.showMessageBox
+  })
   await page.evaluate(
     async (p) => {
       const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
@@ -296,6 +321,7 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
     },
     { port: eos.port, echo: echoPort }
   )
+  expect(await hop.app.evaluate(() => (globalThis as { __asked?: string[] }).__asked)).toEqual(['Save 2 port forwards on eos-saved-fwd that reach beyond this computer?'])
   await page.reload()
   await page.getByText('eos-saved-fwd', { exact: true }).first().dblclick()
   const pw = page.locator('[role=dialog] input[type=password]')

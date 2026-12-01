@@ -11,6 +11,7 @@ import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } 
 import type { PolicyInfo } from './policy'
 import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
 import type { ForwardApi, ForwardSpec, TransferApi } from './files'
+import type { TftpApi } from './tftp'
 
 export type { Platform, SessionPlatform, Classification }
 
@@ -648,8 +649,9 @@ export interface AuditRow {
    * snippet or button-bar button the user ran. `multi`: send-to-many and multi-device runs.
    * `backup`: a config backup capture. `transfer`: SFTP/SCP file operations; `forward`: port forwards.
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
+   * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch'
+  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -684,9 +686,11 @@ export interface KnownHostsImport {
 
 // ------------------------------------------------------------------ interactive prompts
 
-/** Questions a connection asks the user mid-flight. Answers go back through prompts.answer. */
+/**
+ * Questions a connection asks the user mid-flight. Answers go back through prompts.answer. A changed
+ * host key is not one of them: main asks that natively, where the window can't answer (review H1).
+ */
 export type HostPrompt =
-  | { kind: 'host-key-changed'; host: string; port: number; known: string; offered: string }
   | { kind: 'keyboard-interactive'; host: string; name: string; instructions: string; prompts: { prompt: string; echo: boolean }[] }
   | { kind: 'secret'; host: string; secret: 'password' | 'passphrase'; label: string }
 
@@ -701,7 +705,7 @@ export interface PromptRequest {
   error?: string
 }
 
-/** host-key-changed → boolean (replace and connect); keyboard-interactive → string[]; secret → string. null cancels. */
+/** keyboard-interactive → string[]; secret → string. null cancels. */
 export type PromptAnswer = boolean | string | string[] | null
 
 // ------------------------------------------------------------------ export, import, folder sync (D3)
@@ -832,6 +836,11 @@ export interface SessionImportRow {
   changes?: { field: string; from: string; to: string }[]
   /** Conflict: why the user has to decide (importing it anyway adds a separate session). */
   conflict?: { reason: 'ambiguous' | 'duplicate-in-import' | 'same-target'; message: string }
+  /**
+   * Changed: the update sends a saved credential somewhere new (another host, port, protocol or jump
+   * chain, or a jump host other sessions connect through). Left unticked; main asks before applying it.
+   */
+  credentialMoves?: true
 }
 
 /** Re-sync: a session that came from this source but is gone from it now. Removed only when ticked. */
@@ -1194,6 +1203,8 @@ export interface HoplineApi {
   transfer: TransferApi
   /** Port forwarding per tab (shared/files.ts). */
   forward: ForwardApi
+  /** The built-in TFTP server (docs/design/TFTP.md). */
+  tftp: TftpApi
   /** Config backups. Config text is always redacted; there is no restore (nothing is pushed to a device). */
   backups: {
     list(sessionId?: string): Promise<BackupVersion[]>
@@ -1261,7 +1272,10 @@ export interface HoplineApi {
   }
   settings: {
     get(): Promise<Settings>
-    update(patch: SettingsPatch): Promise<Settings>
+    /** Not the log folder: that is chosen in main's folder dialog (chooseLogDir). */
+    update(patch: Omit<SettingsPatch, 'logDir'>): Promise<Settings>
+    /** Main's folder dialog; null when cancelled. */
+    chooseLogDir(): Promise<Settings | null>
     setApiKey(key: string | null, provider?: CloudProvider): Promise<Settings>
   }
   /** Rebound shortcuts (Settings → Keyboard). */

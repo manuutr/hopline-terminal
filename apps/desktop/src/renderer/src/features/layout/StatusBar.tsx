@@ -24,6 +24,7 @@ import { usePrivacy } from '../privacy/store'
 import { UPDATE_READY_TEXT } from '@shared/privacy'
 import { toggleLine, useSerialLines } from '../terminal/serial-lines'
 import { cn } from '../../design'
+import { TftpStatusItem } from '../tftp/TftpDialog'
 
 /**
  * Every clickable status-bar item: quiet text, a hover and press fill; focus shows the global
@@ -219,6 +220,7 @@ export function StatusBar(): React.JSX.Element {
           </button>
         </Tooltip>
       )}
+      <TftpStatusItem className={item} />
       <UpdateItem />
       {fleetAway && (
         <Tooltip label="A fleet investigation is still running and using tokens. Click to show it." side="top">

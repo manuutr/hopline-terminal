@@ -39,11 +39,11 @@ A credential profile (see [Sessions › Credentials](sessions.md#credential-prof
 
 ### Host keys
 
-Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and shows the trusted and the offered fingerprints. **Don't connect** has the focus; **Replace key and connect** trusts the new key.
+Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and asks in a system dialog that shows the trusted and the offered fingerprints. **Cancel** is the default; **Replace key and connect** trusts the new key.
 
-![The host key changed warning](img/host-key-prompt.png)
+**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file. Forgetting a key asks in a system dialog first: the next connection trusts whatever key the device offers. Every key trusted, replaced, refused or forgotten on a tab you opened is in the audit log.
 
-**Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file.
+A saved password or key goes only where you agreed it may go. Adding or changing a jump host counts as a new destination: Hopline Terminal asks before the session keeps its credential, and Cancel saves it without. Pointing a jump host at another address asks for every session with a saved credential that connects through it.
 
 ### Keep-alive and reconnect
 
@@ -77,13 +77,13 @@ To copy a file off a device, start the send on the device, then choose **Receive
 
 - **XMODEM** sends 128-byte blocks. The device chooses the check: CRC when it asks with `C`, the original 8-bit checksum when it asks with NAK. **XMODEM-1K** sends 1 KiB blocks with CRC, which is faster; a device that only knows checksums gets 128-byte blocks. **YMODEM** also sends the file name and size, so the device stores the exact length.
 - XMODEM has no file length. The last block is padded with SUB (0x1A) bytes, and a received XMODEM file keeps that padding. Use YMODEM when the exact size matters.
-- A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
+- A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A `C` or NAK only counts as the device asking when it stands alone, with a short quiet gap around it (or a steady run of them): a `C` inside a prompt or a log message never starts a send. A block only counts as received on a lone ACK, so a device that echoes what it gets never takes the file; the send stops with an error instead. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
 - While a transfer runs, a strip under the connection strip shows blocks, bytes, rate and retries. The tab doesn't show or log the device's bytes, the assistant can't use the session, and your keys aren't sent. **Abort** on the strip, or Ctrl-C in the terminal, sends CAN CAN to the device.
 - On Telnet, every 0xFF byte is doubled (IAC escaping) and the CR NUL line-end rules are switched off for the transfer. Hopline Terminal also asks the server for binary mode (RFC 856) and works without it.
 - Software flow control (XON/XOFF) removes bytes from the file, so transfers are refused on a serial session set to it. Use **None** or **RTS/CTS**.
 - A transfer only ever starts from your menu choice, never from what the device prints. ZMODEM is not supported.
 
-Sending a file writes to the device, so sends are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Every send and receive is in the audit log (source `transfer`) with the file name, size, blocks, retries, outcome and checksums. File contents are never logged.
+Sending a file writes to the device, so sends are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Every send and receive is in the audit log (source `transfer`) with the file name, size, blocks, retries, outcome and checksums; a send also records the bytes actually written to the device, including resent blocks and a send that failed. File contents are never logged.
 
 ## Port forwarding
 
@@ -99,6 +99,7 @@ Save forwards on the session (Edit session › SSH › Saved port forwards), or 
 
 - Binds default to `127.0.0.1`. `localhost` binds `127.0.0.1`.
 - A bind that is not loopback (`0.0.0.0`, `::`, `0`, a LAN address) shows a warning, and a saved one never starts by itself: you start it by hand.
+- A remote forward, and any forward whose bind is not loopback, asks in a system dialog that shows the bind and the destination: when you start it, and when you save it on a session. Cancel starts nothing (or saves the session without it), and the refusal is in the audit log.
 - Forwards come back after a reconnect: local listeners stay bound, remote forwards are requested again.
 - Background connections (multi-device runs, backups, fleet workers) never start forwards.
 - A remote forward bound to the server's loopback can still be reached by every user of that server. Treat it as exposed to that machine.
@@ -113,7 +114,7 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 ![The files panel](img/files-panel.png)
 
 - **Follow folder** appears in the SFTP toolbar when the SSH shell reports its working directory with OSC 7. Turn it on to follow directory changes in that tab. Browsing to another folder yourself switches it off. On devices with no directory reports, use the breadcrumbs.
-- **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete (with an in-app confirmation). Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
+- **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete. A delete is confirmed in a system dialog that lists every path, one dialog for the whole selection. Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
 - **Preview file** opens the selected UTF-8 text file up to 256 KiB. Press F3 in the SFTP list to open it. Hopline Terminal masks recognised secrets before showing the text and reads it directly from the SSH connection. Download larger or binary files.
 - **Upload** from the file picker or by dropping files from the desktop onto the list. **Download** to a folder you choose once (Change at any time), or drag a finished download out to the desktop.
 - **The transfer queue** shows progress, speed and time left, with cancel and retry. An SFTP retry resumes where it stopped. [XMODEM and YMODEM](#xmodem-and-ymodem) transfers show here too; to retry one, start it again on the device first.
@@ -122,4 +123,33 @@ Select **Files** in the status bar of a connected SSH session, or press `Mod+J`.
 
 **SCP for devices without SFTP** (IOS with `ip scp server enable`, NX-OS, EOS, Junos). Hopline Terminal detects the refused SFTP subsystem and offers **Preview**, **Download** and upload by full path, with presets for common filesystem roots. On IOS, IOS XE and Catalyst 9800, **Browse device directory** uses the read-only `dir` command on a separate SSH channel. Pick a folder to navigate or a file to preview. When the device or team policy prevents directory listing, enter the file path directly. Common device errors are explained: SCP server off, privilege, no space, no such file, permission. On devices whose SCP server parses the path itself (IOS, NX-OS, FortiOS), a path that would need quoting is refused. SCP to a Windows OpenSSH server whose shell is `cmd.exe` is not supported.
 
-Uploads are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
+Uploads, new folders, renames and deletes are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
+
+## TFTP server
+
+Many devices load an image or a config only over TFTP. Hopline Terminal can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
+
+1. **Address.** One of this computer's IPv4 addresses. When the active tab is a direct SSH, Telnet or raw TCP connection, the address your computer uses to reach that device is preselected.
+2. **Port.** 69 by default.
+3. **Folder.** Choose it with **Choose…** (the first suggestion is `~/Hopline TFTP`). The dialog lists the files it will serve. Subfolders, hidden files, links and names a device can't use safely are not served.
+4. **Allowed devices.** 1 to 16 IPv4 addresses. Only they get an answer; every other packet is dropped and counted. The active tab's device is prefilled, but a device often sends TFTP from another interface or VRF, so check it.
+5. **Let devices send files to this folder.** Off by default. When on, devices can create new files only (never replace one), up to 256 MB each and 1 GB per run. Files received in a run are never served back in that run.
+6. **Stop after.** 5, 15 or 30 minutes, or 1 hour. **Extend 15 min** adds time while it runs, up to 2 hours in total.
+
+**Start** shows a system confirmation with the address, folder, allowed devices and time limit. Nothing listens until you confirm it. The dialog shows the command to type on the device for its platform (for example `copy tftp://10.20.0.5/<file> flash:` on IOS), with **Copy**. Hopline Terminal never types it for you. Junos has no TFTP client: use [the Files panel](#files-sftp-and-scp) (SCP).
+
+At the time limit the server stops accepting requests, and transfers already running get up to 30 more minutes. The server also stops when you click **Stop server**, quit, close the last window, or the computer sleeps. It winds down the same way as at the time limit when the screen or the vault locks. A vault that locks itself after being idle therefore ends the server too, even during a long transfer. Only one server runs at a time. To change the allowed devices or the receive setting, stop and start again.
+
+Don't put anything in the folder you wouldn't hand to everyone on that network segment for the next few minutes. UDP source addresses can be forged, so the allowlist keeps casual traffic out but doesn't stop someone on the same network who is determined.
+
+Every start, stop, extension, transfer (with its SHA-256) and refused request is in the audit log (source `tftp`). Dropped packets from addresses that aren't allowed are counted in the stop row, not logged one by one.
+
+### Port 69 on Linux, macOS and Windows
+
+- **Linux** lets only privileged programs listen on ports below 1024. Hopline Terminal never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once, in one of these ways:
+  - Let every program use low ports. This is simple, but any program can then listen on ports 69–1023: `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69`. Add `net.ipv4.ip_unprivileged_port_start=69` to a file in `/etc/sysctl.d/` to keep it.
+  - Redirect port 69 to a high port, for example 6969, on the server's address only, and start Hopline Terminal's server on 6969: `sudo nft add table ip hopline; sudo nft add chain ip hopline pre '{ type nat hook prerouting priority -100; }'; sudo nft add rule ip hopline pre ip daddr 10.20.0.5 udp dport 69 redirect to :6969`.
+  - If a firewall is on, allow the device in. With ufw: `sudo ufw allow from 10.20.0.9 to any port 69 proto udp`. With firewalld: `sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=10.20.0.9 port port=69 protocol=udp accept'`.
+- **macOS** allows port 69 only on all network interfaces at once, not on one address. When it refuses the address you chose, the dialog offers **Listen on all addresses**. With it, only the allowed devices are still answered, and receiving files is turned off. The choice is never remembered. If the macOS firewall is on, it may ask once to allow incoming connections.
+- **Windows** has no privileged ports, but Windows Defender Firewall drops incoming TFTP until Hopline Terminal is allowed. Allowing it needs administrator rights. Until the first request arrives, the running view reminds you.
+- **"Another program is using port 69"** means another TFTP server is running on that address. Stop it, or pick another address.

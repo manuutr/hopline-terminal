@@ -143,7 +143,7 @@ test('proposal: the device timer expires before a confirm (EOS commit timer); Ho
   await shot(page, 'proposal-v2-expired')
   const rows = await audit(page)
   expect(rows.find((r) => r.decision === 'expired')).toMatchObject({ source: 'safety-net' })
-  expect(rows.find((r) => r.decision === 'confirmed')).toBeUndefined()
+  expect(rows.find((r) => r.decision === 'confirmed' && r.kind !== 'host-key')).toBeUndefined()
 })
 
 test('proposal: a line copied from recent device output is flagged', async ({ hop }) => {

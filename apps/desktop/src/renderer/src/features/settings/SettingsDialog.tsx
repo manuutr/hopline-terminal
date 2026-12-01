@@ -197,6 +197,16 @@ export function SettingsDialog(): React.JSX.Element {
     }
   }
 
+  // Review H3: the folder comes from main's own dialog, never from text typed here.
+  const chooseLogDir = async () => {
+    try {
+      const next = await window.hopline.settings.chooseLogDir()
+      if (next) useUi.getState().setSettings(next)
+    } catch (e) {
+      notifyError('Could not use that log folder', e)
+    }
+  }
+
   const removeKey = async () => {
     if (!isKeyProvider(form.aiProvider)) return
     const next = await window.hopline.settings.setApiKey(null, form.aiProvider)
@@ -434,8 +444,11 @@ export function SettingsDialog(): React.JSX.Element {
                 </Row>
               </Section>
               <Section id="logging" title="Logging">
-                <Row k="logDir" label="Log folder" hint="Where session logs are written when logging is on.">
-                  <Input value={form.logDir} onChange={(e) => up('logDir', e.target.value)} className="font-mono text-xs" aria-label="Log folder" />
+                <Row k="logDir" label="Log folder" hint="Where session logs are written when logging is on. Choose a folder on this computer; it is saved at once.">
+                  <div className="flex items-center gap-2">
+                    <Input value={form.logDir} readOnly className="font-mono text-xs" aria-label="Log folder" />
+                    <Button onClick={() => void chooseLogDir()}>Choose…</Button>
+                  </div>
                 </Row>
                 <Row k="logTemplate" label="Log file name" hint="Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log">
                   <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" />

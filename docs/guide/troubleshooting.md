@@ -26,7 +26,7 @@
 
 ## Connecting
 
-**"Host key changed".** The device presented a different key from the one you trusted. That is expected after a device is replaced or re-keyed, and is also what an interception looks like. Check the fingerprint with the device's owner before choosing Replace key and connect.
+**"Host key changed".** The device presented a different key from the one you trusted. That is expected after a device is replaced or re-keyed, and is also what an interception looks like. Check the fingerprint with the device's owner before choosing **Replace key and connect** in the system dialog.
 
 **An old IOS device refuses the SSH connection (no matching key exchange or cipher).** Make sure **Allow legacy algorithms** is ticked on the session's SSH tab (it is on by default).
 

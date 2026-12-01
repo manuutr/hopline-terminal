@@ -13,7 +13,7 @@ import protocolUtils from 'ssh2/lib/protocol/utils.js'
 import { hookGroup1, legacyAlgorithms, legacyNegotiated, legacySupport } from './legacy/index.ts'
 import { parsePrivateKey } from './ppk.ts'
 import { detectAgent } from './ssh-agent.ts'
-import { TransportError, type HostKeyVerifier, type PromptRetry, type Prompter, type TermSize, type Transport, type TransportErrorCode } from './types.ts'
+import { TransportError, type HostKeyVerifier, type PeerAddresses, type PromptRetry, type Prompter, type TermSize, type Transport, type TransportErrorCode } from './types.ts'
 
 /**
  * How to authenticate to one hop. keyboard-interactive is always tried as well (servers that
@@ -346,6 +346,14 @@ export class SshTransport extends EventEmitter implements Transport {
     const client = this.clients[this.clients.length - 1]
     if (!stream || !client || this.state !== 'open') throw new TransportError('other', 'not connected')
     sendBreakRequest(client, stream, ms)
+  }
+
+  /** Only for a direct connection: through a jump host, the socket's peer is the jump host. */
+  peerAddresses(): PeerAddresses | null {
+    if (this.hops.length !== 1 || this.state !== 'open') return null
+    const sock = (this.clients[0] as unknown as { _sock?: { localAddress?: unknown; remoteAddress?: unknown } } | undefined)?._sock
+    if (!sock || typeof sock.localAddress !== 'string' || typeof sock.remoteAddress !== 'string') return null
+    return { local: sock.localAddress, remote: sock.remoteAddress }
   }
 
   // ------------------------------------------------------------------ extra channels (same connection)

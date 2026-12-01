@@ -79,7 +79,9 @@ describe('F3: restore and the session host agree on which saved forwards start o
       onHostMessage: () => () => {}
     }
     const audit: AuditEntry[] = []
-    const svc = new ForwardService(host, { append: (e) => audit.push(e) })
+    // The LAN bind is confirmed natively when started by hand (review M2); restoring it asks nothing.
+    const asked: string[] = []
+    const svc = new ForwardService(host, { append: (e) => audit.push(e) }, async (m) => (asked.push(m), true))
     await svc.start('tab1', wc, 'lan')
     await svc.start('tab1', wc, 'lo')
     requests.length = 0
@@ -87,5 +89,6 @@ describe('F3: restore and the session host agree on which saved forwards start o
     // The LAN one does not start by itself in the host, so main restores it; the loopback one comes back on its own.
     const started = requests.map((r) => (r as { op: { spec: ForwardSpec } }).op.spec.id)
     expect(started).toEqual(['lan'])
+    expect(asked).toEqual(['Open port 1080 on this computer to the network?'])
   })
 })

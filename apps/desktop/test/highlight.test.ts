@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { compileRules, highlightLine, sgrRuns, StreamHighlighter } from '../src/renderer/src/lib/highlight'
+import { compileRules, highlightLine, sgrRuns, StreamHighlighter, USER_RULES_BUDGET_MS } from '../src/renderer/src/lib/highlight'
 import { LIMITS, type HighlightRule } from '../src/shared/highlight-rules'
 
 // eslint-disable-next-line no-control-regex
@@ -236,5 +236,25 @@ describe('user rules', () => {
     h.push(chunk)
     expect(h.flooding).toBe(true)
     expect(out.at(-1)).toBe(chunk)
+  })
+
+  it('skip user rules for the rest of a chunk once its time budget is spent (review 1.5 M5)', () => {
+    const out: string[] = []
+    const rules = compileRules([r('deny', { fg: 'red' }, 'word')])
+    // A clock that jumps 10 ms every time it is read: the budget runs out a few lines in.
+    let t = 0
+    const h = new StreamHighlighter((s) => out.push(s), () => true, () => (t += 10), () => rules)
+    h.push('deny 1\r\n'.repeat(20))
+    const painted = out.join('').split('\r\n').filter(Boolean)
+    const ruled = painted.filter((l) => l.includes('\x1b[22;24;39;49;31mdeny'))
+    expect(ruled.length).toBeGreaterThan(0)
+    expect(ruled.length).toBeLessThan(USER_RULES_BUDGET_MS / 10 + 2)
+    // Past the budget the lines keep the built-in colouring, text unchanged.
+    expect(painted.at(-1)).not.toContain('\x1b[22;24;39;49;31m')
+    expect(out.join('').replace(/\x1b\[[0-9;]*m/g, '')).toBe('deny 1\r\n'.repeat(20))
+    // The next chunk starts with a fresh budget.
+    out.length = 0
+    h.push('deny 2\r\n')
+    expect(out.join('')).toContain('\x1b[22;24;39;49;31mdeny')
   })
 })

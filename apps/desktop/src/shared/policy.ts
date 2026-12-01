@@ -20,6 +20,10 @@ export interface PolicyLocks {
    * else (Ollama only, every allowed server loopback). The status bar shows "Local only".
    */
   assistantLocalOnly: boolean
+  /** The built-in TFTP server cannot be started (docs/design/TFTP.md § 8). */
+  tftpDisabled: boolean
+  /** The TFTP server may serve files but never receive them. */
+  tftpReceiveDisabled: boolean
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -53,6 +57,8 @@ export const NO_LOCKS: PolicyLocks = {
   allowedProviders: null,
   allowedOllamaEndpoints: null,
   assistantLocalOnly: false,
+  tftpDisabled: false,
+  tftpReceiveDisabled: false,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,

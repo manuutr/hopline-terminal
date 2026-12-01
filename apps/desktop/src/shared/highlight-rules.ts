@@ -3,8 +3,10 @@
  * network highlighter (renderer lib/highlight.ts). Display only, like the built-in colouring.
  *
  * Patterns run on the paint path for every line a device prints, and a pattern can come from an
- * imported file, so a regex is only accepted if it cannot backtrack catastrophically. There are no
- * timeouts in the paint path; safety comes from the accepted subset:
+ * imported file, so a regex is only accepted if it cannot backtrack catastrophically. Safety comes
+ * from the accepted subset, a cost budget for all rules in effect together (`LIMITS.total`), and a
+ * per-chunk time budget in the painter (renderer lib/highlight.ts) after which user rules are
+ * skipped for the rest of that chunk:
  *
  * - literals, `.`, classes (`[a-z]`, `\d \w \s` and negations), escaped punctuation, `^ $ \b \B`;
  * - groups `( )` and `(?: )` for alternation, but a group is never repeated (`(ab)+` is refused:
@@ -71,7 +73,13 @@ export const LIMITS = {
   /** Characters of a line the rules look at. */
   scan: 512,
   /** Rules in effect in one terminal (all selected sets together); the rest are ignored. */
-  active: 64
+  active: 64,
+  /**
+   * Worst-case work of every rule in effect on one line together (`ruleCost` summed: choices ×
+   * steps × scanned characters). Each rule alone stays under `cost`, but 64 of the costliest
+   * accepted shapes took seconds per line (review 1.5 M5); a rule that would go over is skipped.
+   */
+  total: 200_000_000
 } as const
 
 /** The built-in example set: in code, never stored, and read-only. */
@@ -114,6 +122,16 @@ const CONTROL_ESCAPES = 'tnrfv'
  * Only the subset described at the top of this file passes.
  */
 export function checkRegex(p: string): string | null {
+  const a = analyzeRegex(p)
+  return typeof a === 'string' ? a : null
+}
+
+/**
+ * The refusal, or the worst-case work one start position can cost: choices × characters stepped
+ * through, and with an open-ended repeat, that many again for every length it tries (up to the
+ * scanned line).
+ */
+function analyzeRegex(p: string): string | { perStart: number } {
   if (!p) return 'Enter a pattern.'
   if (p.length > LIMITS.pattern) return `Keep the pattern under ${LIMITS.pattern} characters.`
   // Per open group: alternatives so far, the shortest completed alternative, the current one's length.
@@ -271,7 +289,17 @@ export function checkRegex(p: string): string | null {
   } catch (e) {
     return `Not a valid pattern: ${(e as Error).message.replace(/^Invalid regular expression: /, '')}`
   }
-  return null
+  return { perStart: unbounded ? LIMITS.scan * Math.max(1, ways * (steps - stepsAtOpen)) : ways * Math.max(1, steps) }
+}
+
+/**
+ * Worst-case work of one rule on one line: its per-start cost times the scanned characters
+ * (review 1.5 M5). Infinity for a refused rule. A literal costs its length per start.
+ */
+export function ruleCost(r: Pick<HighlightRule, 'pattern' | 'match'>): number {
+  if (r.match !== 'regex') return checkPattern(r.pattern, r.match) ? Infinity : r.pattern.length * LIMITS.scan
+  const a = analyzeRegex(r.pattern)
+  return typeof a === 'string' ? Infinity : a.perStart * LIMITS.scan
 }
 
 /** Why a rule's pattern is refused, or null. Literal patterns only need to be non-empty and short. */
@@ -302,7 +330,22 @@ export function ruleRegExp(r: Pick<HighlightRule, 'pattern' | 'match' | 'caseSen
 export function selectedRules(sets: readonly HighlightRuleSet[], selection: readonly string[] | undefined): HighlightRule[] {
   if (!selection?.length) return []
   const on = new Set(selection)
-  return [...sets, NETWORK_SET].filter((s) => on.has(s.id)).flatMap((s) => s.rules.filter((r) => r.enabled)).slice(0, LIMITS.active)
+  return withinBudget([...sets, NETWORK_SET].filter((s) => on.has(s.id)).flatMap((s) => s.rules.filter((r) => r.enabled)).slice(0, LIMITS.active))
+}
+
+/**
+ * Review 1.5 M5: the work of all rules on one line is bounded together. A rule that would go past
+ * the budget is skipped (and a refused one, whose cost is infinite); cheaper ones after it still run.
+ * The terminal and the editor's preview both go through it.
+ */
+export function withinBudget<R extends Pick<HighlightRule, 'pattern' | 'match'>>(all: readonly R[]): R[] {
+  let spent = 0
+  return all.filter((r) => {
+    const c = ruleCost(r)
+    if (spent + c > LIMITS.total) return false
+    spent += c
+    return true
+  })
 }
 
 /** Every set the editor and the overrides dialog list: the engineer's own, then the built-in one. */

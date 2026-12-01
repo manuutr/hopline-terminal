@@ -16,6 +16,7 @@ import { UpdateService, type ManualInstaller, type UpdaterBackend } from './upda
 import { allowedUrl, downloadInstaller, installerAsset, linuxPackage } from './update/manual'
 import { decideUpdateMode, hasPublisherName } from './update/mode'
 import { registerPrivacyIpc } from './ipc/privacy'
+import { authenticodeVerifier } from './update/verify'
 
 /**
  * Wiring for updates and crash reports (Phase 7) in the real app. The logic is in update/service.ts
@@ -192,6 +193,9 @@ export function setupPrivacy(o: {
     // electron-updater normally sends its per-install rollout UUID on every feed request.
     // It determines rollout eligibility locally, so the server needs no identifying value.
     autoUpdater.requestHeaders = { ...autoUpdater.requestHeaders, 'x-user-staging-id': '' }
+    // Windows: the library's Authenticode check accepts an installer when PowerShell cannot run
+    // (review M7). Ours refuses anything it could not verify.
+    if (process.platform === 'win32' && 'verifyUpdateCodeSignature' in autoUpdater) (autoUpdater as unknown as { verifyUpdateCodeSignature: unknown }).verifyUpdateCodeSignature = authenticodeVerifier()
     if (testFeed) {
       autoUpdater.forceDevUpdateConfig = true
       autoUpdater.setFeedURL({ provider: 'generic', url: testFeed })

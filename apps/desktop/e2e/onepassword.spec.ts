@@ -84,6 +84,9 @@ test('a profile reads its password from 1Password at connect time; the value nev
   await add.click()
   await expect(dlg).toBeHidden()
   await expect(page.locator('[data-credential="Core from 1Password"]')).toContainText('from 1Password')
+  // Main confirmed the new reference profile natively, naming the item (review M10; the fixture says yes).
+  const asked = await hop.app.evaluate(() => (globalThis as { __hoplineAsked?: string[] }).__hoplineAsked ?? [])
+  expect(asked.some((a) => a.startsWith(`Read "Core from 1Password" from 1Password?\nHopline Terminal will read ${REF} with 1Password CLI`))).toBe(true)
 
   // Editing shows the reference (not a secret) back.
   await page.locator('[data-credential="Core from 1Password"]').getByRole('button', { name: /Edit/ }).click()

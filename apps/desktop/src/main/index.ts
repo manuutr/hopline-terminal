@@ -2,7 +2,7 @@ import { AccountClients } from './llm/account-clients'
 import { setProviderEventLog } from './llm/cloud-http'
 import { app, BrowserWindow, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { release } from 'node:os'
+import { networkInterfaces, release } from 'node:os'
 import { join } from 'node:path'
 import type { VaultInfo } from '@shared/types'
 import { AuditLog } from './db/audit'
@@ -41,6 +41,9 @@ import { PacketWorkspace } from './packets/workspace'
 import { packetsHandlers } from './ipc/packets'
 import { registerAll } from './ipc'
 import { registerFilesIpc } from './ipc/files'
+import { registerTftpIpc } from './ipc/tftp'
+import { spawnTftpHost } from './tftp/process'
+import { TftpService } from './tftp/service'
 import { registerBackupIpc } from './ipc/backups'
 import { BackupService } from './backups/service'
 import { BackupStore } from './backups/store'
@@ -65,6 +68,7 @@ import { isSmoke, runSmoke } from './smoke'
 import { flushAll } from './flush'
 import windowIcon from '../../build/icons/256x256.png?asset'
 import { installMenu, openArg, savedPlacement, sendCommand, setupAppMenu, trackPlacement } from './app-menu'
+import { dialogText } from './dialog-text'
 
 // The vault reads its own records before the repo exists (the repo needs the vault's key).
 const peekSetting = (db: DB, k: string): string | undefined => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value
@@ -345,6 +349,10 @@ const pickers: Pickers = {
     const r = await dialog.showOpenDialog({ title: 'Choose a sync folder', properties: ['openDirectory', 'createDirectory'] })
     return r.canceled ? null : (r.filePaths[0] ?? null)
   },
+  pickLogDir: async () => {
+    const r = await dialog.showOpenDialog({ title: 'Choose the session log folder', properties: ['openDirectory', 'createDirectory'] })
+    return r.canceled ? null : (r.filePaths[0] ?? null)
+  },
   openImport: async ({ title, dir, filters, defaultPath }) => {
     const r = await dialog.showOpenDialog({
       title,
@@ -527,8 +535,58 @@ if (primary) void app.whenReady().then(async () => {
   term.onAutoConnected = (tab) => detector.onConnected(tab)
   registerTermIpc(term, prompts, repo)
   // SFTP/SCP and port forwards (Phase 4): local files only through main, every transfer audited.
-  const files = registerFilesIpc({ host: term, audit, readOnly: () => !!settings.get().aiReadOnly })
+  const files = registerFilesIpc({ host: term, audit, readOnly: () => !!settings.get().aiReadOnly, confirm: pickers.confirm })
   term.onReopened = (tabId) => files.forwards.restore(tabId)
+  // The TFTP server (docs/design/TFTP.md): main-owned folder and confirmation, its own process per run.
+  const tftp = new TftpService<WebContents>({
+    platform: process.platform,
+    interfaces: () => networkInterfaces(),
+    ownsTab: (tabId, wc) => !!term.owned(tabId, wc),
+    peerOf: (tabId) => term.request((id) => ({ t: 'peer', id, tabId })),
+    audit,
+    locks: () => policy.locks,
+    confirm: async (wc, message, detail, ok) => {
+      const opts = { type: 'warning' as const, buttons: [ok, 'Cancel'], defaultId: 1, cancelId: 1, message, detail }
+      const win = BrowserWindow.fromWebContents(wc)
+      const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+      return r.response === 0
+    },
+    pickFolder: async (wc, defaultPath) => {
+      const opts = { title: 'Choose the folder to serve over TFTP', defaultPath, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+      const win = BrowserWindow.fromWebContents(wc)
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+      return r.canceled ? null : (r.filePaths[0] ?? null)
+    },
+    spawn: spawnTftpHost,
+    env: process.env,
+    // e2e (dev builds only): a stand-in home inside the test profile, so a run never creates
+    // ~/Hopline TFTP on the real machine (CONTRIBUTING rule 8).
+    home: e2eKeys ? join(app.getPath('userData'), 'e2e-home') : app.getPath('home'),
+    userData: app.getPath('userData'),
+    allowPort0: e2eKeys,
+    broadcast: (status) => broadcast('tftp:event', status),
+    vaultLocked: () => vault.info().locked,
+    screenLocked: () => {
+      try {
+        return powerMonitor.getSystemIdleState(60) === 'locked'
+      } catch {
+        return false
+      }
+    },
+    clock: { now: () => performance.now(), wall: () => Date.now(), setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout) }
+  })
+  registerTftpIpc(tftp)
+  // Sleep and shutdown end a run at once; a locked screen or vault winds it down (§ 3.4). Wired
+  // directly: a keychain-mode vault never locks.
+  powerMonitor.on('suspend', () => tftp.stop('the computer went to sleep'))
+  powerMonitor.on('shutdown', () => tftp.stop('the computer is shutting down'))
+  powerMonitor.on('resume', () => {
+    tftp.check('resume')
+    tftp.stop('the computer resumed from sleep')
+  })
+  powerMonitor.on('lock-screen', () => tftp.windDown('screen locked'))
+  vault.on('change', (info: VaultInfo) => info.locked && tftp.windDown('vault locked'))
+  app.on('window-all-closed', () => tftp.stop('the last window closed'))
   term.onClosed = (tabId) => files.forwards.forget(tabId)
   // Config backups: guarded reads on a connected tab, or on a background connection (stored credentials
   // only, always closed) like a multi-device run; encrypted history, schedules while the app runs.
@@ -636,6 +694,33 @@ if (primary) void app.whenReady().then(async () => {
       decision: 'confirmed',
       reason: `trusted a new host key on first use on a background connection, without asking: ${k.fingerprint}`,
       approver: null,
+      durationMs: null,
+      bytes: null,
+      redactions: null
+    })
+  // Review H1: a changed host key is asked natively by main, and every key decision on a user's tab is audited.
+  term.confirmHostKeyChange = (q) =>
+    pickers.confirm(
+      `The host key of ${dialogText(q.host, 80)}:${q.port} has changed`,
+      `"${dialogText(q.sessionName)}" offered a different key than the one you trusted before. This happens after a device is replaced, re-imaged or its keys are regenerated. It can also mean someone is intercepting the connection: replace the key only if you know why it changed.\n\nTrusted: ${q.known.join(', ')}\nOffered now: ${q.offered}`,
+      'Replace key and connect'
+    )
+  term.onHostKey = (tab, k, what) =>
+    audit.append({
+      sessionId: tab.session.ephemeral ? null : tab.session.id,
+      sessionName: tab.session.name,
+      host: `${k.host}:${k.port}`,
+      source: 'app',
+      command: '(host key)',
+      kind: 'host-key',
+      decision: what === 'refused' ? 'rejected' : 'confirmed',
+      reason:
+        what === 'trusted'
+          ? `trusted a new host key on first use: ${k.fingerprint}`
+          : what === 'replaced'
+            ? `replaced the stored host key ${k.previous?.join(', ') ?? ''} with ${k.fingerprint}`
+            : `refused a changed host key ${k.fingerprint} (stored: ${k.previous?.join(', ') ?? ''})`,
+      approver: what === 'trusted' ? null : 'user',
       durationMs: null,
       bytes: null,
       redactions: null
@@ -751,6 +836,7 @@ if (primary) void app.whenReady().then(async () => {
     // Fleet runs first: their lanes send Ctrl-C and close their background tabs while the host is up.
     fleet?.cancelAll()
     agent.dispose()
+    tftp.stop('Hopline Terminal quit')
     term.shutdown()
     backups.stop()
     sync.stop()
