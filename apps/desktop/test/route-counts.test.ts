@@ -153,9 +153,11 @@ describe('change check on a router whose table is larger than Hopline Terminal k
     await host.stop()
   })
 
-  const setup = async (platform: string) => {
+  const setup = async (platform: string, settings = {}, patch?: (runner: GuardedRunner) => void) => {
     const audit = new AuditLog(openDb(':memory:'))
-    const reads = new DeviceReads({ runner: new GuardedRunner({ term: host, settings: testSettings(), audit }), repo: { listSessions: () => host.sessions } })
+    const runner = new GuardedRunner({ term: host, settings: testSettings(settings), audit })
+    patch?.(runner)
+    const reads = new DeviceReads({ runner, repo: { listSessions: () => host.sessions } })
     const { tabId } = await host.openBackground(`sess-big-${platform}`)
     const device = host.sims[PLATFORMS.indexOf(platform as (typeof PLATFORMS)[number])]!.device
     return { audit, reads, tabId, device }
@@ -210,6 +212,43 @@ describe('change check on a router whose table is larger than Hopline Terminal k
       const r = await reads.after(tabId)
       expect(r.checks[0]).toMatchObject({ id: 'routes', outcome: 'unreadable', mode: 'counts' })
       expect(r.checks[0]!.reason).toMatch(/new before snapshot/)
+    } finally {
+      peer.routes = saved
+    }
+  }, 60_000)
+
+  it('falls back to route counts when the full table hits the output cap', async () => {
+    const { reads, tabId, device } = await setup('iosxe', { outputCapBytes: 16 * 1024 })
+    const peer = device.bgp.find((n) => n.upSince !== undefined)!
+    const saved = peer.routes
+    peer.routes = [...(saved ?? []), ...feed(1600)]
+    try {
+      const b = await reads.before(tabId, ['routes'])
+      expect(b.checks[0]).toMatchObject({ status: 'ok', counts: true, command: 'show ip route summary' })
+      expect(b.checks[0]!.reason).toBeUndefined()
+    } finally {
+      peer.routes = saved
+    }
+  }, 60_000)
+
+  it('a summary without counts leaves the table "could not compare", never "no change"', async () => {
+    // The device answers the summary with something Hopline cannot read (another firmware's layout).
+    const { reads, tabId, device } = await setup('iosxe', {}, (runner) => {
+      const run = runner.run.bind(runner)
+      runner.run = async (t, a, o) => {
+        const r = await run(t, a, o)
+        return a.commands.includes('show ip route summary') ? { ...r, output: 'Route table summary not available' } : r
+      }
+    })
+    const peer = device.bgp.find((n) => n.upSince !== undefined)!
+    const saved = peer.routes
+    peer.routes = [...(saved ?? []), ...feed(1600)]
+    try {
+      const b = await reads.before(tabId, ['routes'])
+      expect(b.checks[0]).toMatchObject({ status: 'ok', truncated: true, command: 'show ip route' })
+      const r = await reads.after(tabId)
+      expect(r.checks[0]!.outcome).toBe('unreadable')
+      expect(r.headline.length).toBeGreaterThan(0)
     } finally {
       peer.routes = saved
     }

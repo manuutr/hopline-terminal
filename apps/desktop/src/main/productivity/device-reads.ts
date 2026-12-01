@@ -402,11 +402,13 @@ export class DeviceReads {
           if (own) read.table = own
         }
       }
-      // The routing table is larger than Hopline Terminal keeps: compare route counts per protocol instead.
-      if (read.id === 'routes' && read.truncated && summary) {
+      // The routing table is larger than Hopline Terminal keeps (cut to 64 KB, stopped at the output
+      // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
+      // that fails or has no counts leaves the read as it was, so it still cannot be compared.
+      if (read.id === 'routes' && summary && c.command !== summary && (read.truncated || r.status === 'capped' || r.status === 'timeout')) {
         const { results: more } = await this.read(tabId, [summary], 'change-check', `change check, ${phase}, route counts`)
         const s = more[0]
-        if (s?.status === 'ok') read = this.countsRead({ ...read, command: summary }, platform, s)
+        if (s?.status === 'ok' && routeCounts(platform, s.output)) read = this.countsRead({ ...read, command: summary }, platform, s)
       }
       reads.push(read)
     }
@@ -423,7 +425,7 @@ export class DeviceReads {
   /** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
   private countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
     const table = routeCounts(platform, r.output)
-    const { truncated: _t, table: _old, ...rest } = base
+    const { truncated: _t, table: _old, reason: _r, ...rest } = base
     if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Hopline Terminal could read' }
     return { ...rest, status: 'ok', output: r.output, table, counts: true }
   }
