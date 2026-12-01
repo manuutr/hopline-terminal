@@ -76,8 +76,20 @@ function start(file: string, args: string[]): Promise<boolean> {
   })
 }
 
-/** Open an http(s) URL (already validated and confirmed by the caller) in the user's browser. */
+/**
+ * Open an http(s) URL in the user's browser. The caller validates and confirms it; this checks
+ * again, so no other scheme (file:, ms-settings:, a UNC path) ever reaches an opener, and hands
+ * each opener the parsed, normalized URL (spaces and quotes percent-encoded) as one argument.
+ */
 export async function openUrl(url: string, e: UrlEnv = hostUrlEnv(), run: (file: string, args: string[]) => Promise<boolean> = start, fallback: (url: string) => Promise<void> = (u) => shell.openExternal(u)): Promise<void> {
-  for (const [file, args] of urlOpeners(url, e)) if (await run(file, args)) return
-  await fallback(url)
+  let href: string
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error()
+    href = u.href
+  } catch {
+    throw new Error('Only http and https links can be opened.')
+  }
+  for (const [file, args] of urlOpeners(href, e)) if (await run(file, args)) return
+  await fallback(href)
 }

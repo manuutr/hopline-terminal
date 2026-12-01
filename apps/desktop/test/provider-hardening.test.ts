@@ -13,6 +13,7 @@ import { GeminiProvider } from '../src/main/llm/gemini'
 import { geminiStream, openaiStream, sseResponse } from './fake-cloud-sse'
 import { AccountClients, codexError, serve } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
+import { openUrl, type UrlEnv } from '../src/main/open-url'
 import { SettingsService } from '../src/main/settings'
 import { DataKey } from '../src/main/vault/datakey'
 import { fakeCodexServer, type TurnScript } from './fake-codex-server'
@@ -150,6 +151,26 @@ describe('the egress log on a retried request', () => {
       // Newest first: the retry succeeded, the refused send is an error (not left "sending").
       expect(rows.map((r) => r.status)).toEqual(['ok', 'error'])
     } finally { db.close() }
+  })
+})
+
+describe('opening sign-in links', () => {
+  const wsl: UrlEnv = { platform: 'linux', env: { WSL_DISTRO_NAME: 'Ubuntu', PATH: '/usr/bin' }, procVersion: '', executable: (p) => ['/usr/bin/wslview', '/mnt/c/Windows/explorer.exe'].includes(p) }
+
+  it('opens only http(s) URLs, itself refusing anything else', async () => {
+    for (const bad of ['file:///etc/passwd', 'javascript:alert(1)', 'ms-settings:', '\\\\\\\\host\\\\share', '-c', 'cmd.exe /c calc', 'smb://h/s']) {
+      const run = vi.fn(async () => true), fallback = vi.fn(async () => {})
+      await expect(openUrl(bad, wsl, run, fallback)).rejects.toThrow(/http/)
+      expect(run).not.toHaveBeenCalled()
+      expect(fallback).not.toHaveBeenCalled()
+    }
+  })
+
+  it('gives wslview and explorer.exe the URL as one normalized argument', async () => {
+    const tried: [string, string[]][] = []
+    await openUrl('https://github.com/login/device?x=a b&y="c"^d|e', wsl, async (f, a) => { tried.push([f, a]); return false }, async () => {})
+    expect(tried.map(([f]) => f)).toEqual(['/usr/bin/wslview', '/mnt/c/Windows/explorer.exe'])
+    for (const [, args] of tried) expect(args).toEqual(['https://github.com/login/device?x=a%20b&y=%22c%22^d|e'])
   })
 })
 
