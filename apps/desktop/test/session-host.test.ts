@@ -151,6 +151,68 @@ describe('HostTab', () => {
   })
 })
 
+describe('HostTab: a password read from 1Password lives for one attempt', () => {
+  const opSpec = (): OpenSpec => {
+    const s = spec()
+    s.auth = { username: 'admin', password: 'from-op-1', transient: true }
+    s.jump = [{ host: 'jump', port: 22, username: 'ops', label: 'bastion', auth: { username: 'ops', password: 'jump-op-1', transient: true } }]
+    return s
+  }
+
+  it('forgets it after the attempt and asks main again before a reconnect', async () => {
+    const used: (string | undefined)[] = []
+    let n = 1
+    const refreshAuth = vi.fn(async (s: OpenSpec) => {
+      n++
+      s.auth = { username: 'admin', password: `from-op-${n}`, transient: true }
+      s.jump![0]!.auth = { username: 'ops', password: `jump-op-${n}`, transient: true }
+      return null
+    })
+    const tab = new HostTab(opSpec(), {
+      state: () => {},
+      makeTransport: (s, password) => {
+        used.push(password, s.jump?.[0]?.auth.password)
+        return new FakeTransport()
+      },
+      refreshAuth
+    })
+    await tab.connect()
+    // The first attempt used what main read when it opened the tab; nothing was asked.
+    expect(refreshAuth).not.toHaveBeenCalled()
+    expect(tab.spec.auth.password).toBeUndefined()
+    expect(tab.spec.jump![0]!.auth.password).toBeUndefined()
+    await tab.reconnect()
+    expect(refreshAuth).toHaveBeenCalledTimes(1)
+    expect(used).toEqual(['from-op-1', 'jump-op-1', 'from-op-2', 'jump-op-2'])
+    expect(tab.spec.auth.password).toBeUndefined()
+    // A password the user typed wins: 1Password is not asked.
+    await tab.reconnect('typed')
+    expect(refreshAuth).toHaveBeenCalledTimes(1)
+    expect(used.at(-2)).toBe('typed')
+    tab.dispose()
+  })
+
+  it('a failed read leaves the tab down with the reason', async () => {
+    const states: string[] = []
+    const tab = new HostTab(opSpec(), { state: (i) => states.push(i.state), makeTransport: () => new FakeTransport(), refreshAuth: async () => 'Core admin: 1Password CLI is not signed in.' })
+    await tab.connect()
+    await expect(tab.reconnect()).rejects.toThrow(/not signed in/)
+    expect(states.at(-1)).toBe('down')
+    expect(tab.info().detail).toMatch(/not signed in/)
+    tab.dispose()
+  })
+
+  it('a stored (vault) password is kept for reconnects as before', async () => {
+    const refreshAuth = vi.fn(async () => null)
+    const tab = new HostTab(spec(), { state: () => {}, makeTransport: () => new FakeTransport(), refreshAuth })
+    await tab.connect()
+    expect(tab.spec.auth.password).toBe('pw')
+    await tab.reconnect()
+    expect(refreshAuth).not.toHaveBeenCalled()
+    tab.dispose()
+  })
+})
+
 describe('HostTab lifecycle (review fixes)', () => {
   it('a superseded connect neither clears the new transport nor reports failure', async () => {
     let release!: () => void

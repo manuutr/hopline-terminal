@@ -100,6 +100,8 @@ const api: HoplineApi = {
     replacePasswords: (ids, password) => inv('credentials:replacePasswords', { ids, password }),
     save: (c) => inv('credentials:save', c),
     remove: (id) => inv('credentials:remove', id),
+    reference: (id) => inv('credentials:reference', id),
+    test1Password: (reference) => inv('credentials:test1Password', reference),
     importKey: () => inv('credentials:importKey')
   },
   vault: {

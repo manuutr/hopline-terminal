@@ -3,6 +3,7 @@ import { SESSION_PLATFORMS } from '@hopline/guard'
 import { z } from 'zod'
 import { parseOrigin } from '@shared/ollama'
 import { parseDsn } from '@shared/privacy'
+import { isOpReference, OP_REFERENCE_MAX } from '@shared/onepassword'
 import { SESSION_COLORS } from '@shared/types'
 import { LIMITS, SET_ID } from '@shared/highlight-rules'
 
@@ -133,9 +134,15 @@ export const FolderInput = z.object({ id: id.optional(), name, parentId: id.null
 
 const credentialKind = z.enum(['password', 'key', 'agent', 'prompt'])
 
+/** A typed password never holds NUL: that byte marks a stored 1Password reference (main/secrets/stored-ref.ts). */
+const typedPassword = z.string().max(65_536).refine((s) => !s.includes('\u0000'), 'A password cannot contain a NUL character')
+
+/** A 1Password secret reference: op://Vault/Item[/Section]/field, documented characters only. Never an option. */
+export const OpReference = z.string().max(OP_REFERENCE_MAX).refine(isOpReference, 'Use a 1Password secret reference like op://Vault/Item/password')
+
 export const ReplacePasswords = z.strictObject({
   ids: z.array(id).min(1).max(200),
-  password: z.string().min(1).max(65_536)
+  password: z.string().min(1).max(65_536).refine((s) => !s.includes('\u0000'), 'A password cannot contain a NUL character')
 })
 
 export const CredentialInput = z.object({
@@ -143,10 +150,13 @@ export const CredentialInput = z.object({
   name,
   username: z.string().max(120),
   kind: credentialKind,
-  secret: z.string().max(65_536).optional(),
+  secret: typedPassword.optional(),
   passphrase: z.string().max(1024).optional(),
-  keyToken: z.string().uuid().optional()
-}).strict()
+  keyToken: z.string().uuid().optional(),
+  secretRef: OpReference.optional()
+})
+  .strict()
+  .refine((c) => c.secretRef === undefined || (c.kind === 'password' && c.secret === undefined), 'A 1Password reference replaces the password of a password profile')
 
 export const AccountRequest = z.strictObject({ provider: z.enum(ACCOUNT_PROVIDERS), action: z.enum(['start', 'status', 'cancel', 'disconnect']) })
 export const AiProvider = z.enum(PROVIDERS)
