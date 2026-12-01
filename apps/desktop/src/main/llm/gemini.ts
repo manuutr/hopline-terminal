@@ -222,7 +222,9 @@ export class GeminiProvider implements LlmProvider {
       const u = c.data.usageMetadata
       if (u?.promptTokenCount !== undefined) st.usage = { inputTokens: u.promptTokenCount, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) }
     }, req.signal)
-    if (!st.chunks) throw new CloudError('other', 'The provider ended the answer early.')
+    // A stream cut before its finishReason (a dropped connection) is incomplete: neither its calls
+    // nor its text are acted on. A prompt blocked outright has no candidate to finish.
+    if (!st.chunks || (!st.finish && !st.blocked)) throw new CloudError('other', 'The provider ended the answer early.')
     const refused = st.blocked || ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'].includes(st.finish)
     const truncated = st.finish === 'MAX_TOKENS'
     if (st.finish === 'MALFORMED_FUNCTION_CALL') throw new CloudError('other', 'The model sent a malformed tool call. Ask again, or choose another model.')
@@ -230,7 +232,7 @@ export class GeminiProvider implements LlmProvider {
     const parts: Part[] = [...(st.text ? [{ type: 'text' as const, text: st.text }] : []), ...(toolTurn ? st.calls : [])]
     return {
       message: { role: 'assistant', parts },
-      stop: refused ? 'refusal' : truncated ? 'max_tokens' : toolTurn ? 'tool_use' : st.finish === 'STOP' || !st.finish ? 'end' : 'other',
+      stop: refused ? 'refusal' : truncated ? 'max_tokens' : toolTurn ? 'tool_use' : st.finish === 'STOP' ? 'end' : 'other',
       ...(refused ? { detail: 'The provider declined this request.' } : {}),
       ...(st.model ? { model: st.model } : {}),
       ...(st.usage ? { usage: st.usage } : {})

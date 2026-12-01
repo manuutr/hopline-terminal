@@ -10,7 +10,7 @@ import { AiTestRequest, SettingsPatch } from '../src/main/ipc/schemas'
 import { egressProvider } from '../src/main/llm/egress'
 import { OpenAIResponsesProvider } from '../src/main/llm/responses'
 import { GeminiProvider } from '../src/main/llm/gemini'
-import { geminiStream, openaiStream } from './fake-cloud-sse'
+import { geminiStream, openaiStream, sseResponse } from './fake-cloud-sse'
 import { AccountClients, codexError, serve } from '../src/main/llm/account-clients'
 import type { TurnRequest } from '../src/main/llm/types'
 import { SettingsService } from '../src/main/settings'
@@ -150,6 +150,18 @@ describe('the egress log on a retried request', () => {
       // Newest first: the retry succeeded, the refused send is an error (not left "sending").
       expect(rows.map((r) => r.status)).toEqual(['ok', 'error'])
     } finally { db.close() }
+  })
+})
+
+describe('Gemini stream ends', () => {
+  const chunk = (data: object) => `data: ${JSON.stringify(data)}\r\n\r\n`
+  it.each([
+    ['a tool call', { functionCall: { name: 'read_status', args: {} }, thoughtSignature: 'c2ln' }],
+    ['answer text', { text: 'Gi1/1 is' }]
+  ])('%s from a stream cut before its finishReason is not acted on', async (_n, part) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(sseResponse([chunk({ candidates: [{ content: { role: 'model', parts: [part] } }] })]))
+    const turn = { ...req(), tools: [{ name: 'read_status', description: 'Read', inputSchema: { type: 'object', properties: {} } }] }
+    await expect(new GeminiProvider('k', 'gemini-4-hydrogen', send).turn(turn)).rejects.toThrow('The provider ended the answer early.')
   })
 })
 
