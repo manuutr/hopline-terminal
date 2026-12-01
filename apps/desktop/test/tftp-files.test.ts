@@ -6,11 +6,14 @@
 import { constants, promises as fs, mkdtempSync, symlinkSync, writeFileSync, linkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanupParts, FolderFiles, listFolder, parseHiddenNames, partName, probeLinks, type FolderSpec } from '../src/tftp-host/files'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanupParts, FolderFiles, HIDDEN_NAMES_SCRIPT, listFolder, parseHiddenNames, partName, probeLinks, queryHiddenNames, type FolderSpec } from '../src/tftp-host/files'
 
 let dir: string
 let outside: string
+/** A Windows listing starts PowerShell, about a second on a busy CI runner: the query must answer within this. */
+const WIN_SLOW = 5000
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 30_000 })
 const spec = async (p: string): Promise<FolderSpec> => {
   const st = await fs.lstat(p, { bigint: true })
   return { path: p, dev: String(st.dev), ino: String(st.ino) }
@@ -193,11 +196,47 @@ describe('platform-specific', () => {
     expect([...(await listFolder(dir, { platform: 'win32', hidden: async () => new Set(['shown.bin']) })).entries.keys()]).toEqual([])
   })
 
-  it('the Windows hidden-name answer fails closed on a BOM', () => {
-    expect(parseHiddenNames('a.bin\r\nb.bin\r\n')).toEqual(new Set(['a.bin', 'b.bin']))
-    expect(parseHiddenNames('\ufeffa.bin\r\n')).toBeNull()
-    expect(parseHiddenNames('\u00ef\u00bb\u00bfa.bin')).toBeNull()
-    expect(parseHiddenNames('')).toEqual(new Set())
+  it('the Windows hidden-name answer fails closed on a BOM, a missing end marker or a stray name', () => {
+    expect(parseHiddenNames('a.bin\0b.bin\0:end')).toEqual(new Set(['a.bin', 'b.bin']))
+    expect(parseHiddenNames(':end')).toEqual(new Set())
+    expect(parseHiddenNames('\ufeffa.bin\0:end')).toBeNull()
+    expect(parseHiddenNames('\u00ef\u00bb\u00bfa.bin\0:end')).toBeNull()
+    expect(parseHiddenNames('')).toBeNull()
+    expect(parseHiddenNames('a.bin\0')).toBeNull()
+    expect(parseHiddenNames('a.bin:end')).toBeNull()
+    expect(parseHiddenNames('a.bin\0\0:end')).toBeNull()
+    expect(parseHiddenNames('a.bin\r\nb.bin\r\n')).toBeNull()
+  })
+
+  it('the Windows hidden-name query uses no cmdlets (they make PowerShell search every module first)', () => {
+    // Verb-Noun words are cmdlets; autoloading off makes any that slip in fail closed, not slow.
+    expect(HIDDEN_NAMES_SCRIPT).not.toMatch(/\b[A-Z][a-z]+-[A-Z][A-Za-z]+\b/)
+    expect(HIDDEN_NAMES_SCRIPT).toMatch(/^\$PSModuleAutoloadingPreference='None'; /)
+    expect(HIDDEN_NAMES_SCRIPT).not.toContain('OutputEncoding')
+  })
+
+  it.runIf(process.platform === 'win32')('Windows: PowerShell answers the hidden-name query promptly', async () => {
+    writeFileSync(join(dir, 'shown.bin'), 'a')
+    writeFileSync(join(dir, 'hidden.bin'), 'b')
+    const { execFileSync } = await import('node:child_process')
+    execFileSync('attrib', ['+h', join(dir, 'hidden.bin')])
+    // Diagnostics for CI logs: where PowerShell's time goes on this machine (startup alone, the old
+    // cmdlet query, the new query with a stripped and with a full environment).
+    const ps = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    const OLD = "$ErrorActionPreference='Stop'; Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force | Where-Object { $_.Attributes -band 2 } | ForEach-Object { $_.Name }"
+    const { execFile } = await import('node:child_process')
+    const time = (script: string, env: NodeJS.ProcessEnv) =>
+      new Promise<string>((res) => {
+        const t0 = Date.now()
+        const c = execFile(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, HOPLINE_TFTP_DIR: dir }, timeout: 20_000, windowsHide: true }, (e) => res(`${Date.now() - t0} ms${e ? ` (${e.message.split('\n')[0]!.slice(0, 80)})` : ''}`))
+        c.stdin?.end()
+      })
+    const bare = { SystemRoot: process.env['SystemRoot'] ?? 'C:\\Windows' }
+    process.stderr.write(`[tftp-diag] exit0 ${await time('exit 0', bare)}; old ${await time(OLD, bare)}; new ${await time(HIDDEN_NAMES_SCRIPT, bare)}; new+fullenv ${await time(HIDDEN_NAMES_SCRIPT, process.env)}\n`)
+    const r = await queryHiddenNames(dir)
+    // The error and the time taken are in the message so a CI failure says why.
+    expect(r, JSON.stringify({ error: r.error, ms: r.ms })).toMatchObject({ names: new Set(['hidden.bin']) })
+    expect(r.ms, r.error).toBeLessThan(WIN_SLOW)
   })
 
   it('opens with O_NOFOLLOW on POSIX', () => {

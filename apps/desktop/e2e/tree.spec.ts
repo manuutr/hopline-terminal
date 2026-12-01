@@ -309,7 +309,8 @@ test('keys in a context menu stay in the menu: Enter picks the item, nothing con
   await item(page, 'core-sw1').click({ button: 'right' })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('menu')).toBeVisible()
+  // The first menu may still be fading out (data-state=closed) on a slow machine: check the open one.
+  await expect(page.getByRole('menu').and(page.locator('[data-state=open]'))).toBeVisible()
   // (The open menu hides the tree from the accessibility tree: query it by CSS.)
   await expect(page.locator('#session-tree [aria-selected=true][data-row-key^="tree:"]')).toHaveAccessibleName(/^core-sw1 .*XE$/)
   await page.keyboard.press('Escape')
