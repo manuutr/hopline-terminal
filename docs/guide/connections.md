@@ -77,13 +77,13 @@ To copy a file off a device, start the send on the device, then choose **Receive
 
 - **XMODEM** sends 128-byte blocks. The device chooses the check: CRC when it asks with `C`, the original 8-bit checksum when it asks with NAK. **XMODEM-1K** sends 1 KiB blocks with CRC, which is faster; a device that only knows checksums gets 128-byte blocks. **YMODEM** also sends the file name and size, so the device stores the exact length.
 - XMODEM has no file length. The last block is padded with SUB (0x1A) bytes, and a received XMODEM file keeps that padding. Use YMODEM when the exact size matters.
-- A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
+- A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A `C` or NAK only counts as the device asking when it stands alone, with a short quiet gap around it (or a steady run of them): a `C` inside a prompt or a log message never starts a send. A block only counts as received on a lone ACK, so a device that echoes what it gets never takes the file; the send stops with an error instead. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
 - While a transfer runs, a strip under the connection strip shows blocks, bytes, rate and retries. The tab doesn't show or log the device's bytes, the assistant can't use the session, and your keys aren't sent. **Abort** on the strip, or Ctrl-C in the terminal, sends CAN CAN to the device.
 - On Telnet, every 0xFF byte is doubled (IAC escaping) and the CR NUL line-end rules are switched off for the transfer. Hopline Terminal also asks the server for binary mode (RFC 856) and works without it.
 - Software flow control (XON/XOFF) removes bytes from the file, so transfers are refused on a serial session set to it. Use **None** or **RTS/CTS**.
 - A transfer only ever starts from your menu choice, never from what the device prints. ZMODEM is not supported.
 
-Sending a file writes to the device, so sends are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Every send and receive is in the audit log (source `transfer`) with the file name, size, blocks, retries, outcome and checksums. File contents are never logged.
+Sending a file writes to the device, so sends are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Every send and receive is in the audit log (source `transfer`) with the file name, size, blocks, retries, outcome and checksums; a send also records the bytes actually written to the device, including resent blocks and a send that failed. File contents are never logged.
 
 ## Port forwarding
 
