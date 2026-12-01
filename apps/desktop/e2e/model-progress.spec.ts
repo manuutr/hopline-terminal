@@ -75,26 +75,41 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     writeFileSync(consent, 'approved in fixture')
     await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
 
-    // The chip names the account and its model; it opens the picker.
+    // The chip and the composer pill name the model, never just the provider; one click opens the menu.
     const chip = page.getByTestId('ai-provider')
-    await expect(chip).toHaveText('ChatGPT · account default')
+    const pill = page.getByTestId('model-pill')
+    await expect(chip).toHaveText('Default model')
+    await expect(pill).toHaveText('Default model')
+    await pill.click()
+    const menu = page.getByRole('dialog', { name: 'Switch model' })
+    const find = menu.getByRole('combobox', { name: 'Find a model' })
+    await expect(find).toBeFocused()
+    await expect(menu.getByRole('group', { name: 'ChatGPT' })).toBeVisible()
+    await expect(menu.getByRole('option', { name: /GPT-6\.2-Sol/ })).toBeVisible()
+    await expect(menu.getByRole('option', { name: /Internal/ })).toHaveCount(0)
+    // A typed id that would be read as a flag is never offered.
+    await find.fill('--oss')
+    await expect(menu.getByRole('option')).toHaveCount(0)
+    // Typing filters; Enter picks the highlighted model.
+    await find.fill('6.2')
+    await find.press('Enter')
+    await expect(menu).toHaveCount(0)
+    await expect(pill).toHaveText('gpt-6.2-sol')
+    await expect(chip).toHaveText('gpt-6.2-sol')
+    // Effort sits at the bottom of the same menu; the header chip opens it too.
     await chip.click()
-    const picker = page.getByRole('dialog', { name: 'Model and effort' })
-    await picker.getByRole('combobox', { name: 'ChatGPT model' }).click()
-    await expect(page.getByRole('option', { name: /Internal/ })).toHaveCount(0)
-    await page.getByRole('option', { name: /GPT-6\.2-Sol/ }).click()
-    await expect(chip).toHaveText('ChatGPT · gpt-6.2-sol')
-    // A typed id that would be read as a flag is refused and never saved.
-    await picker.getByRole('combobox', { name: 'ChatGPT model' }).click()
-    await page.getByRole('option', { name: /Other model/ }).click()
-    await picker.getByRole('textbox', { name: 'ChatGPT model id' }).fill('--oss')
-    await expect(picker.getByRole('alert')).toContainText('not starting with -')
-    await picker.getByRole('textbox', { name: 'ChatGPT model id' }).press('Escape')
-    await picker.getByRole('radio', { name: 'Low' }).click()
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.settings.get())).aiEffort?.chatgpt).toBe('low')
+    await menu.getByRole('radio', { name: 'Low' }).click()
+    await expect(pill).toHaveText('gpt-6.2-sol · Low')
+    expect((await page.evaluate(() => window.hopline.settings.get())).aiEffort?.chatgpt).toBe('low')
     expect((await page.evaluate(() => window.hopline.settings.get())).accountModels?.chatgpt).toBe('gpt-6.2-sol')
     await page.keyboard.press('Escape')
-    await expect(picker).toHaveCount(0)
+    await expect(menu).toHaveCount(0)
+    // The palette's "Switch model…" opens the same menu.
+    await page.keyboard.press(`${MOD}+K`)
+    await page.getByRole('combobox', { name: 'Command palette' }).fill('>Switch model')
+    await page.getByRole('combobox', { name: 'Command palette' }).press('Enter')
+    await expect(menu.getByRole('combobox', { name: 'Find a model' })).toBeFocused()
+    await page.keyboard.press('Escape')
 
     const composer = page.getByPlaceholder(/Ask about core-sw1/)
     await composer.fill('Why is Gi1/0/1 down?')
@@ -119,7 +134,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
 
     // Local only: the picker offers nothing for a refused provider and says why.
     await chip.click()
-    await picker.getByRole('button', { name: 'Assistant settings' }).click()
+    await menu.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await settings.getByTestId('settings-search').fill('keep the assistant')
     await settings.getByTestId('settings-search').press('Enter')

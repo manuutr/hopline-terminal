@@ -70,6 +70,28 @@ interface Thread {
   lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
 }
 
+/**
+ * The model an account's default last answered with, kept per window profile so the pill can name
+ * it after a restart (a convenience: model ids only, never content; empty when storage is blocked).
+ */
+const REPORTED_KEY = 'hopline.reportedModels'
+function loadReported(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(REPORTED_KEY) ?? '{}')
+    if (!v || typeof v !== 'object') return {}
+    return Object.fromEntries(Object.entries(v).filter((x): x is [string, string] => typeof x[1] === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/.test(x[1])))
+  } catch {
+    return {}
+  }
+}
+function saveReported(r: Record<string, string>): void {
+  try {
+    localStorage.setItem(REPORTED_KEY, JSON.stringify(r))
+  } catch {
+    /* storage blocked: the pill says "Default model" */
+  }
+}
+
 /** Per run: whether its current turn uses the account default model (no model chosen). */
 const turnOnDefault = new Map<string, boolean>()
 
@@ -153,7 +175,7 @@ export const useAi = create<AiState>((set, get) => {
 
   return {
     byTab: {},
-    reported: {},
+    reported: loadReported(),
 
     ask: async (tabId, prompt, selection, display, opts) => {
       const cur = get().byTab[tabId]
@@ -250,7 +272,13 @@ export const useAi = create<AiState>((set, get) => {
       }
       // The chip names the account default by what the provider reported; a turn on a chosen model never does.
       if (e.type === 'turn' && e.state === 'start') turnOnDefault.set(e.runId, e.model === '')
-      if (e.type === 'turn' && e.state === 'end' && e.reported && e.model && turnOnDefault.get(e.runId)) set((s) => (s.reported[e.provider] === e.model ? s : { reported: { ...s.reported, [e.provider]: e.model } }))
+      if (e.type === 'turn' && e.state === 'end' && e.reported && e.model && turnOnDefault.get(e.runId))
+        set((s) => {
+          if (s.reported[e.provider] === e.model) return s
+          const reported = { ...s.reported, [e.provider]: e.model }
+          saveReported(reported)
+          return { reported }
+        })
       if (e.type === 'done') turnOnDefault.delete(e.runId)
       if (e.type === 'change') {
         // May arrive after the run ended (a confirm from the card): it never marks a run active.

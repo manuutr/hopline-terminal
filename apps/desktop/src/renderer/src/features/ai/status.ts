@@ -64,13 +64,13 @@ export const startsOpen = (status: StepStatus): boolean => status === 'blocked' 
 
 /**
  * The quiet line under a finished answer: "Answered in 10.8s · 1 step · gpt-6.2-sol · medium".
- * The model is the one the provider reported, else the one selected ("account default" for a
+ * The model is the one the provider reported, else the one selected ("default model" for a
  * subscription left on its default); the effort only when one was chosen.
  */
 export function runSummary(ms: number, steps: number, model?: { model: string; effort?: string }): string {
   const parts = [`Answered in ${fmtElapsed(ms)}`]
   if (steps) parts.push(`${steps} step${steps === 1 ? '' : 's'}`)
-  if (model) parts.push(model.model || 'account default')
+  if (model) parts.push(model.model || 'default model')
   if (model?.effort) parts.push(model.effort)
   return parts.join(' · ')
 }

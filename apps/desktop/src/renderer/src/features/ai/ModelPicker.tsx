@@ -42,10 +42,28 @@ export const effortPatch = (p: AiProviderId, s: Settings, v: EffortChoice): Mode
 
 /** The text a model is shown as: a known label, else the id; '' is the account's default. */
 export function modelText(id: string): string {
-  return id || 'account default'
+  return id || 'default model'
 }
 
 const lists = new Map<AiProviderId, Promise<ModelList>>()
+
+/** One request per provider per window; a fallback (no key yet, refused) is asked again next time. */
+export function loadModelList(p: AiProviderId): Promise<ModelList> {
+  let pending = lists.get(p)
+  if (!pending) {
+    pending = window.hopline.ai.models(p).catch((): ModelList => ({ source: 'curated', models: [], note: 'The model list could not be read.' }))
+    lists.set(p, pending)
+    // Not cached when it fell back: a key saved later should get the live list.
+    void pending.then((r) => r.source === 'curated' && lists.delete(p))
+  }
+  return pending
+}
+
+/** The models Hopline Terminal knows for a provider, shown until (or without) a live list. */
+export function curatedChoices(p: AiProviderId): ModelChoice[] {
+  if (p === 'ollama') return []
+  return p === 'anthropic' ? ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label })) : [...CURATED_MODELS[p]]
+}
 
 /** The provider's models (main asks the API or client once per provider per window; a failure falls back to the curated list). */
 export function useModelList(p: AiProviderId, enabled = true): ModelList | null {
@@ -53,14 +71,7 @@ export function useModelList(p: AiProviderId, enabled = true): ModelList | null 
   useEffect(() => {
     if (!enabled || p === 'ollama') return
     let live = true
-    let pending = lists.get(p)
-    if (!pending) {
-      pending = window.hopline.ai.models(p).catch((): ModelList => ({ source: 'curated', models: [], note: 'The model list could not be read.' }))
-      lists.set(p, pending)
-      // Not cached when it fell back: a key saved later should get the live list.
-      void pending.then((r) => r.source === 'curated' && lists.delete(p))
-    }
-    void pending.then((r) => live && setList(r))
+    void loadModelList(p).then((r) => live && setList(r))
     return () => {
       live = false
     }
@@ -72,7 +83,7 @@ const CUSTOM = '__custom__'
 const ID_HINT = 'Letters, digits and . _ : / @ + - only, not starting with -.'
 
 /**
- * The model control. Accounts offer "Account default" first. Any provider but Ollama also takes a
+ * The model control. Accounts offer "Default model" first. Any provider but Ollama also takes a
  * typed id ("Other model…"), saved only when it is a valid id: a value can never become a flag.
  */
 export function ModelField({
@@ -110,9 +121,9 @@ export function ModelField({
   }
 
   // Until the list arrives (or without one): the models Hopline Terminal knows.
-  const choices: ModelChoice[] = list?.models ?? (provider === 'anthropic' ? ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label })) : [...CURATED_MODELS[provider]])
+  const choices: ModelChoice[] = list?.models ?? curatedChoices(provider)
   const options: SelectOption<string>[] = [
-    ...(isAccount(provider) ? [{ value: '', label: 'Account default', hint: 'the model your plan picks' }] : []),
+    ...(isAccount(provider) ? [{ value: '', label: 'Default model', hint: 'the model your plan picks' }] : []),
     ...choices.map((m) => ({ value: m.id, label: m.label, text: m.label, hint: m.label !== m.id ? m.id : undefined }))
   ]
   if (value && !choices.some((m) => m.id === value)) options.push({ value, label: value, hint: 'typed' })

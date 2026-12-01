@@ -94,7 +94,7 @@ export function AssistantSection({
 
       {isAccount(form.aiProvider) ? <>
         <Row k="aiAccount" label="Account"><AccountSignIn key={form.aiProvider} provider={form.aiProvider} /></Row>
-        <Row k="aiModel" label="Model" hint={form.aiProvider === 'copilot' ? 'Account default uses the model your Copilot plan picks. Type another model id your plan includes.' : 'Account default uses the model your ChatGPT plan picks.'}>
+        <Row k="aiModel" label="Model" hint={form.aiProvider === 'copilot' ? 'Default model uses the model your Copilot plan picks. Type another model id your plan includes.' : 'Default model uses the model your ChatGPT plan picks.'}>
           <fieldset disabled={refused} className="contents"><ModelField provider={form.aiProvider} settings={form} list={modelList} onChange={apply} /></fieldset>
         </Row>
       </> : cloud ? (

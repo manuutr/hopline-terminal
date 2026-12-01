@@ -309,7 +309,7 @@ describe('agent loop: turn bracket and activity', () => {
 describe('panel status helpers', () => {
   it('summarizes the run with the model and effort', () => {
     expect(runSummary(10_800, 1, { model: 'gpt-6.2-sol', effort: 'medium' })).toBe('Answered in 10.8s · 1 step · gpt-6.2-sol · medium')
-    expect(runSummary(4200, 0, { model: '' })).toBe('Answered in 4.2s · account default')
+    expect(runSummary(4200, 0, { model: '' })).toBe('Answered in 4.2s · default model')
     expect(runSummary(6200, 3)).toBe('Answered in 6.2s · 3 steps')
   })
 
