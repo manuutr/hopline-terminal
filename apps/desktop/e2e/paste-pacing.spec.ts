@@ -1,0 +1,67 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+
+const setClipboard = (page: Page, text: string) =>
+  page.evaluate((t) => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set(t), text)
+
+const strip = (page: Page) => page.locator('[data-paste-progress]')
+
+/** Paste the test clipboard and confirm the preflight with Enter once its Paste button has focus. */
+async function pasteLines(page: Page, text: string, n: number) {
+  await setClipboard(page, text)
+  await page.keyboard.press('Control+Shift+V')
+  const ask = page.getByRole('dialog', { name: `Paste ${n} lines into core-sw1?` })
+  await expect(ask).toBeVisible()
+  await expect(ask.getByRole('button', { name: 'Paste' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(ask).toBeHidden()
+  // The closed dialog hands the keyboard back to the terminal (Esc must reach it, and the next dialog must not lose focus to it).
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+}
+
+test('paste pacing: lines go one by one in order with progress in the strip; Esc stops after the current line', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  // Main pushes the new pacing to open tabs at once (no reconnect).
+  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 700 }))
+
+  // 1. Four lines, 700 ms apart: in order, with "n of 4 lines sent" while it runs.
+  const started = Date.now()
+  await pasteLines(page, 'show clock\nshow privilege\nshow users\nshow history\n', 4)
+  await expect(strip(page)).toContainText(/[0-3] of 4 lines sent/)
+  await expect(strip(page)).toContainText('2 of 4 lines sent')
+  await expect(page.getByRole('button', { name: /Stop paste/ })).toBeVisible()
+  await expect(strip(page)).toBeHidden({ timeout: 10_000 })
+  // Three gaps of 700 ms between four lines.
+  expect(Date.now() - started).toBeGreaterThanOrEqual(3 * 700 - 300)
+  await expect.poll(hop.termText).toMatch(/show clock[\s\S]*show privilege[\s\S]*show users[\s\S]*show history[\s\S]*core-sw1#\s*$/)
+
+  // 2. Esc while it runs: the line being sent finishes, nothing after it goes, the terminal says so.
+  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 1500 }))
+  await pasteLines(page, 'show inventory\nshow arp\nshow cdp neighbors\nshow interfaces status\n', 4)
+  await expect(strip(page)).toContainText('1 of 4 lines sent')
+  await page.keyboard.press('Escape')
+  await expect(strip(page)).toBeHidden()
+  await expect.poll(hop.termText).toContain('Paste stopped: 1 of 4 lines sent.')
+  await page.waitForTimeout(2000) // past the next line's 1.5 s delay
+  const text = await hop.termText()
+  expect(text).toContain('show inventory')
+  expect(text).not.toMatch(/show arp|show cdp neighbors|show interfaces status/)
+
+  // 3. Back to the default (0): the same paste goes at once, with no progress strip.
+  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 0 }))
+  await pasteLines(page, 'show clock\nshow users\n', 2)
+  await expect.poll(hop.termText).toMatch(/Paste stopped[\s\S]*show clock[\s\S]*show users[\s\S]*core-sw1#\s*$/)
+  await expect(strip(page)).toHaveCount(0)
+
+  // 4. A per-session override paces this session although Settings say 0 (applied to the open tab).
+  await page.evaluate(async () => {
+    const h = window.hopline
+    const s = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+    const store = await h.ux.overrides.get()
+    await h.ux.overrides.set({ ...store, sessions: { ...store.sessions, [s.id]: { pasteLineDelayMs: 800 } } })
+  })
+  await pasteLines(page, 'show privilege\nshow history\n', 2)
+  await expect(strip(page)).toContainText('1 of 2 lines sent')
+  await expect(strip(page)).toBeHidden()
+})

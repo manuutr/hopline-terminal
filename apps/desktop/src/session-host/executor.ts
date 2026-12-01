@@ -12,6 +12,8 @@ export interface ExecTarget {
   addTap(fn: (text: string) => void): () => void
   /** Write to the device, bypassing the user input lock. */
   send(data: string): void
+  /** A paced paste is still sending the user's lines (HostTab): nothing is typed in between. */
+  pasting?(): boolean
   /** How long the line has been quiet (HostTab); without it the executor watches the line itself. */
   observed?(): { quietMs: number }
   /** Terminal width (columns), for the readline wrap in the echo check. */
@@ -169,6 +171,7 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
 
   if (!tab.connected) return fail('session is not connected')
   if (tab.lock) return fail('another agent command is already running on this session')
+  if (tab.pasting?.()) return fail('a paste is still being sent on this session; nothing was typed')
   const unsent = tab.unsent?.()
   if (unsent != null)
     return fail(`the device's input line may still hold "${unsent.slice(0, 80)}", which Hopline Terminal typed but could not confirm erased (typed, not sent); clear the line (Ctrl-U or Ctrl-C) in the terminal before Hopline Terminal types here again`)
@@ -188,6 +191,7 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
   if (!(await waitQuiet(tab, quietMs, Math.max(Math.min(opts.timeoutMs, 5000), quietMs + 100), opts.signal))) return fail('the device is still sending output; not interrupting')
   if (!tab.connected) return fail('session is not connected')
   if (tab.lock) return fail('another agent command is already running on this session')
+  if (tab.pasting?.()) return fail('a paste is still being sent on this session; nothing was typed')
   const before = promptState(tab.tail, platform)
   if (before.mode === 'unknown') return fail('the session is not at a CLI prompt (busy, paging, or logging in)')
   if (before.pending.trim()) return fail(`the user has a partially typed command ("${before.pending.trim()}"); not interrupting`)

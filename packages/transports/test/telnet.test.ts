@@ -570,6 +570,52 @@ describe('TelnetTransport against a scripted server', () => {
     expect(closes[0]![0]).toMatch(/ECONNRESET/)
   })
 
+  it('raw mode (file transfer): IAC doubled, no CR filler either way, BINARY asked for and given back', async () => {
+    const { t, peer } = await open()
+    await waitFor(() => peer.received().length >= 15, 'initial offers')
+    peer.clear()
+    t.setRawMode(true)
+    // The client asks for TRANSMIT-BINARY both ways; this server refuses, which must not matter.
+    await waitFor(() => has(peer.received(), B(IAC, WILL, OPT.BINARY)) && has(peer.received(), B(IAC, DO, OPT.BINARY)), 'BINARY requests')
+    peer.sock.write(B(IAC, DONT, OPT.BINARY, IAC, WONT, OPT.BINARY))
+    await new Promise((r) => setTimeout(r, 20))
+    peer.clear()
+    const block = B(0x01, 0xff, 0x0d, 0x00, 0x0d, 0x0a, 0x0d, 0xff, 0x0d)
+    t.write(block)
+    await waitFor(() => peer.received().length >= 11, 'escaped block')
+    expect([...peer.received()]).toEqual([0x01, 0xff, 0xff, 0x0d, 0x00, 0x0d, 0x0a, 0x0d, 0xff, 0xff, 0x0d])
+    // Device → client: CR NUL is data, IAC IAC is one 0xFF.
+    const got: Buffer[] = []
+    t.on('data', (d: Buffer) => got.push(d))
+    peer.sock.write(B(0x0d, 0x00, 0xff, 0xff, 0x0d, 0x0a, 0x00))
+    await waitFor(() => Buffer.concat(got).length >= 6, 'raw data')
+    expect([...Buffer.concat(got)]).toEqual([0x0d, 0x00, 0xff, 0x0d, 0x0a, 0x00])
+    // Back to the terminal: Enter is CR NUL again, and incoming CR NUL is a line end.
+    t.setRawMode(false)
+    peer.clear()
+    t.write('\r')
+    await waitFor(() => peer.received().length >= 2, 'Enter')
+    expect([...peer.received()]).toEqual([0x0d, 0x00])
+    got.length = 0
+    peer.sock.write(B(0x0d, 0x00, 0x41))
+    await waitFor(() => Buffer.concat(got).length >= 2, 'text')
+    expect([...Buffer.concat(got)]).toEqual([0x0d, 0x41])
+    t.end()
+  })
+
+  it('raw mode turns BINARY off afterwards when the server had agreed to it', async () => {
+    const { t, peer } = await open()
+    await waitFor(() => peer.received().length >= 15, 'initial offers')
+    t.setRawMode(true)
+    await waitFor(() => has(peer.received(), B(IAC, WILL, OPT.BINARY)), 'WILL BINARY')
+    peer.sock.write(B(IAC, DO, OPT.BINARY, IAC, WILL, OPT.BINARY))
+    await new Promise((r) => setTimeout(r, 20))
+    peer.clear()
+    t.setRawMode(false)
+    await waitFor(() => has(peer.received(), B(IAC, WONT, OPT.BINARY)) && has(peer.received(), B(IAC, DONT, OPT.BINARY)), 'BINARY off')
+    t.end()
+  })
+
   it('supports pause() and resume()', async () => {
     const { t, peer, text } = await open()
     t.pause()

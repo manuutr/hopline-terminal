@@ -17,7 +17,7 @@ const ICON: Record<CredentialKind, React.ReactNode> = {
 
 function detail(c: CredentialInfo): string {
   if (c.kind === 'key') return c.hasSecret ? `${(c.keyType ?? '').replace(/^ssh-/, '')} ${c.keyFingerprint?.replace(/^SHA256:/, '').slice(0, 16) ?? ''}${c.keyEncrypted && !c.hasPassphrase ? ' · passphrase asked' : ''}` : 'no key file'
-  if (c.kind === 'password') return c.hasSecret ? 'password saved' : 'asked on connect'
+  if (c.kind === 'password') return c.from1Password ? 'from 1Password' : c.hasSecret ? 'password saved' : 'asked on connect'
   return KIND_LABEL[c.kind]
 }
 

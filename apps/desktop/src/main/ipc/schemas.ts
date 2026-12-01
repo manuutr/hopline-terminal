@@ -3,7 +3,9 @@ import { SESSION_PLATFORMS } from '@hopline/guard'
 import { z } from 'zod'
 import { parseOrigin } from '@shared/ollama'
 import { parseDsn } from '@shared/privacy'
+import { isOpReference, OP_REFERENCE_MAX } from '@shared/onepassword'
 import { SESSION_COLORS } from '@shared/types'
+import { LIMITS, SET_ID } from '@shared/highlight-rules'
 
 /** Every IPC payload from the renderer is validated here before main acts on it. */
 const id = z.string().min(1).max(64)
@@ -132,9 +134,15 @@ export const FolderInput = z.object({ id: id.optional(), name, parentId: id.null
 
 const credentialKind = z.enum(['password', 'key', 'agent', 'prompt'])
 
+/** A typed password never holds NUL: that byte marks a stored 1Password reference (main/secrets/stored-ref.ts). */
+const typedPassword = z.string().max(65_536).refine((s) => !s.includes('\u0000'), 'A password cannot contain a NUL character')
+
+/** A 1Password secret reference: op://Vault/Item[/Section]/field, documented characters only. Never an option. */
+export const OpReference = z.string().max(OP_REFERENCE_MAX).refine(isOpReference, 'Use a 1Password secret reference like op://Vault/Item/password')
+
 export const ReplacePasswords = z.strictObject({
   ids: z.array(id).min(1).max(200),
-  password: z.string().min(1).max(65_536)
+  password: z.string().min(1).max(65_536).refine((s) => !s.includes('\u0000'), 'A password cannot contain a NUL character')
 })
 
 export const CredentialInput = z.object({
@@ -142,10 +150,13 @@ export const CredentialInput = z.object({
   name,
   username: z.string().max(120),
   kind: credentialKind,
-  secret: z.string().max(65_536).optional(),
+  secret: typedPassword.optional(),
   passphrase: z.string().max(1024).optional(),
-  keyToken: z.string().uuid().optional()
-}).strict()
+  keyToken: z.string().uuid().optional(),
+  secretRef: OpReference.optional()
+})
+  .strict()
+  .refine((c) => c.secretRef === undefined || (c.kind === 'password' && c.secret === undefined), 'A 1Password reference replaces the password of a password profile')
 
 export const AccountRequest = z.strictObject({ provider: z.enum(ACCOUNT_PROVIDERS), action: z.enum(['start', 'status', 'cancel', 'disconnect']) })
 export const AiProvider = z.enum(PROVIDERS)
@@ -174,6 +185,7 @@ export const SettingsPatch = z
     termSmoothCaret: z.boolean(),
     termLigatures: z.boolean(),
     aiReadOnly: z.boolean(),
+    aiLocalOnly: z.boolean(),
     aiProvider: AiProvider,
     openaiModel: z.string().trim().min(1).max(200),
     geminiModel: z.string().trim().min(1).max(200),
@@ -192,7 +204,11 @@ export const SettingsPatch = z
     filesOnConnect: z.boolean(),
     autoReconnect: z.boolean(),
     termHighlight: z.boolean(),
+    termHighlightSets: z.array(z.string().regex(SET_ID)).max(LIMITS.sets + 1),
     termAutocomplete: z.boolean(),
+    pasteLineDelayMs: z.number().int().min(0).max(5000),
+    pasteCharDelayMs: z.number().int().min(0).max(100),
+    pasteWaitPrompt: z.boolean(),
     termFontFamily: z.string().max(200).regex(/^[\w\s"',.-]*$/, 'letters, spaces, quotes and commas only'),
     termFontSize: z.number().min(8).max(32),
     termLineHeight: z.number().min(1).max(2),

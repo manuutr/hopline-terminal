@@ -151,6 +151,68 @@ describe('HostTab', () => {
   })
 })
 
+describe('HostTab: a password read from 1Password lives for one attempt', () => {
+  const opSpec = (): OpenSpec => {
+    const s = spec()
+    s.auth = { username: 'admin', password: 'from-op-1', transient: true }
+    s.jump = [{ host: 'jump', port: 22, username: 'ops', label: 'bastion', auth: { username: 'ops', password: 'jump-op-1', transient: true } }]
+    return s
+  }
+
+  it('forgets it after the attempt and asks main again before a reconnect', async () => {
+    const used: (string | undefined)[] = []
+    let n = 1
+    const refreshAuth = vi.fn(async (s: OpenSpec) => {
+      n++
+      s.auth = { username: 'admin', password: `from-op-${n}`, transient: true }
+      s.jump![0]!.auth = { username: 'ops', password: `jump-op-${n}`, transient: true }
+      return null
+    })
+    const tab = new HostTab(opSpec(), {
+      state: () => {},
+      makeTransport: (s, password) => {
+        used.push(password, s.jump?.[0]?.auth.password)
+        return new FakeTransport()
+      },
+      refreshAuth
+    })
+    await tab.connect()
+    // The first attempt used what main read when it opened the tab; nothing was asked.
+    expect(refreshAuth).not.toHaveBeenCalled()
+    expect(tab.spec.auth.password).toBeUndefined()
+    expect(tab.spec.jump![0]!.auth.password).toBeUndefined()
+    await tab.reconnect()
+    expect(refreshAuth).toHaveBeenCalledTimes(1)
+    expect(used).toEqual(['from-op-1', 'jump-op-1', 'from-op-2', 'jump-op-2'])
+    expect(tab.spec.auth.password).toBeUndefined()
+    // A password the user typed wins: 1Password is not asked.
+    await tab.reconnect('typed')
+    expect(refreshAuth).toHaveBeenCalledTimes(1)
+    expect(used.at(-2)).toBe('typed')
+    tab.dispose()
+  })
+
+  it('a failed read leaves the tab down with the reason', async () => {
+    const states: string[] = []
+    const tab = new HostTab(opSpec(), { state: (i) => states.push(i.state), makeTransport: () => new FakeTransport(), refreshAuth: async () => 'Core admin: 1Password CLI is not signed in.' })
+    await tab.connect()
+    await expect(tab.reconnect()).rejects.toThrow(/not signed in/)
+    expect(states.at(-1)).toBe('down')
+    expect(tab.info().detail).toMatch(/not signed in/)
+    tab.dispose()
+  })
+
+  it('a stored (vault) password is kept for reconnects as before', async () => {
+    const refreshAuth = vi.fn(async () => null)
+    const tab = new HostTab(spec(), { state: () => {}, makeTransport: () => new FakeTransport(), refreshAuth })
+    await tab.connect()
+    expect(tab.spec.auth.password).toBe('pw')
+    await tab.reconnect()
+    expect(refreshAuth).not.toHaveBeenCalled()
+    tab.dispose()
+  })
+})
+
 describe('HostTab lifecycle (review fixes)', () => {
   it('a superseded connect neither clears the new transport nor reports failure', async () => {
     let release!: () => void
@@ -349,5 +411,110 @@ describe('saved forwards on connect (review M4, M10)', () => {
     expect(tab.savedForwards()).toEqual([])
     expect(tab.forwards).toBeNull()
     tab.dispose()
+  })
+})
+
+describe('paced paste in the session host', () => {
+  const pasteMsgs = (port: FakePort) => port.sent.filter((m) => m.t === 'paste')
+
+  it('off (the default): a paste is written exactly as typing it would be', async () => {
+    const { t, port } = await open()
+    port.fromRenderer({ t: 'p', d: 'show clock\rshow version\r' })
+    expect(t.written).toEqual(['show clock\rshow version\r'])
+    expect(pasteMsgs(port).filter((m) => !m.done)).toEqual([])
+  })
+
+  it('on: lines go one by one, with progress; single lines and keystrokes are never delayed', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 40, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'show clock' })
+    expect(t.written).toEqual(['show clock'])
+    t.written = []
+    port.fromRenderer({ t: 'p', d: 'one\rtwo\rthree\r' })
+    expect(t.written).toEqual(['one\r'])
+    expect(tab.pasting()).toBe(true)
+    // Typed meanwhile: held until the paste ends, not mixed into its lines.
+    port.fromRenderer({ t: 'w', d: 'x' })
+    expect(t.written).toEqual(['one\r'])
+    await tick(150)
+    expect(t.written).toEqual(['one\r', 'two\r', 'three\r', 'x'])
+    expect(pasteMsgs(port).slice(1)).toEqual([
+      { t: 'paste', sent: 0, total: 3 },
+      { t: 'paste', sent: 1, total: 3 },
+      { t: 'paste', sent: 2, total: 3 },
+      { t: 'paste', sent: 3, total: 3 },
+      { t: 'paste', sent: 3, total: 3, done: true }
+    ])
+    expect(tab.pasting()).toBe(false)
+  })
+
+  it('Esc (cancel) stops after the current line; Ctrl-C stops at once and still reaches the device', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 30, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\rc\r' })
+    port.fromRenderer({ t: 'pc' })
+    await tick(100)
+    expect(t.written).toEqual(['a\r'])
+    expect(pasteMsgs(port).at(-1)).toEqual({ t: 'paste', sent: 1, total: 3, done: true, cancelled: true })
+    await tick(200)
+    expect(port.text()).toContain('Paste stopped: 1 of 3 lines sent.')
+
+    t.written = []
+    port.fromRenderer({ t: 'p', d: 'd\re\rf\r' })
+    port.fromRenderer({ t: 'w', d: 'zz' })
+    port.fromRenderer({ t: 'w', d: '\x03' })
+    await tick(100)
+    // The held "zz" is dropped with the rest: Ctrl-C clears the line anyway.
+    expect(t.written).toEqual(['d\r', '\x03'])
+  })
+
+  it('waits for the prompt between lines when asked', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 0, charMs: 0, waitPrompt: true })
+    t.emit('data', Buffer.from('core-sw1#'))
+    port.fromRenderer({ t: 'p', d: 'conf t\rinterface Gi1/0/1\r' })
+    expect(t.written).toEqual(['conf t\r'])
+    t.emit('data', Buffer.from('conf t\r\nEnter configuration commands, one per line.\r\n'))
+    expect(t.written).toHaveLength(1)
+    t.emit('data', Buffer.from('core-sw1(config)#'))
+    expect(t.written).toEqual(['conf t\r', 'interface Gi1/0/1\r'])
+  })
+
+  it('stops when the connection drops, and the executor does not type during a paste', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 30, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\r' })
+    const { execute } = await import('../src/session-host/executor')
+    const r = await execute(tab, 'iosxe', 'show clock', { timeoutMs: 1000, capBytes: 1000 })
+    expect(r.status).toBe('error')
+    expect(r.error).toMatch(/paste is still being sent/)
+    t.emit('close', 'connection reset')
+    await tick(80)
+    expect(t.written).toEqual(['a\r'])
+    expect(pasteMsgs(port).at(-1)).toMatchObject({ done: true, cancelled: true })
+  })
+
+  it('a reloaded window gets the running paste back', async () => {
+    const { tab, port } = await open()
+    tab.setPace({ lineMs: 1000, charMs: 0, waitPrompt: false })
+    port.fromRenderer({ t: 'p', d: 'a\rb\r' })
+    expect(pasteMsgs(port).length).toBeGreaterThan(0)
+    const next = new FakePort()
+    tab.attach(next)
+    expect(next.sent.filter((m) => m.t === 'paste')).toEqual([{ t: 'paste', sent: 1, total: 2 }])
+    tab.dispose()
+    // With none running, a new window is told so (a strip left from a restarted host clears).
+    const quiet = await open()
+    expect(quiet.port.sent.filter((m) => m.t === 'paste')).toEqual([{ t: 'paste', sent: 0, total: 0, done: true }])
+  })
+
+  it('a huge paste of blank lines is classified in linear time', async () => {
+    const { t, tab, port } = await open()
+    tab.setPace({ lineMs: 10, charMs: 0, waitPrompt: false })
+    const blank = 'x' + '\r '.repeat(400_000)
+    const at = performance.now()
+    port.fromRenderer({ t: 'p', d: blank })
+    expect(performance.now() - at).toBeLessThan(500)
+    expect(t.written).toEqual([blank])
   })
 })

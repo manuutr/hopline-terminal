@@ -12,6 +12,7 @@ import { tickBgp, type Device, type SimPlatform } from './state.ts'
 import { resolveDevice } from './server.ts'
 import type { ScenarioOptions } from './scenarios/index.ts'
 import { runtime } from './core/runtime.ts'
+import { Rommon } from './rommon.ts'
 
 export interface TelnetSimOptions {
   device: Device | SimPlatform
@@ -22,11 +23,18 @@ export interface TelnetSimOptions {
   username?: string
   password?: string
   log?: (msg: string) => void
+  /**
+   * A ROMMON console instead of IOS: no login, XMODEM/YMODEM in both directions (rommon.ts). The
+   * map is its flash (shared by every connection); preload files a test will download.
+   */
+  rommon?: { files?: Map<string, Uint8Array> }
 }
 
 export interface RunningTelnetSim {
   port: number
   device: Device
+  /** ROMMON mode: the files in flash. */
+  files: Map<string, Uint8Array>
   close: () => Promise<void>
 }
 
@@ -67,7 +75,7 @@ type OptState = 'no' | 'pending' | 'yes'
 /** One Telnet client connection. */
 class TelnetSession {
   private readonly sock: Socket
-  private readonly opts: { device: Device; username: string; password: string; log: (msg: string) => void }
+  private readonly opts: { device: Device; username: string; password: string; log: (msg: string) => void; rommon?: Map<string, Uint8Array> }
   // Negotiation: `pending` means we asked and wait for the answer, so the answer is not re-acked.
   private readonly ours = new Map<number, OptState>()
   private readonly theirs = new Map<number, OptState>()
@@ -84,8 +92,9 @@ class TelnetSession {
   private swallowLF = false
   private rows = 24
   private shell: Shell | undefined
+  private rommon: Rommon | undefined
 
-  constructor(sock: Socket, opts: { device: Device; username: string; password: string; log: (msg: string) => void }) {
+  constructor(sock: Socket, opts: { device: Device; username: string; password: string; log: (msg: string) => void; rommon?: Map<string, Uint8Array> }) {
     this.sock = sock
     this.opts = opts
   }
@@ -95,8 +104,14 @@ class TelnetSession {
     this.ask(WILL, SGA)
     this.ask(DO, NAWS)
     this.ask(DO, TTYPE)
-    this.write(`${CRLF}${CRLF}User Access Verification${CRLF}${CRLF}Username: `)
     this.sock.on('data', (buf: Buffer) => this.input(buf))
+    this.sock.on('close', () => this.rommon?.stop())
+    if (this.opts.rommon) {
+      this.rommon = new Rommon({ write: (s) => this.write(s), raw: (b) => !this.sock.destroyed && this.sock.write(escapeIac(Buffer.from(b))) }, this.opts.rommon, this.opts.log)
+      this.rommon.start()
+      return
+    }
+    this.write(`${CRLF}${CRLF}User Access Verification${CRLF}${CRLF}Username: `)
   }
 
   private write(s: string): void {
@@ -114,10 +129,13 @@ class TelnetSession {
 
   private input(buf: Buffer): void {
     let text = ''
+    // ROMMON: data bytes after IAC unescaping, untouched (a transfer's CR NUL is file data).
+    const bytes: number[] = []
     for (const b of buf) {
       switch (this.pstate) {
         case 'data':
           if (b === IAC) this.pstate = 'iac'
+          else if (this.rommon) bytes.push(b)
           else if (b === 0 && this.afterCR) this.afterCR = false
           else {
             text += String.fromCharCode(b)
@@ -126,7 +144,8 @@ class TelnetSession {
           break
         case 'iac':
           if (b === IAC) {
-            text += '\xff'
+            if (this.rommon) bytes.push(IAC)
+            else text += '\xff'
             this.pstate = 'data'
           } else if (b >= WILL && b <= DONT) {
             this.verb = b
@@ -155,6 +174,7 @@ class TelnetSession {
           break
       }
     }
+    if (bytes.length) this.rommon!.feed(Uint8Array.from(bytes))
     if (text) this.text(text)
   }
 
@@ -259,6 +279,7 @@ class TelnetSession {
 export function startTelnetSim(opts: TelnetSimOptions): Promise<RunningTelnetSim> {
   const { username = 'admin', password = 'admin', log = () => {} } = opts
   const device = resolveDevice(opts.device, opts.scenario, opts.scenarioOptions)
+  const files = opts.rommon ? (opts.rommon.files ?? new Map<string, Uint8Array>()) : undefined
   const timer = setInterval(() => tickBgp(device), 1000)
   tickBgp(device)
 
@@ -267,7 +288,7 @@ export function startTelnetSim(opts: TelnetSimOptions): Promise<RunningTelnetSim
     sockets.add(sock)
     sock.on('close', () => sockets.delete(sock))
     sock.on('error', (e) => log(`${device.hostname}: telnet client error ${e.message}`))
-    new TelnetSession(sock, { device, username, password, log }).start()
+    new TelnetSession(sock, { device, username, password, log, ...(files ? { rommon: files } : {}) }).start()
   })
 
   return new Promise((resolve, reject) => {
@@ -281,6 +302,7 @@ export function startTelnetSim(opts: TelnetSimOptions): Promise<RunningTelnetSim
       resolve({
         port,
         device,
+        files: files ?? new Map(),
         close: () =>
           new Promise<void>((r) => {
             clearInterval(timer)

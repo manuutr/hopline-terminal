@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS, type CredentialInfo, type CredentialKind, type Folder, type KnownHost, type Platform, type PlatformDetection, type Session, type SessionColor, type SessionInput, type SessionPatch } from '@shared/types'
 import { inspectKey, type KeyInspection } from '../vault/keys'
+import { isWrapped, OP_MARKER, unwrapRef, wrapRef } from '../secrets/stored-ref'
 import type { DB } from '.'
 
 /** Encrypts secrets at rest: the vault's data key (AES-256-GCM). */
@@ -19,6 +20,8 @@ export interface CredentialSave {
   passphrase?: string | null
   /** Key profiles: already inspected (main read the file). Inspected here when omitted. */
   key?: KeyInspection
+  /** Password profiles: read the password from this 1Password reference on connect (replaces a stored password). */
+  secretRef?: string
 }
 
 /** Main-process only. Never expose through IPC. */
@@ -27,6 +30,8 @@ export interface ResolvedCredential {
   kind: CredentialKind
   secret?: string
   passphrase?: string
+  /** Password profiles: the password lives in 1Password at this reference (`secret` is then unset). */
+  secretRef?: string
 }
 
 /** A credential as export writes it (main only): metadata plus, when asked for, the secrets. */
@@ -63,7 +68,8 @@ const toInfo = (r: CredRow, usedBy: number): CredentialInfo => ({
   kind: r.kind,
   hasSecret: !!r.secret_enc,
   hasPassphrase: !!r.passphrase_enc,
-  keyType: r.key_type,
+  from1Password: r.kind === 'password' && !!r.secret_enc && r.key_type === OP_MARKER,
+  keyType: r.kind === 'key' ? r.key_type : null,
   keyFingerprint: r.key_fingerprint,
   keyEncrypted: !!r.key_encrypted,
   usedBy
@@ -448,7 +454,8 @@ export class Repo {
         const v = legacy?.[field]
         return v === undefined ? null : this.enc(id, v, field)
       }
-      secret = c.secret === undefined ? await carry('secret', 'secret_enc') : c.secret ? await this.enc(id, c.secret, 'secret') : null
+      if (c.kind === 'password' && c.secretRef !== undefined) secret = await this.enc(id, wrapRef(c.secretRef), 'secret')
+      else secret = c.secret === undefined ? await carry('secret', 'secret_enc') : c.secret ? await this.enc(id, c.secret, 'secret') : null
       if (c.kind === 'key') {
         passphrase = c.passphrase === undefined ? await carry('passphrase', 'passphrase_enc') : c.passphrase ? await this.enc(id, c.passphrase, 'passphrase') : null
         if (c.secret) key = c.key ?? inspectKey(c.secret, c.passphrase ?? undefined)
@@ -460,6 +467,8 @@ export class Repo {
         }
       }
     }
+    // Still a reference: a new one was given, or the stored one is kept as it is.
+    const fromOp = !!secret && (c.secretRef !== undefined || (c.secret === undefined && same && old.key_type === OP_MARKER))
     this.db
       .prepare(
         `INSERT INTO credentials (id, name, username, kind, secret_enc, passphrase_enc, scheme, key_type, key_fingerprint, key_encrypted, updated_at)
@@ -474,7 +483,8 @@ export class Repo {
         kind: c.kind,
         secret,
         passphrase,
-        keyType: key?.keyType ?? null,
+        // On a password row key_type only marks a 1Password reference (see secrets/stored-ref.ts).
+        keyType: c.kind === 'password' ? (fromOp ? OP_MARKER : null) : (key?.keyType ?? null),
         fingerprint: key?.fingerprint ?? null,
         encrypted: key?.encrypted ? 1 : 0,
         now: Date.now()
@@ -495,7 +505,7 @@ export class Repo {
       return { id, old: row.secret_enc }
     })
     const encrypted = await Promise.all(rows.map((row) => this.enc(row.id, password, 'secret')))
-    const update = this.db.prepare("UPDATE credentials SET secret_enc = ?, passphrase_enc = NULL, scheme = 'dek', updated_at = ? WHERE id = ? AND kind = 'password' AND secret_enc IS ?")
+    const update = this.db.prepare("UPDATE credentials SET secret_enc = ?, passphrase_enc = NULL, scheme = 'dek', key_type = NULL, updated_at = ? WHERE id = ? AND kind = 'password' AND secret_enc IS ?")
     const now = Date.now()
     this.db.transaction(() => {
       rows.forEach(({ id, old }, i) => {
@@ -525,7 +535,14 @@ export class Repo {
       if (r.scheme === 'os') return this.legacyUnseal?.(blob)
       return (await this.cipherOrThrow().decrypt(blob, aad(id, field))).toString('utf8')
     }
-    return { username: r.username, kind: r.kind, secret: await open(r.secret_enc, 'secret'), passphrase: await open(r.passphrase_enc, 'passphrase') }
+    const secret = await open(r.secret_enc, 'secret')
+    const passphrase = await open(r.passphrase_enc, 'passphrase')
+    // A wrapped 1Password reference is never a password. One that no longer parses is dropped (asked on connect).
+    if (isWrapped(secret)) {
+      const secretRef = r.kind === 'password' ? unwrapRef(secret) : null
+      return { username: r.username, kind: r.kind, passphrase, ...(secretRef ? { secretRef } : {}) }
+    }
+    return { username: r.username, kind: r.kind, secret, passphrase }
   }
 
   /** Rows still sealed directly by safeStorage (before the DEK scheme). */
@@ -574,7 +591,10 @@ export class Repo {
   /** Session-only vault start: secrets written last run are under a key that no longer exists. */
   dropEphemeralSecrets(): number {
     return this.db
-      .prepare(`UPDATE credentials SET secret_enc = NULL, passphrase_enc = NULL WHERE scheme = 'dek' AND (secret_enc IS NOT NULL OR passphrase_enc IS NOT NULL)`)
+      .prepare(
+        `UPDATE credentials SET secret_enc = NULL, passphrase_enc = NULL, key_type = CASE WHEN kind = 'password' THEN NULL ELSE key_type END
+         WHERE scheme = 'dek' AND (secret_enc IS NOT NULL OR passphrase_enc IS NOT NULL)`
+      )
       .run().changes
   }
 
@@ -587,7 +607,9 @@ export class Repo {
         continue
       }
       const c = await this.resolveCredential(info.id)
-      out.push({ ...info, ...(c?.secret !== undefined ? { secret: c.secret } : {}), ...(c?.passphrase !== undefined ? { passphrase: c.passphrase } : {}) })
+      // A 1Password reference travels wrapped, as the profile's secret (secrets/stored-ref.ts).
+      const secret = c?.secretRef ? wrapRef(c.secretRef) : c?.secret
+      out.push({ ...info, ...(secret !== undefined ? { secret } : {}), ...(c?.passphrase !== undefined ? { passphrase: c.passphrase } : {}) })
     }
     return out
   }
@@ -606,7 +628,8 @@ export class Repo {
            secret_enc = CASE WHEN @keep AND @secret IS NULL AND kind = @kind THEN secret_enc ELSE @secret END,
            passphrase_enc = CASE WHEN @keep AND @passphrase IS NULL AND kind = @kind THEN passphrase_enc ELSE @passphrase END,
            scheme = CASE WHEN @keep AND @secret IS NULL AND kind = @kind THEN scheme ELSE 'dek' END,
-           key_type=@keyType, key_fingerprint=@keyFingerprint, key_encrypted=@keyEncrypted, updated_at=@now`
+           key_type = CASE WHEN @keep AND @secret IS NULL AND kind = @kind AND @kind = 'password' THEN key_type ELSE @keyType END,
+           key_fingerprint=@keyFingerprint, key_encrypted=@keyEncrypted, updated_at=@now`
       )
       .run({ ...r, keyEncrypted: r.keyEncrypted ? 1 : 0, keep: keepSecrets ? 1 : 0, now: updatedAt })
     this.untomb('credential', r.id)

@@ -4,7 +4,7 @@ import { providerLabel } from '../ai/setup-parts'
 import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
 import { FocusedVitals } from '../liveness/StatusVitals'
-import { ArrowUpCircle, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
+import { ArrowUpCircle, Laptop, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { showOverview } from '../workspace/store'
 import { closeFiles, openFiles, useFiles } from '../files/store'
@@ -18,6 +18,7 @@ import { openUnlock } from '../vault/UnlockDialog'
 import { useShortcutMap } from '../../lib/actions'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { useTrust } from '../trust/store'
+import { localOnlySource, localOnlyTooltip } from '@shared/local-only'
 import { isRunning, useFleet } from '../fleet/store'
 import { usePrivacy } from '../privacy/store'
 import { UPDATE_READY_TEXT } from '@shared/privacy'
@@ -143,6 +144,10 @@ export function StatusBar(): React.JSX.Element {
   const focusedTab = useUi(activeTab)
   const { settings, vault, sessions, quick } = useUi()
   const readOnlyLocked = useTrust((s) => s.policy.locks.readOnly)
+  const policyLocalOnly = useTrust((s) => s.policy.locks.assistantLocalOnly)
+  const policyName = useTrust((s) => (s.policy.state === 'active' ? s.policy.name : null))
+  // Shown while a rule keeps the assistant on-device (main enforces it; this only says so).
+  const localOnly = localOnlySource({ assistantLocalOnly: policyLocalOnly }, settings)
   // A fleet run keeps going (and spending tokens) when its view is closed (review P1-8): say so here,
   // and reopen the view on a click.
   const fleetAway = useFleet((s) => isRunning(s) && !s.open)
@@ -238,6 +243,14 @@ export function StatusBar(): React.JSX.Element {
           >
             {vault.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
             {vault.locked ? 'locked' : 'vault'}
+          </button>
+        </Tooltip>
+      )}
+      {localOnly && (
+        <Tooltip label={localOnlyTooltip(localOnly, policyName)} side="top">
+          <button data-testid="local-only-status" data-managed={localOnly === 'policy' || undefined} className={cn(item, 'text-fg-muted')} onClick={() => openSettings('aiLocalOnly')}>
+            <Laptop className="size-3" />
+            Local only
           </button>
         </Tooltip>
       )}

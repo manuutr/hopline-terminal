@@ -4,6 +4,7 @@ import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
 import { PLATFORMS } from '@hopline/guard'
 import { parseEndpoint } from '@shared/ollama'
+import { localOnlyRefusal, policyImpliesLocalOnly } from '@shared/local-only'
 import { NO_LOCKS, type PolicyInfo, type PolicyLocks } from '@shared/policy'
 import { POLICY_INVALID_RULE } from '@shared/policy-deny'
 import { parseDsn } from '@shared/privacy'
@@ -77,6 +78,8 @@ export const PolicySchema = z
     blockedCommands: z.partialRecord(z.enum(PLATFORM_KEYS), z.array(PATTERN).max(200)).optional(),
     allowedProviders: z.array(z.enum(PROVIDERS)).max(PROVIDERS.length).optional(),
     allowedOllamaEndpoints: z.array(Endpoint).min(1).max(50).optional(),
+    /** `true`: the assistant may only use on-device models (Ollama at localhost); everything else is refused in main. */
+    assistantLocalOnly: z.boolean().optional(),
     fleet: z
       .object({
         maxConcurrency: z.number().int().min(1).max(8).optional(),
@@ -114,10 +117,15 @@ const originOf = (e: string): string => {
 export function locksOf(p: Policy): PolicyLocks {
   const blocked: Record<string, string[]> = {}
   for (const [k, v] of Object.entries(p.blockedCommands ?? {})) if (v?.length) blocked[k] = v.map((s) => s.trim())
+  const allowedProviders = p.allowedProviders ? [...new Set(p.allowedProviders)] : null
+  const allowedOllamaEndpoints = p.allowedOllamaEndpoints ? p.allowedOllamaEndpoints.map(originOf) : null
   return {
     readOnly: !!p.readOnly,
-    allowedProviders: p.allowedProviders ? [...new Set(p.allowedProviders)] : null,
-    allowedOllamaEndpoints: p.allowedOllamaEndpoints ? p.allowedOllamaEndpoints.map(originOf) : null,
+    allowedProviders,
+    allowedOllamaEndpoints,
+    assistantLocalOnly: !!p.assistantLocalOnly || policyImpliesLocalOnly({ allowedProviders, allowedOllamaEndpoints }),
+    tftpDisabled: !!p.disableTftpServer,
+    tftpReceiveDisabled: !!p.disableTftpServer || !!p.disableTftpReceive,
     blockedCommands: blocked,
     fleetMaxConcurrency: p.fleet?.maxConcurrency ?? null,
     fleetMaxTokenBudget: p.fleet?.maxTokenBudget ?? null,
@@ -127,9 +135,7 @@ export function locksOf(p: Policy): PolicyLocks {
     updatesDisabled: !!p.disableUpdates,
     updateChannel: p.updateChannel ?? null,
     crashReportsDisabled: !!p.disableCrashReports,
-    crashReportDsn: p.crashReportDsn ?? null,
-    tftpDisabled: !!p.disableTftpServer,
-    tftpReceiveDisabled: !!p.disableTftpServer || !!p.disableTftpReceive
+    crashReportDsn: p.crashReportDsn ?? null
   }
 }
 
@@ -299,6 +305,9 @@ export class PolicyService {
       const origin = u ? `${u.protocol}//${u.host}` : ''
       if (!this.locks.allowedOllamaEndpoints.includes(origin)) return `This Ollama server is not allowed by the team policy (allowed: ${this.locks.allowedOllamaEndpoints.join(', ')}).`
     }
+    // Local only: also when the provider rules alone would allow it (an `assistantLocalOnly` policy
+    // with no endpoint list still refuses a remote Ollama server). No endpoint known: not on-device.
+    if (this.locks.assistantLocalOnly) return localOnlyRefusal(provider, endpoint, 'policy')
     return null
   }
 }

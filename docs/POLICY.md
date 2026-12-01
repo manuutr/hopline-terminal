@@ -47,6 +47,7 @@ All keys except `version` are optional. Anything not set stays the user's choice
 | `blockedCommands` | object | Extra commands to refuse, by platform. Keys: `all` or a platform id (`ios`, `iosxe`, `nxos`, `iosxr`, `asa`, `c9800`, `aireos`, `ciscosb`, `ftd`, `eos`, `junos`, `panos`, `fortios`, `aoscx`, `vrp`). Values: up to 200 patterns each (printable ASCII, up to 200 characters). See below. |
 | `allowedProviders` | array of `"anthropic"`, `"openai"`, `"gemini"`, `"ollama"`, `"chatgpt"`, `"copilot"` | Only these providers can be connected, tested or used. `[]` allows none: the assistant panel says it is off by policy, and fleet investigations cannot start. Account clients also require a policy that permits client-side prompt logging in place of an exact wire log. |
 | `allowedOllamaEndpoints` | array of URLs (1–50) | Ollama may only be used at these servers (compared by scheme, host and port), e.g. your own GPU box. |
+| `assistantLocalOnly` | boolean | `true`: the assistant may only use a model on the user's own machine, which means Ollama at a loopback address (`localhost`, `127.0.0.0/8`, `::1`). Main refuses every cloud provider, account client and remote Ollama server, including a GPU box on your network. The user's "Keep the assistant on this machine" setting is locked on, and the status bar shows **Local only**. See [Local only](#local-only). |
 | `fleet.maxConcurrency` | integer 1–8 | Upper limit for devices a fleet investigation works on at once. |
 | `fleet.maxTokenBudget` | integer 20,000–4,000,000 | Upper limit for a fleet run's token budget. |
 | `maxRunTokenBudget` | integer 5,000–4,000,000 | Upper limit for the per-question token budget in the assistant panel. A user's lower setting is kept. |
@@ -87,6 +88,19 @@ Blocking any one member of a group blocks them all (blocking `show startup-confi
 
 The refusal is audited as `blocked by team policy ("<pattern>")`. The session host re-checks the same list before running anything, so a command signed in main is still refused there.
 
+### Local only
+
+The assistant is **local only** when either:
+
+- the policy sets `"assistantLocalOnly": true`, or
+- its provider rules already allow nothing else: `allowedProviders` is `["ollama"]` and every entry of `allowedOllamaEndpoints` is a loopback address.
+
+`"allowedProviders": ["ollama"]` without an endpoint list is not local only: it still allows a remote Ollama server. An empty `allowedProviders` turns the assistant off instead.
+
+On-device is decided on the parsed URL: `http://127.1:11434` and `http://[::1]:11434` are loopback; `http://localhost.evil.com:11434`, a LAN address and `0.0.0.0` are not. The rules combine: `assistantLocalOnly` with an `allowedOllamaEndpoints` list that has no loopback server leaves no usable model, and the assistant says why.
+
+Users can turn the same restriction on for themselves in Settings › Assistant (**Keep the assistant on this machine**); a policy only makes it impossible to turn off.
+
 ## Examples
 
 Air-gapped network, updates through your own software distribution, nothing sent anywhere:
@@ -99,6 +113,17 @@ Air-gapped network, updates through your own software distribution, nothing sent
   "disableCrashReports": true,
   "allowedProviders": ["ollama"],
   "allowedOllamaEndpoints": ["http://10.50.0.20:11434"]
+}
+```
+
+Each engineer's own laptop model only, nothing to the cloud or a shared server:
+
+```json
+{
+  "version": 1,
+  "name": "ACME NetOps",
+  "assistantLocalOnly": true,
+  "requireEgressLog": true
 }
 ```
 

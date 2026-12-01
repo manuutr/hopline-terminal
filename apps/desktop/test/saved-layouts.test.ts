@@ -131,7 +131,7 @@ describe('layout storage in main', () => {
 
   it('answers "reopen on launch" once per run, and only with the setting on', async () => {
     const lab = { start: async () => ({}) as never, info: () => ({}) as never }
-    const pickers = { openTheme: async () => null, saveTheme: async () => null }
+    const pickers = { openTheme: async () => null, saveTheme: async () => null, openRules: async () => null, saveRules: async () => null }
     const { store } = mem()
     store.setLayouts(good)
     let on = false

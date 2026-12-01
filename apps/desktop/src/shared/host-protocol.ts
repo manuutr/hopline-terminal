@@ -3,8 +3,9 @@
  * Data to and from the renderer does NOT pass through here: each tab gets its own MessagePort.
  */
 import type { AnyPlatform } from './cli'
-import type { ConnState, HostPrompt, SerialLines, SessionVitals, Session, TabInfo } from './types'
+import type { ConnState, HostPrompt, PasteProgress, SerialLines, SessionVitals, Session, TabInfo } from './types'
 import type { Direction, FilesOp, ForwardSpec, ForwardStatus } from './files'
+import type { PaceConfig } from './paste-pace'
 
 /** Credentials resolved by main from the vault (never from the renderer, except a typed password). */
 export interface AuthSpec {
@@ -13,6 +14,11 @@ export interface AuthSpec {
   privateKey?: string
   passphrase?: string
   useAgent?: boolean
+  /**
+   * The password was read from 1Password for this attempt: the host forgets it once the attempt
+   * ends and asks main for a fresh one (HostAsk 'auth') before the next.
+   */
+  transient?: boolean
 }
 
 /** Everything the host needs to open a tab. Secrets are resolved by main from the vault. */
@@ -35,6 +41,8 @@ export interface OpenSpec {
     keepAliveSec: number
     autoReconnect: boolean
     log: { dir: string; template: string; timestamps: boolean; rotateDaily: boolean }
+    /** Paste pacing for multi-line pastes (absent: off). Updated live with a `pace` message. */
+    pace?: PaceConfig
   }
 }
 
@@ -113,6 +121,10 @@ export type MainToHost =
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'xfer-cancel'; xferId: string }
   | { t: 'fwd'; id: number; tabId: string; op: FwdOp }
+  /** XMODEM/YMODEM on the tab's own connection; answered when done. Bytes travel as xfer-data/xfer-ack. */
+  | { t: 'modem'; id: number; tabId: string; spec: ModemSpec }
+  /** The tab's paste pacing changed (Settings or a session/folder override). */
+  | { t: 'pace'; tabId: string; pace: PaceConfig }
   /** The tab's direct socket addresses ({ local, remote } or null), for the TFTP server defaults. */
   | { t: 'peer'; id: number; tabId: string }
 
@@ -128,6 +140,8 @@ export type HostToMain =
   /** Upload flow control: the host wrote `n` more bytes to the device. */
   | { t: 'xfer-ack'; xferId: string; n: number }
   | { t: 'fwd-state'; tabId: string; forwards: ForwardStatus[] }
+  /** XMODEM/YMODEM progress (blocks, bytes, retries). */
+  | { t: 'xfer-progress'; xferId: string; blocks: number; bytes: number; retries: number; total?: number }
 
 /** One file transfer, as main asks the host to run it. Local files never reach the host. */
 export interface XferSpec {
@@ -142,12 +156,44 @@ export interface XferSpec {
   exclusive?: boolean
 }
 
+/** Serial-console file transfer protocols (session-host/modem.ts). */
+export type ModemVariant = 'xmodem' | 'xmodem-1k' | 'ymodem'
+
+/** One XMODEM/YMODEM transfer, as main asks the host to run it. Local files never reach the host. */
+export interface ModemSpec {
+  xferId: string
+  direction: Direction
+  /** Receive: `xmodem` (CRC, checksum fallback) or `ymodem`. */
+  variant: ModemVariant
+  /** Upload: the base name YMODEM announces in block 0. */
+  name?: string
+  /** Upload: the local file's size. */
+  size?: number
+  /** Download: refuse a larger file. */
+  maxBytes?: number
+}
+
+export interface ModemResult {
+  blocks: number
+  bytes: number
+  retries: number
+  /** YMODEM receive: what block 0 said (device input, not yet a safe local name). */
+  name?: string
+  size?: number
+  /** YMODEM receive: the device offered more files; they were refused. */
+  moreFiles?: boolean
+}
+
 export type FwdOp = { op: 'start'; spec: ForwardSpec } | { op: 'stop'; fid: string } | { op: 'remove'; fid: string } | { op: 'list' }
 
 /** Questions the host needs main (and maybe the user) to answer. */
 export type HostAsk =
   | { kind: 'host-key'; host: string; port: number; fingerprint: string }
+  /** Credentials again, for a reconnect of a tab whose password is read from 1Password (answer: HostAuthAnswer). */
+  | { kind: 'auth' }
   | (Extract<HostPrompt, { kind: 'keyboard-interactive' | 'secret' }> & { retry?: PromptRetry })
+
+export type HostAuthAnswer = { auth: AuthSpec; jump: AuthSpec[] } | { error: string }
 
 /** The device rejected the previous answer (see Prompter in @hopline/transports). */
 export interface PromptRetry {
@@ -164,6 +210,8 @@ export type PortToRenderer =
   | { t: 's'; state: ConnState; detail?: string }
   /** Serial tabs: the modem lines as the port has them (after a change, a BREAK, or connect). */
   | ({ t: 'sig' } & SerialLines)
+  /** A paced paste: lines sent of total; `done` once it ended (all sent, or cancelled). */
+  | ({ t: 'paste' } & PasteProgress)
 export type PortToHost =
   | { t: 'w'; d: string }
   | { t: 'r'; cols: number; rows: number }
@@ -171,3 +219,7 @@ export type PortToHost =
   /** Send Break (serial BREAK, Telnet IAC BRK, SSH break request). */
   | { t: 'b' }
   | { t: 'sig'; dtr?: boolean; rts?: boolean }
+  /** A confirmed multi-line paste: paced by the host when the tab's pacing is on, else written as typed. */
+  | { t: 'p'; d: string }
+  /** Stop the paced paste after the line being sent (Esc, the strip's Cancel). */
+  | { t: 'pc' }
