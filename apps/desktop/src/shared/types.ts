@@ -243,6 +243,11 @@ export interface Settings {
   termLigatures: boolean
   /** Global AI read-only switch. When on, the agent can only run read-only commands. */
   aiReadOnly: boolean
+  /**
+   * "Keep the assistant on this machine": only on-device models (Ollama at a loopback address) are
+   * used; main refuses every other provider and endpoint. Forced on by a policy's `assistantLocalOnly`.
+   */
+  aiLocalOnly: boolean
   aiProvider: AiProviderId
   /** Anthropic model id. */
   aiModel: string
@@ -581,6 +586,30 @@ export interface AgentRequest {
    * user in ```cli fences, and main classifies them as clickable suggestions (Run for reads only).
    */
   summon?: boolean
+}
+
+/** The one-time chaining of the rows that existed before the chain (the 1.5 upgrade). */
+export interface AuditChainGenesis {
+  /** When the upgrade chained them (ms). */
+  at: number
+  rows: number
+  /** The newest row chained then; rows after it were chained when written. */
+  lastId: number
+}
+
+/** "Verify integrity": the chain recomputed from the first row (main/db/audit.ts). */
+export type AuditVerifyResult =
+  | { ok: true; rows: number; head: string; lastId: number | null; genesis: AuditChainGenesis | null }
+  | { ok: false; rows: number; brokenId: number; problem: string; genesis: AuditChainGenesis | null }
+
+export type AuditExportFormat = 'jsonl' | 'md'
+
+export interface AuditExportResult {
+  /** Null: the save dialog was cancelled. */
+  file: string | null
+  rows: number
+  head: string | null
+  verified: boolean
 }
 
 export interface AuditRow {
@@ -1126,6 +1155,10 @@ export interface HoplineApi {
   }
   audit: {
     list(limit?: number): Promise<AuditRow[]>
+    /** Recompute the hash chain in main (batched; a large log takes a moment). */
+    verify(): Promise<AuditVerifyResult>
+    /** Verify, then save the whole log through main's save dialog. */
+    exportTo(format: AuditExportFormat): Promise<AuditExportResult>
   }
   workspaceChat: import('./workspace-chat').WorkspaceChatApi
   packets: import('./packets').PacketsApi

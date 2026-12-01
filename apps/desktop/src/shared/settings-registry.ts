@@ -63,6 +63,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'ollamaEndpoint', section: 'assistant', label: 'Ollama server', keywords: 'endpoint url local air-gapped' },
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
   { key: 'aiReadOnly', section: 'assistant', label: 'Read-only mode', keywords: 'safety changes config write allow' },
+  { key: 'aiLocalOnly', section: 'assistant', label: 'Keep the assistant on this machine', keywords: 'local only on-device offline ollama localhost air-gapped cloud privacy' },
   { key: 'summonDoubleTap', section: 'assistant', label: 'Double-tap Ctrl to ask', keywords: 'summon ask hopline shortcut modifier command key cmd quick' },
   { key: 'inlineHints', section: 'assistant', label: 'Inline hints', keywords: 'explain fix error chip selection ask catch-up summarize suggestions proactive' },
   { key: 'aiRunTokenBudget', section: 'assistant', label: 'Run budget', keywords: 'tokens cost limit' },

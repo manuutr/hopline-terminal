@@ -42,6 +42,8 @@ export function providerName(id: string): string {
   return cloud ? CLOUD[cloud].label : id
 }
 
-export function providerAllowed(id: typeof PROVIDERS[number], locks: PolicyLocks | null): boolean {
+/** `localOnly`: the user's "Keep the assistant on this machine" (the policy's own is in `locks`); only Ollama can qualify. */
+export function providerAllowed(id: typeof PROVIDERS[number], locks: PolicyLocks | null, localOnly = false): boolean {
+  if ((localOnly || locks?.assistantLocalOnly) && id !== 'ollama') return false
   return !locks || (!locks.aiDisabled && (!locks.allowedProviders || locks.allowedProviders.includes(id)) && !(isAccount(id) && locks.egressLogRequired))
 }

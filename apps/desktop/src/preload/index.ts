@@ -196,7 +196,7 @@ const api: HoplineApi = {
     runSuggestion: (suggestionId) => inv('agent:runSuggestion', suggestionId),
     onEvent: (cb) => on<[AgentEvent]>('agent:event', cb)
   },
-  audit: { list: (limit) => inv('audit:list', limit) },
+  audit: { list: (limit) => inv('audit:list', limit), verify: () => inv('audit:verify'), exportTo: (format) => inv('audit:export', format) },
   egress: {
     list: (q) => inv('egress:list', q ?? {}),
     search: (q) => inv('egress:search', q ?? {}),

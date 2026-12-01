@@ -389,6 +389,12 @@ export function SettingsDialog(): React.JSX.Element {
                     {locks.readOnly && <Managed what="Read-only mode" />}
                   </div>
                 </Row>
+                <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused.">
+                  <div className="flex items-center gap-2">
+                    <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
+                    {locks.assistantLocalOnly && <Managed what="Keep the assistant on this machine" />}
+                  </div>
+                </Row>
                 <TrustRows form={form} up={up} />
                 <Row k="commandTimeoutMs" label="Command timeout" hint="Per agent command. Ctrl-C is sent when exceeded.">
                   <div className="flex items-center gap-2">

@@ -31,7 +31,8 @@ describe('settings registry: search, openSettings and deep links read one list',
   })
 
   it('search matches labels first, then sections and keywords; every word must match', () => {
-    expect(searchSettings('keep')[0]!.def.key).toBe('keepAliveSec')
+    expect(searchSettings('keep-alive')[0]!.def.key).toBe('keepAliveSec')
+    expect(searchSettings('keep')[0]!.def.key).toBe('aiLocalOnly')
     // A keyword finds it (SecureCRT calls it anti-idle).
     expect(searchSettings('anti-idle').map((h) => h.def.key)).toContain('keepAliveSec')
     // "theme" hits both themes; the label matches outrank keyword-only ones.
@@ -43,7 +44,7 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(searchSettings('zzzz nothing')).toEqual([])
     expect(searchSettings('   ')).toEqual([])
     // Accents and case do not matter.
-    expect(searchSettings('KÉEP')[0]!.def.key).toBe('keepAliveSec')
+    expect(searchSettings('KÉEP-ALIVE')[0]!.def.key).toBe('keepAliveSec')
   })
 
   it('openSettings targets: a key, a section, a tab, section/key; unknown opens General', () => {

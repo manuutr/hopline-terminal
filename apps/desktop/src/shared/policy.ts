@@ -14,6 +14,12 @@ export interface PolicyLocks {
   allowedProviders: PolicyProvider[] | null
   /** Ollama servers allowed (exact origins); null: any. */
   allowedOllamaEndpoints: string[] | null
+  /**
+   * The assistant may only use on-device models (Ollama at a loopback address; shared/local-only.ts).
+   * True when the policy sets `assistantLocalOnly`, or when its provider rules already allow nothing
+   * else (Ollama only, every allowed server loopback). The status bar shows "Local only".
+   */
+  assistantLocalOnly: boolean
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -46,6 +52,7 @@ export const NO_LOCKS: PolicyLocks = {
   readOnly: false,
   allowedProviders: null,
   allowedOllamaEndpoints: null,
+  assistantLocalOnly: false,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,
