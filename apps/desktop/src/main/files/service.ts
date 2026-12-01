@@ -84,6 +84,8 @@ interface Job {
   capture?: boolean
   /** XMODEM/YMODEM: what the host reported (a refused second file in the batch). */
   modem?: ModemResult
+  /** XMODEM/YMODEM upload: bytes the host wrote to the device (frames and resends), success or not. */
+  written?: number
   ctrl?: { cancelled: boolean; wake?: () => void; acked: number; unacked: number }
   lastEmit?: number
   speedAt?: { t: number; done: number }
@@ -689,7 +691,9 @@ export class TransferService {
     const verb = it.direction === 'upload' ? 'put' : 'get'
     const hash = it.sha256 ? `sha256 ${it.sha256} md5 ${it.md5}` : ''
     const local = `local ${it.localName}`
-    const modem = isModem(it.protocol) ? `; ${it.size} bytes, ${it.blocks ?? 0} blocks, ${it.retries ?? 0} retries${j.modem?.moreFiles ? '; further files in the batch refused' : ''}` : ''
+    // An upload records what really went to the device, not the file size (review 1.5 M6).
+    const sent = isModem(it.protocol) && it.direction === 'upload' ? `; ${j.written ?? 0} bytes written to the device` : ''
+    const modem = isModem(it.protocol) ? `; ${it.size} bytes, ${it.blocks ?? 0} blocks, ${it.retries ?? 0} retries${j.modem?.moreFiles ? '; further files in the batch refused' : ''}${sent}` : ''
     const reason = (it.state === 'done' ? `${hash}; ${local}${it.resumedFrom ? `; resumed at ${it.resumedFrom}` : ''}` : it.state === 'cancelled' ? `cancelled by the user; ${local}` : `${it.error ?? 'failed'}; ${local}`) + modem
     this.deps.audit.append({
       sessionId: j.sessionId,
@@ -702,7 +706,7 @@ export class TransferService {
       reason,
       approver: 'user',
       durationMs: it.startedAt ? Date.now() - it.startedAt : null,
-      bytes: it.done,
+      bytes: isModem(it.protocol) && it.direction === 'upload' ? (j.written ?? 0) : it.done,
       redactions: null
     })
   }
@@ -788,6 +792,7 @@ export class TransferService {
       if (m.t !== 'xfer-progress') return
       it.blocks = m.blocks
       it.retries = m.retries
+      if (m.written !== undefined) j.written = m.written
       this.progress(j, m.bytes)
     }
     if (it.direction === 'upload') {
@@ -825,6 +830,7 @@ export class TransferService {
         }
         if (!ctrl.cancelled && !failed) this.deps.host.send({ t: 'xfer-end', xferId: it.id })
         j.modem = await done.catch(modemCancel(ctrl))
+        if (j.modem.written !== undefined) j.written = j.modem.written
         if (ctrl.cancelled) throw new Error('cancelled')
         it.blocks = j.modem.blocks
         it.retries = j.modem.retries

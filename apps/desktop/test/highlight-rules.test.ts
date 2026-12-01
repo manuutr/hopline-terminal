@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPattern, checkRegex, LIMITS, NETWORK_SET, ruleRegExp, selectedRules, type HighlightRule } from '../src/shared/highlight-rules'
+import { checkPattern, checkRegex, LIMITS, NETWORK_SET, ruleRegExp, ruleCost, selectedRules, type HighlightRule } from '../src/shared/highlight-rules'
 
 const rule = (pattern: string, match: HighlightRule['match'] = 'regex', extra: Partial<HighlightRule> = {}): HighlightRule => ({
   id: 'r', pattern, match, caseSensitive: true, fg: 'red', bg: null, bold: false, underline: false, enabled: true, ...extra
@@ -148,5 +148,56 @@ describe('rules', () => {
     const got = selectedRules([mine], ['network', 'gone', 'mine'])
     expect(got.map((r) => r.pattern)).toEqual(['a', ...NETWORK_SET.rules.map((r) => r.pattern)])
     expect(selectedRules([mine], [])).toEqual([])
+  })
+})
+
+/**
+ * Security review 1.5 M5: each of these passes the per-start limit, but 64 of them took seconds per
+ * line. The rules a terminal actually uses (selectedRules) are bounded together, so a full terminal
+ * of the review's shapes stays under the same 1,000 ms bar on the line built to make them backtrack.
+ */
+describe('total cost of the rules in effect (review 1.5 M5)', () => {
+  const ROW = 'Gi1 0 1 is up  line protocol is up  Hardware is Gigabit Ethernet address is 0011 2233 4455 bia 0011 2233 4455 MTU 1500 bytes BW 1000000 Kbit  '
+  const shapes: [string, string[]][] = [
+    ['\\w{0,7}\\w{0,7}\\w{0,7}\\w{100}x', ['a'.repeat(LIMITS.scan), ROW.repeat(4).slice(0, LIMITS.scan)]],
+    ['[\\w -]{0,7}[\\w -]{0,7}[\\w -]{0,7}[\\w -]{60}~', [ROW, ROW.repeat(4).slice(0, LIMITS.scan), 'a'.repeat(LIMITS.scan)]],
+    ['\\w{0,63}\\w{0,7}\\w{50}x', ['a'.repeat(LIMITS.scan)]],
+    ['\\w{0,100}\\w{0,4}\\w{20}x', ['a'.repeat(LIMITS.scan)]]
+  ]
+
+  it.each(shapes)('a full terminal of %s stays under 1,000 ms per line', (p, lines) => {
+    expect(checkRegex(p)).toBeNull() // still a valid rule on its own
+    const set = { id: 'mine', name: 'Mine', rules: Array.from({ length: LIMITS.active }, (_, i) => ({ ...rule(p, 'regex', { caseSensitive: false }), id: `r${i}` })) }
+    const used = selectedRules([set], ['mine'])
+    expect(used.length).toBeGreaterThan(0)
+    expect(used.length).toBeLessThan(LIMITS.active)
+    const res = used.map((r) => ruleRegExp(r)!)
+    for (const line of lines) {
+      const t0 = performance.now()
+      for (const re of res) {
+        re.lastIndex = 0
+        for (let m = re.exec(line); m; m = re.exec(line)) if (!m[0]) re.lastIndex++
+      }
+      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(1000)
+    }
+  })
+
+  it('cheap rules still all run, and a costly one does not crowd out the cheap ones after it', () => {
+    const cheap = Array.from({ length: 60 }, (_, i) => ({ ...rule(`word${i}`, 'word'), id: `c${i}` }))
+    expect(selectedRules([{ id: 'mine', name: 'Mine', rules: cheap }], ['mine'])).toHaveLength(60)
+    const heavy = Array.from({ length: 10 }, (_, i) => ({ ...rule('\\w{0,7}\\w{0,7}\\w{0,7}\\w{100}x'), id: `h${i}` }))
+    const got = selectedRules([{ id: 'mine', name: 'Mine', rules: [...heavy, ...cheap.slice(0, 4)] }], ['mine'])
+    expect(got.filter((r) => r.id.startsWith('c'))).toHaveLength(4)
+    expect(got.filter((r) => r.id.startsWith('h')).length).toBeLessThan(10)
+  })
+
+  it('a stored rule the validator now refuses is skipped, not thrown on', () => {
+    const got = selectedRules([{ id: 'mine', name: 'Mine', rules: [rule('(a+)+'), rule('ok', 'word')] }], ['mine'])
+    expect(got.map((r) => r.pattern)).toEqual(['ok'])
+  })
+
+  it('costs are in order: a literal is far cheaper than the costliest accepted regex', () => {
+    expect(ruleCost(rule('deny', 'word'))).toBeLessThan(ruleCost(rule('\\w{0,7}\\w{0,7}\\w{0,7}\\w{100}x')) / 1000)
+    expect(ruleCost(rule('(a+)+'))).toBe(Infinity)
   })
 })

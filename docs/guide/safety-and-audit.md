@@ -28,7 +28,7 @@ Every command is classified by `@hopline/guard`, using the command tree of the s
 - **Configuration mode** on NX-OS, ASA, EOS, AOS-CX and VRP also accepts exec commands, so the exec deny-list applies there too. On every other platform, a line the configuration tree doesn't know is still checked against the exec deny-list: FortiOS `execute reboot` inside a `config` block is blocked.
 - **Negations.** `no X`, `default X` and VRP `undo X` are blocked when `X` is, unless the tree lists that negation itself. So `no boot system`, `no crypto pki …` and `no event manager …` are blocked, while `no shutdown` and `no logging console` stay ordinary configuration.
 - **Ping and traceroute** are read-only only within limits, on every platform: at most 10 packets, 1,500 bytes, a 5 s timeout and a TTL of 64, with no flood, payload or option Hopline Terminal doesn't know. Junos and PAN-OS need an explicit count (`rapid` on Junos counts). Past a limit the probe is `config`: it needs your approval, and the assistant can't run it in read-only mode. Abbreviated options are resolved like the device does (`rep` is `repeat`; an ambiguous `s` is refused).
-- **A ping or traceroute to a name** is a DNS lookup, which can carry data out of the network in the name itself. The assistant runs a probe to an IP address by itself; a probe to a name shows a one-click card first (refused in read-only mode). A fleet worker may only probe IP addresses that appear in its own device's output or task.
+- **A ping or traceroute to a name** is a DNS lookup, which can carry data out of the network in the name itself. The assistant runs a probe to an IP address by itself; a probe to a name shows a one-click card first (refused in read-only mode). A fleet worker may only probe IP addresses that appear in its own device's output or task. Other reads that name a host are held the same way: Junos `show host <name>`, and a dotted name in a show command's options that Hopline Terminal does not model (`show ip route x.example.com`).
 - **Unknown commands.** A line Hopline Terminal's command tree doesn't recognise is `config` (default-deny). The approval card marks it: "Hopline Terminal doesn't recognise this command". Read-only mode and fleet runs refuse it.
 
 ### The deny-list
@@ -71,7 +71,7 @@ Read-only mode is **on by default**. While it is on, Hopline Terminal sends only
 - file uploads (SFTP, SCP, XMODEM and YMODEM) are refused, and so are new folders, renames and deletes in the Files panel;
 - Confirm and Roll back on a change applied before it was turned on are refused.
 
-It does not affect what you type yourself in the terminal, or port forwards. The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
+It does not affect what you type yourself, port forwards, or the [TFTP server](connections.md#tftp-server): a TFTP server sends no command, and a device fetches a file only because you typed `copy`. A team policy controls the TFTP server instead (`disableTftpServer`, `disableTftpReceive`). The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
 
 The refusal is enforced in main for every caller, and again by the session host: from the signed verdict for commands, and for uploads and file changes from main's own message to it. Every refusal is audited.
 
@@ -98,7 +98,7 @@ The refusal is enforced in main for every caller, and again by the session host:
 **Open audit log** in the palette. Every command Hopline Terminal sent or tried to send for you is recorded, whether it was executed, blocked, refused, rejected, timed out or cut off, with:
 
 - time, session, host;
-- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
+- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `tftp` (the TFTP server's start, stop, transfers and refused requests), `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
 - the command, its kind and the decision (`executed`, `blocked`, `refused`, `rejected`, `timeout`, `capped`, `error`, `inserted`, `cancelled`, `verified`, `not-verified`, `confirmed`, `rolled-back`, `expired`, `unknown`);
 - the reason, the approver (your OS user name), duration, bytes and the number of secrets redacted;
 - for fleet runs, the run id and the lane.
