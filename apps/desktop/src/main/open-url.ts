@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { accessSync, constants, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
-import { shell } from 'electron'
+import { app, shell } from 'electron'
 
 /**
  * Opening a URL in the user's browser. Under WSL, Electron's shell.openExternal runs xdg-open,
@@ -93,6 +93,13 @@ export async function openUrl(url: string, e: UrlEnv = hostUrlEnv(), run: (file:
   } catch {
     throw new Error('Only http and https links can be opened.')
   }
-  for (const [file, args] of urlOpeners(href, e)) if (await run(file, args)) return
+  // A test build never starts a real browser: the e2e fixture replaces shell.openExternal, which
+  // the WSL openers below would go around (and open the developer's own browser mid-run).
+  if (!e2eBuild()) for (const [file, args] of urlOpeners(href, e)) if (await run(file, args)) return
   await fallback(href)
+}
+
+/** An unpackaged build started by the e2e fixture (NETAIRA_E2E), the same test as main/index.ts. */
+function e2eBuild(): boolean {
+  try { return !!process.env['NETAIRA_E2E'] && !app.isPackaged } catch { return false }
 }
