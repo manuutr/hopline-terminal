@@ -888,13 +888,6 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         }}>Attach</button>}
       {target && termRef.current && <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />}
       {historyOpen && blocks && <CommandHistory ctl={blocks} close={() => setHistoryOpen(false)} />}
-      {wide > 0 && (
-        <Tooltip label={wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="top">
-          <button className="terminal-pill absolute bottom-3 left-3" aria-pressed={!wrapped} onClick={toggleWrap}>
-            {wrapped ? 'Fit columns' : wide + ' columns · Wrap'}
-          </button>
-        </Tooltip>
-      )}
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}
       </button>}
@@ -903,7 +896,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       {blocks && <SelectionChip ctl={blocks} onShown={setSelectionChip} />}
       {blocks && <TableView ctl={blocks} />}
 
-      <ConnectionStrip tab={tab} focused={focused} visible={active} />
+      <ConnectionStrip tab={tab} focused={focused} visible={active} wide={wide > 0 ? { cols: wide, wrapped, toggle: toggleWrap } : undefined} />
       <ModemStrip tabId={tab.tabId} />
 
       {findOpen && (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
-import { Button, Kbd } from '../../design'
+import { Button, Kbd, Tooltip } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
@@ -71,7 +71,10 @@ function useProgressFinish(connecting: boolean, connected: boolean): boolean {
   return finishing && !connecting
 }
 
-export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: boolean; visible: boolean }) {
+/** Output wider than the pane: how many columns are kept, and the switch between scrolling and wrapping. */
+export interface WideOutput { cols: number; wrapped: boolean; toggle: () => void }
+
+export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; focused: boolean; visible: boolean; wide?: WideOutput }) {
   const session = useUi((s) => sessionById(s, tab.sessionId))
   const v = useSignals((s) => s[tab.tabId]?.vitals)
   const paste = useSignals((s) => s[tab.tabId]?.paste)
@@ -108,6 +111,14 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
       </> : <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
+        {wide && (
+          // In the strip, not floating over the output: it never covers the last lines.
+          <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">
+            <button type="button" data-wide-output className="shrink-0 rounded px-1.5 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
+              {wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'}
+            </button>
+          </Tooltip>
+        )}
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
         <span className="shrink-0 font-mono tabular-nums" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>
       </span>
