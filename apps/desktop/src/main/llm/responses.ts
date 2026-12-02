@@ -5,6 +5,7 @@ import { ChatCompletionsProvider } from './chat-completions'
 import { CloudError, failure, httpError, namesSetting, providerEvent, readJson, readSse, settingRung } from './cloud-http'
 import { fitContext } from './context'
 import { parseArgs } from './ollama'
+import { dataUrl } from './images'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 
 const HOST = CLOUD.openai.host
@@ -28,7 +29,10 @@ function input(messages: ChatMessage[]): Record<string, unknown>[] {
       for (const p of parts) if (p.type === 'tool_call') out.push({ type: 'function_call', call_id: p.id, name: p.name, arguments: JSON.stringify(p.input) })
     } else {
       for (const p of parts) if (p.type === 'tool_result') out.push({ type: 'function_call_output', call_id: p.id, output: p.isError ? `ERROR: ${p.content}` : p.content })
-      if (text) out.push({ role: 'user', content: text })
+      // Images: `input_image` parts with a data URL, before the question's `input_text`.
+      const images = parts.flatMap((p) => (p.type === 'image' ? [{ type: 'input_image', image_url: dataUrl(p), detail: 'auto' }] : []))
+      if (images.length) out.push({ role: 'user', content: [...images, ...(text ? [{ type: 'input_text', text }] : [])] })
+      else if (text) out.push({ role: 'user', content: text })
     }
   }
   return out
@@ -51,7 +55,7 @@ const done = z.object({
 export class OpenAIResponsesProvider implements LlmProvider {
   readonly id = 'openai'
   readonly logsWire = true
-  readonly capabilities = { tools: true, maxContext: 64_000 }
+  readonly capabilities = { tools: true, maxContext: 64_000, vision: true }
   readonly selection: { model: string; effort?: Effort }
   private chat: ChatCompletionsProvider | null = null
   /** This endpoint has no /v1/responses: every later turn goes to Chat Completions. */

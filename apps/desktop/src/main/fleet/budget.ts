@@ -1,4 +1,5 @@
 import type { FleetUsage } from '@shared/fleet'
+import { imageTokens } from '@shared/images'
 import type { LlmProvider, TurnRequest, TurnResult } from '../llm/types'
 
 /**
@@ -66,9 +67,14 @@ export class BudgetExceeded extends Error {
 
 export function estimateTokens(req: Pick<TurnRequest, 'system' | 'messages' | 'tools'>): number {
   let n = req.system.length + JSON.stringify(req.tools).length
+  // Images are counted by their fixed estimate (added after the division), never as characters.
+  let images = 0
   for (const m of req.messages)
-    for (const p of m.parts) n += p.type === 'text' ? p.text.length : p.type === 'tool_result' ? p.content.length : JSON.stringify(p.input ?? null).length + p.name.length
-  return Math.ceil(n / 4)
+    for (const p of m.parts) {
+      if (p.type === 'image') images += imageTokens(p.width, p.height)
+      else n += p.type === 'text' ? p.text.length : p.type === 'tool_result' ? p.content.length : JSON.stringify(p.input ?? null).length + p.name.length
+    }
+  return Math.ceil(n / 4) + images
 }
 
 export function clampBudget(n: number | undefined): number {

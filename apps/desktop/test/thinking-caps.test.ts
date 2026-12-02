@@ -17,7 +17,7 @@ describe('reasoning text caps', () => {
   it('safeProvider forwards at most MAX_THINKING characters of reasoning per turn (OpenAI and Gemini have no cap of their own)', async () => {
     const chunk = 'a'.repeat(10_000) + ' '
     const flood: LlmProvider = {
-      id: 'openai', capabilities: { tools: true, maxContext: 32_000 },
+      id: 'openai', capabilities: { tools: true, maxContext: 32_000, vision: false },
       turn: async (req) => {
         for (let i = 0; i < 100; i++) req.onThinking(chunk)
         return { message: { role: 'assistant', parts: [{ type: 'text', text: 'ok' }] }, stop: 'end' }

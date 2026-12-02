@@ -164,7 +164,7 @@ describe('Gemini native API (streamed)', () => {
 describe('workspace and capture chats', () => {
   // A provider that thinks, then answers, through whatever wrapper the chat puts around it.
   const thinker = (answer: string): LlmProvider => ({
-    id: 'fake', capabilities: { tools: true, maxContext: 32_000 },
+    id: 'fake', capabilities: { tools: true, maxContext: 32_000, vision: false },
     turn: async (req) => {
       req.onActivity?.()
       req.onThinking('Looking at ')

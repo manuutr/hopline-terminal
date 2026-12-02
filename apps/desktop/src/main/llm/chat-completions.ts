@@ -5,6 +5,7 @@ import { CloudError, failure, httpError, readJson } from './cloud-http'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 import { fitContext } from './context'
 import { parseArgs } from './ollama'
+import { dataUrl } from './images'
 
 type Vendor = 'openai' | 'gemini'
 const paths = { openai: '/v1', gemini: '/v1beta/openai' }
@@ -39,7 +40,10 @@ function history(messages: ChatMessage[], vendor: Vendor) {
       result.push({ role, content: content || null, ...(calls.length ? { tool_calls: calls } : {}) })
     } else {
       for (const p of parts) if (p.type === 'tool_result') result.push({ role: 'tool', tool_call_id: p.id, content: p.isError ? `ERROR: ${p.content}` : p.content })
-      if (content) result.push({ role, content })
+      // Images: `image_url` content parts with a data URL, before the text part.
+      const images = parts.flatMap((p) => (p.type === 'image' ? [{ type: 'image_url', image_url: { url: dataUrl(p), detail: 'auto' } }] : []))
+      if (images.length) result.push({ role, content: [...images, ...(content ? [{ type: 'text', text: content }] : [])] })
+      else if (content) result.push({ role, content })
     }
   }
   return result
@@ -47,7 +51,7 @@ function history(messages: ChatMessage[], vendor: Vendor) {
 
 export class ChatCompletionsProvider implements LlmProvider {
   readonly logsWire = true
-  readonly capabilities = { tools: true, maxContext: 64_000 }
+  readonly capabilities: { tools: boolean; maxContext: number; vision: boolean }
   readonly selection: { model: string; effort?: Effort }
   /**
    * `effort`: sent as `reasoning_effort` (OpenAI reasoning models; Gemini's OpenAI-compatible
@@ -56,6 +60,9 @@ export class ChatCompletionsProvider implements LlmProvider {
    */
   constructor(readonly id: Vendor, private readonly key: string, private readonly model: string, private readonly send: typeof fetch = fetch, private readonly effort?: Effort) {
     this.selection = { model, ...(effort ? { effort } : {}) }
+    // Images only to OpenAI itself (the fixed host): its Chat Completions takes `image_url` parts.
+    // The Gemini vendor here is unused by the app (Gemini runs on its native API, gemini.ts).
+    this.capabilities = { tools: true, maxContext: 64_000, vision: id === 'openai' }
   }
 
   private async request(path: string, signal: AbortSignal, body?: unknown): Promise<unknown> {

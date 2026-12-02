@@ -1,5 +1,6 @@
 import type { EgressLog } from '../egress/store'
-import type { LlmProvider, TurnRequest, TurnResult } from './types'
+import { imagePlaceholder, sniffImage, type ImagePart } from './images'
+import type { ChatMessage, LlmProvider, TurnRequest, TurnResult } from './types'
 
 /**
  * Records every request in the "what left this machine" log (egress/store.ts), as sent.
@@ -19,6 +20,62 @@ export interface EgressTarget {
   provider: string
   model: string
   destination: string
+}
+
+/** Long base64 that decodes to an image header: never stored, even if it is not one of the request's own parts. */
+const MAYBE_IMAGE = /^(?:data:image\/[\w.+-]+;base64,)?([A-Za-z0-9+/]{512,}={0,2})$/
+
+/**
+ * The request body as the egress log stores it: every image's bytes (a string equal to its
+ * base64, or a data URL that ends with it) replaced by `{image: {mediaType, width, height, bytes,
+ * sha256}}`. As a backstop, any other long base64 string whose bytes start like an image is
+ * replaced too. Returns the body unchanged (same object) when there is nothing to replace.
+ */
+export function scrubImages(body: unknown, messages: readonly ChatMessage[]): { body: unknown; replaced: number } {
+  const known = new Map<string, ImagePart>()
+  for (const m of messages) for (const p of m.parts) if (p.type === 'image') known.set(p.data, p)
+  let replaced = 0
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      if (v.length < 512) return v
+      const exact = known.get(v) ?? known.get(v.slice(v.indexOf(';base64,') + 8))
+      if (exact && (v === exact.data || v.endsWith(';base64,' + exact.data))) {
+        replaced++
+        return imagePlaceholder(exact)
+      }
+      const m = MAYBE_IMAGE.exec(v)
+      if (m) {
+        const head = Buffer.from(m[1]!.slice(0, 4096 - (4096 % 4)), 'base64')
+        const sniffed = sniffImage(head)
+        if (sniffed) {
+          replaced++
+          return { image: { mediaType: sniffed.mediaType, width: sniffed.width, height: sniffed.height, bytes: Math.floor((m[1]!.length * 3) / 4), sha256: null } }
+        }
+      }
+      return v
+    }
+    if (Array.isArray(v)) {
+      let changed = false
+      const out = v.map((x) => {
+        const y = walk(x)
+        if (y !== x) changed = true
+        return y
+      })
+      return changed ? out : v
+    }
+    if (v && typeof v === 'object') {
+      let changed = false
+      const out: Record<string, unknown> = {}
+      for (const [k, x] of Object.entries(v)) {
+        const y = walk(x)
+        if (y !== x) changed = true
+        out[k] = y
+      }
+      return changed ? out : v
+    }
+    return v
+  }
+  return { body: walk(body), replaced }
 }
 
 export function egressProvider(inner: LlmProvider, d: { log: EgressLog | null; required: boolean; target: EgressTarget; now?: () => number }): LlmProvider {
@@ -49,7 +106,11 @@ export function egressProvider(inner: LlmProvider, d: { log: EgressLog | null; r
         if (!d.log) return
         let error: Error | undefined
         try {
-          const r = await d.log.record({ ...d.target, source: req.meta?.source ?? 'agent', sessionName: req.meta?.sessionName, runId: req.meta?.runId, lane: req.meta?.lane, body })
+          // Image bytes are never stored: a placeholder takes their place, and the row keeps the
+          // size that really went on the wire.
+          const scrubbed = scrubImages(body, req.messages)
+          const wire = scrubbed.replaced ? { bytes: Buffer.byteLength(JSON.stringify(body)) } : {}
+          const r = await d.log.record({ ...d.target, source: req.meta?.source ?? 'agent', sessionName: req.meta?.sessionName, runId: req.meta?.runId, lane: req.meta?.lane, body: scrubbed.body, ...wire })
           id = r.id
           error = r.error
         } catch (e) {

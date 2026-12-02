@@ -39,10 +39,10 @@ describe('model info: tool support and context length', () => {
     const o = await fakeOllama({ script: [{ text: 'a' }, { text: 'b' }] })
     const svc = (model: string) => ({ get: () => ({ aiProvider: 'ollama', ollamaEndpoint: o.url, ollamaModel: model, egressLog: false, aiConfigured: true }) as Settings }) as unknown as SettingsService
     const tooled = await new AiService(svc('qwen3:8b')).provider()
-    expect(tooled.capabilities).toEqual({ tools: true, maxContext: 32_768 })
+    expect(tooled.capabilities).toEqual({ tools: true, maxContext: 32_768, vision: false })
     const plain = await new AiService(svc('llama2:7b')).provider()
     // num_ctx is at least 8k, and the request is fitted to the model's own 4k window.
-    expect(plain.capabilities).toEqual({ tools: false, maxContext: 4_096 })
+    expect(plain.capabilities).toEqual({ tools: false, maxContext: 4_096, vision: false })
     const tools = [{ name: 'run_show_command', description: 'd', inputSchema: { type: 'object' } }]
     await tooled.turn(turnReq({ tools }))
     await plain.turn(turnReq({ tools }))

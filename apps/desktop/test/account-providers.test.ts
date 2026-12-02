@@ -9,6 +9,8 @@ import { EgressLog } from '../src/main/egress/store'
 import { AccountClients, codexAnswer, codexFlags, codexServerFlags, parseToolReply, TOOL_FENCE } from '../src/main/llm/account-clients'
 import { fakeCodexServer } from './fake-codex-server'
 import { DEVICE_TOOL_SPECS } from '../src/main/agent/device-tools'
+import { AgentLoop, type Conversation } from '../src/main/agent/loop'
+import { checkImage } from '../src/main/llm/images'
 import { safeProvider } from '../src/main/llm/safe'
 import { AiService } from '../src/main/llm/service'
 import { PolicyService, parsePolicy } from '../src/main/policy/policy'
@@ -217,6 +219,30 @@ it('Copilot: offers the device tools, returns the calls, and sends results back 
     const conv = section(prompts[1]!, 'CONVERSATION (JSON, oldest first; the last user message is the one to act on)')
     expect(conv[1].parts.at(-1)).toMatchObject({ call: id, tool: 'run_show_command' })
     expect(conv[2].parts[0]).toEqual({ result_of: id, result: 'Version: FortiGate v7.4.13' })
+  } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
+})
+
+it('ChatGPT and Copilot read no images: a question with one never reaches the client', async () => {
+  const db = openDb(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'netaira-account-images-'))
+  const key = new DataKey()
+  key.setKey(randomBytes(32))
+  const settings = new SettingsService(new Repo(db), key)
+  let runs = 0
+  const accounts = new AccountClients(root, settings, async () => (runs++, JSON.stringify({ type: 'assistant.message', data: { content: 'never' } })), async () => 'official-test-client')
+  // A 1x1 PNG.
+  const image = checkImage({ mediaType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' })
+  try {
+    for (const id of ['chatgpt', 'copilot'] as const) {
+      const provider = accounts.adapter(id, { model: 'gpt-6-luna' })
+      expect(provider.capabilities?.vision).toBe(false)
+      const conv: Conversation = { messages: [] }
+      const loop = new AgentLoop(conv, { provider: async () => provider, system: () => 's', tools: { specs: [], call: async () => ({ text: '' }) }, emit: () => {} })
+      const done = await loop.run({ text: 'what is in this screenshot?', images: [image] }, { runId: id, signal: new AbortController().signal })
+      expect(done.error).toBe("gpt-6-luna can't read images. Pick a model that can, or remove the image.")
+      expect(conv.messages).toEqual([])
+    }
+    expect(runs).toBe(0)
   } finally { accounts.close(); db.close(); await rm(root, { recursive: true, force: true }) }
 })
 

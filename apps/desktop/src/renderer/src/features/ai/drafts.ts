@@ -1,8 +1,13 @@
 import { create } from 'zustand'
+import type { DraftImage } from './images'
 
 interface Draft {
   text: string
   attachment?: { label: string; selection: string }
+  /** Images to send with the question (features/ai/images.ts), at most 4. */
+  images?: DraftImage[]
+  /** Why an image was not attached (too many, unreadable, the team policy). */
+  imageNote?: string
 }
 
 interface DraftState {

@@ -90,6 +90,8 @@ export const PolicySchema = z
     allowedOllamaEndpoints: z.array(Endpoint).min(1).max(50).optional(),
     /** `true`: the assistant may only use on-device models (Ollama at localhost); everything else is refused in main. */
     assistantLocalOnly: z.boolean().optional(),
+    /** `false`: images can't be attached to assistant questions (their text can't be masked). */
+    assistantImages: z.boolean().optional(),
     fleet: z
       .object({
         maxConcurrency: z.number().int().min(1).max(8).optional(),
@@ -145,7 +147,8 @@ export function locksOf(p: Policy): PolicyLocks {
     updatesDisabled: !!p.disableUpdates,
     updateChannel: p.updateChannel ?? null,
     crashReportsDisabled: !!p.disableCrashReports,
-    crashReportDsn: p.crashReportDsn ?? null
+    crashReportDsn: p.crashReportDsn ?? null,
+    assistantImagesDisabled: p.assistantImages === false
   }
 }
 
@@ -166,7 +169,9 @@ export const FAIL_CLOSED: PolicyLocks = {
   crashReportsDisabled: true,
   // No listening socket either (review B9: set here explicitly, not left to NO_LOCKS).
   tftpDisabled: true,
-  tftpReceiveDisabled: true
+  tftpReceiveDisabled: true,
+  // AI is off anyway; set explicitly so no image is accepted if that ever changes.
+  assistantImagesDisabled: true
 }
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])

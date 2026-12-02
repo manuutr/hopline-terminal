@@ -7,6 +7,7 @@ import { isOpReference, OP_REFERENCE_MAX } from '@shared/onepassword'
 import { SESSION_COLORS } from '@shared/types'
 import { LIMITS, SET_ID } from '@shared/highlight-rules'
 import { PERSONA_LIMITS, personaProblem, validAvatar } from '@shared/persona'
+import { IMAGE_LIMITS, IMAGE_MEDIA_TYPES, MAX_IMAGE_BASE64 } from '@shared/images'
 
 /** Every IPC payload from the renderer is validated here before main acts on it. */
 const id = z.string().min(1).max(64)
@@ -273,11 +274,17 @@ export const SettingsPatch = z
 
 export const Dims = z.object({ cols: z.number().int().min(10).max(1000), rows: z.number().int().min(2).max(500) })
 export const Id = id
+/** One attached image: main checks the bytes again (llm/images.ts: magic bytes, size, dimensions). */
+export const AgentImage = z.object({
+  mediaType: z.enum(IMAGE_MEDIA_TYPES),
+  data: z.string().min(4).max(MAX_IMAGE_BASE64).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64 without a data: prefix')
+}).strict()
 export const AgentRequest = z.object({
   tabId: id,
   prompt: z.string().trim().min(1).max(8000),
   selection: z.string().max(200_000).optional(),
-  summon: z.boolean().optional()
+  summon: z.boolean().optional(),
+  images: z.array(AgentImage).min(1).max(IMAGE_LIMITS.perMessage).optional()
 }).strict()
 export const Move = z.object({ sessionId: id, folderId: id.nullable() }).strict()
 const KeyValue = z.string().trim().min(1).max(512).nullable()

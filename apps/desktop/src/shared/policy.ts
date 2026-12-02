@@ -42,6 +42,8 @@ export interface PolicyLocks {
   crashReportsDisabled: boolean
   /** Crash reports, when a user opts in, go to this DSN (a self-hosted Sentry or GlitchTip); null: the user's or the built-in one. */
   crashReportDsn: string | null
+  /** Images can't be attached to assistant questions (the policy's `assistantImages: false`). */
+  assistantImagesDisabled: boolean
 }
 
 export type UpdateChannel = 'stable' | 'beta'
@@ -68,7 +70,8 @@ export const NO_LOCKS: PolicyLocks = {
   updatesDisabled: false,
   updateChannel: null,
   crashReportsDisabled: false,
-  crashReportDsn: null
+  crashReportDsn: null,
+  assistantImagesDisabled: false
 }
 
 export const MANAGED_BY_POLICY = 'Managed by policy'

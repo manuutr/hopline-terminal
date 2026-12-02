@@ -86,6 +86,19 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 - **Explain output:** select text in the terminal, right-click › **Explain this output**. Netaira sends whole lines (so a selection that starts after a secret's keyword is still redacted), with terminal escapes removed.
 - **Ask your own question about output.** Choose **Attach command output** below the message box. It captures the command selected with prompt navigation, or the most recent completed command. Review the command name, type your question and choose **Send**. You can remove or replace the attachment before sending.
 - **Ask about a block:** the command block toolbar's **Ask AI about this block**, or the terminal's right-click menu.
+- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. See [Images](#images).
+
+### Images
+
+Use images for what the terminal can't show: a device's web GUI, a topology diagram, a monitoring graph, a photo of a rack or a console screen.
+
+- **Text in an image is not masked.** Hostnames, IP addresses and configuration in a screenshot reach the provider as they are, unlike typed text and device output. The note under the thumbnails says so. Crop what you don't want to send, or use a model on this machine.
+- **Prepared on this machine.** An image is scaled so its long side is at most 1,568 px and re-encoded (PNG, or JPEG when that is much smaller, for photos), which also removes EXIF and location data. At most 2 MB each after that.
+- **Models that read images:** Anthropic, OpenAI and Gemini models, and Ollama models whose server lists "vision" (the model picker shows it). ChatGPT and GitHub Copilot sign-in don't take images. With any other model the question is refused before anything is sent ("… can't read images. Pick a model that can, or remove the image."); the message box says so before you send when it can tell. A conversation that already has images is refused the same way after you switch to such a model; start a new conversation to go on without them.
+- **History.** Images stay in the tab's conversation, so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
+- **Budgets** count an image by its size in pixels (one token per 28×28 px patch, so at most 3,136 at the 1,568 px limit), never by its file size.
+- **What left this machine** stores a placeholder for each image (type, size, bytes, SHA-256), never the image.
+- A team policy can turn images off (`assistantImages: false`). Images aren't available in the workspace and capture chats yet.
 
 With no model connected, `@ai` and Explain open the panel at setup and keep the question; it is sent once a model is connected.
 
@@ -175,7 +188,7 @@ Fleet investigations need a model with tool calling.
 
 ## What left this machine
 
-When request logging is enabled, Netaira records the masked request body for direct APIs and Ollama. The ChatGPT and Copilot entries show the input handed to the official client. Each entry includes the system prompt, the conversation and the tool results, with the provider, model, destination, tokens, time, session and run id. Headers and the API key are never recorded.
+When request logging is enabled, Netaira records the masked request body for direct APIs and Ollama. An attached image is stored as a placeholder with its type, size and SHA-256, never as the image. The ChatGPT and Copilot entries show the input handed to the official client. Each entry includes the system prompt, the conversation and the tool results, with the provider, model, destination, tokens, time, session and run id. Headers and the API key are never recorded.
 
 Open it from the arrow icon in the panel, Settings › Assistant, or the palette (**What left this machine**). Search it and export it as JSON Lines (the export file is owner-only and is itself audited). Searching payloads needs the vault unlocked.
 

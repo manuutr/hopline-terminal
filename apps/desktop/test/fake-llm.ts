@@ -110,7 +110,7 @@ export type OllamaTurn = ({ text: string } | { tools: { name: string; arguments:
 /** An /api/chat request body as the Ollama adapter sends it. */
 export interface OllamaChatBody {
   model?: string
-  messages?: { role: string; content: string; tool_calls?: unknown[] }[]
+  messages?: { role: string; content: string; tool_calls?: unknown[]; images?: string[] }[]
   tools?: unknown[]
 }
 
@@ -121,7 +121,7 @@ export interface OllamaChatBody {
  * is chosen from the request instead (concurrent fleet lanes: by the system prompt); a route that
  * returns undefined falls back to the script.
  */
-export async function fakeOllama(opts: { models?: string[]; noTools?: string[]; script?: OllamaTurn[]; route?: (body: OllamaChatBody) => OllamaTurn | undefined; contextLength?: Record<string, number | null>; version?: string; /** Models whose /api/show lists "thinking" (the others refuse `think`, as Ollama does). */ thinkers?: string[] } = {}): Promise<FakeServer & { script: OllamaTurn[]; route: { fn?: (body: OllamaChatBody) => OllamaTurn | undefined } }> {
+export async function fakeOllama(opts: { models?: string[]; noTools?: string[]; script?: OllamaTurn[]; route?: (body: OllamaChatBody) => OllamaTurn | undefined; contextLength?: Record<string, number | null>; version?: string; /** Models whose /api/show lists "thinking" (the others refuse `think`, as Ollama does). */ thinkers?: string[]; /** Models whose /api/show lists "vision". */ vision?: string[] } = {}): Promise<FakeServer & { script: OllamaTurn[]; route: { fn?: (body: OllamaChatBody) => OllamaTurn | undefined } }> {
   const requests: FakeServer['requests'] = []
   const models = opts.models ?? ['qwen3:8b', 'llama2:7b']
   const noTools = new Set(opts.noTools ?? ['llama2:7b'])
@@ -139,7 +139,7 @@ export async function fakeOllama(opts: { models?: string[]; noTools?: string[]; 
       const arch = (b.model ?? '').split(':')[0]!.replace(/[^a-z0-9]/gi, '') || 'llama'
       const ctx = opts.contextLength && b.model! in opts.contextLength ? opts.contextLength[b.model!] : b.model!.startsWith('qwen3') ? 40_960 : 4_096
       return json(res, 200, {
-        capabilities: [...(noTools.has(b.model!) ? ['completion'] : ['completion', 'tools']), ...(thinkers.has(b.model!) ? ['thinking'] : [])],
+        capabilities: [...(noTools.has(b.model!) ? ['completion'] : ['completion', 'tools']), ...(thinkers.has(b.model!) ? ['thinking'] : []), ...(opts.vision?.includes(b.model!) ? ['vision'] : [])],
         model_info: { 'general.architecture': arch, ...(ctx === null ? {} : { [`${arch}.context_length`]: ctx }) }
       })
     }

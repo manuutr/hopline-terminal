@@ -107,6 +107,8 @@ interface WireMessage {
   tool_calls?: WireToolCall[]
   tool_name?: string
   thinking?: string
+  /** Raw base64, no data: prefix (Ollama's /api/chat `images`). */
+  images?: string[]
 }
 
 function toWire(system: string, messages: ChatMessage[]): WireMessage[] {
@@ -121,10 +123,16 @@ function toWire(system: string, messages: ChatMessage[]): WireMessage[] {
       out.push({ role: 'assistant', content: text, ...(calls.length ? { tool_calls: calls.map((c) => ({ function: { name: c.name, arguments: c.invalid ? {} : c.input } })) } : {}) })
       continue
     }
+    // Images go with the user text that follows them (the question they were attached to).
+    let images: string[] = []
     for (const p of m.parts) {
-      if (p.type === 'text') out.push({ role: 'user', content: p.text })
-      else if (p.type === 'tool_result') out.push({ role: 'tool', content: p.isError ? `ERROR: ${p.content}` : p.content, tool_name: names.get(p.id) ?? '' })
+      if (p.type === 'image') images.push(p.data)
+      else if (p.type === 'text') {
+        out.push({ role: 'user', content: p.text, ...(images.length ? { images } : {}) })
+        images = []
+      } else if (p.type === 'tool_result') out.push({ role: 'tool', content: p.isError ? `ERROR: ${p.content}` : p.content, tool_name: names.get(p.id) ?? '' })
     }
+    if (images.length) out.push({ role: 'user', content: '', images })
   }
   return out
 }
@@ -260,7 +268,7 @@ export class OllamaProvider implements LlmProvider {
     private readonly endpoint: string,
     private readonly model: string,
     /** From /api/show (`modelInfo`); without it: tools on, the fallback context. */
-    info: { tools?: boolean | null; numCtx?: number; contextLength?: number | null; thinking?: boolean } = {},
+    info: { tools?: boolean | null; numCtx?: number; contextLength?: number | null; thinking?: boolean; vision?: boolean } = {},
     effort?: Effort
   ) {
     checkEndpoint(endpoint)
@@ -269,7 +277,8 @@ export class OllamaProvider implements LlmProvider {
     this.numCtx = info.numCtx ?? OLLAMA_NUM_CTX
     // The request is fitted to the model's own window when that is smaller than num_ctx (a 4k
     // model still gets num_ctx 8k, but a server that clamps to 4k must not cut the system prompt).
-    this.capabilities = { tools: info.tools !== false, maxContext: fitWindow(this.numCtx, info.contextLength) }
+    // Images only for a model whose /api/show lists "vision" (unknown on an old server: no).
+    this.capabilities = { tools: info.tools !== false, maxContext: fitWindow(this.numCtx, info.contextLength), vision: info.vision === true }
   }
 
   async turn(req: TurnRequest): Promise<TurnResult> {
@@ -346,6 +355,8 @@ export interface ModelInfo {
   contextLength: number | null
   /** /api/show lists "thinking": the model takes `think` (undefined on an old server). */
   thinking?: boolean
+  /** /api/show lists "vision": the model reads images (undefined: it does not say so). */
+  vision?: boolean
 }
 
 /** Read `capabilities` and `model_info["<general.architecture>.context_length"]` from an /api/show answer. */
@@ -361,7 +372,7 @@ export function readShow(show: unknown): ModelInfo {
     const any = direct ?? Object.entries(mi).find(([k]) => k.endsWith('.context_length'))?.[1]
     if (typeof any === 'number' && Number.isFinite(any) && any > 0) contextLength = Math.floor(any)
   }
-  return { tools, contextLength, ...(Array.isArray(caps) && caps.includes('thinking') ? { thinking: true } : {}) }
+  return { tools, contextLength, ...(Array.isArray(caps) && caps.includes('thinking') ? { thinking: true } : {}), ...(Array.isArray(caps) && caps.includes('vision') ? { vision: true } : {}) }
 }
 
 export async function modelInfo(endpoint: string, model: string, signal: AbortSignal = AbortSignal.timeout(DISCOVERY_TIMEOUT_MS)): Promise<ModelInfo> {
@@ -419,7 +430,7 @@ export async function listOllamaModels(endpoint: string): Promise<OllamaModelsRe
         } catch {
           /* old server: capability unknown */
         }
-        return { name: m.name, sizeBytes: m.size, parameterSize: m.details.parameter_size, family: m.details.family, tools: info.tools, contextLength: info.contextLength, numCtx: numCtxFor(info.contextLength), ...(info.thinking ? { thinking: true } : {}) }
+        return { name: m.name, sizeBytes: m.size, parameterSize: m.details.parameter_size, family: m.details.family, tools: info.tools, contextLength: info.contextLength, numCtx: numCtxFor(info.contextLength), ...(info.thinking ? { thinking: true } : {}), ...(info.vision ? { vision: true } : {}) }
       })
     )
     // Tool-capable models first: they are the ones the assistant can use.
@@ -492,8 +503,8 @@ export async function ollamaHealth(endpoint: string, model: string): Promise<AiH
     const info = await modelInfo(endpoint, model, signal)
     const numCtx = numCtxFor(info.contextLength)
     const window = fitWindow(numCtx, info.contextLength)
-    const mode = info.tools === false ? 'suggest mode (no tool calling)' : 'tool calling'
-    return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, ...(info.thinking ? { thinking: true } : {}), numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
+    const mode = (info.tools === false ? 'suggest mode (no tool calling)' : 'tool calling') + (info.vision ? ' · vision' : '')
+    return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, ...(info.thinking ? { thinking: true } : {}), ...(info.vision ? { vision: true } : {}), numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
   } catch (e) {
     const err = e instanceof OllamaError ? e : new OllamaError('other', 'The Ollama check failed.')
     return { ...base, ok: false, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? `Model ${model} is not on the server. Pull it first ("ollama pull ${model}").` : err.message }

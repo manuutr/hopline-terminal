@@ -27,6 +27,7 @@ A file at the admin location always wins. Otherwise the `NETAIRA_POLICY` environ
 | `allowedProviders` | A list of allowed provider IDs. Choose from `anthropic`, `openai`, `gemini`, `ollama`, `chatgpt`, and `copilot`. An empty list turns off the assistant. |
 | `allowedOllamaEndpoints` | The Ollama servers that may be used |
 | `assistantLocalOnly` | `true` keeps the assistant on each user's own machine: only Ollama at `localhost`, `127.0.0.0/8` or `::1`. Cloud providers, account clients and remote Ollama servers are refused, and the status bar shows **Local only** |
+| `assistantImages` | `false` turns off image attachments in the assistant (text in an image can't be masked) |
 | `fleet.maxConcurrency`, `fleet.maxTokenBudget` | Caps for fleet investigations |
 | `maxRunTokenBudget` | Cap for the assistant's per-question budget |
 | `requireEgressLog` | The "what left this machine" log is always on, and a request that cannot be recorded is not sent |
@@ -36,7 +37,7 @@ A file at the admin location always wins. Otherwise the `NETAIRA_POLICY` environ
 
 A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
-A policy with an unknown key fails closed, so deploy one that uses `disableTftpServer` or `disableTftpReceive` only once every machine runs 1.5 or later.
+A policy with an unknown key fails closed, so deploy one that uses `disableTftpServer` or `disableTftpReceive` only once every machine runs 1.5 or later, and one that uses `assistantImages` only once every machine runs 1.8 or later.
 
 Blocked commands apply to everything Netaira sends for the user (the assistant, suggest mode, fleet workers, snippets, send to many, multi-device runs, config backups and the auto-detect probe), never to what the user types. Blocking one command that prints the configuration blocks the platform's other ways of printing it too (`show running-config`, `show startup-config`, `show configuration` …).
 

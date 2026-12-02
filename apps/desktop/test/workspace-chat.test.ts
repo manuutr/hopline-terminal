@@ -18,7 +18,7 @@ const firewall = session('border-charlie', 'fortios')
 const folders = [{ id: 'site', parentId: null, name: 'Customer West', sort: 0 }]
 const reply = (answer: string): TurnResult => ({ stop: 'end', message: { role: 'assistant', parts: [{ type: 'text', text: answer }] } })
 const config = (turn: LlmProvider['turn'], sessions = [deviceA, deviceB, firewall]) => new WorkspaceChat(
-  () => ({ sessions, folders }), async () => ({ id: 'test', capabilities: { tools: false, maxContext: 8000 }, turn })
+  () => ({ sessions, folders }), async () => ({ id: 'test', capabilities: { tools: false, maxContext: 8000, vision: false }, turn })
 )
 const withDevices = (prose: string, choices: unknown[]) => prose + '\n```devices\n' + JSON.stringify(choices) + '\n```'
 const recommendation = (device: string) => ({ device, reason: 'Check the tunnel endpoint for phase two failures.', question: 'Is the site tunnel established, and what read-only evidence explains the outage?' })

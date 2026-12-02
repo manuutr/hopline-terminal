@@ -665,6 +665,8 @@ function conversationFor(messages: TurnRequest['messages']) {
   return messages.map(m => ({
     role: m.role,
     parts: m.parts.map(p => p.type === 'text' ? { text: p.text }
+      // Never reached (the loop replaces images for a model without vision); never send the bytes.
+      : p.type === 'image' ? { text: `[image not sent: ${p.width}x${p.height}]` }
       : p.type === 'tool_result' ? { result_of: p.id, result: p.content, ...(p.isError ? { error: true } : {}) }
       : { call: p.id, tool: p.name, input: p.input })
   }))
@@ -836,7 +838,8 @@ export class AccountClients {
     return {
       id, logsWire: false, selection,
       // Tool calls run one client process per step, one at a time: not for fleet runs (fleet/run.ts).
-      capabilities: { tools: ACCOUNTS[id].tools, maxContext: ACCOUNTS[id].tools ? 64_000 : 32_000, fleet: false },
+      // No images: the clients read text on stdin, and Codex runs with view_image disabled.
+      capabilities: { tools: ACCOUNTS[id].tools, maxContext: ACCOUNTS[id].tools ? 64_000 : 32_000, fleet: false, vision: false },
       turn: (req: TurnRequest): Promise<TurnResult> => this.exclusive(id, async () => {
         req.signal.throwIfAborted()
         if (this.closed) throw new Error('Netaira is closing.')
