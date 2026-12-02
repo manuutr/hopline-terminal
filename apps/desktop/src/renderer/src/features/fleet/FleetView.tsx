@@ -155,7 +155,7 @@ function ScopePicker(): React.JSX.Element {
         {section('Tags', tags.filter((t) => hit(t)).map((t) => row('tags', t, <Tag />, `#${t}`)))}
         {section('Sessions', saved.filter((s) => hit(s.name, s.host)).map((s) => row('sessions', s.id, <Server />, s.name, PLATFORM_SHORT[s.platform])))}
         {!saved.length ? (
-          <EmptyState title="No sessions yet" body="Save a device to select it here." action={<Button size="sm" onClick={() => { useFleet.getState().close(); useUi.getState().set({ editing: { open: true } }) }}>Add a device</Button>} />
+          <EmptyState title="No sessions yet." hint="Save a device to select it here." action={<Button size="sm" onClick={() => { useFleet.getState().close(); useUi.getState().set({ editing: { open: true } }) }}>Add a device</Button>} />
         ) : !folders.some((x) => hit(x.name)) && !tags.some((t) => hit(t)) && !saved.some((s) => hit(s.name, s.host)) ? (
           <p className="px-2 py-2 text-xs text-fg-subtle">Nothing matches “{q.trim()}”.</p>
         ) : null}
