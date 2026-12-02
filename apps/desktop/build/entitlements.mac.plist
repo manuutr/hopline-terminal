@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Hardened runtime entitlements (docs/SIGNING.md). Hopline is not sandboxed (it reads ~/.ssh,
+  Hardened runtime entitlements (docs/SIGNING.md). Netaira is not sandboxed (it reads ~/.ssh,
   writes session logs anywhere, and opens serial ports), so the App Sandbox is NOT enabled.
   The network and serial keys below only take effect inside the App Sandbox; they are listed so
   that a future sandboxed (Mac App Store) build keeps working without a hunt.
