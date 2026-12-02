@@ -54,6 +54,9 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   await expect(list.getByRole('option', { selected: true })).toContainText('Aira')
   await expect(detail.getByTestId('persona-gallery-use')).toHaveText('Active now')
   await expect(detail.getByTestId('persona-gallery-use')).toBeDisabled()
+  // The active row: its badge only, no button beside it.
+  await expect(list.getByRole('option', { selected: true }).getByText('active', { exact: true })).toBeVisible()
+  await expect(list.getByRole('option', { selected: true }).getByText(/^(Active|Use|Switch)$/)).toHaveCount(0)
   await shot(page, 'persona-gallery-wide')
 
   // Category chips narrow the list; All brings everything back.

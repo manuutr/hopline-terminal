@@ -165,7 +165,7 @@ function Gallery({ searchRef, picking }: { searchRef: React.RefObject<HTMLInputE
   })
 
   return (
-    <div ref={root} className="grid min-h-0 flex-1 grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+    <div ref={root} className="grid min-h-0 flex-1 grid-cols-[minmax(22.5rem,45%)_minmax(0,1fr)]">
       {/* ---------------------------------------------------------------- list */}
       <div className="flex min-h-0 flex-col border-r border-line">
         <div className="space-y-2 px-3 pb-2 pt-3">
@@ -298,7 +298,7 @@ function TemplateRow({ t, id, selected, use, picking, onSelect }: { t: PersonaTe
       onClick={onSelect}
       onDoubleClick={() => applyTemplate(t)}
       className={cn(
-        'group/row flex h-12 cursor-default items-center gap-2.5 rounded-md px-2 transition-colors duration-[var(--dur-fast)]',
+        'group/row flex min-h-12 cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors duration-[var(--dur-fast)]',
         selected ? 'bg-active' : 'hover:bg-hover'
       )}
     >
@@ -309,12 +309,12 @@ function TemplateRow({ t, id, selected, use, picking, onSelect }: { t: PersonaTe
           {!picking && use.kind === 'active' && <Badge tone="accent">active</Badge>}
           {/* The four built-ins are always in the menu: "added" only marks a persona you made from a template. */}
           {!picking && use.kind === 'switch' && !builtinPersona(t.id) && <Badge>added</Badge>}
-          {readOnly && <Badge className="max-[1000px]:hidden">Read-only</Badge>}
+          {readOnly && <Badge>Read-only</Badge>}
         </div>
-        <div className="truncate text-xs text-fg-muted">{t.description}</div>
+        <div className="line-clamp-2 text-xs leading-snug text-fg-muted">{t.description}</div>
       </div>
-      {/* Pointer only: the keyboard has Enter, and the detail pane's button is the accessible one. */}
-      <span
+      {/* Pointer only: the keyboard has Enter, and the detail pane's button is the accessible one. The active persona has its badge and no button. */}
+      {(picking || use.kind !== 'active') && <span
         aria-hidden
         onClick={(e) => {
           e.stopPropagation()
@@ -325,8 +325,8 @@ function TemplateRow({ t, id, selected, use, picking, onSelect }: { t: PersonaTe
           selected ? 'inline-flex' : 'hidden group-hover/row:inline-flex'
         )}
       >
-        {picking || use.kind === 'create' ? 'Use' : use.kind === 'switch' ? 'Switch' : 'Active'}
-      </span>
+        {picking || use.kind === 'create' ? 'Use' : 'Switch'}
+      </span>}
     </div>
   )
 }
