@@ -1,3 +1,4 @@
+import { Tooltip } from '../../design'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { notifyError } from '../../lib/connect'
@@ -40,7 +41,8 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
       <span className="mr-auto text-fg-subtle">{language || 'Code'}</span>
       <button aria-label={copied ? 'Copied' : 'Copy code'} className="inline-flex items-center gap-1" onClick={() => void copy()}>{copied ? <Check /> : <Copy />} Copy</button>
       {tabId && <>{lines.length > 1 && <select aria-label="CLI line to insert" value={index} onChange={(e) => choose(Number(e.target.value))}>{lines.map((_, i) => <option key={'line-' + (i + 1)} value={i}>Line {i + 1}</option>)}</select>}
-        <button title={reason} aria-label={'Send to terminal. ' + reason} disabled={readOnly || !printable || tab?.state !== 'connected'} className="disabled:text-fg-subtle enabled:text-accent" onClick={() => void stage()}>Send to terminal</button></>}
+        {/* A disabled button gets no pointer events: the tooltip sits on a wrapper so it still says why. */}
+        <Tooltip label={reason}><span className="inline-flex"><button aria-label={'Send to terminal. ' + reason} disabled={readOnly || !printable || tab?.state !== 'connected'} className="disabled:text-fg-subtle enabled:text-accent" onClick={() => void stage()}>Send to terminal</button></span></Tooltip></>}
     </div>
   </div>
 }

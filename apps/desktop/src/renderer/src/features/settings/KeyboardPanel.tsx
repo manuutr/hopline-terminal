@@ -1,6 +1,6 @@
 import { ChevronRight, RotateCcw, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Button, cn, Kbd } from '../../design'
+import { Button, cn, Kbd, Tooltip } from '../../design'
 import { kbdLabel } from '../../design/Kbd'
 import { allActions, bindingOwners, CATEGORY_ORDER, keysOf, setRecording, titleOf, useActionsVersion, useKeymap, type Action } from '../../lib/actions'
 import { bindingProblem, comboFromEvent, findConflicts } from '../../lib/keymap'
@@ -133,24 +133,31 @@ export function KeyboardPanel(): React.JSX.Element {
                     ) : (
                       <>
                         {changed && <span className="text-2xs text-accent">changed</span>}
-                        <button
-                          type="button"
-                          disabled={a.fixed}
-                          onClick={() => setEditing(a.id)}
-                          aria-label={`Change shortcut for ${titleOf(a)}`}
-                          title={a.fixed ? 'This shortcut belongs to the terminal or the connection list' : 'Change'}
-                          className="flex h-6 min-w-16 items-center justify-end gap-1 rounded-md px-1 hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent"
-                        >
-                          {keys.length ? keys.slice(0, 2).map((k) => <Kbd key={k} keys={k} />) : <span className="text-2xs text-fg-subtle">Add shortcut</span>}
-                        </button>
+                        <Tooltip label={a.fixed ? 'This shortcut belongs to the terminal or the connection list' : 'Change'}>
+                          <span className="inline-flex">
+                            <button
+                              type="button"
+                              disabled={a.fixed}
+                              onClick={() => setEditing(a.id)}
+                              aria-label={`Change shortcut for ${titleOf(a)}`}
+                              className="flex h-6 min-w-16 items-center justify-end gap-1 rounded-md px-1 hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent"
+                            >
+                              {keys.length ? keys.slice(0, 2).map((k) => <Kbd key={k} keys={k} />) : <span className="text-2xs text-fg-subtle">Add shortcut</span>}
+                            </button>
+                          </span>
+                        </Tooltip>
                         {changed ? (
-                          <Button size="icon-sm" variant="ghost" aria-label={`Restore default for ${titleOf(a)}`} title="Restore default" onClick={() => void useKeymap.getState().setKeys(a.id, undefined)}>
-                            <RotateCcw />
-                          </Button>
+                          <Tooltip label="Restore default">
+                            <Button size="icon-sm" variant="ghost" aria-label={`Restore default for ${titleOf(a)}`} onClick={() => void useKeymap.getState().setKeys(a.id, undefined)}>
+                              <RotateCcw />
+                            </Button>
+                          </Tooltip>
                         ) : keys.length && !a.fixed ? (
-                          <Button size="icon-sm" variant="ghost" aria-label={`Remove shortcut for ${titleOf(a)}`} title="Remove shortcut" onClick={() => void useKeymap.getState().setKeys(a.id, [])}>
-                            <X />
-                          </Button>
+                          <Tooltip label="Remove shortcut">
+                            <Button size="icon-sm" variant="ghost" aria-label={`Remove shortcut for ${titleOf(a)}`} onClick={() => void useKeymap.getState().setKeys(a.id, [])}>
+                              <X />
+                            </Button>
+                          </Tooltip>
                         ) : (
                           <span className="size-6" />
                         )}

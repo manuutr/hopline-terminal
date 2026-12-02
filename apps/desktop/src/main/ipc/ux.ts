@@ -4,7 +4,7 @@ import { toRulesFile } from '@shared/highlight-rules'
 import { parseThemeFile, themeFileLimit } from '@shared/theme-file'
 import { parsePersonaFile, PERSONA_FILE_MAX_BYTES } from '../agent/persona'
 import type { SimulatorLab } from '../lab'
-import { CustomThemeSchema, CustomThemes, ExportRuleSets, HighlightRuleSets, LayoutStoreSchema, Onboarding, OverrideStoreSchema, parseRulesFile, RULES_FILE_MAX_BYTES, type UxStore } from '../ux'
+import { CustomThemeSchema, CustomThemes, ExportRuleSets, HighlightRuleSets, LayoutStoreSchema, NewMenuSchema, Onboarding, OverrideStoreSchema, parseRulesFile, RULES_FILE_MAX_BYTES, type UxStore } from '../ux'
 import { handler as h, registerAll, type Handler } from '.'
 
 const none = { parse: (): undefined => undefined }
@@ -56,6 +56,8 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
       launchAnswered = true
       return opts.reopenLastLayout?.() ? store.lastLayout() : null
     }),
+    'ux:newMenu:get': h(none, () => store.newMenu()),
+    'ux:newMenu:set': h(NewMenuSchema, (m) => store.setNewMenu(m)),
     'ux:themes:get': h(none, () => store.themes()),
     'ux:themes:set': h(CustomThemes, (list) => store.setThemes(list)),
     /** Pick a file in main's own dialog and parse it; nothing is saved until the user keeps it. */

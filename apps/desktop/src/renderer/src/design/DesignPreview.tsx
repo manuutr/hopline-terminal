@@ -1,4 +1,4 @@
-import { Check, Loader2, Moon, Server, ShieldAlert, Sun, Terminal, X } from 'lucide-react'
+import { Check, Loader2, Moon, ShieldAlert, Sun, Terminal, X } from 'lucide-react'
 import { toast } from '../lib/notify'
 import { Badge, Button, EmptyState, Input, Kbd, Label, PanelHeader, StatusDot, Tooltip } from '.'
 import { toggleTheme } from './theme'
@@ -56,7 +56,7 @@ export function DesignPreview(): React.JSX.Element {
             <div className="text-base">Body text at 14px, used in the AI panel.</div>
             <div className="text-sm text-fg-muted">UI text at 13px, the default everywhere else.</div>
             <div className="text-2xs text-fg-subtle">Section label, 11px</div>
-            <pre className="selectable rounded-md bg-term p-3 font-mono text-[13px] leading-5 text-fg">
+            <pre className="selectable rounded-md bg-term p-3 font-mono text-sm leading-5 text-fg">
               {`core-sw1#show ip bgp summary\nNeighbor     V   AS  MsgRcvd  State/PfxRcd\n10.0.0.2     4 65002      0  Idle`}
             </pre>
           </div>
@@ -133,12 +133,7 @@ export function DesignPreview(): React.JSX.Element {
         <Section title="Panel + empty state">
           <div className="max-w-sm overflow-hidden rounded-lg border border-line bg-surface">
             <PanelHeader title="Sessions" />
-            <EmptyState
-              icon={<Server />}
-              title="No sessions yet"
-              body="Add a device or import your saved sessions."
-              action={<Button variant="primary" size="sm">New session</Button>}
-            />
+            <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />
           </div>
         </Section>
       </div>

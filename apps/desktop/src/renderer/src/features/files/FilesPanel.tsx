@@ -11,7 +11,6 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
-  HardDrive,
   Link2,
   MoreHorizontal,
   Pencil,
@@ -26,7 +25,7 @@ import { createPortal } from 'react-dom'
 import { toast } from '../../lib/notify'
 import type { FilesInfo, OverwritePolicy, RemoteEntry } from '@shared/files'
 import { remoteBase, remoteJoin, remoteParent } from '@shared/files'
-import { Badge, Button, cn, EmptyState, Input, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
+import { Badge, Button, cn, EmptyState, Input, LoadError, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
 import { askText } from '../../lib/prompt'
 import { sessionById, useUi } from '../../store'
 import { supportsScpDirectory } from '@shared/scp-directory'
@@ -133,23 +132,10 @@ export function FilesPanel(): React.JSX.Element {
   )
 
   let body: React.ReactNode
-  if (!tab || !session) body = <EmptyState icon={<HardDrive />} title="No session" body="Open an SSH session to browse its files." className="h-full" />
-  else if (!ssh) body = <EmptyState icon={<HardDrive />} title="Files need SSH" body={`${session.name} uses ${session.protocol === 'serial' ? 'a serial line' : session.protocol.toUpperCase()}. File transfer works over SSH (SFTP or SCP).`} className="h-full" />
-  else if (!connected) body = <EmptyState icon={<HardDrive />} title="Not connected" body={`Files for ${session.name} are available once the session is connected.`} className="h-full" />
-  else if (entry?.error)
-    body = (
-      <EmptyState
-        icon={<HardDrive />}
-        title="Files are not available"
-        body={entry.error}
-        className="h-full"
-        action={
-          <Button size="sm" onClick={() => void ensureInfo(tabId!, true)}>
-            Try again
-          </Button>
-        }
-      />
-    )
+  if (!tab || !session) body = <EmptyState title="No SSH session open." hint="Go to a session to browse its files" shortcut="session.switcher" className="h-full" />
+  else if (!ssh) body = <EmptyState title="Files need SSH (SFTP or SCP)." hint={`${session.name} uses ${session.protocol === 'serial' ? 'a serial line' : session.protocol.toUpperCase()}. Quick connect over SSH`} shortcut="session.quickConnect" className="h-full" />
+  else if (!connected) body = <EmptyState title={`${session.name} is not connected.`} hint="Files open once it connects." className="h-full" />
+  else if (entry?.error) body = <LoadError what="the files" error={entry.error} onRetry={() => void ensureInfo(tabId!, true)} />
   else if (!info) body = <div className="flex h-full items-center justify-center text-sm text-fg-subtle">Opening a file channel…</div>
   else if (info.mode === 'sftp') body = <RemoteBrowser key={tabId} tabId={tabId!} info={info} compact={compact} toolbar={toolbar} />
   else body = <ScpCopy key={tabId} tabId={tabId!} info={info} platform={session.platform} />
@@ -259,16 +245,17 @@ function Breadcrumbs({ path, onGo }: { path: string; onGo: (p: string) => void }
             className={cn('min-w-0 items-center gap-0.5', last ? 'flex shrink' : 'hidden shrink-[4] @[620px]/files:flex', p.label.length > 2 && !last && 'min-w-[2.5rem]')}
           >
             {i > 0 && parts[i - 1]!.label !== '/' && <ChevronRight aria-hidden className={cn('size-3 shrink-0 text-fg-subtle', last && 'hidden @[620px]/files:block')} />}
-            <button
-              type="button"
-              onClick={() => onGo(p.path)}
-              title={p.title ?? (last ? path : p.label.length > 14 ? p.label : undefined)}
-              aria-label={p.title ? `Up to ${p.path}` : undefined}
-              aria-current={last ? 'location' : undefined}
-              className={cn('min-w-0 truncate whitespace-nowrap rounded-sm px-1 py-0.5 hover:bg-hover', last ? 'font-medium text-fg' : 'text-fg-muted hover:text-fg')}
-            >
-              {p.label}
-            </button>
+            <Tooltip label={p.title ?? (last ? path : p.label)} disabled={!p.title && !last && p.label.length <= 14}>
+              <button
+                type="button"
+                onClick={() => onGo(p.path)}
+                aria-label={p.title ? `Up to ${p.path}` : undefined}
+                aria-current={last ? 'location' : undefined}
+                className={cn('min-w-0 truncate whitespace-nowrap rounded-sm px-1 py-0.5 hover:bg-hover', last ? 'font-medium text-fg' : 'text-fg-muted hover:text-fg')}
+              >
+                {p.label}
+              </button>
+            </Tooltip>
           </span>
         )
       })}

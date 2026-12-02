@@ -4,7 +4,7 @@
  * default rather than throwing (it was written by an older or a hand-edited build).
  */
 import { z } from 'zod'
-import { CHECKLIST_ITEMS, CUSTOM_PREFIX, LAYOUT_LIMITS, LAYOUTS_DEFAULT, ONBOARDING_DEFAULT, OVERRIDES_DEFAULT, TERM_COLOR_KEYS, UI_TOKEN_KEYS, isQuickSessionId, treeDepth, treePanes, type CustomTheme, type LayoutStore, type LayoutTree, type OnboardingState, type OverrideStore, type SavedLayout } from '@shared/ux'
+import { CHECKLIST_ITEMS, CUSTOM_PREFIX, LAYOUT_LIMITS, LAYOUTS_DEFAULT, NEW_MENU_ITEMS, normalizeNewMenu, ONBOARDING_DEFAULT, OVERRIDES_DEFAULT, TERM_COLOR_KEYS, UI_TOKEN_KEYS, isQuickSessionId, treeDepth, treePanes, type CustomTheme, type LayoutStore, type LayoutTree, type NewMenuPrefs, type OnboardingState, type OverrideStore, type SavedLayout } from '@shared/ux'
 import { checkPattern, DEFAULT_SETS, LIMITS, MATCH_TYPES, NETWORK_SET_ID, PALETTE_SLOTS, SET_ID, type HighlightRuleSet } from '@shared/highlight-rules'
 import type { Repo } from './db/repo'
 
@@ -126,7 +126,7 @@ export function parseRulesFile(text: string, newId: () => string): HighlightRule
   return r.data.sets.map((s) => ({ id: `set-${newId()}`, name: s.name, rules: s.rules.map((x) => ({ id: newId(), ...x })) }))
 }
 
-const KEYS = { onboarding: 'ux.onboarding', overrides: 'ux.hostOverrides', themes: 'ux.customThemes', rules: 'ux.highlightRules', layouts: 'ux.layouts' } as const
+const KEYS = { onboarding: 'ux.onboarding', overrides: 'ux.hostOverrides', themes: 'ux.customThemes', rules: 'ux.highlightRules', layouts: 'ux.layouts', newMenu: 'ux.newMenu' } as const
 /** A pane's saved session: never a quick-connect one (those end with their tab). */
 const PaneSession = Id.refine((v) => !isQuickSessionId(v), 'quick connect sessions are not stored')
 
@@ -173,6 +173,21 @@ export const LayoutStoreSchema = z
   })
   .strict()
 
+
+/**
+ * The "+" menu as the renderer sends it: known ids only, each at most once. Main stores it
+ * normalised (every known item in `order`), so a missing item comes back shown at the end.
+ */
+export const NewMenuSchema = z
+  .object({
+    order: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length),
+    hidden: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length)
+  })
+  .strict()
+  .refine((m) => new Set(m.order).size === m.order.length && new Set(m.hidden).size === m.hidden.length, 'an item is listed twice')
+
+/** Stored values are read leniently: an id a newer or older build wrote is dropped, not fatal. */
+const StoredNewMenu = z.object({ order: z.array(z.string()), hidden: z.array(z.string()) }).partial()
 
 export class UxStore {
   constructor(private readonly repo: Pick<Repo, 'getSetting' | 'setSetting'>) {}
@@ -239,6 +254,15 @@ export class UxStore {
     this.repo.setSetting(KEYS.layouts, JSON.stringify({ ...parsed, lastId }))
     return this.layouts()
   }
+  /** The title bar "+" menu: order and hidden items, normalised to the items this build has. */
+  newMenu(): NewMenuPrefs {
+    return normalizeNewMenu(this.read(KEYS.newMenu, StoredNewMenu, {}))
+  }
+  setNewMenu(next: NewMenuPrefs): NewMenuPrefs {
+    this.repo.setSetting(KEYS.newMenu, JSON.stringify(normalizeNewMenu(NewMenuSchema.parse(next))))
+    return this.newMenu()
+  }
+
   /** The last layout, when it exists (for "Reopen last layout on launch"). */
   lastLayout(): SavedLayout | null {
     const s = this.layouts()

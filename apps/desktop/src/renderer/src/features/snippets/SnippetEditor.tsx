@@ -198,7 +198,7 @@ export function SnippetEditor(): React.JSX.Element {
               rows={6}
               placeholder={'interface {{interface}}\n description {{text}}'}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
-              className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
+              className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-xs leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
             />
             <span className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-fg-subtle">
               {insertProblem ? (

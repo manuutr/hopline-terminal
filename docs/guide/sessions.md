@@ -39,6 +39,8 @@ The platform starts as Auto-detect. **Save as session** in the tab menu keeps it
 
 **Go to session or host…** (`Mod+P`) is the switcher: type part of a name or host to jump to an open tab or connect to a saved session.
 
+The **+** in the title bar starts something new: a session, quick connect, a serial console, a fleet investigation, a packet capture, a saved layout or the workspace chat, each with its shortcut. **Customize this menu…** at its end reorders and hides items; a hidden item stays in the command palette. The order is kept on this machine.
+
 ## Import from other tools
 
 **Import sessions…** (palette, the first-run steps, or Settings › Sync & export) reads:

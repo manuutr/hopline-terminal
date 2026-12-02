@@ -13,8 +13,8 @@ import { sessionById, useUi } from '../../store'
 const ROW = 44
 const GROUP_GAP = 8
 const PAD = 4
-/** Approximate advance of the 10.5 px monospace font, for fitting labels without measuring. */
-const CHAR = 6.4
+/** Approximate advance of the 11 px (text-2xs) monospace font, for fitting labels without measuring. */
+const CHAR = 6.6
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const fit = (s: string, px: number) => {
@@ -66,7 +66,7 @@ export function NeighborDiagram({ v }: { v: NeighborView }): React.JSX.Element {
   const device = v.device || 'this device'
   return (
     <div ref={box} className="w-full">
-      <svg role="group" aria-label={`Diagram of the links of ${device}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block font-mono text-[10.5px]">
+      <svg role="group" aria-label={`Diagram of the links of ${device}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block font-mono text-2xs">
         {/* This device: one tall box beside all its cables. */}
         <rect x={0.5} y={PAD + 0.5} width={devW - 1} height={height - 2 * PAD - 1} rx={5} fill="var(--c-raised)" stroke="var(--c-accent)" strokeOpacity={0.6} />
         <text x={8} y={PAD + 17} fill="var(--c-fg)" fontSize={11.5}>{fit(device, devW - 14)}</text>

@@ -49,7 +49,7 @@ test('split panes keep terminals alive, move focus, zoom, close and Ctrl+Tab', a
   const launcher = page.locator('[data-launcher] input')
   await expect(launcher).toBeFocused()
   await launcher.fill('no-such-lab-host')
-  await expect(page.locator('[data-launcher]')).toContainText('No matching sessions.')
+  await expect(page.locator('[data-launcher]')).toContainText('No saved session matches.')
   await launcher.press('Escape')
   await expect(launcher).toHaveValue('')
   await expect(panes(page)).toHaveCount(2)

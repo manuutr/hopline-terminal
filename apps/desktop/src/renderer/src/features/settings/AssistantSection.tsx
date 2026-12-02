@@ -3,7 +3,7 @@ import { CLOUD, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, isAccount, isKeyProvider, pr
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId, type Settings } from '@shared/types'
-import { Button, cn, Input, PasswordInput, SelectMenu, Toggle } from '../../design'
+import { Button, cn, Input, PasswordInput, SelectMenu, Toggle, Tooltip } from '../../design'
 import { hintsEnabled, setHintsEnabled, subscribeHints } from '../../lib/hints'
 import { isMac } from '../../lib/keys'
 import { doubleTapEnabled, setDoubleTap, subscribeSummonPrefs } from '../summon/prefs'
@@ -146,9 +146,11 @@ export function AssistantSection({
                 placeholder={DEFAULT_OLLAMA_ENDPOINT}
                 className="font-mono"
               />
-              <Button size="icon" aria-label="Find models" title="Find models" onClick={discovery.refresh} disabled={discovery.loading}>
+              <Tooltip label="Find models">
+              <Button size="icon" aria-label="Find models" onClick={discovery.refresh} disabled={discovery.loading}>
                 <RefreshCw className={cn(discovery.loading && 'animate-spin')} />
               </Button>
+              </Tooltip>
             </div>
             <EndpointNotice
               className="mt-1.5"

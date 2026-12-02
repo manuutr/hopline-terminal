@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { PAGE_SIZE, type PacketView } from '@shared/packets'
-import { Button, cn, Input } from '../../design'
+import { Button, cn, Input, Tooltip } from '../../design'
 import { inspect, packetTask, usePackets } from './store'
 
 function ProtocolDetails({ id, frame }: { id: string; frame: number }) {
@@ -39,13 +39,13 @@ export function PacketList({ view }: { view: PacketView }) {
         <table className="w-full text-left" aria-label="TCP and UDP conversations">
           <thead className="text-fg-muted"><tr>{['Stream', 'Endpoints', 'Frames', 'Bytes'].map((h) => <th className="px-2 py-1 font-medium" key={h}>{h}</th>)}</tr></thead>
           <tbody>{view.conversations.map((stream) => <tr key={stream.filter} className="border-t border-line">
-            <td className="px-2 py-1"><button title="Show this entire stream" className="whitespace-nowrap font-mono text-accent" onClick={() => void inspect(view, stream.filter)}>{stream.filter}</button></td>
+            <td className="px-2 py-1"><Tooltip label="Show this entire stream"><button className="whitespace-nowrap font-mono text-accent" onClick={() => void inspect(view, stream.filter)}>{stream.filter}</button></Tooltip></td>
             <td className="whitespace-nowrap px-2 font-mono">{stream.endpoints}</td><td className="px-2 tabular-nums">{stream.frames}</td><td className="px-2 tabular-nums">{stream.bytes.toLocaleString()}</td>
           </tr>)}</tbody>
         </table>
       </div></details>}
     {!!view.signals.length && <div className="flex flex-wrap gap-1" aria-label="Observed signals">{view.signals.map((s) =>
-      <Button key={s.label} size="sm" title={'Show matching frames. First observed in frame ' + s.firstFrame} onClick={() => void inspect(view, view.filter ? '(' + view.filter + ') && (' + s.filter + ')' : s.filter)}>{s.label} · {s.count}</Button>)}</div>}
+      <Tooltip key={s.label} label={'Show matching frames. First observed in frame ' + s.firstFrame}><Button size="sm" onClick={() => void inspect(view, view.filter ? '(' + view.filter + ') && (' + s.filter + ')' : s.filter)}>{s.label} · {s.count}</Button></Tooltip>)}</div>}
     <div className="max-h-[32vh] min-h-16 overflow-auto rounded-md border border-line bg-surface">
       <table className="w-full whitespace-nowrap text-left text-xs tabular-nums" aria-label="Captured frames">
         <thead className="sticky top-0 bg-raised text-fg-muted"><tr>{['Frame', 'Time (s)', 'Source', 'Destination', 'Protocol', 'Bytes', 'Summary'].map((h) => <th key={h} scope="col" className="px-2.5 py-1.5 font-medium">{h}</th>)}</tr></thead>

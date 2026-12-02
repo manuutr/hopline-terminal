@@ -83,7 +83,10 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Show AI messages as a transcript: a "You" label or the persona's name, then text. A persona avatar appears only in the assistant header and the persona menu, dialog, templates gallery and settings list (amended for personas) | Use chat bubbles, avatars in the transcript, or sparkles |
 | Show commands as monospace rows | Put each command in its own card |
 | Use one line icon set (lucide), 1.75 stroke, 14 px, only where it adds meaning | Use oversized icons, emoji, or icons in empty states |
-| Write empty states as one line of text plus the shortcut | Use hero empty states with illustrations or centred marketing copy |
+| Write empty states as one line of text plus the shortcut (`EmptyState` with `title`, `hint` and `shortcut`, an action id whose current key it shows) | Use hero empty states with illustrations or centred marketing copy, or a button where a key does the same |
+| Give every hint on chrome the themed `Tooltip` (with its shortcut). A disabled control gets the tooltip on a wrapper so it still says why | Use a native `title` as a hint, or both at once. `title` is only the overflow reveal on truncated names, paths and commands |
+| Give each icon one meaning (a paperclip attaches output to the message; `FileUp` brings in a capture file) | Reuse an icon for a different action |
+| Use the type scale only: `text-2xs` / `xs` / `sm` / `base` | Use arbitrary sizes such as `text-[12px]` or `text-[11.5px]` |
 | Use settings with a left nav and aligned label/control rows | Use top tabs over a long scrolling form |
 | Use 1 px hairlines or a background step | Use gradients, glassmorphism, neon or double borders (AI presence surfaces excepted; see below) |
 | Put lists inside a dialog directly on the dialog, with hairline or row-hover rows. Only editors, terminals and output wells get a frame | Use boxed lists or a card per item inside a dialog |

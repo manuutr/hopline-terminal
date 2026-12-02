@@ -247,7 +247,7 @@ function Toolbar({
       className="absolute z-[7] flex max-w-[calc(100%-8px)] items-center gap-px overflow-hidden rounded-lg bg-overlay p-0.5 text-xs shadow-menu animate-fade-in"
       style={{ top, right }}
     >
-      {hostWidth > 680 && <time title={new Date(block.closedAt).toLocaleString()} className="px-1 text-2xs text-fg-subtle">{fmtTime(block.closedAt)}</time>}
+      {hostWidth > 680 && <Tooltip label={new Date(block.closedAt).toLocaleString()}><time className="px-1 text-2xs text-fg-subtle">{fmtTime(block.closedAt)}</time></Tooltip>}
       <Tooltip label="Copy output" shortcut={keys.copyOutput}>
         <button type="button" aria-label="Copy output" className={toolBtn} onClick={() => void ctl.copyOutput(block)}>
           <Copy />{showLabels && <span>Copy output</span>}

@@ -252,9 +252,9 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                     const hot = marks && diff!.cells[r]!.has(i)
                     const was = hot ? diff!.before[r]?.[i] : undefined
                     return (
-                      <td key={i} data-changed={hot || undefined} title={hot ? `was: ${cellText(was) || '(empty)'}` : undefined} className={cn('selectable h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3 text-fg', hot && 'bg-warn-soft text-warn')}>
+                      <Tooltip key={i} label={`was: ${cellText(was) || '(empty)'}`} disabled={!hot}><td data-changed={hot || undefined} className={cn('selectable h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3 text-fg', hot && 'bg-warn-soft text-warn')}>
                         {cellText(rows[r]![i])}
-                      </td>
+                      </td></Tooltip>
                     )
                   })}
                 </tr>

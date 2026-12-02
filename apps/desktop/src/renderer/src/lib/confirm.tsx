@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
-import { Button, Dialog, cn } from '../design'
+import { Button, Dialog, Tooltip, cn } from '../design'
 import { useAi } from '../features/ai/store'
 import { activeWorkspace, useUi } from '../store'
 import { findPane, panes } from './layout'
@@ -110,10 +110,12 @@ export function ConfirmHost(): React.JSX.Element {
       {req?.checked ? (
         <div role="list" aria-label="Lines to paste" className="selectable mt-3 max-h-48 overflow-auto rounded-md border border-line bg-term py-1.5 font-mono text-xs leading-5">
           {req.checked.map((l, i) => (
-            <div key={i} role="listitem" className="flex items-baseline gap-3 px-2.5" title={l.reason || undefined}>
+            <div key={i} role="listitem" className="flex items-baseline gap-3 px-2.5">
               <span className={cn('min-w-0 flex-1 whitespace-pre', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
               {(l.kind === 'config' || l.kind === 'disruptive' || l.kind === 'blocked') && (
-                <span className={cn('shrink-0 font-sans', l.kind === 'blocked' ? 'text-danger' : l.kind === 'disruptive' ? 'text-warn' : 'text-fg-subtle')}>{l.kind === 'blocked' ? 'deny-listed' : l.kind}</span>
+                <Tooltip label={l.reason ?? ''} disabled={!l.reason}>
+                  <span className={cn('shrink-0 font-sans', l.kind === 'blocked' ? 'text-danger' : l.kind === 'disruptive' ? 'text-warn' : 'text-fg-subtle')}>{l.kind === 'blocked' ? 'deny-listed' : l.kind}</span>
+                </Tooltip>
               )}
             </div>
           ))}

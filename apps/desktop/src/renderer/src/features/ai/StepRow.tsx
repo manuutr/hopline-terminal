@@ -1,9 +1,9 @@
 import type { StepStatus } from '@shared/types'
 import { Check, ChevronRight, Circle, Pause, ShieldAlert, X } from 'lucide-react'
 import { useState } from 'react'
-import { cn, RiskLabel } from '../../design'
+import { cn, RiskLabel, Tooltip } from '../../design'
 import { LiveDot } from './LiveStatus'
-import { fmtBytes, rowState, startsOpen, type RowState } from './status'
+import { fmtBytes, rowState, startsOpen, STEP_STATUS_LABEL, type RowState } from './status'
 
 /** One device command, as the panel and the Fleet lanes both show it (LIVENESS-AI.md, feature 12). */
 export interface StepView {
@@ -59,42 +59,45 @@ export function StepRow({ s, device, as: Tag = 'div', attrs }: { s: StepView; de
   const tone = state === 'blocked' ? 'danger' : 'warn'
   return (
     <Tag {...attrs} className="-mx-1.5 list-none">
+      <Tooltip label={s.reason ?? ''} disabled={!s.reason || failed}>
       <button
         type="button"
         disabled={!expandable}
         aria-expanded={expandable ? open : undefined}
         onClick={() => setOpen(!open)}
         className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active disabled:cursor-default disabled:hover:bg-transparent disabled:active:bg-transparent"
-        title={s.reason}
       >
         <StepIcon state={state} />
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className={cn('truncate font-mono text-xs', s.filter && 'max-w-[70%] shrink-0', state === 'blocked' ? 'text-fg-subtle line-through' : 'text-fg')}>{s.command}</span>
           {s.filter && (
-            <span data-testid="step-filter" className="min-w-0 truncate text-2xs text-fg-subtle" title={s.filterNote ? `Filtered in Netaira: ${s.filterNote}` : 'Filtered in Netaira, not on the device'}>
-              · {s.filter}
-            </span>
+            <Tooltip label={s.filterNote ? `Filtered in Netaira: ${s.filterNote}` : 'Filtered in Netaira, not on the device'}>
+              <span data-testid="step-filter" className="min-w-0 truncate text-2xs text-fg-subtle">
+                · {s.filter}
+              </span>
+            </Tooltip>
           )}
           {device && <span className="min-w-0 shrink truncate text-2xs text-fg-subtle">{device}</span>}
         </span>
-        {failed && <RiskLabel tone={tone}>{s.status}</RiskLabel>}
+        {failed && <RiskLabel tone={tone}>{STEP_STATUS_LABEL[s.status]}</RiskLabel>}
         {s.cmdKind === 'config' && state !== 'blocked' && <RiskLabel tone="warn">config</RiskLabel>}
         {s.copiedFrom && (
-          <span className="shrink-0 text-2xs text-warn" title={`This command contains text from ${s.copiedFrom}'s output`}>
-            copied
-          </span>
+          <Tooltip label={`This command contains text from ${s.copiedFrom}'s output`}>
+            <span className="shrink-0 text-2xs text-warn">copied</span>
+          </Tooltip>
         )}
         {s.durationMs !== undefined && <span className="shrink-0 text-2xs tabular-nums text-fg-subtle">{(s.durationMs / 1000).toFixed(1)}s</span>}
         {s.bytes !== undefined && s.bytes > 0 && <span className="shrink-0 text-2xs tabular-nums text-fg-subtle">{fmtBytes(s.bytes)}</span>}
         {expandable && <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-chevron)]', open && 'rotate-90')} />}
       </button>
+      </Tooltip>
       {open && expandable && (
         <div className="step-detail">
           <div className="mb-1 ml-[22px] mr-1.5 min-h-0 space-y-1 overflow-hidden">
             {s.reason && failed && <div className="text-xs text-fg-muted">{s.reason}</div>}
             {s.filterNote && <div className="text-2xs text-fg-subtle">Filtered in Netaira: {s.filterNote}</div>}
             {s.preview && (
-              <pre tabIndex={0} aria-label="Preview" className="selectable max-h-64 overflow-auto rounded bg-term px-2.5 py-2 font-mono text-[11.5px] leading-[1.45] text-fg-muted">
+              <pre tabIndex={0} aria-label="Preview" className="selectable max-h-64 overflow-auto rounded bg-term px-2.5 py-2 font-mono text-xs leading-[1.45] text-fg-muted">
                 {s.preview}
               </pre>
             )}

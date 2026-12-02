@@ -55,6 +55,7 @@ export function installExternalActions(): void {
       category: 'Sessions',
       icon: Network,
       keywords: 'cdp lldp neighbors neighbours topology links ports map',
+      keys: ['Mod+Alt+G'],
       when: () => (useDevice.getState().open && useDevice.getState().view === 'neighbors') || !!liveTab(),
       run: () => (useDevice.getState().open && useDevice.getState().view === 'neighbors' ? closeDevice() : openDevice('neighbors', liveTab() ?? undefined))
     },
@@ -64,6 +65,7 @@ export function installExternalActions(): void {
       category: 'Sessions',
       icon: GitCompareArrows,
       keywords: 'pre post before after snapshot compare diff change check verify',
+      keys: ['Mod+Alt+K'],
       when: () => !!liveTab(),
       run: () => openDevice('check', liveTab() ?? undefined)
     },
@@ -73,6 +75,7 @@ export function installExternalActions(): void {
       category: 'Sessions',
       icon: Eye,
       keywords: 'watch repeat poll monitor refresh interval changes',
+      keys: ['Mod+Alt+W'],
       when: () => !!liveTab(),
       run: () => openDevice('watch', liveTab() ?? undefined)
     },

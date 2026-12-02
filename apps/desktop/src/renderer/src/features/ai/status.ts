@@ -51,6 +51,9 @@ export function fmtBytes(n: number): string {
 }
 
 /** A step row's state: the device statuses, plus the two the row can show without a status from main. */
+/** A step's status as a label, never the raw enum word ("timeout", "error"). */
+export const STEP_STATUS_LABEL: Record<StepStatus, string> = { running: 'running', ok: 'done', blocked: 'blocked', refused: 'refused', timeout: 'timed out', error: 'failed', capped: 'output capped' }
+
 export type RowState = 'pending' | 'running' | 'done' | 'failed' | 'waiting' | 'blocked'
 
 export function rowState(status: StepStatus): RowState {

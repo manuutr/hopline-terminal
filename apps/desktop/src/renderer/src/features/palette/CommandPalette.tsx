@@ -6,7 +6,7 @@ import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
-import { cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, Button, EmptyState, Kbd } from '../../design'
+import { cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { openSession, quickConnect } from '../../lib/connect'
 import { parseQuickConnect } from '../../lib/quickconnect'
@@ -182,7 +182,7 @@ export function CommandPalette(): React.JSX.Element | null {
           />
         </CommandInputRow>
         <Command.List className="max-h-[min(440px,56vh)] overflow-auto p-1">
-          <Command.Empty><EmptyState title="Nothing found." body="Try a command, device name or setting." action={<Button size="sm" onClick={() => setSearch('')}>Clear search</Button>} /></Command.Empty>
+          <Command.Empty><EmptyState title="Nothing found." hint="Go to a session or host instead" shortcut="session.switcher" /></Command.Empty>
           {picked ? (
             <>
               <PaletteGroupActions group={picked} onDone={close} />

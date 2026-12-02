@@ -1002,7 +1002,6 @@ export function SessionTree(): React.JSX.Element {
           // Short, so it never truncates in a narrow sidebar (review P2); the label says what it searches.
           placeholder="Search"
           aria-label="Search sessions by name, host, tag or platform"
-          title="Search by name, host, tag or platform"
           aria-controls="session-tree"
           className="pl-7"
         />
@@ -1040,9 +1039,9 @@ export function SessionTree(): React.JSX.Element {
             Could not read your sessions: {loadError}. Restart Netaira; if it keeps failing, restore a backup from Settings → Sync &amp; export.
           </p>
         ) : !loaded ? <Loading what="sessions" /> : !sessions.length && !folders.length ? (
-          <EmptyState title="No sessions yet" body="Save a device to connect to it again." action={<Button size="sm" onClick={() => edit()}>Add a device</Button>} />
+          <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />
         ) : !rows.length ? (
-          <EmptyState icon={<Search />} title={q ? `No sessions match “${q}”` : 'No sessions with these tags'} body="Try a device name, address or vendor." action={<Button size="sm" onClick={() => { setQ(''); setTagFilter(new Set()) }}>Clear filters</Button>} />
+          <EmptyState title={q ? `No session matches “${q}”.` : 'No session has these tags.'} hint="Quick connect" shortcut="session.quickConnect" action={<Button size="sm" onClick={() => { setQ(''); setTagFilter(new Set()) }}>Clear filters</Button>} />
         ) : (
           <div id="session-tree" ref={treeRef} role="tree" aria-label="Sessions" aria-multiselectable onKeyDown={onKeyDown} className="relative flex flex-col">
             {rows.map(renderRow)}

@@ -242,8 +242,8 @@ export const MENU_ACTIONS: Action[] = [
   },
   { id: 'edit.findNext', title: 'Find next', category: 'Terminal', palette: false, keys: findNextKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('next') },
   { id: 'edit.findPrev', title: 'Find previous', category: 'Terminal', palette: false, keys: findPrevKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('prev') },
-  { id: 'packets.open', title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', run: showPackets },
-  { id: 'workspace.overview', title: 'Session overview…', category: 'Sessions', keywords: 'dashboard open closed status connections activity', run: showOverview },
+  { id: 'packets.open', title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', keys: ['Mod+Alt+P'], run: showPackets },
+  { id: 'workspace.overview', title: 'Session overview…', category: 'Sessions', keywords: 'dashboard open closed status connections activity', keys: ['Mod+Alt+S'], run: showOverview },
   { id: 'workspace.scratchpad', title: 'Open scratchpad…', category: 'Terminal', keywords: 'notes local text notebook', run: showScratchpad },
   { id: 'workspace.noteSelection', title: 'Add selection to scratchpad', category: 'Terminal', keywords: 'notes selected lines', when: () => !!activeHandle()?.term.hasSelection(), run: () => appendTerminalSelection() },
   { id: 'terminal.copyAll', title: 'Copy all terminal output', category: 'Terminal', keywords: 'screen buffer scrollback clipboard redacted', when: hasTerm, run: async () => {
@@ -319,6 +319,7 @@ export const MENU_ACTIONS: Action[] = [
     title: 'Switch model…',
     category: 'Assistant',
     keywords: 'ai model effort provider change pick claude gpt chatgpt copilot gemini ollama',
+    keys: ['Mod+Alt+A'],
     run: () => {
       if (!ui().settings?.aiConfigured) return openSettings('aiProvider')
       ui().set({ aiOpen: true })

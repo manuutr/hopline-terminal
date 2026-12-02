@@ -66,10 +66,7 @@ function SessionOverview(): React.JSX.Element {
         </li>
       })}
     </ul>
-    {!shown.length && <EmptyState icon={<Search />} title={rows.length ? 'No sessions match this search and filter.' : 'No sessions yet'} body={rows.length ? 'Try another host or connection state.' : 'Save a device to see it in the overview.'} action={<Button size="sm" onClick={() => {
-      if (rows.length) { setQuery(''); setFilter('all') }
-      else { close(); useUi.getState().set({ editing: { open: true } }) }
-    }}>{rows.length ? 'Clear filters' : 'Add a device'}</Button>} />}
+    {!shown.length && (rows.length ? <EmptyState title="No session matches this search and filter." /> : <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />)}
   </Dialog>
 }
 

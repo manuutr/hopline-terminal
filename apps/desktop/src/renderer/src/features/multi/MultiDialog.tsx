@@ -5,7 +5,7 @@ import { Tabs } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MultiPreviewRow, TargetSpec } from '@shared/productivity'
 import { compareOutputs, stripEcho } from '@shared/output-diff'
-import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList } from '../../design'
+import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip } from '../../design'
 import { sentence } from '../../lib/sentence'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
@@ -132,10 +132,7 @@ function TargetPicker(): React.JSX.Element {
             {items.flatMap((it, i) => (it.kind === kind ? [row(it, i)] : []))}
           </PickSection>
         ))}
-        {!items.length && <EmptyState title={f ? `Nothing matches “${q.trim()}”.` : 'No sessions yet'} body={f ? 'Try a device name or address.' : 'Add a device to select it here.'} action={<Button size="sm" onClick={() => {
-          if (f) setQ('')
-          else { useMulti.getState().close(); useUi.getState().set({ editing: { open: true } }) }
-        }}>{f ? 'Clear search' : 'Add a device'}</Button>} />}
+        {!items.length && (f ? <EmptyState title={`Nothing matches “${q.trim()}”.`} /> : <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />)}
       </div>
     </div>
   )
@@ -176,7 +173,7 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
                 onPreview()
               }
             }}
-            className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
+            className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-xs leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
           />
           <span className="mt-1 block text-2xs text-fg-subtle">
             {mode === 'run'
@@ -227,7 +224,7 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
 function Lines({ row }: { row: MultiPreviewRow }): React.JSX.Element {
   if (!row.lines.length) return <span className="text-fg-subtle">—</span>
   return (
-    <pre className="selectable whitespace-pre-wrap font-mono text-[11.5px] leading-[1.5]">
+    <pre className="selectable whitespace-pre-wrap font-mono text-xs leading-[1.5]">
       {row.wrapper?.before.map((c, i) => <span key={`b${i}`} className="text-fg-subtle">{c}{'\n'}</span>)}
       {row.lines.map((l, i) => (
         <span key={i} className={l.kind === 'read' ? 'text-fg' : l.kind === 'config' ? 'text-ok' : 'text-danger'}>
@@ -346,9 +343,11 @@ function ResultRow({ name, status, active, props, badge, background, ms: dur }: 
       <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
       {badge}
       {background && (
-        <span title="Background connection" className="shrink-0">
-          <Cloud className="size-3 text-fg-subtle" />
-        </span>
+        <Tooltip label="Background connection">
+          <span className="shrink-0">
+            <Cloud className="size-3 text-fg-subtle" />
+          </span>
+        </Tooltip>
       )}
       {dur && <span className="shrink-0 text-right font-mono text-2xs text-fg-subtle">{dur}</span>}
     </div>
@@ -453,18 +452,21 @@ function Results(): React.JSX.Element {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Tabs.List aria-label="Result view" className="flex h-7 shrink-0 items-center rounded-md border border-line-strong bg-surface p-0.5">
             {(['raw', 'diff', 'table'] as const).map((v) => (
-              <Tabs.Trigger
-                key={v}
-                value={v}
-                disabled={v === 'table' && tableOff}
-                title={v === 'table' && tableOff ? (mode !== 'run' ? 'Tables are for multi-device runs' : 'No TextFSM parser is installed yet') : undefined}
-                className={cn(
-                  'h-full whitespace-nowrap rounded-sm px-2 text-xs transition-colors duration-[var(--dur-fast)] disabled:cursor-not-allowed disabled:text-fg-subtle',
-                  view === v ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:text-fg'
-                )}
-              >
-                {v === 'raw' ? 'Output' : v === 'diff' ? 'Compare' : 'Table'}
-              </Tabs.Trigger>
+              <Tooltip key={v} label={mode !== 'run' ? 'Tables are for multi-device runs' : 'No TextFSM parser is installed yet'} disabled={!(v === 'table' && tableOff)}>
+                {/* A disabled tab gets no pointer events: the wrapper carries the reason. */}
+                <span className="inline-flex h-full">
+                  <Tabs.Trigger
+                    value={v}
+                    disabled={v === 'table' && tableOff}
+                    className={cn(
+                      'h-full whitespace-nowrap rounded-sm px-2 text-xs transition-colors duration-[var(--dur-fast)] disabled:cursor-not-allowed disabled:text-fg-subtle',
+                      view === v ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:text-fg'
+                    )}
+                  >
+                    {v === 'raw' ? 'Output' : v === 'diff' ? 'Compare' : 'Table'}
+                  </Tabs.Trigger>
+                </span>
+              </Tooltip>
             ))}
           </Tabs.List>
           {view === 'table' && scopeSwitch && <div className="ml-auto">{scopeSwitch}</div>}
@@ -480,7 +482,7 @@ function Results(): React.JSX.Element {
           {view === 'raw' && (
             <>
               {res?.reason && <div className={cn('border-b border-line px-3 py-1.5 text-xs', res.status === 'ok' ? 'text-fg-muted' : 'text-warn')}>{sentence(res.reason)}</div>}
-              <pre className="selectable whitespace-pre p-3 font-mono text-[12px] leading-[1.55] text-fg">
+              <pre className="selectable whitespace-pre p-3 font-mono text-xs leading-[1.55] text-fg">
                 {res?.output || (isFinal(res?.status) ? '' : res?.status === 'connecting' ? 'Connecting…' : res?.status === 'running' ? 'Running…' : 'Waiting…')}
               </pre>
             </>
@@ -555,7 +557,7 @@ function DiffView({ baseName, sel, d, name, ok, otherPlatform }: { baseName: str
   return (
     <>
       {otherPlatform && <div className="border-b border-line px-3 py-1.5 text-xs text-fg-muted">{name} runs a different platform than {baseName}: expect the format itself to differ.</div>}
-    <pre className="selectable p-3 font-mono text-[12px] leading-[1.55]" aria-label={`${name} compared to ${baseName}`}>
+    <pre className="selectable p-3 font-mono text-xs leading-[1.55]" aria-label={`${name} compared to ${baseName}`}>
       {d.ops.map((o, i) => (
         <div key={i} className={cn('-mx-3 px-3', o.op === 'add' ? 'bg-ok-soft text-ok' : o.op === 'del' ? 'bg-danger-soft text-danger' : 'text-fg-subtle')}>
           {o.op === 'add' ? '+ ' : o.op === 'del' ? '- ' : '  '}

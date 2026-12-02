@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Terminal } from '@xterm/xterm'
-import { Button, Dialog, EmptyState } from '../../design'
+import { Button, Dialog, EmptyState, Tooltip } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import type { NetworkTarget } from '../../lib/highlight'
 import { fmtWhen } from '../../lib/when'
@@ -25,7 +25,7 @@ export function CommandHistory({ ctl, close }: { ctl: BlockController; close(): 
   useEffect(() => ctl.onChange(() => refresh((n) => n + 1)), [ctl])
   const blocks = ctl.blocks.filter((b) => !b.start.isDisposed && !b.end.isDisposed).slice().reverse()
   return <Dialog open title="Command blocks" description="Commands and their output from this connection." onOpenChange={(v) => { if (!v) close() }} className="w-[min(840px,92vw)]">
-    {!blocks.length && <EmptyState title="No command history" body="Run a command in this terminal to see its output here." action={<Button size="sm" onClick={close}>Return to terminal</Button>} />}
+    {!blocks.length && <EmptyState title="No command history yet." hint="Commands you run in this terminal appear here. Jump between prompts" shortcut="blocks.prev" />}
     {blocks.map((b) => <HistoryBlock key={b.id} ctl={ctl} id={b.id} close={close} />)}
   </Dialog>
 }
@@ -43,7 +43,7 @@ function HistoryBlock({ ctl, id, close }: { ctl: BlockController; id: number; cl
   }
   return <details className="border-b border-line py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer rounded px-1 py-1 font-mono text-fg">
-      {b.command} <time title={new Date(b.closedAt).toLocaleString()} className="ml-2 text-2xs text-fg-subtle">{fmtWhen(b.closedAt)}</time>
+      {b.command} <Tooltip label={new Date(b.closedAt).toLocaleString()}><time className="ml-2 text-2xs text-fg-subtle">{fmtWhen(b.closedAt)}</time></Tooltip>
     </summary>
     {open && <div className={error ? 'border-l-2 border-danger pl-3' : 'pl-3'}>
       <pre className="selectable max-h-80 overflow-auto py-2 text-xs">{output}</pre>

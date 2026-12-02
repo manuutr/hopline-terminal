@@ -209,7 +209,7 @@ export function EgressDialog(): React.JSX.Element {
             data-testid="egress-payload"
             tabIndex={0}
             aria-label="Request payload"
-            className="selectable min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-term px-2.5 py-2 font-mono text-[11.5px] leading-[1.45] text-fg-muted [overflow-wrap:anywhere]"
+            className="selectable min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-term px-2.5 py-2 font-mono text-xs leading-[1.45] text-fg-muted [overflow-wrap:anywhere]"
           >
             {detailError
               ? detailError

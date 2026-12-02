@@ -106,7 +106,7 @@ export function Launcher({
           </div>
           <Command.List className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
-              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState icon={<Search />} title="No matching sessions." body="Try a device name or address." action={<Button size="sm" onClick={() => setQ('')}>Clear search</Button>} />}
+              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a host" shortcut="session.new" />}
             </Command.Empty>
             {sessions.length > 0 && (
               <Command.Group heading="Saved sessions" className={commandGroup}>

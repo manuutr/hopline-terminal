@@ -70,9 +70,9 @@ export function LayoutsDialog(): React.JSX.Element {
         </div>
       )}
       {items.length === 0 ? (
-        <EmptyState title="No layouts yet" body="Arrange tabs and splits with saved sessions, then save them here to open the same set again later." />
+        <EmptyState title="No layouts yet." hint="Open saved sessions in tabs and splits, then choose Save current as." />
       ) : shown.length === 0 ? (
-        <EmptyState title="No matches" action={<Button size="sm" onClick={() => setQ('')}>Clear filter</Button>} />
+        <EmptyState title={`No layout matches “${q.trim()}”.`} />
       ) : (
         <ul className="-mx-1 max-h-[50vh] overflow-y-auto" aria-label="Saved layouts">
           {shown.map((l) => (

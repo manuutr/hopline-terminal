@@ -164,7 +164,10 @@ test('proposal: a line copied from recent device output is flagged', async ({ ho
   await expect(card).toBeVisible({ timeout: 20_000 })
   const flag = card.getByTestId('copied-flag')
   await expect(flag.first()).toBeVisible()
-  await expect(flag.first()).toHaveAttribute('title', /show interfaces description/)
+  // The explanation is the themed tooltip (no native title as well).
+  await flag.first().hover()
+  await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/)
+  await page.mouse.move(0, 0)
   // At 1280x800 the panel is narrow. The flag stays inside the well's visible area, pinned to its
   // right edge over an opaque background; scrolled to the end, the whole line sits left of it.
   await sizeWindow(hop.app, page, 1280, 800)

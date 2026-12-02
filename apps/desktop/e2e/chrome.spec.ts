@@ -12,8 +12,8 @@ test('title bar keeps its drag region and window controls, with all connections 
   expect(await region('[data-titlebar]')).toBe('drag')
   await expect(page.locator('[data-titlebar] [role=tab]')).toHaveCount(0)
   await expect(page.locator('#sidebar').getByRole('tab', { name: 'core-sw1' })).toBeVisible()
-  for (const name of ['Toggle session sidebar', 'Split right', 'Go to session', 'Toggle assistant']) {
-    expect(await page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))).toBe('no-drag')
+  for (const name of ['Toggle session sidebar', 'Split right', 'New', 'Toggle assistant']) {
+    expect(await page.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))).toBe('no-drag')
   }
   // Windows/Linux draw their own window controls (macOS keeps the traffic lights).
   if (process.platform !== 'darwin') {

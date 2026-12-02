@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { uxHandlers, type UxPickers } from '../src/main/ipc/ux'
 import { UxStore } from '../src/main/ux'
 import { errorText } from '../src/renderer/src/lib/errors'
-import { TERM_COLOR_KEYS } from '@shared/ux'
+import { NEW_MENU_DEFAULT, NEW_MENU_ITEMS, TERM_COLOR_KEYS } from '@shared/ux'
 
 const mem = () => {
   const m = new Map<string, string>()
@@ -118,5 +118,39 @@ describe('errorText', () => {
     expect(errorText(new Error("Error invoking remote method 'audit:list': Error: database is locked"))).toBe('database is locked')
     expect(errorText(new Error('plain'))).toBe('plain')
     expect(errorText('text')).toBe('text')
+  })
+})
+
+describe('ux IPC: the title bar "+" menu', () => {
+  const pickers: UxPickers = { openTheme: async () => null, saveTheme: async () => null, openRules: async () => null, saveRules: async () => null }
+
+  it('defaults to every item, shown, in the built-in order', async () => {
+    expect(await call(uxHandlers(mem(), lab, pickers), 'ux:newMenu:get')).toEqual(NEW_MENU_DEFAULT)
+  })
+
+  it('stores a new order and hidden items; refuses unknown ids and repeats', async () => {
+    const h = uxHandlers(mem(), lab, pickers)
+    const order = [...NEW_MENU_ITEMS].reverse()
+    expect(await call(h, 'ux:newMenu:set', { order, hidden: ['packets.open'] })).toEqual({ order, hidden: ['packets.open'] })
+    expect(await call(h, 'ux:newMenu:get')).toEqual({ order, hidden: ['packets.open'] })
+    expect(() => h['ux:newMenu:set']!.schema.parse({ order: ['rm -rf'], hidden: [] })).toThrow()
+    expect(() => h['ux:newMenu:set']!.schema.parse({ order: ['session.new', 'session.new'], hidden: [] })).toThrow()
+    expect(() => h['ux:newMenu:set']!.schema.parse({ order: [], hidden: [], extra: 1 })).toThrow()
+  })
+
+  it('a partial order gets the missing items at the end, shown', async () => {
+    const h = uxHandlers(mem(), lab, pickers)
+    const got = (await call(h, 'ux:newMenu:set', { order: ['packets.open'], hidden: [] })) as { order: string[] }
+    expect(got.order[0]).toBe('packets.open')
+    expect([...got.order].sort()).toEqual([...NEW_MENU_ITEMS].sort())
+  })
+
+  it('a stored id this build does not know is dropped, not a reset of the whole menu', () => {
+    const m = new Map<string, string>([['ux.newMenu', JSON.stringify({ order: ['layout.open', 'gone.item', 'session.new'], hidden: ['gone.item', 'session.new'] })]])
+    const store = new UxStore({ getSetting: (k: string) => m.get(k), setSetting: () => {} })
+    const got = store.newMenu()
+    expect(got.order.slice(0, 2)).toEqual(['layout.open', 'session.new'])
+    expect(got.order).toHaveLength(NEW_MENU_ITEMS.length)
+    expect(got.hidden).toEqual(['session.new'])
   })
 })

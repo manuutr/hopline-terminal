@@ -187,7 +187,7 @@ export function BufferView(): React.JSX.Element {
           e.preventDefault()
           copySelection()
         }}
-        className="selectable min-h-0 flex-1 resize-none rounded-md border border-line bg-term p-2.5 font-mono text-[12.5px] leading-[1.45] text-fg focus:border-accent/60 focus:outline-none"
+        className="selectable min-h-0 flex-1 resize-none rounded-md border border-line bg-term p-2.5 font-mono text-xs leading-[1.45] text-fg focus:border-accent/60 focus:outline-none"
       />
       <div role="status" aria-live="polite" data-testid="buffer-status" className="shrink-0 truncate pt-1.5 text-xs text-fg-muted">
         {status}

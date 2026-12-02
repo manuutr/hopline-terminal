@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { toast } from '../../lib/notify'
-import { Button, EmptyState, cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
+import { EmptyState, cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
 import { findInBuffers, resolveHit, type FindHit } from '../../lib/findall'
 import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
@@ -73,7 +73,7 @@ export function FindAll(): React.JSX.Element {
           aria-controls="find-all-results"
         />
       </CommandInputRow>
-      {debounced.trim() && hits.length === 0 && <EmptyState icon={<Search />} title={'No matches in ' + terminals.size + ' open terminal' + (terminals.size === 1 ? '.' : 's.')} body="Try a shorter phrase from the output." action={<Button size="sm" onClick={() => setQ('')}>Clear search</Button>} />}
+      {debounced.trim() && hits.length === 0 && <EmptyState title={'No matches in ' + terminals.size + ' open terminal' + (terminals.size === 1 ? '.' : 's.')} hint="Try a shorter phrase, or search this terminal only" shortcut="terminal.find" />}
       {!debounced.trim() && (
         <p className="px-3.5 py-3 text-sm text-fg-subtle">
           {terminals.size ? `Type to search ${terminals.size} open terminal${terminals.size === 1 ? '' : 's'}.` : 'No terminals open. Connect to a session first, then search them all from here.'}

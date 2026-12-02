@@ -175,6 +175,8 @@ const TITLE_OVERRIDES: Record<string, string> = {
   'files.toggle': 'Files (SFTP/SCP): open or close the panel',
   'view.buttonBar': 'Show or hide the button bar',
   'fleet.investigate': 'Investigate across devices…',
+  'device.neighbors': 'CDP/LLDP neighbors: show or hide',
+  'ai.scope.device': 'Assistant: the active device',
   'a11y.screenReader': 'Turn screen reader mode on or off'
 }
 

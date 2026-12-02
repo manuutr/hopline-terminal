@@ -338,10 +338,9 @@ function SummonBar(): React.JSX.Element | null {
             {chips.length > 0 && (
               <ul aria-label="Context" className="flex flex-wrap items-center gap-1 px-3 pt-2.5">
                 {chips.map((c) => (
+                  <Tooltip key={c.id} label={c.title ?? ''} disabled={!c.title}>
                   <li
-                    key={c.id}
                     data-chip={c.id}
-                    title={c.title}
                     className={cn(
                       'flex h-6 max-w-full items-center gap-1 rounded-md bg-raised pl-2 text-xs',
                       c.removable ? 'pr-0.5' : 'pr-2',
@@ -365,6 +364,7 @@ function SummonBar(): React.JSX.Element | null {
                       </button>
                     )}
                   </li>
+                  </Tooltip>
                 ))}
               </ul>
             )}

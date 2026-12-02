@@ -222,3 +222,35 @@ export function treePanes(t: LayoutTree): (string | null)[] {
 export function treeDepth(t: LayoutTree): number {
   return 'pane' in t ? 1 : 1 + Math.max(0, ...t.children.map(treeDepth))
 }
+
+// ------------------------------------------------------------------ the title bar "+" menu
+
+/**
+ * What the title bar's "+" menu can start, as action ids (the renderer's action registry runs them,
+ * so each item shows its own shortcut). The engineer can reorder and hide items; a hidden item
+ * stays in the command palette. `app.lab` exists only in builds with the simulator lab.
+ */
+export const NEW_MENU_ITEMS = ['session.new', 'session.quickConnect', 'session.newSerial', 'app.lab', 'fleet.investigate', 'packets.open', 'layout.open', 'ai.scope.workspace'] as const
+export type NewMenuItem = (typeof NEW_MENU_ITEMS)[number]
+
+export interface NewMenuPrefs {
+  /** Every item, in the order the menu shows them. */
+  order: NewMenuItem[]
+  hidden: NewMenuItem[]
+}
+
+export const NEW_MENU_DEFAULT: NewMenuPrefs = { order: [...NEW_MENU_ITEMS], hidden: [] }
+
+const isNewMenuItem = (v: unknown): v is NewMenuItem => typeof v === 'string' && (NEW_MENU_ITEMS as readonly string[]).includes(v)
+
+/**
+ * A stored menu as this build knows it: unknown ids (an item a later or earlier build had) and
+ * repeats are dropped, and items this build added go at the end, shown. One stale id never resets
+ * the engineer's order.
+ */
+export function normalizeNewMenu(raw: { order?: unknown; hidden?: unknown } | null | undefined): NewMenuPrefs {
+  const order = [...new Set(Array.isArray(raw?.order) ? raw.order.filter(isNewMenuItem) : [])]
+  for (const id of NEW_MENU_ITEMS) if (!order.includes(id)) order.push(id)
+  const hidden = [...new Set(Array.isArray(raw?.hidden) ? raw.hidden.filter(isNewMenuItem) : [])]
+  return { order, hidden }
+}

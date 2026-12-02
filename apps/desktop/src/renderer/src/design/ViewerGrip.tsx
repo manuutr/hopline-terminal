@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { GripHorizontal, MoveDiagonal2 } from 'lucide-react'
+import { Tooltip } from './Tooltip'
 
 /** Resize the docked table vertically, or the centered results dialog in two dimensions. */
 export function ViewerGrip({ dialog = false, onClose }: { dialog?: boolean; onClose?: () => void }) {
@@ -47,10 +48,9 @@ export function ViewerGrip({ dialog = false, onClose }: { dialog?: boolean; onCl
     setPercent(58)
     localStorage.removeItem(key)
   }
-  return <button type="button" ref={grip} aria-label={label} role={dialog ? undefined : 'separator'}
+  return <Tooltip label={label + " · Drag or use the arrow keys. Home resets the size. End expands."}><button type="button" ref={grip} aria-label={label} role={dialog ? undefined : 'separator'}
     aria-orientation={dialog ? undefined : 'horizontal'} aria-valuemin={dialog ? undefined : 0}
     aria-valuemax={dialog ? undefined : 100} aria-valuenow={dialog ? undefined : percent}
-    title={label + ' · Drag or use the arrow keys. Home resets the size. End expands.'}
     className={dialog ? 'results-resize-grip' : 'table-resize-grip'}
     onDoubleClick={reset}
     onPointerDown={(e) => {
@@ -78,5 +78,5 @@ export function ViewerGrip({ dialog = false, onClose }: { dialog?: boolean; onCl
       e.preventDefault(); e.stopPropagation()
     }}>
     {dialog ? <MoveDiagonal2 size={15} /> : <GripHorizontal size={18} />}
-  </button>
+  </button></Tooltip>
 }
