@@ -292,7 +292,7 @@ export function StatusBar(): React.JSX.Element {
           <button
             data-testid="read-only-status"
             data-managed={readOnlyLocked || undefined}
-            aria-label="Read-only mode"
+            aria-label={`Read-only mode: ${settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}`}
             aria-pressed={settings.aiReadOnly}
             aria-disabled={readOnlyLocked || undefined}
             onClick={() => void toggleReadOnly()}
