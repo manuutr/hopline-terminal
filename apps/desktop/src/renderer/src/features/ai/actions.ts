@@ -97,7 +97,7 @@ export function installAssistantActions(): void {
       category: 'Assistant',
       icon: RotateCcw,
       keywords: 'ai reset clear start over chat thread',
-      keys: ['Mod+Alt+N'],
+      keys: ['Mod+Alt+X'],
       when: canStartOver,
       run: newConversation
     },
