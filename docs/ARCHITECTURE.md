@@ -176,7 +176,7 @@ The product was Hopline Terminal until 1.7.0. Some names are stored on users' ma
 | Name | Why it stays |
 | --- | --- |
 | `appId: 'dev.hopline.app'` | Windows and macOS identify the installed app, its updates and its keychain access by it. |
-| Profile folder `Hopline Terminal` and app name, for installs that have one (`main/legacy-identity.ts`) | The macOS keychain entry ("<name> Safe Storage") and the Linux libsecret entry that seal the vault are keyed by the app name. |
+| App name `@hopline/desktop` and its profile folder, for installs that have one (`main/legacy-identity.ts`). Electron takes the app name from the packaged package.json `name` (now `@netaira/desktop`) | The profile folder (`<appData>/@hopline/desktop`) and the keychain entries that seal the vault (macOS "<name> Safe Storage", Linux libsecret) are keyed by the app name. |
 | `hopline.db`, localStorage and settings keys `hopline.*` | Stored data. |
 | `app://hopline` (`APP_HOST`) | The renderer's origin: localStorage belongs to it. |
 | `hopline-dek-wrap-v1`, `hopline-vault-verifier`, `hopline:audit-command-hmac:v1`, `hopline-audit-chain/v1`, `hopline:backup-digest:v1` | Key-derivation, MAC and hash-chain labels: changing one breaks every existing vault, audit chain or backup. |
