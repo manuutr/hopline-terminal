@@ -1,5 +1,6 @@
 import { CornerDownLeft } from 'lucide-react'
 import { personaTemplate } from '@shared/persona'
+import { Tooltip } from '../../design'
 import { useUi } from '../../store'
 import { useDrafts } from './drafts'
 import { usePersonas } from './personas'
@@ -15,10 +16,10 @@ export function StarterPrompt({ tabId }: { tabId: string }): React.JSX.Element |
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   if (!starter || !configured) return null
   return (
+    <Tooltip label="Put this question in the message box">
     <button
       type="button"
       data-testid="persona-starter"
-      title="Put this question in the message box"
       onClick={() => {
         useDrafts.getState().edit(tabId, { text: starter })
         requestAnimationFrame(() => {
@@ -35,5 +36,6 @@ export function StarterPrompt({ tabId }: { tabId: string }): React.JSX.Element |
       </span>
       <CornerDownLeft aria-hidden className="mt-0.5 size-3.5 shrink-0 text-fg-subtle opacity-0 transition-opacity duration-[var(--dur-fast)] group-hover:opacity-100" />
     </button>
+    </Tooltip>
   )
 }
