@@ -49,8 +49,17 @@ import { installA11yActions } from '../a11y/actions'
 import { installMenuActions } from '../menu/actions'
 import { OverridesDialog } from '../overrides/OverridesDialog'
 
-const handle =
-  'relative w-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-y-0 before:-left-1 before:-right-1 before:content-[""]'
+/**
+ * The gap between two panels is the divider: transparent, with a 2 px line in its middle on hover
+ * (after 200 ms), while dragging and on keyboard focus. A wider hit area sits around it. Collapsed
+ * panels take theirs to zero, so the window edge keeps a single gap.
+ */
+const handle = cn(
+  'relative w-[var(--panel-gap)] bg-transparent focus-visible:bg-transparent',
+  'before:absolute before:inset-y-0 before:-left-1 before:-right-1 before:content-[""]',
+  'after:absolute after:inset-y-2 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-transparent after:content-[""] after:transition-colors after:duration-[var(--dur-fast)]',
+  'data-[separator=hover]:after:bg-accent/50 data-[separator=hover]:after:delay-200 data-[separator=active]:after:bg-accent data-[separator=active]:after:delay-0 data-[separator=active]:after:duration-0 focus-visible:after:bg-accent'
+)
 
 export function AppShell(): React.JSX.Element {
   const { sidebarOpen, aiOpen } = useUi()
@@ -155,10 +164,12 @@ export function AppShell(): React.JSX.Element {
   }, [])
 
   return (
-    <div className="flex h-full flex-col bg-canvas">
+    <div className="flex h-full flex-col bg-base">
       {/* Landmarks (axe region / landmark-one-main): title bar, sessions, terminals, assistant, status bar. */}
       <TitleBar />
-      <Group role="main" aria-label="Device workspace" orientation="horizontal" className="min-h-0 flex-1" groupRef={group}>
+      {/* The panels sit as inset cards on the app base, one gap from each other and the window edge. */}
+      <div className="min-h-0 flex-1 px-[var(--panel-gap)] pt-[var(--panel-gap)]">
+      <Group role="main" aria-label="Device workspace" orientation="horizontal" className="h-full" groupRef={group}>
         <Panel
           id="sidebar"
           panelRef={left}
@@ -186,7 +197,7 @@ export function AppShell(): React.JSX.Element {
             aria-label="Sessions"
             data-open={sidebarOpen || shownSidebar}
             data-shown={shownSidebar}
-            className="side-dock flex h-full flex-col"
+            className="side-dock panel-card flex h-full flex-col bg-surface"
             inert={!(sidebarOpen || shownSidebar)}
           >
             <OpenConnections />
@@ -194,9 +205,9 @@ export function AppShell(): React.JSX.Element {
           </aside>
         </Panel>
         {/* A collapsed panel leaves no hairline at the window edge. */}
-        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} className={cn(handle, !sidebarOpen && 'bg-transparent')} />
+        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} className={cn(handle, !shownSidebar && 'w-0')} />
         <Panel id="main" minSize={360} style={{ overflow: 'hidden' }}>
-          <section aria-label="Terminals" data-vt-main="" className="flex h-full flex-col">
+          <section aria-label="Terminals" data-vt-main="" className="panel-card flex h-full flex-col bg-term">
             <h1 className="sr-only">Netaira</h1>
             <LiveRegion />
             <ButtonBar />
@@ -209,7 +220,7 @@ export function AppShell(): React.JSX.Element {
             </div>
           </section>
         </Panel>
-        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} panelSide="after" className={cn(handle, !aiOpen && 'bg-transparent')} />
+        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
         <Panel
           id="ai"
           panelRef={right}
@@ -228,11 +239,12 @@ export function AppShell(): React.JSX.Element {
             }
           }}
         >
-          <aside role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock h-full" inert={!(aiOpen || shownAi)}>
+          <aside role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock panel-card h-full bg-surface" inert={!(aiOpen || shownAi)}>
             <AiPanel />
           </aside>
         </Panel>
       </Group>
+      </div>
       <footer data-statusbar="" className="shrink-0">
         <StatusBar />
       </footer>
