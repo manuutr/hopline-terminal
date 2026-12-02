@@ -1,6 +1,6 @@
 /**
  * A minimal TFTP client (RFC 1350, octet, 512-byte blocks) for the simulated devices' `copy tftp:`,
- * so Hopline's TFTP server can be tested end to end. Loopback only: a simulated device never sends
+ * so Netaira's TFTP server can be tested end to end. Loopback only: a simulated device never sends
  * a datagram to a real network (CONTRIBUTING rule 8).
  */
 import { createSocket, type RemoteInfo } from 'node:dgram'

@@ -358,11 +358,11 @@ export const allSets = (sets: readonly HighlightRuleSet[]): HighlightRuleSet[] =
 
 /** Exported file shape. Import validates it in main (main/ux.ts) and gives every set and rule a new id. */
 export interface RulesFile {
-  hoplineHighlightRules: 1
+  netairaHighlightRules: 1
   sets: { name: string; rules: Omit<HighlightRule, 'id'>[] }[]
 }
 
 export const toRulesFile = (sets: readonly HighlightRuleSet[]): RulesFile => ({
-  hoplineHighlightRules: 1,
+  netairaHighlightRules: 1,
   sets: sets.map((s) => ({ name: s.name, rules: s.rules.map(({ id: _id, ...r }) => (void _id, r)) }))
 })

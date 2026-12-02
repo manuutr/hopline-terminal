@@ -51,7 +51,7 @@ test('settings controls keep their own width, left-aligned; the landed flash out
   expect(await width('[data-setting-key="logDir"] input')).toBeGreaterThan(300)
   await page.keyboard.press('Escape')
 
-  await app.evaluate(() => (globalThis as { __hoplineDeepLink?: (u: string) => void }).__hoplineDeepLink!('hopline://settings/notifications/notifyApprovals'))
+  await app.evaluate(() => (globalThis as { __netairaDeepLink?: (u: string) => void }).__netairaDeepLink!('netaira://settings/notifications/notifyApprovals'))
   const row = dlg.locator('[data-setting-key="notifyApprovals"]')
   await expect(row).toHaveAttribute('data-flash', '')
   expect(await row.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')

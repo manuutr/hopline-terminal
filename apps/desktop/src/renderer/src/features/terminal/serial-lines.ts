@@ -14,7 +14,7 @@ let wired = false
 export function wireSerialLines(): void {
   if (wired) return
   wired = true
-  window.hopline.term.onSignals((tabId, lines) => {
+  window.netaira.term.onSignals((tabId, lines) => {
     if (lines.error) toast.error(lines.error)
     useSerialLines.setState((s) => ({ byTab: { ...s.byTab, [tabId]: lines } }))
   })
@@ -33,5 +33,5 @@ export function activeSerial(): { tabId: string; lines: SerialLines } | null {
 export function toggleLine(tabId: string, line: 'dtr' | 'rts'): void {
   const cur = useSerialLines.getState().byTab[tabId]
   if (!cur || cur.brk) return
-  window.hopline.term.setSignals(tabId, { [line]: !cur[line] })
+  window.netaira.term.setSignals(tabId, { [line]: !cur[line] })
 }

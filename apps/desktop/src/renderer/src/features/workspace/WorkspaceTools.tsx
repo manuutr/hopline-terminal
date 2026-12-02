@@ -79,7 +79,7 @@ function Scratchpad(): React.JSX.Element {
   const save = async () => {
     setSaving(true)
     try {
-      if (await window.hopline.app.saveOutput('hopline-notes.txt', note)) toast.success('Scratchpad saved')
+      if (await window.netaira.app.saveOutput('netaira-notes.txt', note)) toast.success('Scratchpad saved')
     } catch (e) { notifyError('Could not save the scratchpad', e) }
     finally { setSaving(false) }
   }

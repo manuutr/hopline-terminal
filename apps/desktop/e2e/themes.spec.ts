@@ -4,7 +4,7 @@ import { MOD, expect, sizeWindow, stubDialogs, test } from './fixtures'
 
 const FIXTURE = join(__dirname, 'fixtures', 'Harbor Night.itermcolors')
 type Theme = { id: string; label: string; term: Record<string, string> }
-const themesOf = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { hopline: { ux: { themes: { get: () => Promise<Theme[]> } } } }).hopline.ux.themes.get())
+const themesOf = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { netaira: { ux: { themes: { get: () => Promise<Theme[]> } } } }).netaira.ux.themes.get())
 const termPaint = (page: import('@playwright/test').Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--term-paint').trim())
 
 test('theme generator: AA report, save, use for the terminal; import an iTerm2 file; export it back', async ({ hop }) => {
@@ -47,14 +47,14 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   await expect.poll(() => page.locator('.xterm').first().evaluate((el) => getComputedStyle(el.parentElement!).backgroundColor)).toBe(rgb(saved.term.background))
 
   // Import an iTerm2 file: a draft with its notes and contrast, kept only on Keep.
-  const out = join(dir, 'exported.hopline-theme.json')
+  const out = join(dir, 'exported.netaira-theme.json')
   await stubDialogs(app, { open: FIXTURE, save: out })
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
   await dlg.getByRole('button', { name: 'Import…' }).click()
   const draft = dlg.locator('[data-import-draft]')
   await expect(draft).toBeVisible()
-  await expect(draft).toContainText(/taken from Hopline Terminal dark: cursorAccent, selectionBackground, brightWhite/)
+  await expect(draft).toContainText(/taken from Netaira dark: cursorAccent, selectionBackground, brightWhite/)
   await expect(draft.locator('[data-contrast-report]')).toContainText(/pairs/)
   await draft.getByRole('button', { name: 'Keep' }).click()
   await expect(draft).toBeHidden()
@@ -64,8 +64,8 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   // Export writes JSON that parses back to the same colours.
   await dlg.getByRole('button', { name: 'Export Harbor Night' }).click()
   await expect.poll(() => existsSync(out)).toBe(true)
-  const file = JSON.parse(readFileSync(out, 'utf8')) as Theme & { hoplineTheme: number }
-  expect(file.hoplineTheme).toBe(1)
+  const file = JSON.parse(readFileSync(out, 'utf8')) as Theme & { netairaTheme: number }
+  expect(file.netairaTheme).toBe(1)
   expect(file.label).toBe('Harbor Night')
   expect(file.term.background).toBe('#12171f')
 
@@ -139,14 +139,14 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, cancel or
 
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
-  await expect(choices.getByRole('radio', { name: 'Hopline Terminal', exact: true })).toBeChecked()
+  await expect(choices.getByRole('radio', { name: 'Netaira', exact: true })).toBeChecked()
   await choices.getByRole('radio', { name: 'Cobalt', exact: true }).check()
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['HOPLINE_SHOTS'], 'terminal-palettes.png') })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'terminal-palettes.png') })
   await sizeWindow(app, page, 900, 640)
   await filter.getByRole('radio', { name: 'Light', exact: true }).click()
   await glacier.check()
   expect(await library.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['HOPLINE_SHOTS'], 'terminal-palettes-compact.png') })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'terminal-palettes-compact.png') })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(library.locator('.animate-workspace-in')).toHaveCSS('animation-name', 'none')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()

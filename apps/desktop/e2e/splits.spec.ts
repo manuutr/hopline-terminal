@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test'
 import { MOD, expect, test } from './fixtures'
 
 type HopWindow = Window & {
-  __hoplineTest: { text: (tabId?: string) => string }
-  __hoplinePanes: { mounts: () => Record<string, number> }
+  __netairaTest: { text: (tabId?: string) => string }
+  __netairaPanes: { mounts: () => Record<string, number> }
 }
 
-const textOf = (page: Page, tabId: string) => page.evaluate((id) => (window as unknown as HopWindow).__hoplineTest.text(id), tabId)
-const mounts = (page: Page) => page.evaluate(() => (window as unknown as HopWindow).__hoplinePanes.mounts())
+const textOf = (page: Page, tabId: string) => page.evaluate((id) => (window as unknown as HopWindow).__netairaTest.text(id), tabId)
+const mounts = (page: Page) => page.evaluate(() => (window as unknown as HopWindow).__netairaPanes.mounts())
 const panes = (page: Page) => page.locator('[data-terminal-area] [data-pane-id]')
 const focusedPane = (page: Page) => page.locator('[data-terminal-area] [data-pane-id][data-focused]')
 const tabIdOf = async (page: Page, nth: number) => (await panes(page).nth(nth).getAttribute('data-tab-id'))!

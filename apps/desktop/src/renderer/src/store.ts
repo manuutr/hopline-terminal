@@ -131,7 +131,7 @@ const newTab = (s: Session): Tab => ({ tabId: crypto.randomUUID(), sessionId: s.
 
 const closeTerminal = (tabId: string) => {
   useDrafts.getState().clear(tabId)
-  void window.hopline?.term.close(tabId).catch(() => {})
+  void window.netaira?.term.close(tabId).catch(() => {})
 }
 
 type Core = Pick<UiState, 'tabs' | 'workspaces' | 'activeWsId' | 'activeTabId' | 'mru'>
@@ -231,10 +231,10 @@ export const useUi = create<UiState>((set, get) => {
     load: async () => {
       try {
         const [{ folders, sessions }, credentials, settings, vault] = await Promise.all([
-          window.hopline.sessions.list(),
-          window.hopline.credentials.list(),
-          window.hopline.settings.get(),
-          window.hopline.vault.status()
+          window.netaira.sessions.list(),
+          window.netaira.credentials.list(),
+          window.netaira.settings.get(),
+          window.netaira.vault.status()
         ])
         set({ folders, sessions, credentials, settings, vault, loaded: true, loadError: null })
       } catch (e) {
@@ -432,5 +432,5 @@ export function syncTabState(info: TabInfo): void {
   }
 }
 
-// Read-only test hook: which tab has focus (used by e2e with __hoplineTest.selection()).
-;(window as unknown as { __hoplineActiveTab: () => string | null }).__hoplineActiveTab = () => useUi.getState().activeTabId
+// Read-only test hook: which tab has focus (used by e2e with __netairaTest.selection()).
+;(window as unknown as { __netairaActiveTab: () => string | null }).__netairaActiveTab = () => useUi.getState().activeTabId

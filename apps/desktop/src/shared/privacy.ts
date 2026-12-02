@@ -8,7 +8,7 @@ export type { UpdateChannel }
 
 /**
  * How this install can update itself:
- * - `auto`: download in the background, install when Hopline quits. Only where the update's signature
+ * - `auto`: download in the background, install when Netaira quits. Only where the update's signature
  *   is checked before it runs: signed Windows (with a publisher name) and signed macOS;
  * - `notify`: say a new version exists (every Linux package, unsigned Windows and macOS), because
  *   nothing would check the download's signature, or installing would need a root prompt. The user
@@ -19,7 +19,7 @@ export type UpdateMode = 'auto' | 'notify'
 
 /**
  * What the Update button does with a downloaded installer in `notify` mode (main/update/manual.ts):
- * - `install`: close Hopline Terminal and open the installer (Windows setup, macOS disk image);
+ * - `install`: close Netaira and open the installer (Windows setup, macOS disk image);
  * - `show`: the file is in Downloads; show it in its folder (AppImage, deb, rpm).
  */
 export type InstallerAction = 'install' | 'show'
@@ -38,7 +38,7 @@ export type UpdateState =
    */
   | { kind: 'available'; version: string; url: string | null; installer: InstallerAction | null }
   | { kind: 'downloading'; version: string; percent: number }
-  /** Downloaded and verified: installs when Hopline quits. */
+  /** Downloaded and verified: installs when Netaira quits. */
   | { kind: 'ready'; version: string }
   /** `notify` mode, after the Update button: the installer is downloaded and its checksum matched. */
   | { kind: 'fetched'; version: string; action: InstallerAction; url: string | null; file: string }
@@ -58,7 +58,7 @@ export interface UpdateStatus {
 
 export type RestartResult = { ok: true } | { ok: false; reason: 'sessions'; open: number } | { ok: false; reason: 'not-ready' }
 
-/** Opening a downloaded installer: refused with sessions open when it closes Hopline Terminal. */
+/** Opening a downloaded installer: refused with sessions open when it closes Netaira. */
 export type InstallResult = RestartResult | { ok: false; reason: 'failed'; message: string }
 
 /** A native crash dump kept on this machine. It is process memory and cannot be scrubbed. */

@@ -53,7 +53,7 @@ type Hit = { kind: 'setting'; def: SettingDef } | { kind: 'action'; id: string; 
 
 /**
  * Scroll a row into view, flash it once and focus it. `focus: 'control'` (search, in-app links)
- * focuses its first control. `focus: 'heading'` (a hopline:// deep link, untrusted) focuses the
+ * focuses its first control. `focus: 'heading'` (a netaira:// deep link, untrusted) focuses the
  * row's section heading and never a control: a link may only navigate (review M7).
  */
 export function land(root: HTMLElement | null, selector: string, focus: 'control' | 'heading' = 'control'): boolean {
@@ -97,7 +97,7 @@ export function SettingsDialog(): React.JSX.Element {
     return () => cancelAnimationFrame(id)
   }, [settingsOpen])
   useEffect(() => {
-    if (settingsOpen) void window.hopline.a11y.screenReader().then(setSrActive).catch(() => {})
+    if (settingsOpen) void window.netaira.a11y.screenReader().then(setSrActive).catch(() => {})
   }, [settingsOpen])
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
@@ -160,7 +160,7 @@ export function SettingsDialog(): React.JSX.Element {
     if (saved && getThemePref() !== saved) applyTheme(saved)
     // Signing in or disconnecting takes effect immediately, including when edits are cancelled.
     if (isAccount(form.aiProvider) || (settings && isAccount(settings.aiProvider))) {
-      void window.hopline.settings.get().then(next => useUi.getState().setSettings(next)).catch(() => {})
+      void window.netaira.settings.get().then(next => useUi.getState().setSettings(next)).catch(() => {})
     }
   }
   const up = <K extends keyof Settings>(k: K, v: Settings[K]) => setEdits(previous => ({ ...previous, [k]: v }))
@@ -179,8 +179,8 @@ export function SettingsDialog(): React.JSX.Element {
 
   const save = async () => {
     try {
-      let next = await window.hopline.settings.update(edits)
-      if (key.trim() && isKeyProvider(form.aiProvider)) next = await window.hopline.settings.setApiKey(key.trim(), form.aiProvider)
+      let next = await window.netaira.settings.update(edits)
+      if (key.trim() && isKeyProvider(form.aiProvider)) next = await window.netaira.settings.setApiKey(key.trim(), form.aiProvider)
       const stoppedRestoring = !!settings?.termRestoreScrollback && !next.termRestoreScrollback
       applyMotion(next.reduceMotion)
       useUi.getState().setSettings(next)
@@ -189,7 +189,7 @@ export function SettingsDialog(): React.JSX.Element {
       close()
       // History saved so far stays on disk unless deleted: offer that when restoring is turned off.
       if (stoppedRestoring && (await askConfirm('Delete saved terminal history?', 'History is no longer restored. The history already saved for your sessions is still on disk, encrypted.', 'Delete history'))) {
-        await window.hopline.scrollback.clear()
+        await window.netaira.scrollback.clear()
         toast.success('Saved terminal history deleted')
       }
     } catch (e) {
@@ -200,7 +200,7 @@ export function SettingsDialog(): React.JSX.Element {
   // Review H3: the folder comes from main's own dialog, never from text typed here.
   const chooseLogDir = async () => {
     try {
-      const next = await window.hopline.settings.chooseLogDir()
+      const next = await window.netaira.settings.chooseLogDir()
       if (next) useUi.getState().setSettings(next)
     } catch (e) {
       notifyError('Could not use that log folder', e)
@@ -209,7 +209,7 @@ export function SettingsDialog(): React.JSX.Element {
 
   const removeKey = async () => {
     if (!isKeyProvider(form.aiProvider)) return
-    const next = await window.hopline.settings.setApiKey(null, form.aiProvider)
+    const next = await window.netaira.settings.setApiKey(null, form.aiProvider)
     useUi.getState().setSettings(next)
     setKey('')
   }
@@ -242,7 +242,7 @@ export function SettingsDialog(): React.JSX.Element {
       // Save/Cancel and Close never moves the footer.
       footer={
         <>
-          <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Hopline Terminal {__APP_VERSION__}</span>
+          <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Netaira {__APP_VERSION__}</span>
           <div className="flex gap-2">
             {(Object.keys(edits).length > 0 || key.trim() || (FORM_TABS.includes(tab) && !searching)) ? (
               <>
@@ -520,7 +520,7 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="termRestoreScrollback" label="Restore history" hint="Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security.">
                   <div className="flex items-center gap-2">
                     <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
-                    <Button size="sm" variant="ghost" onClick={() => void window.hopline.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
+                    <Button size="sm" variant="ghost" onClick={() => void window.netaira.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
                       Delete saved history
                     </Button>
                   </div>
@@ -599,10 +599,10 @@ export function SettingsDialog(): React.JSX.Element {
                 <GettingStartedRow />
               </Section>
               <Section id="notifications" title="Notifications">
-                <Row k="notifyApprovals" label="Approvals waiting" hint="A desktop notification when the assistant waits for your approval and Hopline Terminal is not the focused window.">
+                <Row k="notifyApprovals" label="Approvals waiting" hint="A desktop notification when the assistant waits for your approval and Netaira is not the focused window.">
                   <Toggle label="Notify when an approval waits" checked={form.notifyApprovals} onChange={(v) => up('notifyApprovals', v)} />
                 </Row>
-                <Row k="notifyDisconnects" label="Unexpected disconnects" hint="A desktop notification when a session drops without you closing it and Hopline Terminal is not the focused window.">
+                <Row k="notifyDisconnects" label="Unexpected disconnects" hint="A desktop notification when a session drops without you closing it and Netaira is not the focused window.">
                   <Toggle label="Notify on unexpected disconnects" checked={form.notifyDisconnects} onChange={(v) => up('notifyDisconnects', v)} />
                 </Row>
               </Section>

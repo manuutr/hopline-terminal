@@ -20,7 +20,7 @@ import { policyRefusal } from '../src/session-host/guard-check'
 
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, ipcMain: { handle: () => {} } }))
 
-const dir = mkdtempSync(join(tmpdir(), 'hopline-policy-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-policy-'))
 const file = (name: string, text: string) => {
   const p = join(dir, name)
   writeFileSync(p, text)
@@ -42,7 +42,7 @@ describe('policy file: format and fail-closed loading', () => {
         maxRunTokenBudget: 50_000,
         requireEgressLog: true
       }),
-      '/etc/hopline/policy.json'
+      '/etc/netaira/policy.json'
     )
     expect(p).toMatchObject({
       state: 'active',
@@ -77,7 +77,7 @@ describe('policy file: format and fail-closed loading', () => {
     expect(new PolicyService(p).aiOff()).toMatch(/AI is turned off: the team policy file \/x\/policy.json is invalid/)
   })
 
-  it('the admin location wins over HOPLINE_POLICY; the env path is used only without an admin file', () => {
+  it('the admin location wins over NETAIRA_POLICY; the env path is used only without an admin file', () => {
     const admin = file('admin.json', JSON.stringify({ version: 1, name: 'admin', readOnly: true }))
     const user = file('user.json', JSON.stringify({ version: 1, name: 'user' }))
     expect(loadPolicy({ adminPath: admin, env: { [POLICY_ENV]: user } })).toMatchObject({ state: 'active', name: 'admin', source: admin })
@@ -85,7 +85,7 @@ describe('policy file: format and fail-closed loading', () => {
     expect(loadPolicy({ adminPath: NOWHERE, env: {} })).toMatchObject({ state: 'none' })
   })
 
-  it('HOPLINE_POLICY pointing at a missing file, a directory, or an oversized file fails closed', () => {
+  it('NETAIRA_POLICY pointing at a missing file, a directory, or an oversized file fails closed', () => {
     expect(loadPolicy({ adminPath: NOWHERE, env: { [POLICY_ENV]: join(dir, 'missing.json') } })).toMatchObject({ state: 'invalid', error: 'the file does not exist' })
     const d = join(dir, 'a-dir')
     mkdirSync(d)
@@ -240,9 +240,9 @@ describe('providers under a policy', () => {
   })
 
   it('an invalid policy turns the AI off', async () => {
-    const policy = new PolicyService(parsePolicy('{', '/etc/hopline/policy.json'))
+    const policy = new PolicyService(parsePolicy('{', '/etc/netaira/policy.json'))
     const ai = new AiService(settings({ aiProvider: 'ollama' }), { policy })
-    await expect(ai.provider()).rejects.toThrow(/AI is turned off: the team policy file \/etc\/hopline\/policy.json is invalid/)
+    await expect(ai.provider()).rejects.toThrow(/AI is turned off: the team policy file \/etc\/netaira\/policy.json is invalid/)
   })
 
   it('fleet: concurrency and budget never go above the policy; an invalid policy refuses the run', () => {

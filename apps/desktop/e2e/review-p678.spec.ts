@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeIosDevice, startSim } from '../../../packages/simulator/src/index.ts'
-import { treeRow, expect, launchHopline, showSessions, termTextOf, test } from './fixtures'
+import { treeRow, expect, launchNetaira, showSessions, termTextOf, test } from './fixtures'
 
 /**
  * Phase 6–8 review: process-level fixes that need a real Electron.
@@ -17,7 +17,7 @@ const appDir = join(__dirname, '..')
 
 function run(args: string[], env: Record<string, string>, timeoutMs = 30_000): Promise<{ code: number | null; out: string }> {
   return new Promise((resolve, reject) => {
-    const p = spawn(electronBin, args, { cwd: appDir, env: { ...process.env, HOPLINE_E2E: '1', HOPLINE_HIDDEN: '1', HOPLINE_POLICY: '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const p = spawn(electronBin, args, { cwd: appDir, env: { ...process.env, NETAIRA_E2E: '1', NETAIRA_HIDDEN: '1', NETAIRA_POLICY: '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     p.stdout.on('data', (d) => (out += String(d)))
     p.stderr.on('data', (d) => (out += String(d)))
@@ -27,14 +27,14 @@ function run(args: string[], env: Record<string, string>, timeoutMs = 30_000): P
 }
 
 test('M4: a second instance hands over its link and exits before any startup work', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-  const { app } = await launchHopline({ dir, env: { HOPLINE_E2E_SINGLE_INSTANCE: '1' } })
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const { app } = await launchNetaira({ dir, env: { NETAIRA_E2E_SINGLE_INSTANCE: '1' } })
   try {
-    const second = await run(['.', 'hopline://settings/appearance'], { HOPLINE_USER_DATA: dir, HOPLINE_E2E_SINGLE_INSTANCE: '1' })
+    const second = await run(['.', 'netaira://settings/appearance'], { NETAIRA_USER_DATA: dir, NETAIRA_E2E_SINGLE_INSTANCE: '1' })
     expect(second.code).toBe(0)
     // The startup (database, migrations, vault, session host, window) never ran in the second process.
-    expect(second.out).not.toContain('[hopline-e2e] startup ran')
-    await expect.poll(() => app.evaluate(() => (globalThis as { __hoplineSecondInstance?: number }).__hoplineSecondInstance ?? 0)).toBe(1)
+    expect(second.out).not.toContain('[netaira-e2e] startup ran')
+    await expect.poll(() => app.evaluate(() => (globalThis as { __netairaSecondInstance?: number }).__netairaSecondInstance ?? 0)).toBe(1)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
@@ -42,15 +42,15 @@ test('M4: a second instance hands over its link and exits before any startup wor
 })
 
 test('M3: --smoke loads the native modules, exits 0 and leaves the profile untouched', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   try {
-    const r = await run(['.', '--smoke'], { HOPLINE_USER_DATA: dir })
+    const r = await run(['.', '--smoke'], { NETAIRA_USER_DATA: dir })
     expect(r.out).toContain('smoke ok   better-sqlite3')
     expect(r.out).toContain('smoke ok   serialport')
     expect(r.out).toContain('smoke ok   ssh2')
     expect(r.out).toContain('smoke ok   packet decoder')
     expect(r.out).toContain('smoke: ok')
-    expect(r.out).not.toContain('[hopline-e2e] startup ran')
+    expect(r.out).not.toContain('[netaira-e2e] startup ran')
     expect(r.code).toBe(0)
     expect(readdirSync(dir)).toEqual([])
   } finally {
@@ -60,9 +60,9 @@ test('M3: --smoke loads the native modules, exits 0 and leaves the profile untou
 
 test('L8: quitting saves the scrollback of a tab that has not hit its 30 s periodic save', async () => {
   const ios = await startSim({ device: makeIosDevice(), port: 0 })
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   try {
-    const { app, page } = await launchHopline({ dir, seedPorts: `${ios.port},1,1` })
+    const { app, page } = await launchNetaira({ dir, seedPorts: `${ios.port},1,1` })
     const termText = termTextOf(page)
     await showSessions(page)
     await treeRow(page, 'core-sw1').or(page.getByText('core-sw1', { exact: true })).first().dblclick()
@@ -86,8 +86,8 @@ test('L8: quitting saves the scrollback of a tab that has not hit its 30 s perio
 })
 
 test('L8: a window with no terminal answers the flush at once, so closing never waits for the timeout', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-  const { app } = await launchHopline({ dir })
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const { app } = await launchNetaira({ dir })
   try {
     const ms = await app.evaluate(
       ({ BrowserWindow, ipcMain }) =>
@@ -113,12 +113,12 @@ test('L8: a window with no terminal answers the flush at once, so closing never 
 })
 
 test('L2: a deep link that arrives while the page reloads opens Settings once it has loaded', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-  const { app, page } = await launchHopline({ dir })
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const { app, page } = await launchNetaira({ dir })
   try {
     await app.evaluate(({ BrowserWindow }) => {
       const wc = BrowserWindow.getAllWindows()[0]!.webContents
-      wc.once('did-start-loading', () => (globalThis as { __hoplineDeepLink?: (u: string) => void }).__hoplineDeepLink?.('hopline://settings/appearance'))
+      wc.once('did-start-loading', () => (globalThis as { __netairaDeepLink?: (u: string) => void }).__netairaDeepLink?.('netaira://settings/appearance'))
       wc.reload()
     })
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible({ timeout: 20_000 })

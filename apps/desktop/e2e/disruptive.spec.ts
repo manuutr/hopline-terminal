@@ -1,16 +1,16 @@
 import type { Page } from '@playwright/test'
 import type { AuditRow } from '../src/shared/types'
-import { MOD, expect, test, type Hopline } from './fixtures'
+import { MOD, expect, test, type Netaira } from './fixtures'
 
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
 /** Connect a local model (the Ollama fake), with change proposals on or off. */
-async function connectModel(hop: Hopline, readOnly: boolean) {
+async function connectModel(hop: Netaira, readOnly: boolean) {
   const { page } = hop
-  await page.evaluate((ro) => window.hopline.settings.update({ aiReadOnly: ro }), readOnly)
+  await page.evaluate((ro) => window.netaira.settings.update({ aiReadOnly: ro }), readOnly)
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+I`)
@@ -24,7 +24,7 @@ async function connectModel(hop: Hopline, readOnly: boolean) {
   return composer
 }
 
-const audit = (page: Page) => page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).hopline.audit.list(50))
+const audit = (page: Page) => page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).netaira.audit.list(50))
 
 test('disruptive: a red card that runs only after the device hostname is typed', async ({ hop }) => {
   const { page } = hop

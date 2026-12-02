@@ -295,7 +295,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
   const [dragOver, setDragOver] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
 
   const go = (path: string) => {
     useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { ...s.byTab[tabId], cwd: path, followShell: false } } }))
@@ -672,7 +672,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
   const [to, setTo] = useState(root)
   const [from, setFrom] = useState(root)
   const [preview, setPreview] = useState<string | null>(null)
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   const send = async () => {
     const path = to.trim()
     if (!path || /[:/]$/.test(path)) return void toast.error('Type the full destination path', { description: `For example ${root || 'flash:'}c2900-universalk9-mz.SPA.157-3.M8.bin` })

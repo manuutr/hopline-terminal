@@ -1,4 +1,4 @@
-# Cisco NX-OS CLI reference for Hopline
+# Cisco NX-OS CLI reference for Netaira
 
 > **Scope:** Cisco NX-OS on Nexus 9000 and Nexus 3000 in standalone NX-OS mode (not ACI), releases 9.3(x) and 10.x (10.3/10.4 docs used). N7K-only features (VDCs) are noted where they change prompts.
 > **Researched:** 2026-11.
@@ -88,7 +88,7 @@ The tips page also shows `attach module 4`, which yields `module-4#` [verified: 
 ## 2. Paging
 
 - **Pager literal:** the pager prompt is `--More--`. The Fundamentals chapter has a "--More-- Prompt Commands" table [verified: S1].
-- **Exact padding:** whether the device prints a leading or trailing space, and whether it uses reverse video, is unverified. From memory, NX-OS prints `--More--` at column 0 with no leading space and no trailing space, in plain text over SSH [unverified, from memory]. The Hopline sim's shared `' --More-- '` (IOS style) is therefore probably wrong for NX-OS by one leading and one trailing space.
+- **Exact padding:** whether the device prints a leading or trailing space, and whether it uses reverse video, is unverified. From memory, NX-OS prints `--More--` at column 0 with no leading space and no trailing space, in plain text over SSH [unverified, from memory]. The Netaira sim's shared `' --More-- '` (IOS style) is therefore probably wrong for NX-OS by one leading and one trailing space.
 - **Self-erase:** after a key press, NX-OS behaves like `less`/`more`. It rewrites the line with a carriage return and spaces (`\r        \r`) rather than backspaces [unverified, from memory]. Either looks the same in xterm.js.
 
 Keys at `--More--` [verified: S1; descriptions paraphrased by the page summary]:
@@ -939,7 +939,7 @@ const nxos: PlatformRules = {
 
 ## 10. Simulator and guard fit
 
-### Delta: current Hopline sim vs real NX-OS
+### Delta: current Netaira sim vs real NX-OS
 
 1. **Invalid input:** the sim prints `% Invalid input detected at '^' marker.`, but NX-OS prints `% Invalid command at '^' marker.` [S11]. Make it per-platform, e.g. `errors: { invalid, ambiguous, incomplete }` in the platform profile.
 2. **Ambiguous:** the sim prints `% Ambiguous command:  "<line>"` (IOS). NX-OS uses `% Ambiguous command at '^' marker.` with a caret line [unverified].

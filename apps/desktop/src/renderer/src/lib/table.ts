@@ -2,7 +2,7 @@
  * Parsed show-output tables: "changed since last run" diffing, per session+command history, and
  * CSV/TSV export. Pure; the TextFSM parse itself runs in a worker (lib/parse-client).
  */
-import type { Cell, ParseResult } from '@hopline/parsers'
+import type { Cell, ParseResult } from '@netaira/parsers'
 
 export const cellText = (c: Cell | undefined): string => (Array.isArray(c) ? c.join(', ') : (c ?? ''))
 

@@ -1,4 +1,4 @@
-import { classify, isPlatform } from '@hopline/guard'
+import { classify, isPlatform } from '@netaira/guard'
 import { commandError } from '@shared/cli'
 import type { AuditLog } from '../db/audit'
 import type { TabControl } from '../host/client'

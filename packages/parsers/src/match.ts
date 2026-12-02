@@ -1,11 +1,11 @@
 /**
- * Command → template matching over the ntc index (`@hopline/parsers/match`). Light: it imports the
+ * Command → template matching over the ntc index (`@netaira/parsers/match`). Light: it imports the
  * index rows only, never the template texts, so a UI thread can ask "is there a parser for this
  * command?" and leave parsing to a worker.
  */
 export { PLATFORM_MAP } from './platforms'
 export { NTC_COMMIT } from './index.generated'
-import { canonicalize, PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
+import { canonicalize, PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 import { BUNDLED, INDEX_ROWS } from './index.generated'
 import { PLATFORM_MAP } from './platforms'
 import { compilePyRegex, pyMatch } from './pyre'
@@ -105,7 +105,7 @@ export interface TemplateInfo {
   command: string
 }
 
-/** Bundled templates, optionally for one Hopline platform, in index order. */
+/** Bundled templates, optionally for one Netaira platform, in index order. */
 export function listTemplates(platform?: string): TemplateInfo[] {
   const ntc = platform === undefined ? null : PLATFORM_MAP[platform]
   if (platform !== undefined && !ntc) return []

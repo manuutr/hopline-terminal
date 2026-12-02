@@ -1,6 +1,6 @@
 # Competitive research: AI in terminals and network tools
 
-Research date: 2026-11-24. Prepared for Hopline (Electron/TypeScript SSH/Telnet/Serial client with a built-in AI agent).
+Research date: 2026-11-24. Prepared for Netaira (Electron/TypeScript SSH/Telnet/Serial client with a built-in AI agent).
 
 ## How to read this document
 
@@ -15,13 +15,13 @@ Research date: 2026-11-24. Prepared for Hopline (Electron/TypeScript SSH/Telnet/
 
 ## Part 1: Terminal-class competitors (direct)
 
-These ship a terminal or SSH client with AI built in. They compete for the same desktop seat as Hopline.
+These ship a terminal or SSH client with AI built in. They compete for the same desktop seat as Netaira.
 
 ### 1.1 NetCopilot (closest competitor) [P]
 
 Sources: GitHub README https://github.com/AnasProgrammer2/netcopilot, launch post https://dev.to/anaspro/why-i-built-an-ai-native-terminal-for-network-engineers-and-devops-3cob, Product Hunt https://www.producthunt.com/products/netcopilot
 
-**Read this one first.** On paper, NetCopilot claims nearly all of Hopline's pitch. It is Electron-based (README says "Electron 44"), SSH/Telnet/Serial, aimed at network engineers, supports Anthropic and Ollama, and markets read-only defaults, approvals and change history.
+**Read this one first.** On paper, NetCopilot claims nearly all of Netaira's pitch. It is Electron-based (README says "Electron 44"), SSH/Telnet/Serial, aimed at network engineers, supports Anthropic and Ollama, and markets read-only defaults, approvals and change history.
 
 - **Target user:** network engineers and DevOps teams (dev.to post).
 - **Pricing and licence:** README says "Free", "no trial clock, no account required". But the licence is **Business Source License 1.1**: free for personal, academic, research and internal-evaluation use; **commercial use needs a licence** from the vendor. It converts to Apache 2.0 on 2029-01-01. There is also a paid "NetCopilot licence with hosted Claude" (README). [?] The README does not say whether a network team using it at work counts as "internal evaluation".
@@ -142,7 +142,7 @@ Warp is the UX benchmark for AI in a terminal, but it is a developer tool and do
 
 ### 1.9 SecureCRT and other incumbents
 
-- **No AI found in SecureCRT.** Latest release 9.7.2 (2026-04-14) history shows no AI features (https://www.vandyke.com/products/securecrt/history.txt). This matters: the quality benchmark Hopline targets has no AI story at all.
+- **No AI found in SecureCRT.** Latest release 9.7.2 (2026-04-14) history shows no AI features (https://www.vandyke.com/products/securecrt/history.txt). This matters: the quality benchmark Netaira targets has no AI story at all.
 - Other AI SSH clients appear in listicles (e.g. CtrlOps) but are not network-focused (https://usa.inquirer.net/202511/top-5-ai-ssh-clients-every-developer-should-try). Not researched further.
 
 ---
@@ -165,7 +165,7 @@ Takeaways from this tier:
 
 - Most vendors converge on **"agent proposes plan, human approves, action logged"** (Cisco, AVA, Itential), so that alone is table stakes. Some are moving past it toward autonomy: Marvis self-drives behind a toggle, NetBrain offers an autonomous level. Selector does not execute at all and Kentik is read-only. The drift toward autonomy makes a no-bypass guarantee more distinctive, not less.
 - They are tied to one vendor's controller or a platform licence and are cloud-centred. None of them is the tool an engineer uses on the console port of a box from a different vendor at 2 a.m.
-- Kentik's model, where read-only enforcement sits in the product and is mirrored on the device (read-only AAA role), is the strongest documented read-only design. Hopline should copy the "both layers" idea.
+- Kentik's model, where read-only enforcement sits in the product and is mirrored on the device (read-only AAA role), is the strongest documented read-only design. Netaira should copy the "both layers" idea.
 
 ---
 
@@ -180,7 +180,7 @@ Takeaways from this tier:
 | Cisco pyATS MCP server [S] | Natural-language ops from VS Code via pyATS | Tools tagged as state-changing or not; validated show commands for read-only work | https://developer.cisco.com/codeexchange/github/repo/CiscoDevNet/cisco-pyats-mcp-network-automation/ |
 | Cisco RADKit MCP (community) [S] | MCP over RADKit remote access | Not researched | https://developer.cisco.com/codeexchange/github/repo/CiscoDevNet/radkit-mcp-server-community/ |
 
-Pattern: open source gets risk tiers and allow/deny lists right, but has no UI, no per-command approval UX, weak audit, and leaves enforcement to whoever runs the server. [?] Engineers can (and some evidently do, judging by the number of such servers) wire Claude Code or Cursor to these MCP servers. That is the "DIY" alternative Hopline competes with.
+Pattern: open source gets risk tiers and allow/deny lists right, but has no UI, no per-command approval UX, weak audit, and leaves enforcement to whoever runs the server. [?] Engineers can (and some evidently do, judging by the number of such servers) wire Claude Code or Cursor to these MCP servers. That is the "DIY" alternative Netaira competes with.
 
 ---
 
@@ -188,7 +188,7 @@ Pattern: open source gets risk tiers and allow/deny lists right, but has no UI, 
 
 Legend: Y = documented, N = documented absent, ? = not found or unclear, P = partial.
 
-| | Hopline (target) | NetCopilot | RTRGRD | RSSH | Warp | Termius | Wave | Kentik AI | Cisco AI Canvas |
+| | Netaira (target) | NetCopilot | RTRGRD | RSSH | Warp | Termius | Wave | Kentik AI | Cisco AI Canvas |
 |---|---|---|---|---|---|---|---|---|---|
 | Network-device focus | Y | Y | Y | P (Telnet/serial) | N | N | N | Y | Y (Cisco) |
 | SSH / Telnet / Serial | Y/Y/Y | Y/Y/Y | Y/?/? | Y/Y/Y | Y/?/? | Y/Y/Y [?] | Y/?/? | n/a | n/a |
@@ -215,10 +215,10 @@ Legend: Y = documented, N = documented absent, ? = not found or unclear, P = par
 
 Be honest about the starting point. NetCopilot already *claims* approvals, read-only defaults, blocked commands, change history and BYO model including Ollama. Vendor platforms all claim "propose, approve, log". So "we have approvals" is not a wedge. The gaps below are about **verifiable enforcement, completeness, and quality**.
 
-1. **Enforcement you can prove, with no bypass mode.** Warp's denylist is bypassed by its own auto-approve unless you change a setting. NetCopilot ships an "Autopilot" mode and does not say where blocked-command checks run. RTRGRD's scope token is the closest, but there is no audit. Hopline's pitch: the deny-list and write-approval gate live in the Electron main process, sit between the agent and the PTY/transport, cannot be switched off from the renderer or by the model, and have **no "YOLO" mode**. Back it with a published threat model and tests. Since NetCopilot's BSL source is viewable, buyers will compare; make ours inspectable too.
+1. **Enforcement you can prove, with no bypass mode.** Warp's denylist is bypassed by its own auto-approve unless you change a setting. NetCopilot ships an "Autopilot" mode and does not say where blocked-command checks run. RTRGRD's scope token is the closest, but there is no audit. Netaira's pitch: the deny-list and write-approval gate live in the Electron main process, sit between the agent and the PTY/transport, cannot be switched off from the renderer or by the model, and have **no "YOLO" mode**. Back it with a published threat model and tests. Since NetCopilot's BSL source is viewable, buyers will compare; make ours inspectable too.
 2. **Audit every AI action, not only changes.** Competitors log change plans (NetCopilot), changes (Cisco, Marvis) or device-side AAA (Kentik). Among terminal tools I found none that documents logging *every* AI action (Itential claims an audit trail on every action, but at the orchestration layer): prompt, exact context sent (post-redaction), model and provider, each proposed command, approve/reject/edit decision and approver, the bytes actually written to the device, and the output returned. Make it append-only (hash-chained), exportable (JSON/Markdown/syslog), and offline. This is what security and compliance teams buy.
 3. **Truly air-gapped AI, plus clear data-flow disclosure.** Warp cannot do it (localhost rejected, traffic through Warp servers). Termius and Cisco are cloud. RSSH does not say. Selector is hybrid with undocumented cloud calls. NetCopilot and RTRGRD offer local models, so this is shared ground, not unique, but we can win on **clarity**: a per-request "what leaves this machine" view, a provider indicator always visible, and a policy that can *lock* a session or environment to local-only.
-4. **Terminal quality and licence clarity.** The AI-native network clients are beta, Windows-only, or small projects with no independent reviews; SecureCRT has no AI at all. Hopline can be the first that a SecureCRT user switches to without losing session management, scripting, logging, serial controls, tab/tile layouts and speed. A clean commercial licence also beats NetCopilot's BSL for enterprise buyers.
+4. **Terminal quality and licence clarity.** The AI-native network clients are beta, Windows-only, or small projects with no independent reviews; SecureCRT has no AI at all. Netaira can be the first that a SecureCRT user switches to without losing session management, scripting, logging, serial controls, tab/tile layouts and speed. A clean commercial licence also beats NetCopilot's BSL for enterprise buyers.
 5. **Network-native blocks.** Warp's blocks need shell hooks ([?] likely degrade on IOS/Junos CLIs); RSSH has blocks but how they behave on device CLIs is unknown. Build prompt-detection-based blocks for network CLIs: detect `hostname#`, `user@host>`, `[edit]` and similar prompts, segment each command and its output, and handle `--More--` paging. That makes "attach this output", "explain this block" and diffing work on devices, which no competitor I found documents.
 6. **Vendor-aware change safety as standard.** NetCopilot and RTRGRD already arm `commit confirmed` and revert timers. We must match this (it is quickly becoming expected) and go further: pre/post state capture and diff, automatic rollback if verification fails, and a refusal to apply when no safety net exists unless the operator explicitly overrides (and that override is logged).
 7. **Prompt-injection hardening as a feature.** Only NetCopilot mentions it. Make it visible: ANSI stripping, output quoting, provenance labels, and the rule "the model can never escalate based on device output". See Part 7.
@@ -226,7 +226,7 @@ Be honest about the starting point. NetCopilot already *claims* approvals, read-
 
 ---
 
-## Part 6: UX patterns for Hopline
+## Part 6: UX patterns for Netaira
 
 ### 6.1 What competitors do that is worth copying
 
@@ -314,7 +314,7 @@ Rules:
 
 **Terminal rendering risk (sourced):** LLM output and tool output can contain ANSI escape sequences that hide text from the human but remain legible to the model, write the clipboard, or create exfiltrating hyperlinks (Embrace The Red, "Terminal DiLLMa": https://embracethered.com/blog/posts/2024/terminal-dillmas-prompt-injection-ansi-sequences; Trail of Bits on ANSI in MCP: https://blog.trailofbits.com/2025/04/29/deceiving-users-with-ansi-terminal-codes-in-mcp/). CWE-150 recommends neutralising escape codes in LLM output before rendering (https://cwe.mitre.org/data/definitions/150.html).
 
-**Recommended Hopline controls:**
+**Recommended Netaira controls:**
 
 1. Capability, not instruction, is the defence. The main-process gate decides what can run; nothing in device output can change mode, policy, target scope or the deny-list. Assume injection will sometimes succeed and make it harmless.
 2. Wrap device output in clearly delimited, labelled data blocks in the prompt (`<device_output host=... cmd=...>`), and tell the model such content is untrusted. Useful, but not a security boundary on its own.
@@ -327,7 +327,7 @@ Rules:
 
 **What competitors do:** RTRGRD grounds against "35,000+ curated commands" and shows confidence plus source per command. NetCopilot uses per-platform playbooks and pre-checks. Kentik avoids the problem by restricting to show commands. Warp self-corrects after a failed command, which is fine on a laptop and risky on a router. Cisco uses a domain-tuned model. Selector claims "traceable rationale".
 
-**Recommended Hopline controls:**
+**Recommended Netaira controls:**
 
 - **Syntax validation before send:** use the device's own help (`?` completion, `show configuration | compare` or `commit check` on Junos, `configure session` + `show session-config diffs` on EOS/IOS-XE where available) or local command trees, so invalid commands are caught before apply. Show "validated on device" vs "unvalidated" on the card. [?] Per-platform availability needs verification.
 - **Platform detection pinned to the session** (from `show version` or the prompt), and included in every prompt so the model does not mix IOS and NX-OS syntax.
@@ -337,11 +337,11 @@ Rules:
 
 ### 7.3 Other risks
 
-- **Secret leakage to cloud models.** `show running-config` contains enable secrets, SNMP communities, TACACS/RADIUS keys, IPsec PSKs. Warp redaction is off by default; RTRGRD calls its own "best effort"; Cisco's Security Cloud Control AI Assistant FAQ (not AI Canvas) says it "does not actively block confidential data input". Hopline should redact vendor-specific secret lines by default for cloud providers (`enable secret`, `snmp-server community`, `key 7`, `pre-shared-key`, `$9$` Junos hashes, etc.), show the redacted payload on request, and log what was redacted (not the secret).
+- **Secret leakage to cloud models.** `show running-config` contains enable secrets, SNMP communities, TACACS/RADIUS keys, IPsec PSKs. Warp redaction is off by default; RTRGRD calls its own "best effort"; Cisco's Security Cloud Control AI Assistant FAQ (not AI Canvas) says it "does not actively block confidential data input". Netaira should redact vendor-specific secret lines by default for cloud providers (`enable secret`, `snmp-server community`, `key 7`, `pre-shared-key`, `$9$` Junos hashes, etc.), show the redacted payload on request, and log what was redacted (not the secret).
 - **Proactive sending without consent** (Warp HN backlash). Default every passive AI feature to off for cloud providers; make the first cloud send an explicit consent step per environment.
-- **Session-limit side effects.** Termius autocomplete opens extra exec channels; [?] my inference: on devices with few VTY lines or strict AAA accounting this could trigger alarms or exhaust sessions. Hopline's agent should reuse the user's session or a clearly labelled, single extra session, and never open hidden channels.
+- **Session-limit side effects.** Termius autocomplete opens extra exec channels; [?] my inference: on devices with few VTY lines or strict AAA accounting this could trigger alarms or exhaust sessions. Netaira's agent should reuse the user's session or a clearly labelled, single extra session, and never open hidden channels.
 - **Approval fatigue.** If every read-only command needs a click, users will rubber-stamp. Batch read-only steps, keep per-card approval for writes only, and make the write dialog deliberately slower.
-- **Competitive risk.** NetCopilot is close to Hopline's positioning and source-visible. Expect feature parity on paper; differentiate on enforcement guarantees, audit completeness, terminal quality and licence.
+- **Competitive risk.** NetCopilot is close to Netaira's positioning and source-visible. Expect feature parity on paper; differentiate on enforcement guarantees, audit completeness, terminal quality and licence.
 
 ---
 

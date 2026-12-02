@@ -1,4 +1,4 @@
-import { BACKUP_COMMANDS, PLATFORM_IDS } from '@hopline/cli-model'
+import { BACKUP_COMMANDS, PLATFORM_IDS } from '@netaira/cli-model'
 import { describe, expect, it } from 'vitest'
 import { classify } from '../src/index'
 

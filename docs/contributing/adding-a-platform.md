@@ -1,6 +1,6 @@
 # Adding a vendor platform
 
-A platform is a device CLI Hopline understands well enough to classify commands, find prompts, detect the device and enter configuration safely. The 15 platforms today are listed in `PLATFORM_IDS` (`packages/cli-model/src/types.ts`). Huawei VRP is the most recent and the smallest complete example; read it alongside this page.
+A platform is a device CLI Netaira understands well enough to classify commands, find prompts, detect the device and enter configuration safely. The 15 platforms today are listed in `PLATFORM_IDS` (`packages/cli-model/src/types.ts`). Huawei VRP is the most recent and the smallest complete example; read it alongside this page.
 
 Work in this order. Each step has tests that fail until the next ones are done, which is the point: a platform that is half there must not be selectable.
 
@@ -20,7 +20,7 @@ Write `docs/research/cli-<vendor>-<os>.md` the way the others are written: promp
    - The `pipe` tree holds the output filters. Only read-only filters; redirects and file writes are `B`.
    - Anything the tree does not know is refused, so a missing read is an annoyance, a wrong read is a security bug.
 4. **Configuration wrapper.** Add an entry to `CONFIG_SESSIONS` in `src/config-session.ts`: how to enter and leave configuration, how to commit on two-stage platforms, and the patterns that say a commit failed.
-5. **Safety net (optional).** If the platform has a timed rollback or checkpoint (commit confirmed, a session timer, a checkpoint, an archive), add a `SafetyNetSpec` to `SAFETY_NETS` in `src/safety-net.ts`. Every line is a fixed template; the only variables are the `hopline-<8 hex>` name, an integer of minutes in `NET_MINUTES`, and device-reported file names that match a strict regex. The session host accepts a `net` line only when it matches one of these templates, so keep them exact. Without an entry, the proposal's own rollback lines are the undo.
+5. **Safety net (optional).** If the platform has a timed rollback or checkpoint (commit confirmed, a session timer, a checkpoint, an archive), add a `SafetyNetSpec` to `SAFETY_NETS` in `src/safety-net.ts`. Every line is a fixed template; the only variables are the `netaira-<8 hex>` name, an integer of minutes in `NET_MINUTES`, and device-reported file names that match a strict regex. The session host accepts a `net` line only when it matches one of these templates, so keep them exact. Without an entry, the proposal's own rollback lines are the undo.
 6. **Detection.** `src/identify.ts` scores the profile's fingerprint signals; `src/detect.ts` finds the mode from the prompt (add a `case` there if the prompt needs special handling). Detection decides which tree the guard uses, so a false positive is dangerous: prefer "unknown" over a guess.
 7. **The rest:** `BACKUP_COMMANDS` in `src/backup.ts` (the read that shows the running configuration), and `src/equivalents.ts` (the platform's version of common reads, used by fleet investigations).
 

@@ -44,7 +44,7 @@ test('Enter in the password dialog logs in (the password field has focus)', asyn
   const { page } = hop
   // A session without a saved credential always asks for the password.
   await page.evaluate(async (port) => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<unknown> } } }).netaira
     await h.sessions.save({
       folderId: null, name: 'ask-pw', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {}
     })
@@ -73,7 +73,7 @@ test('Ctrl+Shift+6 sends Ctrl+^ (0x1E) to the device, and @ai still works after 
   try {
     const port = (server.address() as AddressInfo).port
     await page.evaluate(async (p) => {
-      const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<unknown> } } }).hopline
+      const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<unknown> } } }).netaira
       await h.sessions.save({
         folderId: null, name: 'raw-dev', host: '127.0.0.1', port: p, protocol: 'raw', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {}
       })
@@ -154,7 +154,7 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
   try {
     const port = (server.address() as AddressInfo).port
     await page.evaluate(async (p) => {
-      const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<unknown> } } }).hopline
+      const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<unknown> } } }).netaira
       await h.sessions.save({
         folderId: null, name: 'wan-dev', host: '127.0.0.1', port: p, protocol: 'raw', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {}
       })
@@ -174,7 +174,7 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     // 2. Pasted in one chunk, with a device command after it: the question goes to the
     //    assistant, the command (only) to the device.
     // The app's in-memory test clipboard: e2e never touches the real one.
-    await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set('@ai which port is aabb.cc00.0110 on?\nshow version\n'))
+    await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('@ai which port is aabb.cc00.0110 on?\nshow version\n'))
     await page.keyboard.press('Control+Shift+V') // the in-memory test clipboard (TerminalView), on every OS: ⌘V reads the real one
     // Two lines: the in-app confirmation previews them; Enter pastes.
     const ask = page.getByRole('dialog', { name: 'Paste 2 lines into wan-dev?' })

@@ -22,9 +22,9 @@ Use one of the two options. If both sets of secrets exist, Azure is used.
 
 ### Option A: SignPath Foundation (recommended for an OSS project)
 
-1. Apply at <https://signpath.org/apply>. The project must be public with an OSI license; Hopline Terminal is Apache-2.0 (D2). The Foundation reviews the project, its open-source distribution and its build process. Publishing the installers alone does not establish eligibility. [Foundation conditions](https://signpath.org/terms)
+1. Apply at <https://signpath.org/apply>. The project must be public with an OSI license; Netaira is Apache-2.0 (D2). The Foundation reviews the project, its open-source distribution and its build process. Publishing the installers alone does not establish eligibility. [Foundation conditions](https://signpath.org/terms)
 2. In SignPath, create:
-   - a project (slug, e.g. `hopline`);
+   - a project (slug, e.g. `netaira`);
    - a signing policy (e.g. `release-signing`);
    - an artifact configuration for a single PE file. Use "Portable Executable" (the hook sends one `.exe` at a time).
 3. Create a CI user and copy its API token.
@@ -34,12 +34,12 @@ Use one of the two options. If both sets of secrets exist, Azure is used.
    | --- | --- |
    | `SIGNPATH_API_TOKEN` | The CI user's API token |
    | `SIGNPATH_ORGANIZATION_ID` | Your organization id (a GUID) |
-   | `SIGNPATH_PROJECT_SLUG` | `hopline` |
+   | `SIGNPATH_PROJECT_SLUG` | `netaira` |
    | `SIGNPATH_POLICY_SLUG` | `release-signing` |
    | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | Optional. Leave it unset to use the project's default |
    | `SIGNPATH_PUBLISHER` | **Required.** The code signing certificate's subject CN, exactly as SignPath shows it (e.g. `SignPath Foundation`). The updater checks every downloaded installer against it |
 
-How it works: electron-builder calls `apps/desktop/scripts/signpath-sign.cjs` for every file it signs (`hopline.exe`, the uninstaller, the installer). The hook submits the file through SignPath's REST API, waits for it (up to 15 minutes, for a manual approval), and writes the signed file back. Signing happens before `latest.yml` is written, so the update feed's hash matches the signed installer. The hook sends its API token only to the API's own origin: a status or download link pointing elsewhere is refused.
+How it works: electron-builder calls `apps/desktop/scripts/signpath-sign.cjs` for every file it signs (`netaira.exe`, the uninstaller, the installer). The hook submits the file through SignPath's REST API, waits for it (up to 15 minutes, for a manual approval), and writes the signed file back. Signing happens before `latest.yml` is written, so the update feed's hash matches the signed installer. The hook sends its API token only to the API's own origin: a status or download link pointing elsewhere is refused.
 
 Why `SIGNPATH_PUBLISHER` is required (Phase 6–8 review, H1): electron-updater verifies a downloaded installer's Authenticode signature only against `publisherName` in the app's `resources/app-update.yml`. With a custom sign hook electron-builder cannot read the publisher from a certificate, so without this secret the file would have no `publisherName` and every update would install without a signature check. The config refuses to build in that case, and the release workflow fails a signed Windows build whose `app-update.yml` lacks `publisherName`. To find the CN: open a SignPath-signed `.exe` › Properties › Digital Signatures › Details › View Certificate › Subject `CN=`.
 
@@ -74,7 +74,7 @@ The arm64 installer is built and signed by its own job, `package (windows-arm64)
 
 ```sh
 npm ci
-npm run dist:mac -w @hopline/desktop
+npm run dist:mac -w @netaira/desktop
 ```
 
 The existing configuration writes separate DMG and ZIP files for Apple Silicon and Intel under `apps/desktop/release/`. With no signing credentials the app uses an ad-hoc signature for local testing. The ZIP files also supply the macOS updater. A hosted macOS runner or a Mac you control can produce these artifacts.
@@ -100,7 +100,7 @@ With a certificate, the build uses the hardened runtime with `apps/desktop/build
 
 **Entitlements.**
 - `allow-jit` is for V8.
-- The network-client, network-server (local port forwards), serial and USB entitlements only take effect inside the App Sandbox. Hopline Terminal does not enable the sandbox: it reads `~/.ssh`, writes logs anywhere and opens serial ports. They are listed so that a future Mac App Store build keeps working.
+- The network-client, network-server (local port forwards), serial and USB entitlements only take effect inside the App Sandbox. Netaira does not enable the sandbox: it reads `~/.ssh`, writes logs anywhere and opens serial ports. They are listed so that a future Mac App Store build keeps working.
 - Native modules are signed with the same Developer ID, so library validation stays on.
 
 **Unsigned builds.**
@@ -109,7 +109,7 @@ With a certificate, the build uses the hardened runtime with `apps/desktop/build
 
 ## Linux: GPG
 
-1. Create a release key, for example `gpg --quick-gen-key "Hopline Terminal releases <you@example.org>" ed25519 sign 2y`.
+1. Create a release key, for example `gpg --quick-gen-key "Netaira releases <you@example.org>" ed25519 sign 2y`.
 2. Export it: `gpg --armor --export-secret-keys <fingerprint>`.
 3. Set these secrets:
 
@@ -122,14 +122,14 @@ With a certificate, the build uses the hardened runtime with `apps/desktop/build
 
 The release job:
 - writes `SHA256SUMS.txt` and a `.sha256` next to each file;
-- runs `scripts/release/gpg-sign.sh`, which creates `SHA256SUMS.txt.asc` plus one `.asc` per AppImage, deb and rpm, and exports `hopline-release-key.asc`.
+- runs `scripts/release/gpg-sign.sh`, which creates `SHA256SUMS.txt.asc` plus one `.asc` per AppImage, deb and rpm, and exports `netaira-release-key.asc`.
 
 The key is imported into a throwaway keyring and never touches the runner's keyring.
 
 Users verify with:
 
 ```sh
-gpg --import hopline-release-key.asc
+gpg --import netaira-release-key.asc
 gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
@@ -137,15 +137,15 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 ## Crash reports (D7)
 
 1. Create a Sentry project (platform "Node.js") or a GlitchTip project and copy its DSN (`https://<public key>@<host>/<project id>`).
-2. Set it as the `HOPLINE_SENTRY_DSN` secret. The build bakes it in through `electron.vite.config.ts`.
+2. Set it as the `NETAIRA_SENTRY_DSN` secret. The build bakes it in through `electron.vite.config.ts`.
 
-Reports stay **off** until a user turns them on, and they are scrubbed before they leave (`src/main/crash/scrub.ts`). The DSN's public key is not a secret: anyone can read it from the app. Sentry's "Allowed domains" and rate limits are the protection against abuse. Turn on **Data scrubbing** and **IP address scrubbing** in the Sentry project too. That is defence in depth, since Hopline Terminal already sends neither.
+Reports stay **off** until a user turns them on, and they are scrubbed before they leave (`src/main/crash/scrub.ts`). The DSN's public key is not a secret: anyone can read it from the app. Sentry's "Allowed domains" and rate limits are the protection against abuse. Turn on **Data scrubbing** and **IP address scrubbing** in the Sentry project too. That is defence in depth, since Netaira already sends neither.
 
 A user (Settings › Updates & privacy) or a team policy (`crashReportDsn`) can point reports elsewhere, for example to a self-hosted GlitchTip. A policy can also forbid crash reports (`disableCrashReports`).
 
 ### Native crash dumps (local files)
 
-**A native dump is a copy of a Hopline Terminal process's memory.** It cannot be scrubbed: it can hold terminal output, commands, host names, a typed password, a decrypted credential or the vault's data key. So (Phase 6–8 review, M2):
+**A native dump is a copy of a Netaira process's memory.** It cannot be scrubbed: it can hold terminal output, commands, host names, a typed password, a decrypted credential or the vault's data key. So (Phase 6–8 review, M2):
 - Crashpad only starts once the user has turned crash reports on (it is never started for a user who has not opted in), and it never uploads anything itself (`uploadToServer: false`). Each dump is sent only from Settings › Updates & privacy, after its own confirmation that names the destination.
 - Dumps live in the app's own profile (`userData/Crashpad`); that folder is created owner-only (0700) and dump files are made 0600 on macOS and Linux. On Windows it is under the user's own `%APPDATA%`.
 - **Turning crash reports off deletes every dump**, and so does a team policy with `disableCrashReports`. Crashpad cannot be stopped once it runs, so dumps written later in that run are deleted at quit or at the next start.
@@ -155,13 +155,13 @@ A user (Settings › Updates & privacy) or a team policy (`crashReportDsn`) can 
 
 ## Which builds install updates
 
-Auto-install happens only where the downloaded update's signature is checked before it runs (Phase 6–8 review, M1). Everything else is **notify-only**: Hopline Terminal says a new version exists and links to its release page, and never downloads or installs anything on its own.
+Auto-install happens only where the downloaded update's signature is checked before it runs (Phase 6–8 review, M1). Everything else is **notify-only**: Netaira says a new version exists and links to its release page, and never downloads or installs anything on its own.
 
-On a notify-only build, **Settings › Updates & privacy › Update** downloads the installer this copy came from, on that click only. It checks the file against `SHA256SUMS.txt` from the same release and deletes it on a mismatch, then hands it over: the Windows installer or the macOS disk image opens and Hopline Terminal quits (refused while a session is open), and a Linux AppImage, deb or rpm is put in Downloads and shown in its folder, with the install command in Settings. The user runs it. A download stalled for a minute ends with **Try again**. The file is written by Hopline Terminal itself, not by a browser, so it does not carry the Windows download mark or the macOS quarantine flag, and SmartScreen and Gatekeeper may not warn about the unsigned installer the way they do for a browser download. The checksum catches a broken or truncated download; it is not a signature, because it comes from the same release as the installer. x64 and arm64 builds each fetch their own file (`-win-arm64.exe`, `-linux-arm64.AppImage`, `-linux-arm64.deb`, `-linux-aarch64.rpm` on Arm). Builds with no matching download (another CPU, a Linux package without `resources/package-type`) keep the release-page link. The code is `src/main/update/manual.ts`.
+On a notify-only build, **Settings › Updates & privacy › Update** downloads the installer this copy came from, on that click only. It checks the file against `SHA256SUMS.txt` from the same release and deletes it on a mismatch, then hands it over: the Windows installer or the macOS disk image opens and Netaira quits (refused while a session is open), and a Linux AppImage, deb or rpm is put in Downloads and shown in its folder, with the install command in Settings. The user runs it. A download stalled for a minute ends with **Try again**. The file is written by Netaira itself, not by a browser, so it does not carry the Windows download mark or the macOS quarantine flag, and SmartScreen and Gatekeeper may not warn about the unsigned installer the way they do for a browser download. The checksum catches a broken or truncated download; it is not a signature, because it comes from the same release as the installer. x64 and arm64 builds each fetch their own file (`-win-arm64.exe`, `-linux-arm64.AppImage`, `-linux-arm64.deb`, `-linux-aarch64.rpm` on Arm). Builds with no matching download (another CPU, a Linux package without `resources/package-type`) keep the release-page link. The code is `src/main/update/manual.ts`.
 
 | Build | Updates |
 | --- | --- |
-| Windows, signed, with `publisherName` in `app-update.yml` (Azure, or SignPath with `SIGNPATH_PUBLISHER`) | Download in the background, install at quit. Hopline Terminal checks the installer's Authenticode publisher with PowerShell before installing; if the check cannot run, the update is not installed |
+| Windows, signed, with `publisherName` in `app-update.yml` (Azure, or SignPath with `SIGNPATH_PUBLISHER`) | Download in the background, install at quit. Netaira checks the installer's Authenticode publisher with PowerShell before installing; if the check cannot run, the update is not installed |
 | Windows, unsigned (no signing secrets) | Notify-only, with the Update button |
 | macOS, Developer ID signed | Download in the background, install at quit. Squirrel.Mac checks the same Developer ID |
 | macOS, ad-hoc (no Developer ID) | Notify-only, with the Update button |
@@ -177,15 +177,15 @@ The `package` and `release` jobs run in the GitHub Environment **`release`**, an
 2. **Deployment branches and tags**: choose **Selected branches and tags** › **Add deployment branch or tag rule** › Ref type **Tag**, pattern `v*`. Remove any branch rule.
 3. **Required reviewers**: where the repository plan supports this rule, select @manuutr as the reviewer. Leave **Prevent self-review** off so the sole owner can approve their own tagged run. On a private plan without environment reviewers, the owner-only tag ruleset, tag deployment policy and manual draft publication still apply.
 4. Optional: **Wait timer** 0, and leave "Allow administrators to bypass" unticked.
-5. **Environment secrets** › **Add environment secret**, one by one: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` (or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`), the `AZURE_*` or `SIGNPATH_*` set (with `SIGNPATH_PUBLISHER`), `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `HOPLINE_SENTRY_DSN`.
+5. **Environment secrets** › **Add environment secret**, one by one: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_BASE64`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` (or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`), the `AZURE_*` or `SIGNPATH_*` set (with `SIGNPATH_PUBLISHER`), `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `NETAIRA_SENTRY_DSN`.
 6. **Settings › Secrets and variables › Actions › Repository secrets**: delete the same names there, so nothing outside the environment can read them.
 7. **Settings › Rules › Rulesets › New tag ruleset**: target `v*` and restrict creation, updates and deletion. The bypass list contains only the owner, @manuutr.
-8. Keep `HOPLINE_RELEASES_OWNER` / `HOPLINE_RELEASES_REPO` as repository variables; they are not secret.
+8. Keep `NETAIRA_RELEASES_OWNER` / `NETAIRA_RELEASES_REPO` as repository variables; they are not secret.
 
 Actions in `release.yml` are pinned by commit SHA (the tag is in a comment); update both together.
 
 ## Update feed
 
-The desktop and installer read release information from `manuutr/hopline-terminal`. Stable builds use `latest*.yml` and beta builds use `beta*.yml`. Published releases can be read anonymously. Draft releases are visible to maintainers only.
+The desktop and installer read release information from `manuutr/netaira`. Stable builds use `latest*.yml` and beta builds use `beta*.yml`. Published releases can be read anonymously. Draft releases are visible to maintainers only.
 
-Older private builds have a different feed embedded in the application. To migrate, download the public installer, verify its checksum and install it once. Future builds use the feed embedded at build time. Maintainers can override the default with the `HOPLINE_RELEASES_OWNER` and `HOPLINE_RELEASES_REPO` variables.
+Older private builds have a different feed embedded in the application. To migrate, download the public installer, verify its checksum and install it once. Future builds use the feed embedded at build time. Maintainers can override the default with the `NETAIRA_RELEASES_OWNER` and `NETAIRA_RELEASES_REPO` variables.

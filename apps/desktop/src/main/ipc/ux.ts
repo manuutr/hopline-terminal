@@ -64,9 +64,9 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
       return parseThemeFile(path, bytes.toString(utf16 ? 'utf16le' : 'utf8'))
     }),
     'ux:themes:export': h(CustomThemeSchema, async (t) => {
-      const path = await pickers.saveTheme(`${t.label.replace(/[^\w.-]+/g, '-')}.hopline-theme.json`)
+      const path = await pickers.saveTheme(`${t.label.replace(/[^\w.-]+/g, '-')}.netaira-theme.json`)
       if (!path) return false
-      await writeFile(path, JSON.stringify({ hoplineTheme: 1, ...t }, null, 2) + '\n', 'utf8')
+      await writeFile(path, JSON.stringify({ netairaTheme: 1, ...t }, null, 2) + '\n', 'utf8')
       return true
     }),
     'ux:rules:get': h(none, () => store.highlightRules()),
@@ -79,12 +79,12 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
       return parseRulesFile(bytes.toString('utf8'), () => randomBytes(4).toString('hex'))
     }),
     'ux:rules:export': h(ExportRuleSets, async (sets) => {
-      const path = await pickers.saveRules(`${sets[0]!.name.replace(/[^\w.-]+/g, '-')}.hopline-rules.json`)
+      const path = await pickers.saveRules(`${sets[0]!.name.replace(/[^\w.-]+/g, '-')}.netaira-rules.json`)
       if (!path) return false
       await writeFile(path, JSON.stringify(toRulesFile(sets), null, 2) + '\n', 'utf8')
       return true
     }),
-    ...(__HOPLINE_DEV_LAB__ && lab ? {
+    ...(__NETAIRA_DEV_LAB__ && lab ? {
       'lab:info': h(none, () => lab.info()),
       'lab:start': h(none, () => lab.start())
     } : {})

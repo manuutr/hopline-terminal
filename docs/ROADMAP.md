@@ -1,6 +1,6 @@
 # Project direction
 
-Hopline puts the evidence for a network incident beside the model that helps investigate it. A useful addition makes a device easier to understand, a finding easier to verify, or a proposed change easier to review.
+Netaira puts the evidence for a network incident beside the model that helps investigate it. A useful addition makes a device easier to understand, a finding easier to verify, or a proposed change easier to review.
 
 | Area | Where contributions help |
 | --- | --- |
@@ -9,7 +9,7 @@ Hopline puts the evidence for a network incident beside the model that helps inv
 | Device support | Check a platform’s command classification and prompt handling against real equipment. Record the OS version and a sanitized transcript. |
 | Distribution | Sign the Windows installer so updates install themselves there too. macOS builds are signed and notarized; Windows and Linux downloads are unsigned apart from checksums. |
 
-[Architecture tour](contributing/architecture.md) · [Platform contributor guide](contributing/adding-a-platform.md) · [Technical follow-ups](BACKLOG.md) · [Open issues](https://github.com/manuutr/hopline-terminal/issues)
+[Architecture tour](contributing/architecture.md) · [Platform contributor guide](contributing/adding-a-platform.md) · [Technical follow-ups](BACKLOG.md) · [Open issues](https://github.com/manuutr/netaira/issues)
 
 ## Decisions for 1.5 (2026-12-01)
 

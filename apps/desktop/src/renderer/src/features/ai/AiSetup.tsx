@@ -12,7 +12,7 @@ import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runChec
 
 /**
  * F2: connect inside the panel. Replaces the composer while no provider is configured (P1-7).
- * Anthropic: paste a key, Hopline makes a real minimal request, then saves it in the vault.
+ * Anthropic: paste a key, Netaira makes a real minimal request, then saves it in the vault.
  * Ollama: point at a local server, pick a discovered model. Nothing blocks: the panel's question
  * (if any) waits above and is sent once this succeeds.
  */
@@ -50,7 +50,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
     if (provider === 'ollama' && (!pickLocal || (insecure && !acked))) return
     setState({ kind: 'testing', label: isAccount(provider) ? 'Connecting your account…' : cloud ? 'Checking the key with a minimal request…' : `Loading ${pickLocal} (the first request can take a minute)…` })
     const result = await runCheck(() =>
-      window.hopline.ai.connect(isAccount(provider) ? { provider, model: accountModel(provider, settings) } : cloud ? { provider, model: model.trim(), key: key.trim() || undefined } : { provider, model: pickLocal, endpoint: normalizeEndpoint(endpoint), ...(insecure && acked ? { insecureAck: true } : {}) })
+      window.netaira.ai.connect(isAccount(provider) ? { provider, model: accountModel(provider, settings) } : cloud ? { provider, model: model.trim(), key: key.trim() || undefined } : { provider, model: pickLocal, endpoint: normalizeEndpoint(endpoint), ...(insecure && acked ? { insecureAck: true } : {}) })
     )
     setState({ kind: 'done', result })
     if (result.settings) {
@@ -111,7 +111,7 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
         </p>
       )}
       <p className="text-2xs leading-snug text-fg-muted">
-        Hopline Terminal masks recognized secrets, device names and interface descriptions. Network addresses and free-form notes can still reach the model.
+        Netaira masks recognized secrets, device names and interface descriptions. Network addresses and free-form notes can still reach the model.
       </p>
 
       {isAccount(provider) ? <AccountSignIn key={provider} provider={provider} onUse={() => void connect()} /> : cloud ? (
@@ -135,9 +135,9 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
                 <Input value={model} onChange={(e) => setModel(e.target.value)} className="font-mono" />
               </label>}
           <p className="text-2xs leading-snug text-fg-subtle">
-            Hopline Terminal sends requests to {cloud.host} using your {cloud.label} API account. The key is encrypted in your vault.
+            Netaira sends requests to {cloud.host} using your {cloud.label} API account. The key is encrypted in your vault.
           </p>
-          {vault?.mode === 'session' && <p className="text-2xs text-warn">Session-only vault: the key is forgotten when Hopline Terminal quits.</p>}
+          {vault?.mode === 'session' && <p className="text-2xs text-warn">Session-only vault: the key is forgotten when Netaira quits.</p>}
         </div>
       ) : (
         <div className="space-y-2">

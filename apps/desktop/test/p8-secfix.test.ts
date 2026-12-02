@@ -40,8 +40,8 @@ describe('D-L1: the Anthropic base URL is always explicit', () => {
 describe('D-L6: the session host does not inherit ANTHROPIC_*', () => {
   it('strips cloud provider credentials and preserves the SSH environment', async () => {
     const { hostEnv } = await import('../src/main/host/client')
-    const env = hostEnv({ ANTHROPIC_API_KEY: 'sk-ant-x', ANTHROPIC_BASE_URL: 'http://evil', anthropic_auth_token: 't', OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'y', GOOGLE_API_KEY: 'z', OP_SERVICE_ACCOUNT_TOKEN: 'ops_x', OP_SESSION_team: 't', SSH_AUTH_SOCK: '/tmp/agent', HOPLINE_E2E: '1', PATH: '/bin' })
-    expect(env).toEqual({ SSH_AUTH_SOCK: '/tmp/agent', HOPLINE_E2E: '1', PATH: '/bin' })
+    const env = hostEnv({ ANTHROPIC_API_KEY: 'sk-ant-x', ANTHROPIC_BASE_URL: 'http://evil', anthropic_auth_token: 't', OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'y', GOOGLE_API_KEY: 'z', OP_SERVICE_ACCOUNT_TOKEN: 'ops_x', OP_SESSION_team: 't', SSH_AUTH_SOCK: '/tmp/agent', NETAIRA_E2E: '1', PATH: '/bin' })
+    expect(env).toEqual({ SSH_AUTH_SOCK: '/tmp/agent', NETAIRA_E2E: '1', PATH: '/bin' })
   })
   it('the fork passes that environment', () => {
     expect(src('main/host/client.ts')).toMatch(/utilityProcess\.fork\([^\n]*env: hostEnv\(\)/)
@@ -368,7 +368,7 @@ describe('M4: app:// renderer, strict CSP, file:// fused off', () => {
       'app://hopline/%E0%A4%A',
       'app://evil/index.html',
       'app://hopline:1/index.html',
-      'app://u:p@hopline/index.html',
+      'app://u:p@netaira/index.html',
       'file:///etc/passwd',
       'app://hopline//etc/passwd',
       'not a url'

@@ -9,8 +9,8 @@ import { parseSafe } from '../src/main/parse/safe'
 import { registerParser } from '../src/main/productivity/parsers'
 import { GuardedRunner } from '../src/main/productivity/runner'
 import { builtinTable, checkCommands, DeviceReads } from '../src/main/productivity/device-reads'
-import { classify, isPlatform } from '@hopline/guard'
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { classify, isPlatform } from '@netaira/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import { simHost, testSettings, type SimHost } from './fleet-helpers'
 
 const read = (over: Partial<CheckRead>): CheckRead => ({ id: 'bgp', label: 'BGP peers', command: 'show ip bgp summary', status: 'ok', output: '', ...over })

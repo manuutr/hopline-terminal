@@ -2,15 +2,15 @@
 
 ## Install
 
-Download the build for your OS from the [GitHub Releases page](https://github.com/manuutr/hopline-terminal/releases). Each release has a `SHA256SUMS.txt` with the checksum of every installer. Releases signed with the project's GPG key also carry `.asc` signatures.
+Download the build for your OS from the [GitHub Releases page](https://github.com/manuutr/netaira/releases). Each release has a `SHA256SUMS.txt` with the checksum of every installer. Releases signed with the project's GPG key also carry `.asc` signatures.
 
 | OS | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 x64 | `Hopline-Terminal-<version>-win-x64.exe` | Per-user NSIS installer. You can change the install folder. |
-| Windows 11 on Arm | `Hopline-Terminal-<version>-win-arm64.exe` | The same installer, built for Arm. Releases before it shipped only x64, which Windows on Arm runs under emulation. |
-| Linux x86-64 | `Hopline-Terminal-<version>-linux-x86_64.AppImage`, `-linux-amd64.deb` or `-linux-x86_64.rpm` | Run the AppImage directly or install the package. |
-| Linux arm64 | `Hopline-Terminal-<version>-linux-arm64.AppImage`, `-linux-arm64.deb` or `-linux-aarch64.rpm` | The same, built for 64-bit Arm. |
-| macOS | `Hopline-Terminal-<version>-mac-arm64.dmg` (Apple Silicon) or `Hopline-Terminal-<version>-mac-x64.dmg` (Intel) | Open the disk image and drag Hopline Terminal to Applications. |
+| Windows 10/11 x64 | `Netaira-<version>-win-x64.exe` | Per-user NSIS installer. You can change the install folder. |
+| Windows 11 on Arm | `Netaira-<version>-win-arm64.exe` | The same installer, built for Arm. Releases before it shipped only x64, which Windows on Arm runs under emulation. |
+| Linux x86-64 | `Netaira-<version>-linux-x86_64.AppImage`, `-linux-amd64.deb` or `-linux-x86_64.rpm` | Run the AppImage directly or install the package. |
+| Linux arm64 | `Netaira-<version>-linux-arm64.AppImage`, `-linux-arm64.deb` or `-linux-aarch64.rpm` | The same, built for 64-bit Arm. |
+| macOS | `Netaira-<version>-mac-arm64.dmg` (Apple Silicon) or `Netaira-<version>-mac-x64.dmg` (Intel) | Open the disk image and drag Netaira to Applications. |
 
 ### Check the download
 
@@ -22,11 +22,11 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 # With a GPG-signed release
-gpg --import hopline-release-key.asc
+gpg --import netaira-release-key.asc
 gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 ```
 
-On Windows, in PowerShell: `Get-FileHash .\Hopline-Terminal-<version>-win-x64.exe -Algorithm SHA256`, and compare it with the line in `SHA256SUMS.txt`.
+On Windows, in PowerShell: `Get-FileHash .\Netaira-<version>-win-x64.exe -Algorithm SHA256`, and compare it with the line in `SHA256SUMS.txt`.
 
 ### Unsigned builds
 
@@ -37,20 +37,20 @@ Check the checksum before opening the installer.
 - **Linux AppImage:** make it executable, then run it.
 
   ```sh
-  chmod +x Hopline-Terminal-<version>-linux-x86_64.AppImage
-  ./Hopline-Terminal-<version>-linux-x86_64.AppImage
+  chmod +x Netaira-<version>-linux-x86_64.AppImage
+  ./Netaira-<version>-linux-x86_64.AppImage
   ```
 
   AppImages need FUSE 2 (`libfuse2` on Debian and Ubuntu, `fuse-libs` on Fedora). Without it, run it with `--appimage-extract-and-run`.
-- **deb / rpm:** `sudo apt install ./Hopline-Terminal-<version>-linux-amd64.deb` or `sudo dnf install ./Hopline-Terminal-<version>-linux-x86_64.rpm`.
+- **deb / rpm:** `sudo apt install ./Netaira-<version>-linux-amd64.deb` or `sudo dnf install ./Netaira-<version>-linux-x86_64.rpm`.
 
 ### Updates
 
 In **Settings › Updates & privacy**, choose **Check now** or enable scheduled checks. After you review the first-run choices, an eligible installed build schedules its first automatic check after about 30 seconds and repeats every six hours. Stable and beta use separate feeds.
 
-Unsigned builds and every Linux package tell you when a newer release is available. Press **Update** in **Settings › Updates & privacy**: Hopline Terminal downloads the installer for your system from the GitHub release and checks it against the release's `SHA256SUMS.txt`. On Windows and macOS, **Install now** opens the installer and closes Hopline Terminal (only with no session open). On Linux the AppImage, deb or rpm goes to your Downloads folder, and Settings shows the command that installs it. Nothing downloads until you press Update. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Hopline Terminal downloads the update in the background and installs it when you quit. An explicit restart waits until you close any live device sessions.
+Unsigned builds and every Linux package tell you when a newer release is available. Press **Update** in **Settings › Updates & privacy**: Netaira downloads the installer for your system from the GitHub release and checks it against the release's `SHA256SUMS.txt`. On Windows and macOS, **Install now** opens the installer and closes Netaira (only with no session open). On Linux the AppImage, deb or rpm goes to your Downloads folder, and Settings shows the command that installs it. Nothing downloads until you press Update. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Netaira downloads the update in the background and installs it when you quit. An explicit restart waits until you close any live device sessions.
 
-The public packages check GitHub Releases anonymously. If you previously installed a private build, install the public package once to switch feeds. [Release downloads](https://github.com/manuutr/hopline-terminal/releases) · [Update feed configuration](../SIGNING.md#update-feed)
+The public packages check GitHub Releases anonymously. If you previously installed a private build, install the public package once to switch feeds. [Release downloads](https://github.com/manuutr/netaira/releases) · [Update feed configuration](../SIGNING.md#update-feed)
 
 ## First run
 
@@ -81,7 +81,7 @@ A host at the data center (`10.100.0.10`) cannot reach the branch server (`10.20
 1. The example uses two saved firewalls in one folder. Right-click their folder in **Sessions** and choose **Run on this folder…**. On your own network, select the firewalls involved and use the client and server addresses from your incident.
 2. Enter `show vpn flow`, leave **Translate per platform** enabled, then choose **Preview** and **Run on 2**. Select each firewall in the results. The Palo Alto reports an active tunnel to the branch. On the FortiGate, `get vpn ipsec tunnel summary` reports one active selector out of one.
 3. Choose **New run**, enter `show routing route`, preview and run it. The FortiGate receives `get router info routing-table all`. Open **Table**, choose **All 2**, and enter the server address `10.20.0.50` in **Destination IPv4**. The Palo Alto forwards through `tunnel.1`. The server is on the branch LAN attached to FortiGate `port3` in VRF 10.
-4. Replace the destination with the client address, `10.100.0.10`. Hopline Terminal shows the longest active match in each captured routing context. The specific client route through `vlan100` is in VRF 20. A reply from the server enters VRF 10 and selects the default through `port1`. Verify the intended return next hop with the routing owner.
+4. Replace the destination with the client address, `10.100.0.10`. Netaira shows the longest active match in each captured routing context. The specific client route through `vlan100` is in VRF 20. A reply from the server enters VRF 10 and selects the default through `port1`. Verify the intended return next hop with the routing owner.
 5. To keep evidence for a case or a colleague, filter the table and choose **CSV** or **TSV**. Paste the rows into your incident notes. They include the device, platform and routing context. Each device's **Output** view holds the original command output.
 
 ![Three matching paths for 10.100.0.10. Only the FortiGate in VRF 10 uses the default route, through port1.](img/branch-route-lookup.png)
@@ -90,14 +90,14 @@ The screenshots use two local SSH fixtures with reconstructed routing tables and
 
 ## Connect a model
 
-Open **Ask assistant** in the launcher or press `Mod+I`. You can type a workspace question before opening a device. If you haven’t connected a model yet, Hopline Terminal keeps your question while you complete **Connect a model**. Inside a terminal, type `@ai` followed by a question to ask about that device.
+Open **Ask assistant** in the launcher or press `Mod+I`. You can type a workspace question before opening a device. If you haven’t connected a model yet, Netaira keeps your question while you complete **Connect a model**. Inside a terminal, type `@ai` followed by a question to ask about that device.
 
 ![The Connect a model form](img/ai-setup.png)
 
-- **Anthropic** (cloud): paste an API key. Hopline Terminal makes one minimal request and shows "Connected to Claude Opus 5.5", or says exactly what is wrong (invalid key, no credits, no access to the model, rate limit, network or proxy, vault locked). The key is saved in the vault only after it works, and the window only ever sees that a key exists and its last four characters. You can also set `ANTHROPIC_API_KEY` in the environment.
-- **OpenAI or Google Gemini.** Select the provider, paste its API key, and enter a model ID your account can use. **Connect** makes a small function-calling request containing no device data. Hopline Terminal remembers each provider’s model and stores each key separately. You can also set `OPENAI_API_KEY` or `GEMINI_API_KEY` before launching Hopline Terminal. [Subscription options](ai-assistant.md#using-an-existing-subscription)
+- **Anthropic** (cloud): paste an API key. Netaira makes one minimal request and shows "Connected to Claude Opus 5.5", or says exactly what is wrong (invalid key, no credits, no access to the model, rate limit, network or proxy, vault locked). The key is saved in the vault only after it works, and the window only ever sees that a key exists and its last four characters. You can also set `ANTHROPIC_API_KEY` in the environment.
+- **OpenAI or Google Gemini.** Select the provider, paste its API key, and enter a model ID your account can use. **Connect** makes a small function-calling request containing no device data. Netaira remembers each provider’s model and stores each key separately. You can also set `OPENAI_API_KEY` or `GEMINI_API_KEY` before launching Netaira. [Subscription options](ai-assistant.md#using-an-existing-subscription)
 - **ChatGPT or GitHub Copilot.** Install the official client linked in setup, select **Sign in**, and enter the device code on the provider’s verification page. Then choose **Use** to ask a question with your subscription. [Account setup and disconnect](ai-assistant.md#using-an-existing-subscription)
-- **Ollama** (local or your own server): enter the server address (default `http://127.0.0.1:11434`). Hopline Terminal lists the models it reports, with tool support and context size, and makes a test call. A server that is not on this machine gets a warning, and a remote server over plain `http` needs an explicit acknowledgement for that address.
+- **Ollama** (local or your own server): enter the server address (default `http://127.0.0.1:11434`). Netaira lists the models it reports, with tool support and context size, and makes a test call. A server that is not on this machine gets a warning, and a remote server over plain `http` needs an explicit acknowledgement for that address.
 
 Read-only mode is on by default: the assistant can investigate but cannot change anything until you turn it off. See [AI assistant](ai-assistant.md).
 

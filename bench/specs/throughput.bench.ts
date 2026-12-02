@@ -14,8 +14,8 @@ const REPEAT = Number(process.env['BENCH_REPEAT'] ?? 3)
 
 for (const want of ['webgl', 'dom'] as const) {
   test(`throughput (${want})`, async () => {
-    // WSL disables GPU compositing unless HOPLINE_GPU=1; the WebGL run asks for the GPU.
-    const l = await lab({ renderer: want, env: want === 'webgl' ? { HOPLINE_GPU: '1' } : {} })
+    // WSL disables GPU compositing unless NETAIRA_GPU=1; the WebGL run asks for the GPU.
+    const l = await lab({ renderer: want, env: want === 'webgl' ? { NETAIRA_GPU: '1' } : {} })
     try {
       if (process.env['BENCH_SCROLLBACK']) await setSettings(l.page, { termScrollback: Number(process.env['BENCH_SCROLLBACK']) })
       const tab = await l.open()

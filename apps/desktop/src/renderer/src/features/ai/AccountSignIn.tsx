@@ -35,7 +35,7 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
     const version = revision.current
     const poll = async () => {
       try {
-        const next = await window.hopline.ai.account(provider, 'status')
+        const next = await window.netaira.ai.account(provider, 'status')
         if (live && version === revision.current) setState(next)
       } catch {
         if (live && version === revision.current) setState({ phase: 'error', message: 'Could not read the sign-in status.' })
@@ -51,7 +51,7 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
     const version = ++revision.current
     setPending(true)
     try {
-      const next = await window.hopline.ai.account(provider, action)
+      const next = await window.netaira.ai.account(provider, action)
       if (version === revision.current) setState(next)
     } catch {
       if (version === revision.current) setState({ phase: 'error', message: 'Could not update the provider connection.' })
@@ -72,9 +72,9 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
     <div className="flex flex-wrap items-center gap-2">
       {(state.phase === 'idle' || state.phase === 'error') && <>
         <Button variant="primary" disabled={pending} onClick={() => void act('start')}>Sign in with {client.label}</Button>
-        <Button variant="ghost" onClick={() => void window.hopline.links.open(client.install)}>Install {client.client}</Button>
+        <Button variant="ghost" onClick={() => void window.netaira.links.open(client.install)}>Install {client.client}</Button>
       </>}
-      {state.phase === 'authorize' && <Button variant="primary" onClick={() => void window.hopline.links.open(state.verificationUrl)}>Open verification page</Button>}
+      {state.phase === 'authorize' && <Button variant="primary" onClick={() => void window.netaira.links.open(state.verificationUrl)}>Open verification page</Button>}
       {(state.phase === 'starting' || state.phase === 'authorize') && <Button disabled={pending} onClick={() => void act('cancel')}>Cancel sign-in</Button>}
       {state.phase === 'connected' && <>
         {onUse && <Button variant="primary" onClick={onUse}>Use {client.label}</Button>}

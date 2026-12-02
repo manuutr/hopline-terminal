@@ -11,7 +11,7 @@ import { ExternalUrl, linkHandlers } from '../src/main/ipc/links'
 const decide = vi.fn(async (_id: string, _approve: boolean, _ack?: string) => {})
 const openLink = vi.fn(async (_url: string) => {})
 vi.stubGlobal('window', {
-  hopline: { agent: { run: async () => ({ runId: 'r1' }), onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide }, links: { open: openLink } },
+  netaira: { agent: { run: async () => ({ runId: 'r1' }), onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide }, links: { open: openLink } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })

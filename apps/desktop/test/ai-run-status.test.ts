@@ -7,7 +7,7 @@ let release: (v: { runId: string }) => void = () => {}
 const run = vi.fn(() => new Promise<{ runId: string }>((r) => (release = r)))
 const cancel = vi.fn(async () => {})
 vi.stubGlobal('window', {
-  hopline: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel, decide: async () => {} } },
+  netaira: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel, decide: async () => {} } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })

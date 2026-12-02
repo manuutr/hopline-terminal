@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { MOD, expect, launchHopline, termTextOf, test } from './fixtures'
+import { MOD, expect, launchNetaira, termTextOf, test } from './fixtures'
 
 const MASTER = 'correct-horse-battery'
 let sim: RunningSim
@@ -11,7 +11,7 @@ test.beforeAll(async () => {
 test.afterAll(() => sim.close())
 
 async function unlockWith(page: Page, pw: string) {
-  const dlg = page.getByRole('dialog', { name: 'Unlock Hopline Terminal' })
+  const dlg = page.getByRole('dialog', { name: 'Unlock Netaira' })
   await expect(dlg).toBeVisible()
   await dlg.getByLabel('Master password').fill(pw)
   await dlg.getByLabel('Master password').press('Enter')
@@ -19,7 +19,7 @@ async function unlockWith(page: Page, pw: string) {
 }
 
 test('master password: set, lock, unlock on connect (wrong password refused), and unlock after a restart', async () => {
-  const first = await launchHopline({ seedPorts: `${sim.port},1,1` })
+  const first = await launchNetaira({ seedPorts: `${sim.port},1,1` })
   const { page } = first
   try {
     // Settings → Security → Master password.
@@ -64,7 +64,7 @@ test('master password: set, lock, unlock on connect (wrong password refused), an
   }
 
   // Restart on the same profile: locked at startup, unlocked with the master password.
-  const again = await launchHopline({ dir: first.dir, seedPorts: `${sim.port},1,1` })
+  const again = await launchNetaira({ dir: first.dir, seedPorts: `${sim.port},1,1` })
   try {
     const dlg = await unlockWith(again.page, MASTER)
     await expect(dlg).toBeHidden()

@@ -1,4 +1,4 @@
-import { PLATFORM_IDS } from '@hopline/cli-model'
+import { PLATFORM_IDS } from '@netaira/cli-model'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -111,7 +111,7 @@ describe('index matching', () => {
   })
 })
 
-describe('@hopline/parsers/match stays light', () => {
+describe('@netaira/parsers/match stays light', () => {
   it('never imports the template texts', () => {
     const src = readFileSync(join(__dirname, '../src/match.ts'), 'utf8') + readFileSync(join(__dirname, '../src/pyre.ts'), 'utf8') + readFileSync(join(__dirname, '../src/platforms.ts'), 'utf8')
     expect(src).not.toMatch(/templates\.generated|from '\.\/index'|from '\.\/textfsm'/)

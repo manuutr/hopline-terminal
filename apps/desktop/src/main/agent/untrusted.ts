@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { redact } from '@hopline/guard'
+import { redact } from '@netaira/guard'
 import { cleanTerminalText } from '@shared/cli'
 
 /**
@@ -18,7 +18,7 @@ import { cleanTerminalText } from '@shared/cli'
  *   a tag a model still reads as one.
  * - Frame tags: device text can't open or close an untrusted frame (`<device_output`,
  *   `</device_report>`, fullwidth and spaced variants after NFKC): the bracket becomes `‹`.
- * - Frame ids: every frame Hopline writes carries a fresh random id on its opening AND its closing
+ * - Frame ids: every frame Netaira writes carries a fresh random id on its opening AND its closing
  *   tag (`<device_output id="3f9a…" …>` … `</device_output id="3f9a…">`), and the system prompts
  *   say a frame ends only at the closer with its opener's id (Phase 8 review B-5). Device text
  *   can't know the id, so the lookalike list above is defence in depth, not the boundary.
@@ -74,7 +74,7 @@ const FRAME_NAMES = ['device_output', 'device_report', 'task', 'terminal_output'
 const MARKS = '\\p{M}*'
 const fuzzy = (name: string) => [...name].map((ch) => (ch === '_' ? '[\\W_]{0,8}' : `[${CONFUSABLE[ch] ?? ch}${ACCENTED[ch] ?? ''}]${MARKS}`)).join('')
 /**
- * Every frame Hopline puts around untrusted text, in any prompt: a `<` or a lookalike bracket
+ * Every frame Netaira puts around untrusted text, in any prompt: a `<` or a lookalike bracket
  * (`‹ 〈 ⟨ ˂ ﹤ ＜ ❮ ❬ ᐸ « ≮ ≺ ⋖`; `≮` is what NFKC makes of `<` + U+0338), an optional slash, two,
  * a backslash or a lookalike, then the name with any separator for the underscore
  * (`device‐output`, `device     output`), lookalike or accented letters (`outрut`, `dévice`) and
@@ -112,7 +112,7 @@ export const attr = (s: string, max = 96): string =>
     .replace(/>/g, '&gt;')
     .slice(0, max)
 
-/** The frames Hopline writes around untrusted text (the system prompts name them). */
+/** The frames Netaira writes around untrusted text (the system prompts name them). */
 export type FrameName = 'device_output' | 'device_report' | 'task' | 'terminal_output'
 
 /** A fresh random frame id (48 bits): one per frame, so no text inside any frame can know another's closer. */
@@ -121,7 +121,7 @@ export const frameId = (): string => randomBytes(6).toString('hex')
 /**
  * One frame: `<name id="…"{attrs}>`, the body, `</name id="…">` with the same fresh id. The body is
  * taken as given: callers pass text that is already neutralised (or, for `terminal_output` around a
- * tool result, Hopline's own frames and notes). `attrs` starts with a space.
+ * tool result, Netaira's own frames and notes). `attrs` starts with a space.
  */
 export function frame(name: FrameName, body: string, attrs = ''): string {
   const id = frameId()
@@ -131,7 +131,7 @@ export function frame(name: FrameName, body: string, attrs = ''): string {
 /**
  * One command's output as the model receives it: inside a frame that says it is untrusted device
  * data. The body is neutralised here, whatever the caller did (Phase 8 review B-4: TextFSM rows
- * joined with tabs rebuilt `<` + `/device_output>` from two cells). Hopline's own notes (filter,
+ * joined with tabs rebuilt `<` + `/device_output>` from two cells). Netaira's own notes (filter,
  * truncation, parsed rows) are outside the frame, so device text can't forge one.
  */
 export function frameOutput(device: string, command: string, body: string, extra = ''): string {

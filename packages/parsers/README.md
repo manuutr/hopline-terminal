@@ -1,4 +1,4 @@
-# @hopline/parsers
+# @netaira/parsers
 
 A TypeScript TextFSM engine (a faithful port of Google's Python `textfsm`) plus a curated,
 bundled subset of [ntc-templates](https://github.com/networktocode/ntc-templates) (Apache-2.0,
@@ -8,7 +8,7 @@ network at build or run time. It runs in main, in workers and in the renderer.
 ## API (stable)
 
 ```ts
-import { parseOutput } from '@hopline/parsers'
+import { parseOutput } from '@netaira/parsers'
 parseOutput(platform, command, text, { budgetMs? }) // → { template, ntcPlatform, headers, rows, keys? } | null
 ```
 
@@ -24,11 +24,11 @@ parseOutput(platform, command, text, { budgetMs? }) // → { template, ntcPlatfo
 - **Input.** Pass the command's output only, without the echoed command line or the next prompt. Many templates end with a strict `^. -> Error` catch-all.
 - **List cells follow ntc's output shape.** Like ntc's `clitable`, every List entry goes through Python's `str()`. A missing entry becomes `'None'`, and a nested-group dict becomes its Python repr (`{'name': 'x'}`). `parseWithTemplate()` returns the raw engine cells.
 
-`@hopline/parsers/match` is a separate entry point. It provides `findTemplate`, `listTemplates`, `lookup` and `PLATFORM_MAP`, and imports only the index rows (~70 KB), not the template texts (~510 KB). A UI thread can use it to ask "is there a parser for this?" and leave the parsing to a worker.
+`@netaira/parsers/match` is a separate entry point. It provides `findTemplate`, `listTemplates`, `lookup` and `PLATFORM_MAP`, and imports only the index rows (~70 KB), not the template texts (~510 KB). A UI thread can use it to ask "is there a parser for this?" and leave the parsing to a worker.
 
 ## Platform map
 
-| Hopline | ntc-templates |
+| Netaira | ntc-templates |
 | --- | --- |
 | ios, iosxe, c9800 | cisco_ios (ntc has no cisco_xe; the 9800 wireless templates live there) |
 | nxos | cisco_nxos |

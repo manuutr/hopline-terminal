@@ -185,7 +185,7 @@ function fakeInstaller(o: { action?: 'install' | 'show' | null; fail?: string; f
   const action = o.action === undefined ? 'install' : o.action
   const inst: ManualInstaller & { calls: typeof calls } = {
     calls,
-    asset: (v) => (action ? { file: `Hopline-Terminal-${v}-win-x64.exe`, action } : null),
+    asset: (v) => (action ? { file: `Netaira-${v}-win-x64.exe`, action } : null),
     async download(v, file, onProgress) {
       calls.download.push(file)
       onProgress(37.6)
@@ -233,20 +233,20 @@ describe('UpdateService: the Update button (notify mode)', () => {
     const t = service({ mode: 'notify', installer, open: 1 })
     await t.svc.check(true)
     const s = await t.svc.fetchInstaller()
-    expect(s.state).toEqual({ kind: 'fetched', version: '0.8.0', action: 'install', url: 'https://github.com/o/r/releases/tag/v0.8.0', file: 'Hopline-Terminal-0.8.0-win-x64.exe' })
+    expect(s.state).toEqual({ kind: 'fetched', version: '0.8.0', action: 'install', url: 'https://github.com/o/r/releases/tag/v0.8.0', file: 'Netaira-0.8.0-win-x64.exe' })
     expect(t.emitted.find((e) => e.state.kind === 'downloading' && e.state.percent === 38)).toBeTruthy()
-    expect(installer.calls.download).toEqual(['Hopline-Terminal-0.8.0-win-x64.exe'])
+    expect(installer.calls.download).toEqual(['Netaira-0.8.0-win-x64.exe'])
     expect(await t.svc.install()).toEqual({ ok: false, reason: 'sessions', open: 1 })
     expect(installer.calls.open).toEqual([])
     expect(t.frozen()).toBe(0)
     t.setOpen(0)
     expect(await t.svc.install()).toEqual({ ok: true })
-    expect(installer.calls.open).toEqual([['/data/updates/Hopline-Terminal-0.8.0-win-x64.exe', 'install']])
+    expect(installer.calls.open).toEqual([['/data/updates/Netaira-0.8.0-win-x64.exe', 'install']])
     // A check after the download does not throw the download away.
     expect((await t.svc.check(true)).state.kind).toBe('fetched')
   })
 
-  it('a deb, rpm or AppImage does not close Hopline Terminal: open sessions do not block it', async () => {
+  it('a deb, rpm or AppImage does not close Netaira: open sessions do not block it', async () => {
     const installer = fakeInstaller({ action: 'show' })
     const t = service({ mode: 'notify', installer, open: 3 })
     await t.svc.check(true)

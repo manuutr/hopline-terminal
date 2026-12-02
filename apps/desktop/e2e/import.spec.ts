@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import type { Session } from '../src/shared/types'
-import { treeRow, MOD, expect, launchHopline, stubDialogs, test } from './fixtures'
+import { treeRow, MOD, expect, launchNetaira, stubDialogs, test } from './fixtures'
 
 const FIX = join(__dirname, 'fixtures')
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (!SHOTS) return
   // Let open/close transitions finish, so a shot shows what a user settles on.
@@ -16,8 +16,8 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
-type Api = { hopline: { sessions: { list: () => Promise<{ sessions: Session[]; folders: { id: string; name: string; parentId: string | null }[] }> } } }
-const list = (page: Page) => page.evaluate(() => (window as unknown as Api).hopline.sessions.list())
+type Api = { netaira: { sessions: { list: () => Promise<{ sessions: Session[]; folders: { id: string; name: string; parentId: string | null }[] }> } } }
+const list = (page: Page) => page.evaluate(() => (window as unknown as Api).netaira.sessions.list())
 const item = (page: Page, name: string) => treeRow(page, name).and(page.locator('[data-row-key^="tree:"]'))
 const review = (page: Page) => page.getByRole('dialog', { name: /Review import|Re-sync from NetBox/ })
 const count = (page: Page, group: string) => review(page).locator(`[data-summary="${group}"]`)
@@ -25,7 +25,7 @@ const count = (page: Page, group: string) => review(page).locator(`[data-summary
 /** One fresh profile per test; closed and deleted afterwards. */
 let hop: { app: ElectronApplication; page: Page; dir: string }
 test.beforeEach(async () => {
-  hop = await launchHopline()
+  hop = await launchNetaira()
 })
 test.afterEach(async () => {
   await hop.app.close()
@@ -182,7 +182,7 @@ test('NetBox: fetch with a token (kept in the vault), import, then re-sync shows
     await expect(count(page, 'new')).toHaveText('3')
     // The filter went to NetBox, and both pages were fetched.
     expect(nb.seen.filter((r) => r.auth === `Token ${TOKEN}`).map((r) => r.path)).toEqual(['/api/dcim/devices/?limit=250&status=active', '/api/dcim/devices/?limit=2&offset=2'])
-    // VyOS has no Hopline platform: Auto-detect (the guard blocks it until identified), never a lookalike.
+    // VyOS has no Netaira platform: Auto-detect (the guard blocks it until identified), never a lookalike.
     await expect(dlg.getByText('1 session without a platform (auto-detected on first connect)')).toBeVisible()
     await expect(dlg.getByLabel('Platform for fra1-fw1')).toHaveValue('auto')
     await dlg.getByLabel('Platform for fra1-fw1').selectOption('junos')
@@ -194,7 +194,7 @@ test('NetBox: fetch with a token (kept in the vault), import, then re-sync shows
 
     // The token never reached the renderer.
     const state = await page.evaluate(async () => {
-      const h = (window as unknown as { hopline: { importer: { netBoxSource(): Promise<unknown> }; settings: { get(): Promise<unknown> } } }).hopline
+      const h = (window as unknown as { netaira: { importer: { netBoxSource(): Promise<unknown> }; settings: { get(): Promise<unknown> } } }).netaira
       return JSON.stringify([document.body.innerText, [...document.querySelectorAll('input')].map((i) => i.value), { ...localStorage }, await h.importer.netBoxSource(), await h.settings.get()])
     })
     expect(state).not.toContain(TOKEN)
@@ -235,7 +235,7 @@ test('NetBox: fetch with a token (kept in the vault), import, then re-sync shows
 
 test('CSV without a recognisable header: map the columns, then import (light theme)', async () => {
   const { app, page } = hop
-  const tmp = mkdtempSync(join(tmpdir(), 'hopline-csv-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'netaira-csv-'))
   const file = join(tmp, 'inventory.csv')
   writeFileSync(file, 'edge-1;10.9.0.1;2222;s3cret-pw\nedge-2;10.9.0.2;;\n')
   try {

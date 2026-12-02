@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import { contextChangeLine, modeChangeLine } from '@shared/cli'
 import { analyze } from '../src/main/productivity/runner'
 
@@ -31,7 +31,7 @@ describe('R1: exec commands keep the exec shape', () => {
   })
 })
 
-describe('R2: an exec command Hopline Terminal does not know whole is refused, not wrapped', () => {
+describe('R2: an exec command Netaira does not know whole is refused, not wrapped', () => {
   it.each([
     ['eos', 'clear ip bgp neighbor 10.0.0.1'],
     ['ios', 'sh bg ip ospf adj'],

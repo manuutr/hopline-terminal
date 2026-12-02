@@ -5,8 +5,8 @@
 You need Node 24.11 or later and npm 11 (`packageManager` pins npm 11.6.2), and git. `better-sqlite3` and `serialport` ship N-API prebuilds that load in Node and Electron alike, so there is no native rebuild step and usually no compiler needed.
 
 ```sh
-git clone https://github.com/manuutr/hopline-terminal.git
-cd hopline-terminal
+git clone https://github.com/manuutr/netaira.git
+cd netaira
 npm ci
 ```
 
@@ -19,7 +19,7 @@ The CI workflow defines checks for Ubuntu, Windows and macOS (`.github/workflows
 - Any recent distribution. For the keychain in development, a Secret Service provider (GNOME Keyring or KWallet) must be running; without one the vault is session-only until you set a master password, which is fine for development.
 - e2e on a machine without a display: `xvfb-run --auto-servernum npm run e2e` (what CI does).
 - Serial tests use a pseudo-terminal pair and need nothing extra. Using a real USB serial adapter needs membership of `dialout` (or `uucp` on Arch).
-- WSLg uses software rendering by default. Set `HOPLINE_GPU=1` to run xterm with WebGL and GPU compositing. UI tiles are rasterized on the CPU in this mode.
+- WSLg uses software rendering by default. Set `NETAIRA_GPU=1` to run xterm with WebGL and GPU compositing. UI tiles are rasterized on the CPU in this mode.
 
 ### macOS
 
@@ -39,7 +39,7 @@ npm run dev
 
 electron-vite builds main, preload and the session host, serves the renderer with hot reload, and starts Electron. Renderer changes reload in place; changes to main or the session host restart the app.
 
-Development runs use a separate Hopline Development profile. To use a throwaway profile, set `HOPLINE_USER_DATA=/some/empty/folder` (ignored by packaged builds).
+Development runs use a separate Netaira Development profile. To use a throwaway profile, set `NETAIRA_USER_DATA=/some/empty/folder` (ignored by packaged builds).
 
 ## The simulator
 
@@ -87,17 +87,17 @@ Tests that every change must keep green, and that tend to catch mistakes:
 
 ```sh
 npm run e2e                         # builds, then Playwright against an isolated build in apps/desktop/out-test
-npm run e2e -w @hopline/desktop -- e2e/fleet.spec.ts          # one spec and its test fixture
-npm run e2e -w @hopline/desktop -- -g "approval"              # by test name
+npm run e2e -w @netaira/desktop -- e2e/fleet.spec.ts          # one spec and its test fixture
+npm run e2e -w @netaira/desktop -- -g "approval"              # by test name
 ```
 
-e2e launches an isolated test build through `launchHopline` in `apps/desktop/e2e/fixtures.ts`, which sets:
+e2e launches an isolated test build through `launchNetaira` in `apps/desktop/e2e/fixtures.ts`, which sets:
 
-- `HOPLINE_HIDDEN=1`: windows are never shown or focused. `HOPLINE_SHOW=1` shows them, for watching a run locally.
-- `HOPLINE_E2E=1` (honoured by dev builds only): an in-memory keychain, an in-memory clipboard (`renderer/src/lib/clipboard.ts`), and Anthropic traffic sent to the test's local fake server. The fixture also replaces Electron's native dialogs and `shell.openExternal` with stubs before the first page loads.
-- `HOPLINE_USER_DATA`: a fresh temporary profile per test.
-- `HOPLINE_SEED_PORTS`: the seeded lab sessions point at the test's own simulators.
-- `HOPLINE_POLICY=''`: no team policy from the machine leaks into a test.
+- `NETAIRA_HIDDEN=1`: windows are never shown or focused. `NETAIRA_SHOW=1` shows them, for watching a run locally.
+- `NETAIRA_E2E=1` (honoured by dev builds only): an in-memory keychain, an in-memory clipboard (`renderer/src/lib/clipboard.ts`), and Anthropic traffic sent to the test's local fake server. The fixture also replaces Electron's native dialogs and `shell.openExternal` with stubs before the first page loads.
+- `NETAIRA_USER_DATA`: a fresh temporary profile per test.
+- `NETAIRA_SEED_PORTS`: the seeded lab sessions point at the test's own simulators.
+- `NETAIRA_POLICY=''`: no team policy from the machine leaks into a test.
 
 Rules for e2e tests (reviewers check them):
 
@@ -128,22 +128,22 @@ Details, targets and the latest numbers are in [docs/PERFORMANCE.md](../PERFORMA
 The scripted baseline runs in every `npm test` and is free. The live eval drives the real agents with a real model, so it **costs money** (or GPU time with Ollama) and only runs with an explicit opt-in:
 
 ```sh
-HOPLINE_EVAL_LIVE=1 ANTHROPIC_API_KEY=… npm run eval
-HOPLINE_EVAL_LIVE=1 HOPLINE_EVAL_CASES='^bgp-' HOPLINE_EVAL_MODE=single ANTHROPIC_API_KEY=… npm run eval
-HOPLINE_EVAL_LIVE=1 HOPLINE_EVAL_PROVIDER=ollama HOPLINE_EVAL_OLLAMA_MODEL=qwen3:14b npm run eval
+NETAIRA_EVAL_LIVE=1 ANTHROPIC_API_KEY=… npm run eval
+NETAIRA_EVAL_LIVE=1 NETAIRA_EVAL_CASES='^bgp-' NETAIRA_EVAL_MODE=single ANTHROPIC_API_KEY=… npm run eval
+NETAIRA_EVAL_LIVE=1 NETAIRA_EVAL_PROVIDER=ollama NETAIRA_EVAL_OLLAMA_MODEL=qwen3:14b npm run eval
 ```
 
-Without `HOPLINE_EVAL_LIVE=1` the live entry is skipped. Never put a live eval in CI or in a test that runs by default. Commit only the `eval/results/SUMMARY-*.md` file. Variables, grading and costs: [docs/EVALS.md](../EVALS.md).
+Without `NETAIRA_EVAL_LIVE=1` the live entry is skipped. Never put a live eval in CI or in a test that runs by default. Commit only the `eval/results/SUMMARY-*.md` file. Variables, grading and costs: [docs/EVALS.md](../EVALS.md).
 
 ## Building installers
 
 ```sh
-npm run dist:linux -w @hopline/desktop       # AppImage
-npm run dist:linux:all -w @hopline/desktop   # AppImage, deb and rpm
-npm run dist:win -w @hopline/desktop         # NSIS installer (on Windows)
-npm run dist:mac -w @hopline/desktop         # dmg and zip (on macOS)
-npm run dist:linux:all:arm64 -w @hopline/desktop   # AppImage, deb and rpm for arm64 (on an arm64 Linux machine)
-npm run dist:win:arm64 -w @hopline/desktop         # NSIS installer for Windows on Arm (on Windows on Arm)
+npm run dist:linux -w @netaira/desktop       # AppImage
+npm run dist:linux:all -w @netaira/desktop   # AppImage, deb and rpm
+npm run dist:win -w @netaira/desktop         # NSIS installer (on Windows)
+npm run dist:mac -w @netaira/desktop         # dmg and zip (on macOS)
+npm run dist:linux:all:arm64 -w @netaira/desktop   # AppImage, deb and rpm for arm64 (on an arm64 Linux machine)
+npm run dist:win:arm64 -w @netaira/desktop         # NSIS installer for Windows on Arm (on Windows on Arm)
 ```
 
 Build each arch on a machine of that arch: the smoke test (`--smoke`) only proves something on the CPU the package is for, and `node apps/desktop/scripts/check-arch.mjs <binary> <x64|arm64>` checks which CPU a packaged executable is built for.

@@ -1,4 +1,4 @@
-import { answerConfirmation, isConfirmationPrompt } from '@hopline/guard'
+import { answerConfirmation, isConfirmationPrompt } from '@netaira/guard'
 import { cleanTerminalText, completesOnSpace, interruptKeys, isModelled, lineClearKey, pagerKeys, pagerPattern, promptState, type AnyPlatform, type PromptState } from '@shared/cli'
 import type { PromptMode } from '@shared/host-protocol'
 import { clearOutputProblem, echoVerdict, LineEditor, type EchoOptions, type EchoVerdict } from './line-editor'
@@ -25,7 +25,7 @@ export interface ExecTarget {
   echoes?(): boolean | undefined
   /** The executor saw the device echo (true), or show nothing at all before the deadline (false). */
   noteEcho?(echoes: boolean): void
-  /** Text Hopline typed and could not confirm erased: the line may hold it. Null when the line is clean. */
+  /** Text Netaira typed and could not confirm erased: the line may hold it. Null when the line is clean. */
   unsent?(): string | null
   /** Flag the line as possibly holding `text` (written to the terminal as a notice). */
   markUnsent?(text: string): void
@@ -174,18 +174,18 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
   if (tab.pasting?.()) return fail('a paste is still being sent on this session; nothing was typed')
   const unsent = tab.unsent?.()
   if (unsent != null)
-    return fail(`the device's input line may still hold "${unsent.slice(0, 80)}", which Hopline Terminal typed but could not confirm erased (typed, not sent); clear the line (Ctrl-U or Ctrl-C) in the terminal before Hopline Terminal types here again`)
+    return fail(`the device's input line may still hold "${unsent.slice(0, 80)}", which Netaira typed but could not confirm erased (typed, not sent); clear the line (Ctrl-U or Ctrl-C) in the terminal before Netaira types here again`)
   const running = stillRunning.get(tab)
   if (running !== undefined) {
     // Interrupted earlier without a prompt coming back: only a prompt on the screen clears it.
     if (promptState(tab.tail, platform).mode === 'unknown')
       return fail(
-        `the previous command ("${running.slice(0, 80)}") may still be running on the device: Hopline Terminal interrupted it and no prompt came back. Stop it in the terminal (${interruptKeys(platform).map((k) => KEY_NAMES[k] ?? 'the break key').join(', then ')}) and wait for the prompt; nothing was typed`
+        `the previous command ("${running.slice(0, 80)}") may still be running on the device: Netaira interrupted it and no prompt came back. Stop it in the terminal (${interruptKeys(platform).map((k) => KEY_NAMES[k] ?? 'the break key').join(', then ')}) and wait for the prompt; nothing was typed`
       )
     stillRunning.delete(tab)
   }
   if (tab.echoes?.() === false)
-    return fail('this session does not echo typed characters, so Hopline Terminal cannot check a command before pressing Enter; nothing was typed. If it does echo, type a letter at the prompt (and erase it) so Hopline Terminal sees the echo, or reconnect')
+    return fail('this session does not echo typed characters, so Netaira cannot check a command before pressing Enter; nothing was typed. If it does echo, type a letter at the prompt (and erase it) so Netaira sees the echo, or reconnect')
   const quietMs = Math.max(0, opts.quietMs ?? DEFAULT_QUIET_MS)
   // The device must be quiet first: a prompt in the middle of output still arriving is not idle.
   if (!(await waitQuiet(tab, quietMs, Math.max(Math.min(opts.timeoutMs, 5000), quietMs + 100), opts.signal))) return fail('the device is still sending output; not interrupting')
@@ -272,7 +272,7 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
 
     /**
      * Before Enter: erase what is on the line, then check it is empty again (E3). If that cannot be
-     * confirmed, the tab is flagged ("the line may hold unsent text"): Hopline types nothing there
+     * confirmed, the tab is flagged ("the line may hold unsent text"): Netaira types nothing there
      * until the user clears the line, and the result says "typed, not sent".
      */
     const abandon = (msg: string, eraseWith?: string) => {
@@ -295,7 +295,7 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
           // eslint-disable-next-line no-control-regex
           const what = typed ? command : clearRaw.replace(/[\x00-\x1f\x7f]/g, '') || '(the line-clear key)'
           tab.markUnsent?.(what)
-          errorText = `${msg}; typed, not sent: Enter was not pressed, but Hopline Terminal could not confirm the line is empty again, so "${what.slice(0, 80)}" may still be on the device's input line. Clear it (Ctrl-U or Ctrl-C) before pressing Enter; Hopline Terminal types nothing on this session until you do`
+          errorText = `${msg}; typed, not sent: Enter was not pressed, but Netaira could not confirm the line is empty again, so "${what.slice(0, 80)}" may still be on the device's input line. Clear it (Ctrl-U or Ctrl-C) before pressing Enter; Netaira types nothing on this session until you do`
         }
         raw = ''
         runFrom = -1
@@ -331,9 +331,9 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
           return
         }
         // No key brought the prompt back. The user gets the input back (to stop it themselves);
-        // Hopline types nothing here until a prompt shows again.
+        // Netaira types nothing here until a prompt shows again.
         stillRunning.set(tab, command)
-        errorText = `${msg}; Hopline Terminal sent ${keys.map((x) => KEY_NAMES[x] ?? 'the break key').join(', then ')} and no prompt came back, so the command may still be running on the device. Stop it in the terminal; Hopline Terminal runs nothing on this session until the prompt is back`
+        errorText = `${msg}; Netaira sent ${keys.map((x) => KEY_NAMES[x] ?? 'the break key').join(', then ')} and no prompt came back, so the command may still be running on the device. Stop it in the terminal; Netaira runs nothing on this session until the prompt is back`
         finish(why)
       }
       next()
@@ -383,7 +383,7 @@ export async function execute(tab: ExecTarget, platform: AnyPlatform, rawCommand
     const echoProblem = (v: EchoVerdict): string => {
       const secs = `${Math.round(echoMs / 100) / 10}s`
       if (v.state === 'mismatch') {
-        if (v.why === 'unsupported') return `the device redrew the line in a way Hopline Terminal cannot follow (${v.detail}), so the echo of "${shown}" could not be checked`
+        if (v.why === 'unsupported') return `the device redrew the line in a way Netaira cannot follow (${v.detail}), so the echo of "${shown}" could not be checked`
         // The echo itself is device text (review M4): described, never quoted.
         if (v.why === 'extra') return `the device echoed more than "${shown}" (text already on the line?)`
         return `the device's echo did not match "${shown}" (a lost or changed character, or a key already on the line)`

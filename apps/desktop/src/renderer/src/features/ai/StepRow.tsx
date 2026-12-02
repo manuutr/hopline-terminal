@@ -71,7 +71,7 @@ export function StepRow({ s, device, as: Tag = 'div', attrs }: { s: StepView; de
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span className={cn('truncate font-mono text-xs', s.filter && 'max-w-[70%] shrink-0', state === 'blocked' ? 'text-fg-subtle line-through' : 'text-fg')}>{s.command}</span>
           {s.filter && (
-            <span data-testid="step-filter" className="min-w-0 truncate text-2xs text-fg-subtle" title={s.filterNote ? `Filtered in Hopline Terminal: ${s.filterNote}` : 'Filtered in Hopline Terminal, not on the device'}>
+            <span data-testid="step-filter" className="min-w-0 truncate text-2xs text-fg-subtle" title={s.filterNote ? `Filtered in Netaira: ${s.filterNote}` : 'Filtered in Netaira, not on the device'}>
               · {s.filter}
             </span>
           )}
@@ -92,7 +92,7 @@ export function StepRow({ s, device, as: Tag = 'div', attrs }: { s: StepView; de
         <div className="step-detail">
           <div className="mb-1 ml-[22px] mr-1.5 min-h-0 space-y-1 overflow-hidden">
             {s.reason && failed && <div className="text-xs text-fg-muted">{s.reason}</div>}
-            {s.filterNote && <div className="text-2xs text-fg-subtle">Filtered in Hopline Terminal: {s.filterNote}</div>}
+            {s.filterNote && <div className="text-2xs text-fg-subtle">Filtered in Netaira: {s.filterNote}</div>}
             {s.preview && (
               <pre tabIndex={0} aria-label="Preview" className="selectable max-h-64 overflow-auto rounded bg-term px-2.5 py-2 font-mono text-[11.5px] leading-[1.45] text-fg-muted">
                 {s.preview}

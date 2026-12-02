@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
 type Ghost = { text: string; latencies: number[]; work: number[]; live: Record<string, string[] | undefined> }
-const ghost = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { ghost: () => Ghost } }).__hoplineTest.ghost())
+const ghost = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { ghost: () => Ghost } }).__netairaTest.ghost())
 const ghostText = (page: Page) => async () => (await ghost(page)).text
 /** Wait until the device has echoed what we typed (the screen is current). */
 const echoed = async (termText: () => Promise<string>, re: RegExp) => expect.poll(termText).toMatch(re)
@@ -84,11 +84,11 @@ test('no ghost where it must not be: config mode follows the prompt; off in Sett
   await echoed(hop.termText, /(core-sw1#\s*\n){20}/)
   await page.keyboard.type('sh')
   await expect.poll(ghostText(page)).toBe('ow')
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { scroll: (n: number) => void } }).__hoplineTest.scroll(-3))
+  await page.evaluate(() => (window as unknown as { __netairaTest: { scroll: (n: number) => void } }).__netairaTest.scroll(-3))
   // xterm scrolls over several frames when smooth scrolling is on.
   await expect(page.getByRole('button', { name: /^Jump to bottom/ })).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { scroll: (n: number) => void } }).__hoplineTest.scroll(0))
+  await page.evaluate(() => (window as unknown as { __netairaTest: { scroll: (n: number) => void } }).__netairaTest.scroll(0))
   await page.keyboard.type('x')
   await echoed(hop.termText, /core-sw1#shx$/)
   await page.keyboard.press('Control+U')
@@ -102,7 +102,7 @@ test('no ghost where it must not be: config mode follows the prompt; off in Sett
   await page.keyboard.type('q')
   await echoed(hop.termText, /core-sw1#\s*$/)
   // → with no ghost goes to the device (cursor movement), and hides nothing.
-  await page.evaluate(() => window.hopline.settings.update({ termAutocomplete: false }))
+  await page.evaluate(() => window.netaira.settings.update({ termAutocomplete: false }))
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.type('sh')
@@ -157,9 +157,9 @@ test('ghost text waits for the echo: it is never drawn ahead of characters the d
   // Each time the ghost is drawn, note where it is and where the terminal cursor is at that moment.
   await page.evaluate(() => {
     type Raw = { cols: number; buffer: { active: { cursorX: number } }; element?: HTMLElement }
-    const w = window as unknown as { __ghostSeen: { left: number; cursor: number }[]; __hoplineTest: { raw: () => Raw | null } }
+    const w = window as unknown as { __ghostSeen: { left: number; cursor: number }[]; __netairaTest: { raw: () => Raw | null } }
     w.__ghostSeen = []
-    const term = w.__hoplineTest.raw()!
+    const term = w.__netairaTest.raw()!
     const el = term.element!.querySelector<HTMLElement>('.hop-ghost')!
     new MutationObserver(() => {
       if (el.style.display !== 'block') return

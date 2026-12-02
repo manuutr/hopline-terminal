@@ -85,7 +85,7 @@ export const CONFIG_SESSIONS: Readonly<Record<PlatformId, ConfigSession>> = {
   },
   // A private candidate (`configure private`): `commit and-quit` commits only our changes, never
   // another admin's uncommitted work, and `rollback 0` inside it discards only what we typed. Junos
-  // refuses a private database while the shared one holds uncommitted changes: Hopline stops there
+  // refuses a private database while the shared one holds uncommitted changes: Netaira stops there
   // and never falls back to plain `configure`.
   junos: {
     enter: ['configure private'],

@@ -13,6 +13,6 @@ export default function buildFixture(): () => void {
   execFileSync(process.execPath, [vite, 'build', '--mode', 'test', '--outDir', out], { cwd: desktop, stdio: 'inherit' })
   writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, main: 'main/index.js' }))
   copyFileSync(join(desktop, 'dev-app-update.yml'), join(out, 'dev-app-update.yml'))
-  process.env.HOPLINE_TEST_APP = out
+  process.env.NETAIRA_TEST_APP = out
   return () => rmSync(out, { recursive: true, force: true })
 }

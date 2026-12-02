@@ -40,7 +40,7 @@ function bgpInvestigation({ messages = [] }: OllamaChatBody): OllamaTurn {
 export async function captureBgpInvestigation(page: Page) {
   const model = await fakeOllama({ models: ['qwen3:8b'], route: bgpInvestigation })
   try {
-    await page.evaluate(url => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), model.url)
+    await page.evaluate(url => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), model.url)
     await page.reload()
     await treeRow(page, 'Transit peering').first().click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()

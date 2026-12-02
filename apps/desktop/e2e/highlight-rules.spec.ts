@@ -6,8 +6,8 @@ import { MOD, expect, showSessions, stubDialogs, test, treeRow } from './fixture
 /** Palette colours of the cells of the last buffer line containing `text`, from the first match on. */
 const cellsOf = (page: Page, text: string) =>
   page.evaluate((needle) => {
-    const w = window as unknown as { __hoplineTest: { raw: () => import('@xterm/xterm').Terminal | null } }
-    const term = w.__hoplineTest.raw()!
+    const w = window as unknown as { __netairaTest: { raw: () => import('@xterm/xterm').Terminal | null } }
+    const term = w.__netairaTest.raw()!
     const buf = term.buffer.active
     for (let y = buf.length - 1; y >= 0; y--) {
       const line = buf.getLine(y)!
@@ -70,7 +70,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await sets.getByRole('switch', { name: 'Use Network examples' }).click()
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dlg).toBeHidden()
-  const selection = () => page.evaluate(() => (window as unknown as { hopline: { settings: { get: () => Promise<{ termHighlightSets: string[] }> } } }).hopline.settings.get().then((s) => s.termHighlightSets))
+  const selection = () => page.evaluate(() => (window as unknown as { netaira: { settings: { get: () => Promise<{ termHighlightSets: string[] }> } } }).netaira.settings.get().then((s) => s.termHighlightSets))
   expect(await selection()).toEqual(['mine', 'network'])
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Terminal' }).click()
@@ -105,7 +105,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await expect.poll(async () => (await cellsOf(page, 'GigabitEthernet1/0/1'))?.every((c) => c.fg === 4 && c.bg === -1)).toBe(true)
 
   // Export the set, then import it back as a new set (off until turned on).
-  const out = join(dir, 'rules.hopline-rules.json')
+  const out = join(dir, 'rules.netaira-rules.json')
   await stubDialogs(app, { save: out, open: out })
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Terminal' }).click()

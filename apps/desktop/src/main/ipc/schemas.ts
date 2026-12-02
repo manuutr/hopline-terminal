@@ -1,5 +1,5 @@
 import { PROVIDERS, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, EFFORTS, MODEL_ID_RE } from '@shared/providers'
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import { z } from 'zod'
 import { parseOrigin } from '@shared/ollama'
 import { parseDsn } from '@shared/privacy'

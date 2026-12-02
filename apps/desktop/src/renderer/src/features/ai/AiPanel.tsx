@@ -45,7 +45,7 @@ const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
  * hairline, no box and no icons (review P2). Dismissible, never blocking.
  */
 function IntroCard(): React.JSX.Element {
-  const dismiss = async () => useUi.getState().setSettings(await window.hopline.settings.update({ aiIntroDismissed: true }))
+  const dismiss = async () => useUi.getState().setSettings(await window.netaira.settings.update({ aiIntroDismissed: true }))
   return (
     <div data-testid="ai-intro" className="border-t border-line pt-2 text-xs leading-snug text-fg-muted animate-fade-in">
       <div className="flex h-6 items-center">
@@ -59,7 +59,7 @@ function IntroCard(): React.JSX.Element {
         <li>
           Type <code className="font-mono text-fg">@ai</code> in the terminal, or select output and choose Explain.
         </li>
-        <li>Long output is filtered in Hopline Terminal (tail, grep, count), the same on every vendor.</li>
+        <li>Long output is filtered in Netaira (tail, grep, count), the same on every vendor.</li>
       </ul>
     </div>
   )
@@ -110,7 +110,7 @@ export function AiPanel(): React.JSX.Element {
 
   const toggleReadOnly = async () => {
     if (!settings || locks.readOnly) return
-    useUi.getState().setSettings(await window.hopline.settings.update({ aiReadOnly: !settings.aiReadOnly }))
+    useUi.getState().setSettings(await window.netaira.settings.update({ aiReadOnly: !settings.aiReadOnly }))
   }
 
   return (

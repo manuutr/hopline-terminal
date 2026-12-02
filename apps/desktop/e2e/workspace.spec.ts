@@ -26,7 +26,7 @@ test('session overview filters open and closed sessions, switches panes and open
   await expect(dialog.getByRole('listitem')).toHaveCount(2)
   await expect(dialog.getByRole('button', { name: /dist-eos1/ })).toHaveAttribute('aria-current', 'true')
   await axeCheck(page, 'session overview')
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['HOPLINE_SHOTS'], 'session-overview.png') })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'session-overview.png') })
   await dialog.getByRole('button', { name: /core-sw1/ }).click()
   await expect(page.getByRole('tab', { name: 'core-sw1', exact: true })).toHaveAttribute('aria-selected', 'true')
 })
@@ -35,7 +35,7 @@ test('copy all output and capture a selection in the scratchpad, keep the draft 
   const { page, app, dir } = hop
   await hop.connect('core-sw1')
   await page.evaluate(async () => {
-    const raw = (window as unknown as { __hoplineTest: { raw(): Terminal } }).__hoplineTest.raw()
+    const raw = (window as unknown as { __netairaTest: { raw(): Terminal } }).__netairaTest.raw()
     await new Promise<void>((done) => raw.write('\r\nbranch uplink healthy\r\nsnmp-server community NOTE_CANARY RO\r\n', done))
     raw.selectAll()
   })
@@ -46,10 +46,10 @@ test('copy all output and capture a selection in the scratchpad, keep the draft 
     await page.getByRole('option', { name: new RegExp(name) }).first().click()
   }
   await action('Copy all terminal output')
-  const clip = await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get(): string } } }).__hoplineTest.clipboard.get())
+  const clip = await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get(): string } } }).__netairaTest.clipboard.get())
   expect(clip).toContain('branch uplink healthy')
   expect(clip).not.toContain('NOTE_CANARY')
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { raw(): Terminal } }).__hoplineTest.raw().selectAll())
+  await page.evaluate(() => (window as unknown as { __netairaTest: { raw(): Terminal } }).__netairaTest.raw().selectAll())
   await action('Add selection to scratchpad')
   const scratch = page.getByRole('dialog', { name: 'Scratchpad' })
   const notes = scratch.getByLabel('Scratchpad notes')

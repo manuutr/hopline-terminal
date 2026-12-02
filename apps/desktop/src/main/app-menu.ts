@@ -62,17 +62,17 @@ function installDock(): void {
 /** Windows: recent sessions in the taskbar's jump list (packaged builds; they relaunch the exe). */
 function installJumpList(): void {
   if (process.platform !== 'win32' || !app.isPackaged) return
-  const items = (last?.recent ?? []).map((r) => ({ type: 'task' as const, title: r.label, description: `Connect to ${r.label}`, program: process.execPath, args: `--hopline-open=${r.id}`, iconPath: process.execPath, iconIndex: 0 }))
+  const items = (last?.recent ?? []).map((r) => ({ type: 'task' as const, title: r.label, description: `Connect to ${r.label}`, program: process.execPath, args: `--netaira-open=${r.id}`, iconPath: process.execPath, iconIndex: 0 }))
   try {
     app.setJumpList(items.length ? [{ type: 'custom', name: 'Recent sessions', items }] : null)
   } catch (e) {
-    console.warn('[hopline] jump list:', e)
+    console.warn('[netaira] jump list:', e)
   }
 }
 
-/** `--hopline-open=<session id>` from a jump list entry (validated; the renderer checks it exists). */
+/** `--netaira-open=<session id>` from a jump list entry (validated; the renderer checks it exists). */
 export function openArg(argv: readonly string[]): string | undefined {
-  const v = argv.find((a) => a.startsWith('--hopline-open='))?.slice('--hopline-open='.length)
+  const v = argv.find((a) => a.startsWith('--netaira-open='))?.slice('--netaira-open='.length)
   return v && /^[\w-]{1,64}$/.test(v) ? v : undefined
 }
 
@@ -115,7 +115,7 @@ function runMainCommand(id: MainCommand, sender: Electron.WebContents, logDir: (
 
 export function appInfo(): AppInfo {
   return {
-    name: 'Hopline Terminal',
+    name: 'Netaira',
     version: app.getVersion(),
     electron: process.versions.electron ?? '',
     chrome: process.versions.chrome ?? '',
@@ -181,7 +181,7 @@ export function trackPlacement(win: BrowserWindow): void {
     if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return
     const state: WindowState = { bounds: win.getNormalBounds(), maximized: win.isMaximized(), zoom: win.webContents.getZoomLevel() }
     const file = withState(readStateFile(statePath()), displayKey(screen.getAllDisplays()), state)
-    void writeStateFile(statePath(), file).catch((e) => console.warn('[hopline] window state:', e))
+    void writeStateFile(statePath(), file).catch((e) => console.warn('[netaira] window state:', e))
   }
   const soon = () => {
     clearTimeout(timer)

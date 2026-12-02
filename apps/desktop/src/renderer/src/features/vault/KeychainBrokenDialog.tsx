@@ -35,7 +35,7 @@ export function KeychainBrokenDialog(): React.JSX.Element | null {
     setAgain('')
     setError(null)
   }
-  const run = async (fn: () => Promise<Awaited<ReturnType<typeof window.hopline.vault.status>>>, ok: string) => {
+  const run = async (fn: () => Promise<Awaited<ReturnType<typeof window.netaira.vault.status>>>, ok: string) => {
     if (busy) return
     setBusy(true)
     setError(null)
@@ -65,7 +65,7 @@ export function KeychainBrokenDialog(): React.JSX.Element | null {
             <Button variant="ghost" onClick={() => setResetting(false)}>
               Back
             </Button>
-            <Button variant="danger" disabled={!valid || busy} onClick={() => void run(() => window.hopline.vault.resetToMaster(pw), 'Master password set')}>
+            <Button variant="danger" disabled={!valid || busy} onClick={() => void run(() => window.netaira.vault.resetToMaster(pw), 'Master password set')}>
               Start over with this password
             </Button>
           </>
@@ -74,7 +74,7 @@ export function KeychainBrokenDialog(): React.JSX.Element | null {
             <Button variant="ghost" onClick={() => setResetting(true)}>
               Switch to master password…
             </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void run(() => window.hopline.vault.retryKeychain(), 'Keychain unlocked')}>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => window.netaira.vault.retryKeychain(), 'Keychain unlocked')}>
               {busy ? 'Trying…' : 'Try again'}
             </Button>
           </>
@@ -94,7 +94,7 @@ export function KeychainBrokenDialog(): React.JSX.Element | null {
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              if (valid) void run(() => window.hopline.vault.resetToMaster(pw), 'Master password set')
+              if (valid) void run(() => window.netaira.vault.resetToMaster(pw), 'Master password set')
             }}
           >
             <p className="text-danger">

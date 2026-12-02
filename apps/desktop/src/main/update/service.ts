@@ -3,17 +3,17 @@ import type { PolicyLocks } from '@shared/policy'
 import type { InstallResult, InstallerAction, RestartResult, UpdateMode, UpdateState, UpdateStatus } from '@shared/privacy'
 
 /**
- * Auto-update (Phase 7). The update check is the only thing Hopline sends on its own (D8), and it
+ * Auto-update (Phase 7). The update check is the only thing Netaira sends on its own (D8), and it
  * can be turned off by the user or the team policy.
  *
- * The rule that shapes everything here: **Hopline never restarts while sessions are open.** An
+ * The rule that shapes everything here: **Netaira never restarts while sessions are open.** An
  * update downloads in the background, the status bar says "Update ready — restart when you're
- * done", and it installs when Hopline quits. "Restart now" is refused in main while any session
+ * done", and it installs when Netaira quits. "Restart now" is refused in main while any session
  * is open, whatever the renderer asks.
  *
  * Where the build cannot install an update itself (`notify` mode), the Update button downloads the
  * installer on a click, compares it with the release checksums and opens it (`installer`,
- * main/update/manual.ts). A Windows or macOS installer closes Hopline, so it obeys the same rule.
+ * main/update/manual.ts). A Windows or macOS installer closes Netaira, so it obeys the same rule.
  *
  * electron-updater sits behind `UpdaterBackend` so the state machine is tested with a fake, and
  * the e2e test drives the real one against a local server.
@@ -49,7 +49,7 @@ export interface UpdateDeps {
   releaseUrl: (version: string) => string | null
   /** A dev build without a test feed: never checks. */
   dev: boolean
-  /** Install when Hopline quits. False in tests: the updater must never install there. */
+  /** Install when Netaira quits. False in tests: the updater must never install there. */
   installOnQuit: boolean
   /** `notify` mode: the Update button (main/update/manual.ts). Absent: the release page only. */
   installer?: ManualInstaller
@@ -63,7 +63,7 @@ export interface ManualInstaller {
   asset: (version: string) => { file: string; action: InstallerAction } | null
   /** Download it, check it against the release checksums, return its path. */
   download: (version: string, file: string, onProgress: (percent: number) => void) => Promise<string>
-  /** Hand it to the system. `install` also quits Hopline Terminal. */
+  /** Hand it to the system. `install` also quits Netaira. */
   open: (path: string, action: InstallerAction) => Promise<void>
 }
 
@@ -126,7 +126,7 @@ export class UpdateService {
   private backend(): UpdaterBackend {
     if (this.b) return this.b
     const b = this.d.backend()
-    // Hopline decides when to download and never restarts on its own.
+    // Netaira decides when to download and never restarts on its own.
     b.autoDownload = false
     b.autoInstallOnAppQuit = this.d.installOnQuit
     b.on('download-progress', (p) => {
@@ -254,7 +254,7 @@ export class UpdateService {
   }
 
   /**
-   * Open the downloaded installer. `install` (Windows setup, macOS disk image) closes Hopline
+   * Open the downloaded installer. `install` (Windows setup, macOS disk image) closes Netaira
    * Terminal, so like "Restart now" it is refused while any session is open.
    */
   async install(): Promise<InstallResult> {

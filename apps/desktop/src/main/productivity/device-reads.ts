@@ -1,4 +1,4 @@
-import { EQUIVALENTS, type PlatformId } from '@hopline/cli-model'
+import { EQUIVALENTS, type PlatformId } from '@netaira/cli-model'
 import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type NeighborLink, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
 import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS } from '../fleet/topology'
@@ -14,7 +14,7 @@ import type { GuardedRunner, Source } from './runner'
  *
  * Every command runs on the open tab through the GuardedRunner as a read (classified again for the
  * tab's platform, refused unless it is read-only, audited, redacted). The renderer names a tab, never
- * a command. Snapshots live in memory, by session, until Hopline quits: nothing is written to disk.
+ * a command. Snapshots live in memory, by session, until Netaira quits: nothing is written to disk.
  */
 
 interface Check {
@@ -151,7 +151,7 @@ export function builtinTable(platform: string, command: string, output: string):
 
 /**
  * Per-protocol route counts, read instead of the routing table when the table is larger than
- * Hopline Terminal keeps (a router with about 900 routes or more). Counts compare on any size.
+ * Netaira keeps (a router with about 900 routes or more). Counts compare on any size.
  */
 export const ROUTE_SUMMARY: Partial<Record<PlatformId, string>> = {
   ios: 'show ip route summary',
@@ -379,7 +379,7 @@ export class DeviceReads {
     const tab = this.tab(tabId)
     const platform = tab.session.platform
     const all = checkCommands(platform)
-    if (!all.length) throw new Error(`Hopline Terminal has no change-check commands for this platform (${platform || 'not set'})`)
+    if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
     const summary = ROUTE_SUMMARY[platform as PlatformId]
     const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
     if (!checks.length) throw new Error('Choose at least one check')
@@ -402,7 +402,7 @@ export class DeviceReads {
           if (own) read.table = own
         }
       }
-      // The routing table is larger than Hopline Terminal keeps (cut to 64 KB, stopped at the output
+      // The routing table is larger than Netaira keeps (cut to 64 KB, stopped at the output
       // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
       // that fails or has no counts leaves the read as it was, so it still cannot be compared.
       if (read.id === 'routes' && summary && c.command !== summary && (read.truncated || r.status === 'capped' || r.status === 'timeout')) {
@@ -426,7 +426,7 @@ export class DeviceReads {
   private countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
     const table = routeCounts(platform, r.output)
     const { truncated: _t, table: _old, reason: _r, ...rest } = base
-    if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Hopline Terminal could read' }
+    if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Netaira could read' }
     return { ...rest, status: 'ok', output: r.output, table, counts: true }
   }
 

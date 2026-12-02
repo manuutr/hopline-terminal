@@ -24,7 +24,7 @@ async function loginThroughPrompts(hop: Parameters<Parameters<typeof test>[1]>[0
 test('SSH through a jump host, with a prompt per hop', async ({ hop }) => {
   const ports = { bastion: bastion.port, target: hop.sims.ios.port }
   await hop.page.evaluate(async (p) => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).netaira
     const base = { folderId: null, host: '127.0.0.1', protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '' }
     const b = await h.sessions.save({ ...base, name: 'bastion', port: p.bastion, options: {} })
     await h.sessions.save({ ...base, name: 'behind-bastion', port: p.target, options: { ssh: { jump: [b.id] } } })
@@ -45,7 +45,7 @@ test('SSH through a jump host, with a prompt per hop', async ({ hop }) => {
 
 test('a wrong password says so in the prompt, with the attempt count, then the right one connects', async ({ hop }) => {
   await hop.page.evaluate(async (port) => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).netaira
     await h.sessions.save({ folderId: null, name: 'ask-pw', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })
   }, hop.sims.ios.port)
   await hop.page.reload()

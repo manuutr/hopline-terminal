@@ -8,7 +8,7 @@ const ask = vi.fn(async () => reply)
 const run = vi.fn(async () => ({ runId: 'run' }))
 const close = vi.fn(async () => {})
 vi.stubGlobal('window', {
-  hopline: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask }, term: { close } },
+  netaira: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask }, term: { close } },
   addEventListener: () => {}
 })
 

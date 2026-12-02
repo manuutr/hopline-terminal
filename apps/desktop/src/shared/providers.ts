@@ -4,7 +4,7 @@ import type { Settings } from './types'
 export const CLOUD_PROVIDERS = ['anthropic', 'openai', 'gemini'] as const
 export const ACCOUNT_PROVIDERS = ['chatgpt', 'copilot'] as const
 export type AccountProvider = typeof ACCOUNT_PROVIDERS[number]
-/** `tools`: the model calls Hopline Terminal's device tools through the client (llm/account-clients.ts), checked live; false: suggest mode. */
+/** `tools`: the model calls Netaira's device tools through the client (llm/account-clients.ts), checked live; false: suggest mode. */
 export const ACCOUNTS = {
   chatgpt: { label: 'ChatGPT', client: 'Codex CLI', tools: true, command: 'codex', destination: 'ChatGPT via Codex', install: 'https://developers.openai.com/codex/cli/' },
   copilot: { label: 'GitHub Copilot', client: 'Copilot CLI', tools: true, command: 'copilot', destination: 'GitHub Copilot CLI', install: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli' }
@@ -33,7 +33,7 @@ export const CLOUD = {
 export const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/
 export const isModelId = (v: string): boolean => MODEL_ID_RE.test(v)
 
-/** How hard the model thinks. `default`: Hopline Terminal sends nothing and the model decides. */
+/** How hard the model thinks. `default`: Netaira sends nothing and the model decides. */
 export const EFFORTS = ['low', 'medium', 'high'] as const
 export type Effort = typeof EFFORTS[number]
 export type EffortChoice = Effort | 'default'

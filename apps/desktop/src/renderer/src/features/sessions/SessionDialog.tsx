@@ -68,7 +68,7 @@ export function SessionDialog(): React.JSX.Element {
   const [ports, setPorts] = useState<SerialPortInfo[] | null>(null)
   const scan = () => {
     setPorts(null)
-    window.hopline.serial.list().then(setPorts, (e) => {
+    window.netaira.serial.list().then(setPorts, (e) => {
       setPorts([])
       notifyError('Could not list serial ports', e)
     })
@@ -105,7 +105,7 @@ export function SessionDialog(): React.JSX.Element {
     try {
       let credentialId = form.credentialId
       if (newCred) {
-        const c = await window.hopline.credentials.save({
+        const c = await window.netaira.credentials.save({
           name: newCred.name || `${newCred.username}@${form.host}`,
           username: newCred.username,
           kind: 'password',
@@ -113,7 +113,7 @@ export function SessionDialog(): React.JSX.Element {
         })
         credentialId = c.id
       }
-      await window.hopline.sessions.save({ ...form, name: form.name || form.host, credentialId })
+      await window.netaira.sessions.save({ ...form, name: form.name || form.host, credentialId })
       await useUi.getState().load()
       close()
     } catch (e) {
@@ -357,7 +357,7 @@ export function SessionDialog(): React.JSX.Element {
               <Input type="password" value={newCred.password} onChange={(e) => setNewCred({ ...newCred, password: e.target.value })} />
             </Field>
             <p className="col-span-6 text-xs text-fg-subtle">
-              {vault?.mode === 'session' ? 'Kept in memory until Hopline Terminal quits (session-only vault).' : 'Encrypted in your vault.'} It never leaves the main process. Keys, agent and
+              {vault?.mode === 'session' ? 'Kept in memory until Netaira quits (session-only vault).' : 'Encrypted in your vault.'} It never leaves the main process. Keys, agent and
               other profiles: Settings → Credentials.
             </p>
           </div>

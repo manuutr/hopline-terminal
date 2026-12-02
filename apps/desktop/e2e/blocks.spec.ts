@@ -3,8 +3,8 @@ import type { Terminal } from '@xterm/xterm'
 import { expect, test } from './fixtures'
 
 type B = { id: number; command: string; output: string; prompt: string }
-const blocks = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { blocks: () => B[] } }).__hoplineTest.blocks())
-const clip = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())
+const blocks = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { blocks: () => B[] } }).__netairaTest.blocks())
+const clip = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())
 const atPrompt = /core-sw1#\s*$/
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control+Shift'
 
@@ -14,7 +14,7 @@ test('a pointer-opened command toolbar stays available while reading its tooltip
   await page.keyboard.type('show clock\r')
   await expect.poll(async () => (await blocks(page)).map((b) => b.command)).toContain('show clock')
   const point = await page.evaluate(() => {
-    const term = (window as unknown as { __hoplineTest: { raw: () => Terminal } }).__hoplineTest.raw()
+    const term = (window as unknown as { __netairaTest: { raw: () => Terminal } }).__netairaTest.raw()
     const buffer = term.buffer.active
     const rect = term.element!.querySelector('.xterm-screen')!.getBoundingClientRect()
     for (let y = 0; y < term.rows; y++) {
@@ -108,7 +108,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   await expect(table).toBeHidden()
 
   // Round 2: block actions have keys (Mod+Alt+T table, Mod+Alt+C copy output), shown in the tooltips.
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard?.set?.(''))
+  await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard?.set?.(''))
   await page.keyboard.press(`${MOD}+ArrowUp`)
   await page.keyboard.press(`${MOD}+Alt+KeyC`)
   await expect.poll(() => clip(page)).toBe(first!.output)
@@ -164,7 +164,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   expect(await hop.termText()).not.toMatch(/\(config\)#\s*$/)
 
   // Every attempt is in the audit log.
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: () => Promise<{ command: string; decision: string; source: string }[]> } } }).hopline.audit.list())
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: () => Promise<{ command: string; decision: string; source: string }[]> } } }).netaira.audit.list())
   expect(audit.find((r) => r.command === 'configure terminal')).toMatchObject({ decision: 'inserted', source: 'user' })
   expect(audit.find((r) => r.command === 'show ip interface brief')).toMatchObject({ decision: 'executed', source: 'user' })
 })
@@ -202,7 +202,7 @@ test('a key typed right after a prompt keeps the block that just closed (block d
   await page.evaluate(() => {
     type Line = { translateToString: (trim: boolean) => string }
     type Term = { onWriteParsed: (cb: () => void) => { dispose: () => void }; input: (d: string, user: boolean) => void; buffer: { active: { baseY: number; cursorY: number; getLine: (y: number) => Line | undefined } } }
-    const term = (window as unknown as { __hoplineTest: { raw: () => Term } }).__hoplineTest.raw()
+    const term = (window as unknown as { __netairaTest: { raw: () => Term } }).__netairaTest.raw()
     const d = term.onWriteParsed(() => {
       const b = term.buffer.active
       if (!/uptime is|UTC/.test(b.getLine(b.baseY + b.cursorY - 1)?.translateToString(true) ?? '')) return

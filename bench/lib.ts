@@ -1,5 +1,5 @@
 /**
- * Shared helpers for the benchmark suite (docs/PERFORMANCE.md): launching Hopline hidden against
+ * Shared helpers for the benchmark suite (docs/PERFORMANCE.md): launching Netaira hidden against
  * bench-enabled simulators, in-page frame/long-task recording, and the metric collector that
  * report.mjs turns into bench/results/<date>.json.
  */
@@ -7,7 +7,7 @@ import { expect, type ElectronApplication, type Page } from '@playwright/test'
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
 import { loadavg } from 'node:os'
 import { join } from 'node:path'
-import { launchHopline, showSessions, termTextOf, treeRow } from '../apps/desktop/e2e/fixtures'
+import { launchNetaira, showSessions, termTextOf, treeRow } from '../apps/desktop/e2e/fixtures'
 import { makeEosDevice, makeIosDevice, startSim, startTelnetSim, type RunningSim } from '../packages/simulator/src/index.ts'
 
 export const RAW_DIR = join(__dirname, 'results', '.raw')
@@ -60,16 +60,16 @@ export interface Lab {
 }
 
 /**
- * Hopline (the built `out/` app, e2e mode: hidden window, in-memory clipboard, stubbed dialogs)
+ * Netaira (the built `out/` app, e2e mode: hidden window, in-memory clipboard, stubbed dialogs)
  * with three seeded sessions on bench-enabled simulators: core-sw1 (IOS), dist-sw1 (EOS), telnet.
  */
 export async function lab(opts: { env?: Record<string, string>; renderer?: 'webgl' | 'dom' } = {}): Promise<Lab> {
   const ios = await startSim({ device: makeIosDevice(), port: 0, bench: true })
   const eos = await startSim({ device: makeEosDevice(), port: 0, bench: true })
   const telnet = await startTelnetSim({ device: makeIosDevice(), port: 0 })
-  const { app, page, dir } = await launchHopline({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, env: opts.env })
-  if (opts.renderer === 'dom') await page.evaluate(() => localStorage.setItem('hopline:bench:renderer', 'dom'))
-  else await page.evaluate(() => localStorage.removeItem('hopline:bench:renderer'))
+  const { app, page, dir } = await launchNetaira({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, env: opts.env })
+  if (opts.renderer === 'dom') await page.evaluate(() => localStorage.setItem('netaira:bench:renderer', 'dom'))
+  else await page.evaluate(() => localStorage.removeItem('netaira:bench:renderer'))
   const termText = termTextOf(page)
   const open = async (name = 'core-sw1'): Promise<string> => {
     const before = await tabIds(page)
@@ -79,7 +79,7 @@ export async function lab(opts: { env?: Record<string, string>; renderer?: 'webg
     const id = (await tabIds(page)).find((t) => !before.includes(t))!
     const ready = new RegExp(`${name}[#>]\\s*$`)
     const pw = page.locator('[role=dialog] input[type=password]')
-    const text = () => page.evaluate((t) => (window as unknown as { __hoplineTest: { tail: (n: number, id: string) => string } }).__hoplineTest.tail(3, t), id)
+    const text = () => page.evaluate((t) => (window as unknown as { __netairaTest: { tail: (n: number, id: string) => string } }).__netairaTest.tail(3, t), id)
     await expect.poll(async () => (await pw.isVisible()) || ready.test(await text()), { timeout: 20_000 }).toBe(true)
     if (await pw.isVisible()) {
       await pw.fill('admin')
@@ -106,18 +106,18 @@ export async function lab(opts: { env?: Record<string, string>; renderer?: 'webg
   }
 }
 
-export const tabIds = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __hoplineTest: { tabs: () => string[] } }).__hoplineTest.tabs())
+export const tabIds = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __netairaTest: { tabs: () => string[] } }).__netairaTest.tabs())
 
 export async function rendererOf(page: Page, tabId: string): Promise<string> {
-  return page.evaluate((t) => (window as unknown as { __hoplineTest: { renderer: (id: string) => string | null } }).__hoplineTest.renderer(t) ?? 'none', tabId)
+  return page.evaluate((t) => (window as unknown as { __netairaTest: { renderer: (id: string) => string | null } }).__netairaTest.renderer(t) ?? 'none', tabId)
 }
 
 /** Settings through the renderer's own API (the same path as the Settings panel). */
 export async function setSettings(page: Page, patch: Record<string, unknown>): Promise<void> {
-  await page.evaluate((p) => (window as unknown as { hopline: { settings: { update: (p: unknown) => Promise<unknown> } } }).hopline.settings.update(p), patch)
+  await page.evaluate((p) => (window as unknown as { netaira: { settings: { update: (p: unknown) => Promise<unknown> } } }).netaira.settings.update(p), patch)
   // The UI store reads settings at load: reload so new tabs pick the patch up (call before opening tabs).
   await page.reload()
-  await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0)
+  await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
 }
 
 /**
@@ -214,7 +214,7 @@ export async function processMemory(app: ElectronApplication): Promise<{ main: n
     out.total += mb
     if (m.type === 'Browser') out.main += mb
     else if (m.type === 'Tab') out.renderer += mb
-    else if (m.type === 'Utility' && /session|hopline|node/i.test(`${m.name} ${m.service}`)) out.host += mb
+    else if (m.type === 'Utility' && /session|netaira|node/i.test(`${m.name} ${m.service}`)) out.host += mb
     else if (m.type === 'GPU') out.gpu += mb
     else out.other += mb
   }
@@ -233,9 +233,9 @@ export async function runFlood(page: Page, tabId: string, cmd: string, minBytes:
   return page.evaluate(
     async ([id, command, min, p]) => {
       type T = { raw: (id: string) => import('@xterm/xterm').Terminal }
-      const term = (window as unknown as { __hoplineTest: T }).__hoplineTest.raw(id)
+      const term = (window as unknown as { __netairaTest: T }).__netairaTest.raw(id)
       const bench = (window as unknown as { __bench: { start: () => void; stop: () => { frames: number[]; long: number[] } } }).__bench
-      const api = (window as unknown as { hopline: { term: { onData: (cb: (t: string, d: string) => void) => () => void; write: (t: string, d: string) => void } } }).hopline.term
+      const api = (window as unknown as { netaira: { term: { onData: (cb: (t: string, d: string) => void) => () => void; write: (t: string, d: string) => void } } }).netaira.term
       let bytes = 0
       const off = api.onData((t, d) => {
         if (t === id) bytes += d.length

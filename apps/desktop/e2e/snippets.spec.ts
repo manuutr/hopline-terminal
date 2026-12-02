@@ -3,10 +3,10 @@ import type { AuditRow } from '../src/shared/types'
 import type { SnippetInput } from '../src/shared/productivity'
 import { MOD, expect, test } from './fixtures'
 
-type W = { hopline: { audit: { list: (n: number) => Promise<AuditRow[]> }; snippets: { save: (s: SnippetInput) => Promise<{ id: string }> } } }
-const audit = (page: Page) => page.evaluate(() => (window as unknown as W).hopline.audit.list(100))
+type W = { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> }; snippets: { save: (s: SnippetInput) => Promise<{ id: string }> } } }
+const audit = (page: Page) => page.evaluate(() => (window as unknown as W).netaira.audit.list(100))
 const save = (page: Page, s: Partial<SnippetInput> & { name: string; body: string }) =>
-  page.evaluate((x) => (window as unknown as W).hopline.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
+  page.evaluate((x) => (window as unknown as W).netaira.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Button bar' })
 
 test('snippets: made in the manager, run from the button bar through the guard, audited as snippet', async ({ hop }) => {
@@ -43,7 +43,7 @@ test('snippets: made in the manager, run from the button bar through the guard, 
 
 test('snippet variables autocomplete from what the device listed; config asks first; insert types without Enter', async ({ hop }) => {
   // These run changes and uploads: read-only mode (on by default) covers them (fix-round Low 5).
-  await hop.page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   const { page } = hop
   await save(page, { name: 'Describe', body: 'interface {{interface}}\n description {{text}}' })
   await save(page, { name: 'Clock', body: 'show clock', mode: 'insert' })
@@ -53,7 +53,7 @@ test('snippet variables autocomplete from what the device listed; config asks fi
   // The terminal learns interface names from a listing the user ran.
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(hop.termText).toMatch(/Vlan1[\s\S]*core-sw1#\s*$/)
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { ghost: () => { live: Record<string, string[]> } } }).__hoplineTest.ghost().live['interfaces']?.length ?? 0)).toBeGreaterThan(2)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { ghost: () => { live: Record<string, string[]> } } }).__netairaTest.ghost().live['interfaces']?.length ?? 0)).toBeGreaterThan(2)
 
   await bar(page).getByRole('button', { name: 'Describe' }).click()
   const vars = page.getByRole('dialog', { name: 'Describe' })
@@ -89,7 +89,7 @@ test('snippet variables autocomplete from what the device listed; config asks fi
 
 test('disruptive snippets need the hostname typed; blocked ones never run; the bar reorders by drag', async ({ hop }) => {
   // These run changes and uploads: read-only mode (on by default) covers them (fix-round Low 5).
-  await hop.page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   const { page } = hop
   await save(page, { name: 'BGP reset', body: 'clear ip bgp *' })
   await save(page, { name: 'Wipe', body: 'write erase' })

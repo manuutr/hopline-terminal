@@ -113,6 +113,6 @@ export async function openSavedLayout(layout: SavedLayout): Promise<void> {
 
 /** "Reopen last layout on launch": main answers once per app run, and only with the setting on. */
 export async function openLaunchLayout(): Promise<void> {
-  const layout = await window.hopline.ux.layouts.launch().catch(() => null)
+  const layout = await window.netaira.ux.layouts.launch().catch(() => null)
   if (layout && useUi.getState().tabs.length === 0) await openSavedLayout(layout)
 }

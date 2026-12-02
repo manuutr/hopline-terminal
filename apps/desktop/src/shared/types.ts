@@ -6,7 +6,7 @@ import type { BackupResult, BackupRetention, BackupSchedule, BackupScheduleInput
  * Types shared by main, preload and renderer. Nothing here may carry a secret:
  * passwords, private keys and the API key exist only in the main process.
  */
-import type { Classification, Platform, SessionPlatform } from '@hopline/guard'
+import type { Classification, Platform, SessionPlatform } from '@netaira/guard'
 import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } from './egress'
 import type { PolicyInfo } from './policy'
 import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
@@ -330,7 +330,7 @@ export interface Settings {
   notifyApprovals: boolean
   /** Desktop notification when a session drops without the user closing it. */
   notifyDisconnects: boolean
-  /** Check for updates on start and every few hours (D8: the only thing Hopline sends on its own). */
+  /** Check for updates on start and every few hours (D8: the only thing Netaira sends on its own). */
   updateAutoCheck: boolean
   updateChannel: 'stable' | 'beta'
   /** Opt-in crash reports (D7), scrubbed before they leave. Off by default. */
@@ -409,7 +409,7 @@ export interface OllamaModel {
   tools: boolean | null
   /** The model's context length (/api/show model_info `<arch>.context_length`); null if unknown. */
   contextLength: number | null
-  /** The `num_ctx` Hopline will run it with (the context length, capped). */
+  /** The `num_ctx` Netaira will run it with (the context length, capped). */
   numCtx: number
   /** /api/show lists "thinking": the effort control applies (Ollama's `think`). */
   thinking?: boolean
@@ -446,7 +446,7 @@ export interface ModelChoice {
   /** The provider says the model shares no reasoning summary unless asked to think harder (Codex: default summary "none"). */
   quietThinking?: boolean
 }
-/** `live`: the provider's own list; `curated`: Hopline Terminal's (no list, or it could not be read: `note` says why). */
+/** `live`: the provider's own list; `curated`: Netaira's (no list, or it could not be read: `note` says why). */
 export type ModelList = { source: 'live' | 'curated'; models: ModelChoice[]; note?: string }
 
 /**
@@ -483,9 +483,9 @@ export type AgentEventBody =
       disruptive?: { reasons: string[]; confirm: string }
       /** A single exec command (reload, clear …), not a configuration change. */
       exec?: boolean
-      /** Why Hopline asks before running a read-only command (a ping to a name: a DNS lookup). */
+      /** Why Netaira asks before running a read-only command (a ping to a name: a DNS lookup). */
       notice?: string
-      /** Indexes of `commands` the command trees do not model ("Hopline doesn't recognise this command"). */
+      /** Indexes of `commands` the command trees do not model ("Netaira doesn't recognise this command"). */
       unknown?: number[]
       /** Proposals v2: the lines that undo the change (shown; run on rollback when there is no device net). */
       rollback?: string[]
@@ -566,7 +566,7 @@ export type ChangePhase =
   /** Not applied (arming failed, a line failed on a candidate platform, refused). */
   | 'failed'
   /**
-   * Hopline cannot tell the device's state (a commit that did not finish, an unreadable timer
+   * Netaira cannot tell the device's state (a commit that did not finish, an unreadable timer
    * check, an action whose result it could not verify): "state unknown — check the device". With
    * `actions` the change is still open (Confirm / Roll back check the device first); without, it is
    * closed and nothing more is sent for it.
@@ -647,7 +647,7 @@ export interface AuditRow {
   sessionName: string
   host: string
   /**
-   * `app`: Hopline itself (the auto-detect probe), never on behalf of the model. `snippet`: a
+   * `app`: Netaira itself (the auto-detect probe), never on behalf of the model. `snippet`: a
    * snippet or button-bar button the user ran. `multi`: send-to-many and multi-device runs.
    * `backup`: a config backup capture. `transfer`: SFTP/SCP file operations; `forward`: port forwards.
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
@@ -679,7 +679,7 @@ export interface KnownHost {
 export interface KnownHostsImport {
   added: number
   alreadyKnown: number
-  /** Hosts whose imported key differs from one Hopline already trusts: left untouched. */
+  /** Hosts whose imported key differs from one Netaira already trusts: left untouched. */
   conflicts: { host: string; port: number }[]
   hashed: number
   skipped: number
@@ -727,7 +727,7 @@ export interface ExportResult {
   counts: ExportCounts
 }
 
-/** A picked .hopline file, before the passphrase is entered. */
+/** A picked .netaira file, before the passphrase is entered. */
 export interface ImportFile {
   token: string
   file: string
@@ -956,7 +956,7 @@ export interface AppInfo {
   license: string
 }
 
-export interface HoplineApi {
+export interface NetairaApi {
   /** Dev-build e2e run: side effects on the user's machine (clipboard) stay in memory. */
   testMode: boolean
   /** Phase 6: onboarding, per-host overrides, custom themes (shared/ux.ts), the bundled lab and deep links. */
@@ -987,7 +987,7 @@ export interface HoplineApi {
       /** Main's save dialog; false when cancelled. */
       export(sets: import('./highlight-rules').HighlightRuleSet[]): Promise<boolean>
     }
-    /** `hopline://settings/<section>/<key>` from the OS, validated in main. */
+    /** `netaira://settings/<section>/<key>` from the OS, validated in main. */
     onDeepLink(cb: (link: import('./settings-registry').DeepLink) => void): () => void
   }
   /** Available in the development build only. */
@@ -1173,7 +1173,7 @@ export interface HoplineApi {
     restart(): Promise<RestartResult>
     /** The Update button (notify mode): download the installer and check it against the release checksums. */
     fetch(): Promise<UpdateStatus>
-    /** Open the downloaded installer; refused while any session is open when it closes Hopline Terminal. */
+    /** Open the downloaded installer; refused while any session is open when it closes Netaira. */
     install(): Promise<InstallResult>
     onStatus(cb: (s: UpdateStatus) => void): () => void
   }
@@ -1234,7 +1234,7 @@ export interface HoplineApi {
     connect(req: AiTestRequest): Promise<AiTestResult>
     /** Models installed on an Ollama server, with tool-calling support. */
     ollamaModels(endpoint: string): Promise<OllamaModelsResult>
-    /** The models a provider offers (its live list when it has one, else Hopline Terminal's curated list). Never Ollama: see ollamaModels. */
+    /** The models a provider offers (its live list when it has one, else Netaira's curated list). Never Ollama: see ollamaModels. */
     models(provider: AiProviderId): Promise<ModelList>
     /** Health of the connected provider (no tokens spent). */
     health(): Promise<AiHealth>

@@ -9,7 +9,7 @@ import type { ModeId, PlatformId, Risk } from './types'
  *
  * One parse feeds two rules:
  *  - the guard (`probeRisk`): a probe past the caps (count, size, timeout, TTL), a flood, a
- *    never-ending form, a payload or an option Hopline does not know is `config`, never `read`;
+ *    never-ending form, a payload or an option Netaira does not know is `config`, never `read`;
  *  - the agent and fleet reach rule (apps/desktop main/fleet/reach.ts): the target must be an IP
  *    literal (a name is a DNS lookup, a channel out of the network).
  */
@@ -269,7 +269,7 @@ export function probeOf(platform: PlatformId, mode: ModeId, line: string): Probe
     }
     if (!m) {
       if (dashed) {
-        problem(`Hopline Terminal doesn't recognise the ${verb} option "${a}"`)
+        problem(`Netaira doesn't recognise the ${verb} option "${a}"`)
         continue
       }
       // A positional word: the destination, or the ASA interface name before it.
@@ -328,7 +328,7 @@ export function probeOf(platform: PlatformId, mode: ModeId, line: string): Probe
     }
   }
   if (spec.leadingWord && info.targets.length === 2 && isPlainValue(info.targets[0]!) && !isIpLiteral(info.targets[0]!)) info.leading = info.targets.shift()
-  if (info.targets.length > 1) problem(`Hopline Terminal doesn't recognise "${info.targets.slice(0, -1).join(' ')}" in this ${verb}`)
+  if (info.targets.length > 1) problem(`Netaira doesn't recognise "${info.targets.slice(0, -1).join(' ')}" in this ${verb}`)
   if (!info.targets.length) problem(`${verb} has no destination here (the interactive form asks questions)`)
   const has = (k: OptKind) => info.options.some((x) => x.kind === k)
   if (verb === 'ping' && spec.needsCount && !has('count') && !(platform === 'junos' && has('rapid')))

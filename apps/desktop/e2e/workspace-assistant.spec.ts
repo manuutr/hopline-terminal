@@ -1,17 +1,17 @@
 import { join } from 'node:path'
 import { rmSync } from 'node:fs'
 import { fakeOllama } from '../test/fake-llm'
-import { expect, launchHopline, MOD, sizeWindow, test, waitForWorkspace } from './fixtures'
+import { expect, launchNetaira, MOD, sizeWindow, test, waitForWorkspace } from './fixtures'
 
 test('fresh production workspace answers a queued question with an empty inventory', async () => {
-  const { app, page, dir } = await launchHopline({ production: true, waitFor: '' })
+  const { app, page, dir } = await launchNetaira({ production: true, waitFor: '' })
   const model = await fakeOllama({ script: [{ text: 'Check whether the client received a lease from its DHCP server.' }] })
   try {
-    await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0)
+    await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
     expect(await page.evaluate(async () => ({
-      lab: 'lab' in window.hopline, inventory: await window.hopline.sessions.list()
+      lab: 'lab' in window.netaira, inventory: await window.netaira.sessions.list()
     }))).toMatchObject({ lab: false, inventory: { sessions: [], folders: [] } })
-    await page.evaluate(() => window.hopline.settings.update({ privacyReviewed: true, updateAutoCheck: false }))
+    await page.evaluate(() => window.netaira.settings.update({ privacyReviewed: true, updateAutoCheck: false }))
     await page.reload()
     await page.getByRole('button', { name: 'Ask assistant', exact: true }).click()
     const question = page.getByRole('textbox', { name: 'Workspace question' })
@@ -34,7 +34,7 @@ test('fresh production workspace answers a queued question with an empty invento
 
 test('workspace chat takes a question to the chosen device and brings its findings back', async ({ hop }) => {
   const { page, llm } = hop
-  await page.evaluate((endpoint) => window.hopline.settings.update({
+  await page.evaluate((endpoint) => window.netaira.settings.update({
     aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b', aiReadOnly: true
   }), llm.ollama.url)
   await page.reload()
@@ -53,7 +53,7 @@ test('workspace chat takes a question to the chosen device and brings its findin
   const connect = page.getByRole('button', { name: 'Connect and ask core-sw1', exact: true })
   await expect(connect).toBeVisible()
   await expect(page.locator('.xterm')).toHaveCount(0)
-  if (process.env.HOPLINE_SHOTS) await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'workspace-device-choice.png') })
+  if (process.env.NETAIRA_SHOTS) await page.screenshot({ path: join(process.env.NETAIRA_SHOTS, 'workspace-device-choice.png') })
   // Keep a draft while taking a detour into the device.
   await input.fill('What should I check at the far end?')
   llm.ollama.script.push(
@@ -71,10 +71,10 @@ test('workspace chat takes a question to the chosen device and brings its findin
   await expect.poll(hop.termText).toContain('show interfaces status')
   await expect(page.locator('#session-search')).toBeVisible()
   await expect(page.getByRole('banner').getByRole('tab')).toHaveCount(0)
-  if (process.env.HOPLINE_SHOTS) {
-    await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'workspace-device-answer.png') })
+  if (process.env.NETAIRA_SHOTS) {
+    await page.screenshot({ path: join(process.env.NETAIRA_SHOTS, 'workspace-device-answer.png') })
     await sizeWindow(hop.app, page, 900, 620)
-    await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'workspace-device-narrow.png') })
+    await page.screenshot({ path: join(process.env.NETAIRA_SHOTS, 'workspace-device-narrow.png') })
   }
   const requestCount = () => llm.ollama.requests.filter(r => r.path === '/api/chat').length
   const beforeDraft = requestCount()
@@ -95,7 +95,7 @@ test('workspace chat takes a question to the chosen device and brings its findin
 
 test('workspace chat shows the phase and its timer while a model without reasoning answers', async ({ hop }) => {
   const { page, llm } = hop
-  await page.evaluate((endpoint) => window.hopline.settings.update({
+  await page.evaluate((endpoint) => window.netaira.settings.update({
     aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b', aiReadOnly: true
   }), llm.ollama.url)
   await page.reload()

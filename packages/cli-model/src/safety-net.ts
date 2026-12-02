@@ -3,7 +3,7 @@ import { CONFIG_SESSIONS } from './config-session'
 import type { PlatformId } from './types'
 
 /**
- * Platform safety nets for an approved configuration change (ARCHITECTURE §6.3): what Hopline arms
+ * Platform safety nets for an approved configuration change (ARCHITECTURE §6.3): what Netaira arms
  * before the change, how the change is committed under it, and the lines that confirm it or roll it
  * back. Pure data, like CONFIG_SESSIONS.
  *
@@ -12,7 +12,7 @@ import type { PlatformId } from './types'
  * there: the model can never send them. Main sends them only from the safety-net flow, in a verdict
  * marked `net`, and the session host accepts such a verdict only when the command matches one of
  * the platform's fixed templates below (`netLineAllowed`), in the mode the template names. Nothing
- * from the model reaches these lines: the snapshot name is `hopline-<8 hex>` made by main, the
+ * from the model reaches these lines: the snapshot name is `netaira-<8 hex>` made by main, the
  * timer is an integer main validated, and the IOS-XE archive file name comes from the device and
  * must match a strict file-name shape.
  *
@@ -24,8 +24,8 @@ export type NetKind = 'commit-confirmed' | 'session-timer' | 'checkpoint' | 'arc
 
 /**
  * What a timer net's check read says about one change: `pending` (the device still waits for the
- * confirmation), `confirmed` (kept by Hopline's own confirm), `rolled-back` (not in effect: the
- * device timer or Hopline's rollback undid it), `unknown` (the output does not prove any of these).
+ * confirmation), `confirmed` (kept by Netaira's own confirm), `rolled-back` (not in effect: the
+ * device timer or Netaira's rollback undid it), `unknown` (the output does not prove any of these).
  */
 export type NetState = 'pending' | 'confirmed' | 'rolled-back' | 'unknown'
 
@@ -66,9 +66,9 @@ export interface SafetyNetSpec {
   cleanup?: (name: string) => string[]
   /**
    * Timer nets: a read that tells the state of THIS change (bound to the net name): still waiting
-   * for confirmation, kept, not in effect (rolled back by the device or by Hopline), or unknown.
+   * for confirmation, kept, not in effect (rolled back by the device or by Netaira), or unknown.
    * Anything the parser does not recognise is `unknown`, never `confirmed` (Phase 5 review H2/L3).
-   * `absent`: the output is a history Hopline can read and this change's commit is not in it (used
+   * `absent`: the output is a history Netaira can read and this change's commit is not in it (used
    * only right after a commit that did not answer, to say it never reached the device).
    */
   /** `complete`: the read ended at the device prompt (not capped, timed out or interrupted). */
@@ -76,9 +76,9 @@ export interface SafetyNetSpec {
   templates: readonly NetTemplate[]
 }
 
-/** The snapshot / session name: `hopline-` and 8 lowercase hex digits, made by main. */
-export const NET_NAME_RE = /^hopline-[0-9a-f]{8}$/
-const NAME = 'hopline-[0-9a-f]{8}'
+/** The snapshot / session name: `netaira-` and 8 lowercase hex digits, made by main. */
+export const NET_NAME_RE = /^netaira-[0-9a-f]{8}$/
+const NAME = 'netaira-[0-9a-f]{8}'
 
 /** Minutes a timer net waits for confirmation. */
 export const NET_MINUTES = { min: 1, max: 30, default: 5 } as const
@@ -136,7 +136,7 @@ function junosCommits(out: string): JunosCommit[] {
 
 /**
  * Junos: the state of the change whose `commit confirmed` carries the comment `name`. Walks the
- * commits made after it, oldest first: Hopline's confirm (`name-ok`) keeps it, Hopline's rollback
+ * commits made after it, oldest first: Netaira's confirm (`name-ok`) keeps it, Netaira's rollback
  * (`name-undo`) or the device's own automatic rollback (`by root via other`) undoes it. Any other
  * commit after it (another admin, another tool) makes the state unknown: a plain commit would have
  * confirmed it, a `rollback` would not have. Positional `rollback 1` is only safe while the change is
@@ -168,7 +168,7 @@ export function junosNetState(out: string, name: string): NetState {
 /**
  * Junos: the history is readable and holds no commit with this change's comment, and the newest
  * commit is not a pending `commit confirmed` (which could be ours with the comment printed in a way
- * we do not read). Only meaningful right after Hopline's own commit line did not answer.
+ * we do not read). Only meaningful right after Netaira's own commit line did not answer.
  */
 export function junosNetAbsent(out: string, name: string): boolean {
   const rows = junosCommits(out)
@@ -177,7 +177,7 @@ export function junosNetAbsent(out: string, name: string): boolean {
 
 /**
  * EOS: the state of configuration session `name` in `show configuration sessions`. The table must
- * be there; a missing session is not in effect (the commit timer, or Hopline's abort, deleted it;
+ * be there; a missing session is not in effect (the commit timer, or Netaira's abort, deleted it;
  * EOS keeps a committed session as `completed`). The name must end at whitespace: a session whose
  * name extends ours is not ours (Phase 8 review B-7). A missing row counts only when the read was
  * `complete` (it ended at the prompt) and shows no pager or truncation marker; otherwise `unknown`.
@@ -185,10 +185,10 @@ export function junosNetAbsent(out: string, name: string): boolean {
 export function eosNetState(out: string, name: string, complete = false): NetState {
   if (!/^\s*Name\s+State\b/m.test(out)) return 'unknown'
   // EOS prints the table in fixed-width columns: our name (16 characters) overflows the Name column,
-  // so the state follows it with no space (`hopline-0a1b2c3dpendingCommitTimer  admin`). After the
+  // so the state follows it with no space (`netaira-0a1b2c3dpendingCommitTimer  admin`). After the
   // name comes either whitespace and the state, or directly a state word that ends the line or is
-  // followed by column padding (two spaces or more). `hopline-0a1b2c3d-x …` or
-  // `hopline-0a1b2c3dcompleted pending` (a session whose name extends ours) is not our row.
+  // followed by column padding (two spaces or more). `netaira-0a1b2c3d-x …` or
+  // `netaira-0a1b2c3dcompleted pending` (a session whose name extends ours) is not our row.
   const row = new RegExp(`^[ \\t]*(?:\\*[ \\t]*)?${name}(?:[ \\t]+(\\S+)|(pendingCommitTimer|completed|pending)(?: {2,}|[ \\t]*$))`, 'm').exec(out)
   if (!row) return complete && !/--\s*More\s*--|output truncated|<--- More --->/i.test(out) ? 'rolled-back' : 'unknown'
   const state = row[1] ?? row[2]
@@ -203,7 +203,7 @@ export const SAFETY_NETS: Readonly<Partial<Record<PlatformId, SafetyNetSpec>>> =
     label: 'commit confirmed',
     timer: true,
     describe: (m) => `Junos rolls the change back by itself after ${m} minute${m === 1 ? '' : 's'} unless you confirm it.`,
-    // Every Hopline commit carries a comment bound to the change (Phase 5 review H1/L3): the change's
+    // Every Netaira commit carries a comment bound to the change (Phase 5 review H1/L3): the change's
     // own `commit confirmed` is `<name>`, the confirm `<name>-ok`, the rollback `<name>-undo`, so the
     // check reads the state of THIS change, not of whatever commit is newest.
     session: (name, m) => ({ ...CONFIG_SESSIONS.junos, commit: [`commit confirmed ${m} comment ${name}`], exit: ['exit configuration-mode'] }),
@@ -214,7 +214,7 @@ export const SAFETY_NETS: Readonly<Partial<Record<PlatformId, SafetyNetSpec>>> =
     actionFailed: [/^error: /im, /shared configuration database modified/i],
     check: {
       command: 'show system commit',
-      // `0   2025-… by admin via cli commit confirmed, rollback in 5mins` + `    hopline-…` while it waits.
+      // `0   2025-… by admin via cli commit confirmed, rollback in 5mins` + `    netaira-…` while it waits.
       state: junosNetState,
       absent: junosNetAbsent
     },

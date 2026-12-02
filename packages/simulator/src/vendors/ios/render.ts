@@ -105,7 +105,7 @@ export function showVersion(d: Device): string {
   const boot = new Date(d.bootedAt)
   const reloadAt = d.bootedAt - 381_000
   // The legal notices, license table and board IDs make show version ~85 lines; real IOS pages it.
-  // The lab default leaves them out so it fits one screen (Hopline's e2e expects the prompt after
+  // The lab default leaves them out so it fits one screen (Netaira's e2e expects the prompt after
   // it); `d.vendor.showVersionFull` restores the doc's full layout (the golden test sets it).
   const full = d.vendor['showVersionFull'] === true
   const text = `Cisco IOS XE Software, Version ${padded}

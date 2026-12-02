@@ -52,7 +52,7 @@ export function attachTerminal(tabId: string, slot: HTMLElement): () => void {
 
 /** tabId → number of times its TerminalView subtree mounted. Must stay 1 for a tab's lifetime. */
 const mounts = new Map<string, number>()
-;(window as unknown as { __hoplinePanes: unknown }).__hoplinePanes = {
+;(window as unknown as { __netairaPanes: unknown }).__netairaPanes = {
   mounts: (): Record<string, number> => Object.fromEntries(mounts)
 }
 

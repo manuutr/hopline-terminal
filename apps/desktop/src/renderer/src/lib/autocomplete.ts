@@ -11,7 +11,7 @@
  *   parsed. Nothing is ever sent to get them. Every value is device-supplied text that accepting a
  *   completion would type back into the device, so each kind has a strict whitelist.
  */
-import { complete, PROFILES, resolve, type Candidate, type LiveSource, type LiveValues, type ModeId, type PlatformId } from '@hopline/cli-model'
+import { complete, PROFILES, resolve, type Candidate, type LiveSource, type LiveValues, type ModeId, type PlatformId } from '@netaira/cli-model'
 import { cleanTerminalText, promptState } from '@shared/cli'
 
 export interface Suggestion {

@@ -1,4 +1,4 @@
-import { PROFILES, RISK_ORDER, resolve, type ConfirmSpec, type ModeId, type PipeStage, type Resolution, type Risk } from '@hopline/cli-model'
+import { PROFILES, RISK_ORDER, resolve, type ConfirmSpec, type ModeId, type PipeStage, type Resolution, type Risk } from '@netaira/cli-model'
 import type { GuardPlatform } from './platforms'
 
 /**

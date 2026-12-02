@@ -1,5 +1,5 @@
-import { NET_MINUTES, safetyNet, type PlatformId } from '@hopline/cli-model'
-import { classify, MAX_COMMAND_LENGTH } from '@hopline/guard'
+import { NET_MINUTES, safetyNet, type PlatformId } from '@netaira/cli-model'
+import { classify, MAX_COMMAND_LENGTH } from '@netaira/guard'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { userInfo } from 'node:os'
 import { z } from 'zod'
@@ -132,10 +132,10 @@ export interface ProposeOpts {
 export function netFor(platform: PlatformId, choice: ProposalInput['safety_net'], minutes: number): { info: ChangeNet; net?: { spec: NonNullable<ReturnType<typeof safetyNet>>; name: string; minutes: number } } {
   const spec = choice === 'rollback_lines' ? undefined : safetyNet(platform)
   if (!spec) {
-    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'the assistant chose not to use the device safety net' : 'this platform has no safety net Hopline Terminal can arm'
+    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'the assistant chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
     return { info: { kind: 'rollback-lines', label: 'rollback lines', detail: `No device safety net (${why}): rolling back runs the rollback lines below.` } }
   }
-  const name = `hopline-${randomBytes(4).toString('hex')}`
+  const name = `netaira-${randomBytes(4).toString('hex')}`
   return { info: { kind: spec.kind, label: spec.label, detail: spec.describe(minutes), ...(spec.timer ? { minutes } : {}) }, net: { spec, name, minutes } }
 }
 
@@ -264,7 +264,7 @@ export class Proposals implements ChangeProposer {
     const checked = checkProposal(platform, commands, { user, net: netCtx })
     if ('decision' in checked) return refuse(checked.decision, checked.reason, checked.kind)
 
-    // M4: the team policy also covers every line Hopline itself will send for this change: the
+    // M4: the team policy also covers every line Netaira itself will send for this change: the
     // platform wrapper (enter, commit, leave, discard) and the safety net's own lines and reads
     // (arm, learn, the timer check, confirm, rollback, cleanup). A net line the policy blocks would
     // otherwise be refused at send time, after the change is live (no undo). Checked before the
@@ -488,7 +488,7 @@ export class Proposals implements ChangeProposer {
   }
 
   /**
-   * A read-only command Hopline will not auto-run for the model (a ping or traceroute to a name:
+   * A read-only command Netaira will not auto-run for the model (a ping or traceroute to a name:
    * the DNS lookup is a way out of the network). One click runs it; read-only mode refuses it.
    * Every outcome is audited.
    */
@@ -503,7 +503,7 @@ export class Proposals implements ChangeProposer {
     }
     if (this.d.settings.get().aiReadOnly) return refuse(`${why}; in read-only mode the assistant only pings or traces IP addresses`)
     const rationale = typeof input.reason === 'string' ? stripInvisible(input.reason) : ''
-    const { approved, why: w } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, notice: `${why}. Hopline Terminal runs it only if you click Approve.` }, signal)
+    const { approved, why: w } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, notice: `${why}. Netaira runs it only if you click Approve.` }, signal)
     const approver = userInfo().username
     if (!approved) {
       const reason = w === 'user' ? 'rejected by user' : w === 'timeout' ? 'approval timed out' : 'run cancelled before approval'

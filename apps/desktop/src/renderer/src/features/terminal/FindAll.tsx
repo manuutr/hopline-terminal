@@ -6,7 +6,7 @@ import { findInBuffers, resolveHit, type FindHit } from '../../lib/findall'
 import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
 
-export const openFindAll = (): void => void window.dispatchEvent(new Event('hopline:find-all'))
+export const openFindAll = (): void => void window.dispatchEvent(new Event('netaira:find-all'))
 
 /** Search the scrollback of every open terminal; Enter or click jumps to the line. */
 export function FindAll(): React.JSX.Element {
@@ -17,8 +17,8 @@ export function FindAll(): React.JSX.Element {
   const tabs = useUi((s) => s.tabs)
   useEffect(() => {
     const on = () => setOpen(true)
-    window.addEventListener('hopline:find-all', on)
-    return () => window.removeEventListener('hopline:find-all', on)
+    window.addEventListener('netaira:find-all', on)
+    return () => window.removeEventListener('netaira:find-all', on)
   }, [])
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 120)

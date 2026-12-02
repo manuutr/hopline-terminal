@@ -15,7 +15,7 @@ test('assistant suggests a question about the disabled interface on screen', asy
 test('CLI excerpts honor read-only and stage only the reviewed line', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ text: 'Try this observation.\n\n```cli\nshow clock\nshow version\n```' })
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: true }), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: true }), hop.llm.ollama.url)
   await page.reload()
   await hop.connect('core-sw1')
   const composer = page.getByPlaceholder(/Ask about core-sw1/)
@@ -38,13 +38,13 @@ test('CLI excerpts honor read-only and stage only the reviewed line', async ({ h
 
 test('selected terminal lines attach to a collapsible composer excerpt', async ({ hop }) => {
   const { page } = hop
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.type('show interfaces status\r')
   await expect.poll(hop.termText).toContain('Duplex')
   await page.evaluate(() => {
-    const t = (window as unknown as { __hoplineTest: { raw(): import('@xterm/xterm').Terminal } }).__hoplineTest.raw()
+    const t = (window as unknown as { __netairaTest: { raw(): import('@xterm/xterm').Terminal } }).__netairaTest.raw()
     const buf = t.buffer.active
     for (let i = buf.viewportY; i < buf.length; i++) {
       if (buf.getLine(i)?.translateToString(true).includes('Gi1/0/2')) { t.select(0, i, 7); return }

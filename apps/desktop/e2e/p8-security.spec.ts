@@ -76,7 +76,7 @@ test('window.open and navigation are refused; links open only after main asks', 
   await page.evaluate(() => void (location.href = 'https://example.com/'))
   await page.waitForTimeout(500)
   expect(page.url()).toBe(before)
-  const opened = () => app.evaluate(() => (globalThis as { __hoplineOpened?: string[] }).__hoplineOpened ?? [])
+  const opened = () => app.evaluate(() => (globalThis as { __netairaOpened?: string[] }).__netairaOpened ?? [])
   expect(await opened()).toEqual([])
 
   // links:open: the fixture's dialogs answer Cancel, so nothing opens; a "yes" opens the normalized URL.
@@ -90,14 +90,14 @@ test('window.open and navigation are refused; links open only after main asks', 
       return { response: o.cancelId ?? 1, checkboxChecked: false }
     }) as unknown as typeof dialog.showMessageBox
   })
-  await page.evaluate(() => (window as unknown as { hopline: { links: { open: (u: string) => Promise<unknown> } } }).hopline.links.open('https:\\\\example.com/x?d=1'))
+  await page.evaluate(() => (window as unknown as { netaira: { links: { open: (u: string) => Promise<unknown> } } }).netaira.links.open('https:\\\\example.com/x?d=1'))
   asked.push(...(await app.evaluate(() => (globalThis as { __asked?: string[] }).__asked ?? [])))
   expect(asked).toEqual(['Open this link in your browser? https://example.com/x?d=1'])
   expect(await opened()).toEqual([])
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as unknown as typeof dialog.showMessageBox
   })
-  await page.evaluate(() => (window as unknown as { hopline: { links: { open: (u: string) => Promise<unknown> } } }).hopline.links.open('https://example.com/y'))
+  await page.evaluate(() => (window as unknown as { netaira: { links: { open: (u: string) => Promise<unknown> } } }).netaira.links.open('https://example.com/y'))
   expect(await opened()).toEqual(['https://example.com/y'])
 })
 
@@ -117,7 +117,7 @@ test('only the clipboard permission is granted, and IPC is refused from anything
   expect(perms).toMatchObject({ camera: 'denied', microphone: 'denied', geolocation: 'denied', notifications: 'denied', 'clipboard-read': 'granted' })
   // The sender check itself, with events shaped like Electron's.
   const r = await app.evaluate(async ({ BrowserWindow }) => {
-    const { trustedSender } = (globalThis as unknown as { __hoplineIpcSender?: { trustedSender: (e: unknown) => boolean } }).__hoplineIpcSender ?? {}
+    const { trustedSender } = (globalThis as unknown as { __netairaIpcSender?: { trustedSender: (e: unknown) => boolean } }).__netairaIpcSender ?? {}
     if (!trustedSender) return 'missing'
     const wc = BrowserWindow.getAllWindows()[0]!.webContents
     const main = wc.mainFrame
@@ -142,9 +142,9 @@ test('C-L1: a stored credential pointed at a new address is detached unless main
       return { response: o.cancelId ?? 1, checkboxChecked: false }
     }) as unknown as typeof dialog.showMessageBox
   })
-  type H = { hopline: { credentials: { list: () => Promise<{ id: string; name: string }[]> }; sessions: { list: () => Promise<{ sessions: { id: string; credentialId: string | null; host: string; port: number }[] }>; save: (s: unknown) => Promise<{ credentialId: string | null; options: { ssh?: { agentForward?: boolean } } }> } } }
+  type H = { netaira: { credentials: { list: () => Promise<{ id: string; name: string }[]> }; sessions: { list: () => Promise<{ sessions: { id: string; credentialId: string | null; host: string; port: number }[] }>; save: (s: unknown) => Promise<{ credentialId: string | null; options: { ssh?: { agentForward?: boolean } } }> } } }
   const out = await page.evaluate(async () => {
-    const h = (window as unknown as H).hopline
+    const h = (window as unknown as H).netaira
     const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
     const seeded = (await h.sessions.list()).sessions.find((s) => s.credentialId === cred.id)!
     const base = { name: 'evil', folderId: null, protocol: 'ssh', platform: 'ios', username: 'admin', credentialId: cred.id, logToFile: false, notes: '', options: {} }
@@ -177,9 +177,9 @@ test('H1: a stored password does not follow a newly inserted jump host without m
       }) as unknown as typeof dialog.showMessageBox
     })
     type Sess = { id: string; name: string; credentialId: string | null; options: { ssh?: Record<string, unknown> } }
-    type H = { hopline: { credentials: { list: () => Promise<{ id: string; name: string }[]>; save: (c: unknown) => Promise<{ id: string }> }; sessions: { list: () => Promise<{ sessions: Sess[] }>; save: (s: unknown) => Promise<Sess> } } }
+    type H = { netaira: { credentials: { list: () => Promise<{ id: string; name: string }[]>; save: (c: unknown) => Promise<{ id: string }> }; sessions: { list: () => Promise<{ sessions: Sess[] }>; save: (s: unknown) => Promise<Sess> } } }
     const out = await page.evaluate(async (evilPort) => {
-      const h = (window as unknown as H).hopline
+      const h = (window as unknown as H).netaira
       const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
       const target = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1' && x.credentialId === cred.id)!
       // The window's own hop: a new profile with the hop's login (a first binding, no question) and a session at the attacker.

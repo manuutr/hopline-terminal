@@ -14,7 +14,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[hopline] render error:', error, info.componentStack)
+    console.error('[netaira] render error:', error, info.componentStack)
     // Opt-in only; main scrubs it (the component stack is not sent).
     reportRenderError(error)
   }

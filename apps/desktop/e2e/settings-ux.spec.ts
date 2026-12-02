@@ -2,10 +2,10 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { treeRow, MOD, expect, showSessions, test, keyLabel } from './fixtures'
 
 const termOptions = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __hoplineTest: { options: () => { fontSize: number; cursorStyle: string; background?: string } | null } }).__hoplineTest.options())
-const notes = (app: ElectronApplication) => app.evaluate(() => [...((globalThis as { __hoplineNotes?: { kind: string; title: string; body: string }[] }).__hoplineNotes ?? [])])
+  page.evaluate(() => (window as unknown as { __netairaTest: { options: () => { fontSize: number; cursorStyle: string; background?: string } | null } }).__netairaTest.options())
+const notes = (app: ElectronApplication) => app.evaluate(() => [...((globalThis as { __netairaNotes?: { kind: string; title: string; body: string }[] }).__netairaNotes ?? [])])
 
-test('settings search finds any setting and lands on its row; openSettings and hopline:// deep links do too', async ({ hop }) => {
+test('settings search finds any setting and lands on its row; openSettings and netaira:// deep links do too', async ({ hop }) => {
   const { page, app } = hop
   await page.keyboard.press(`${MOD}+Comma`)
   const dlg = page.getByRole('dialog', { name: 'Settings' })
@@ -42,14 +42,14 @@ test('settings search finds any setting and lands on its row; openSettings and h
   await page.keyboard.press('Escape')
 
   // A deep link from the OS (dev hook: delivered the way open-url / second-instance deliver it).
-  await app.evaluate((_e, url) => (globalThis as { __hoplineDeepLink?: (u: string) => void }).__hoplineDeepLink!(url), 'hopline://settings/notifications/notifyDisconnects')
+  await app.evaluate((_e, url) => (globalThis as { __netairaDeepLink?: (u: string) => void }).__netairaDeepLink!(url), 'netaira://settings/notifications/notifyDisconnects')
   await expect(dlg).toBeVisible()
   // A link only navigates: the row is shown, its section heading has focus, never the switch (review M7).
   await expect(dlg.locator('[data-setting-key="notifyDisconnects"]')).toBeInViewport()
   await expect(dlg.locator('[data-settings-section="notifications"] [data-settings-heading]')).toBeFocused()
   await page.keyboard.press('Escape')
   // Anything not in the registry is ignored.
-  await app.evaluate((_e, url) => (globalThis as { __hoplineDeepLink?: (u: string) => void }).__hoplineDeepLink!(url), 'hopline://connect/evil.example')
+  await app.evaluate((_e, url) => (globalThis as { __netairaDeepLink?: (u: string) => void }).__netairaDeepLink!(url), 'netaira://connect/evil.example')
   await page.waitForTimeout(300)
   await expect(dlg).toBeHidden()
 })
@@ -110,7 +110,7 @@ test('desktop notifications: an unexpected disconnect is notified (recorded, nev
   expect(n.title).toBe('Disconnected · core-sw1')
 
   // Off in Settings: the next drop is not notified.
-  await page.evaluate(() => window.hopline.settings.update({ notifyDisconnects: false }))
+  await page.evaluate(() => window.netaira.settings.update({ notifyDisconnects: false }))
   await hop.connect('dist-eos1')
   await page.waitForTimeout(10_500)
   await hop.sims.eos.close()
@@ -123,7 +123,7 @@ test('desktop notifications: an approval waiting is notified once; the card stil
   hop.llm.ollama.script.push({
     tools: [{ name: 'propose_config_change', arguments: { commands: ['interface Gi1/0/2', 'description E2E-NOTE'], rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show running-config interface Gi1/0/2', expect: 'description E2E-NOTE' }] } }]
   })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+I`)
@@ -139,13 +139,13 @@ test('desktop notifications: an approval waiting is notified once; the card stil
   await expect(page.locator('[data-proposal="config"]')).toBeVisible()
   await expect
     .poll(async () => (await notes(app)).filter((n) => n.kind === 'approval'))
-    .toEqual([{ kind: 'approval', title: 'Approval waiting · core-sw1', body: 'A change of 2 lines waits for your approval in Hopline Terminal.' }])
+    .toEqual([{ kind: 'approval', title: 'Approval waiting · core-sw1', body: 'A change of 2 lines waits for your approval in Netaira.' }])
 })
 
 test('keymap editor: a clash already in the keymap (say, from an older version) is listed and reset in one click', async ({ hop }) => {
   const { page } = hop
   // Written past the editor (which refuses clashes), like a keymap kept from an older version.
-  await page.evaluate(() => window.hopline.keymap.set({ 'pane.splitRight': ['Mod+K'] }))
+  await page.evaluate(() => window.netaira.keymap.set({ 'pane.splitRight': ['Mod+K'] }))
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await page.keyboard.press(`${MOD}+Comma`)

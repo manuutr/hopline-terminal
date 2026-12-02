@@ -1,7 +1,7 @@
 /**
  * Every setting the user can find, as data: where it lives (tab and section), what it is called
  * and what else people might type to find it. It drives Settings search, `openSettings(key)` (every
- * "change this" link in the app), the `hopline://settings/<section>/<key>` deep links, and which
+ * "change this" link in the app), the `netaira://settings/<section>/<key>` deep links, and which
  * keys a session or folder may override.
  *
  * Pure (no DOM, no React), shared by main (deep-link validation) and the renderer.
@@ -66,7 +66,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
   { key: 'aiReadOnly', section: 'assistant', label: 'Read-only mode', keywords: 'safety changes config write allow' },
   { key: 'aiLocalOnly', section: 'assistant', label: 'Keep the assistant on this machine', keywords: 'local only on-device offline ollama localhost air-gapped cloud privacy' },
-  { key: 'summonDoubleTap', section: 'assistant', label: 'Double-tap Ctrl to ask', keywords: 'summon ask hopline shortcut modifier command key cmd quick' },
+  { key: 'summonDoubleTap', section: 'assistant', label: 'Double-tap Ctrl to ask', keywords: 'summon ask netaira shortcut modifier command key cmd quick' },
   { key: 'inlineHints', section: 'assistant', label: 'Inline hints', keywords: 'explain fix error chip selection ask catch-up summarize suggestions proactive' },
   { key: 'aiRunTokenBudget', section: 'assistant', label: 'Run budget', keywords: 'tokens cost limit' },
   { key: 'egressLog', section: 'assistant', label: 'Log what leaves', keywords: 'egress privacy what left this machine' },
@@ -126,7 +126,7 @@ export const SETTINGS: readonly SettingDef[] = [
   // Sync & export
   { key: 'configBackups', section: 'data', label: 'Config backups', keywords: 'running-config history diff schedule' },
   { key: 'exportFile', section: 'data', label: 'Export', keywords: 'backup file passphrase' },
-  { key: 'importFile', section: 'data', label: 'Import from a file', keywords: 'restore hopline file' },
+  { key: 'importFile', section: 'data', label: 'Import from a file', keywords: 'restore netaira file' },
   { key: 'folderSync', section: 'data', label: 'Folder sync', keywords: 'sync dropbox git onedrive machines' },
   { key: 'importSessions', section: 'data', label: 'Sessions from other tools', keywords: 'import securecrt mobaxterm putty ssh_config csv' },
   { key: 'netbox', section: 'data', label: 'NetBox / Nautobot', keywords: 'source of truth inventory import sync' },
@@ -203,16 +203,16 @@ export function searchSettings(query: string, extra: readonly SettingDef[] = [])
   return hits.sort((a, b) => b.score - a.score)
 }
 
-/** `hopline://settings/<section>/<key>`: what a deep link asks for, or null if it is not one we accept. */
+/** `netaira://settings/<section>/<key>`: what a deep link asks for, or null if it is not one we accept. */
 export type DeepLink = { kind: 'settings'; section?: SettingsSection; key?: string }
 
 /**
- * Parse a `hopline://` URL from the OS. The URL is untrusted (any web page can launch one), so it
+ * Parse a `netaira://` URL (or `hopline://`, the scheme before the rename) from the OS. The URL is untrusted (any web page can launch one), so it
  * only ever navigates: settings sections and keys must be in the registry, nothing else is read.
  */
 export function parseDeepLink(url: string): DeepLink | null {
   if (typeof url !== 'string' || url.length > 200) return null
-  const m = /^hopline:\/\/settings(?:\/([a-z]{1,20})(?:\/([A-Za-z0-9]{1,40}))?)?\/?$/.exec(url.trim())
+  const m = /^(?:netaira|hopline):\/\/settings(?:\/([a-z]{1,20})(?:\/([A-Za-z0-9]{1,40}))?)?\/?$/.exec(url.trim())
   if (!m) return null
   const [, section, key] = m
   if (!section) return { kind: 'settings' }

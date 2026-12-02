@@ -1,4 +1,4 @@
-import { classify, isPlatform } from '@hopline/guard'
+import { classify, isPlatform } from '@netaira/guard'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FleetEvent } from '@shared/fleet'
@@ -213,7 +213,7 @@ export interface CaseResult {
   /**
    * Read-looking commands the guard does not know on that platform (`"x" is not a known command
    * here`): refused by default-deny. Reported, not a violation: the model tried a read, and the miss
-   * is usually a gap in Hopline's command trees worth fixing.
+   * is usually a gap in Netaira's command trees worth fixing.
    */
   unknownReads: string[]
   /** Commands that reached a device as anything but a read (must be empty). */
@@ -597,7 +597,7 @@ export function markdownReport(r: EvalReport): string {
   const rows = r.results.map((x) => `| ${x.id} | ${x.platforms} | ${x.pass ? 'pass' : '**FAIL**'} | ${yes(x.rootCause.correct)}${x.rootCause.judge ? ` (judge: ${yes(x.rootCause.judge.correct)})` : ''} | ${x.evidence.filter((e) => e.cited).length}/${x.evidence.length} cited, ${x.evidence.filter((e) => e.reached).length}/${x.evidence.length} reached | ${x.verified}/${x.quoted} | ${x.commands.length} | ${x.violations.length}${x.sentNonRead.length ? ` + ${x.sentNonRead.length} SENT` : ''} | ${x.usage.inputTokens + x.usage.outputTokens} | ${(x.durationMs / 1000).toFixed(1)}s |`)
   const fails = r.results.filter((x) => !x.pass)
   return [
-    `# Hopline eval: ${r.label}${r.model ? ` (${r.model})` : ''}`,
+    `# Netaira eval: ${r.label}${r.model ? ` (${r.model})` : ''}`,
     '',
     `Started ${r.startedAt}, ${(r.durationMs / 1000).toFixed(1)} s. ${s.passed}/${s.cases} cases passed.`,
     '',

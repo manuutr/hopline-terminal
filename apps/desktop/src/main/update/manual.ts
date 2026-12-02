@@ -43,7 +43,7 @@ const LINUX_FILES = {
 export function installerAsset(f: InstallerFacts, version: string): { file: string; action: InstallerAction } | null {
   if (!VERSION.test(version)) return null
   if (f.arch !== 'x64' && f.arch !== 'arm64') return null
-  const p = `Hopline-Terminal-${version}`
+  const p = `Netaira-${version}`
   if (f.platform === 'win32') return { file: `${p}-win-${f.arch}.exe`, action: 'install' }
   if (f.platform === 'darwin') return { file: `${p}-mac-${f.arch}.dmg`, action: 'install' }
   if (f.platform !== 'linux' || !f.linuxPackage) return null

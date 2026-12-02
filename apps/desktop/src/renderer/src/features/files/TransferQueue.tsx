@@ -26,7 +26,7 @@ function copy(text: string, what: string): void {
 }
 
 function Row({ it }: { it: TransferItem }): React.JSX.Element {
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   const pct = it.size > 0 ? Math.min(100, (it.done / it.size) * 100) : it.state === 'done' ? 100 : 0
   const eta = it.state === 'running' && it.speed > 0 && it.size > 0 ? formatDuration((it.size - it.done) / it.speed) : ''
   const Dir = it.direction === 'upload' ? ArrowUpFromLine : ArrowDownToLine
@@ -179,7 +179,7 @@ export function TransferQueue({ open, compact }: { open: boolean; compact: boole
   const finished = items.filter((i) => i.state !== 'running' && i.state !== 'queued').length
   const active = items.length - finished
   const elsewhere = allItems.length - allItems.filter((i) => items.includes(i)).length
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   const chooseDir = () =>
     void api
       .chooseDownloadDir()

@@ -10,7 +10,7 @@ import { PolicyLockedError, SettingsService } from '../src/main/settings'
 
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, ipcMain: { handle: () => {} } }))
 
-const parse = (o: object) => parsePolicy(JSON.stringify({ version: 1, ...o }), '/etc/hopline/policy.json')
+const parse = (o: object) => parsePolicy(JSON.stringify({ version: 1, ...o }), '/etc/netaira/policy.json')
 
 describe('policy: updates and crash reports (Phase 7)', () => {
   it('parses the new keys into locks', () => {
@@ -35,7 +35,7 @@ describe('policy: updates and crash reports (Phase 7)', () => {
 
 describe('settings: the overlay and the locks for the new keys', () => {
   const make = (locks: PolicyLocks | null) => {
-    const db = openDb(join(mkdtempSync(join(tmpdir(), 'hopline-p7-')), 'h.db'))
+    const db = openDb(join(mkdtempSync(join(tmpdir(), 'netaira-p7-')), 'h.db'))
     return new SettingsService(new Repo(db), undefined, undefined, () => locks)
   }
 
@@ -55,7 +55,7 @@ describe('settings: the overlay and the locks for the new keys', () => {
   })
 
   it('the user choice survives a policy that is later removed', () => {
-    const db = openDb(join(mkdtempSync(join(tmpdir(), 'hopline-p7-')), 'h.db'))
+    const db = openDb(join(mkdtempSync(join(tmpdir(), 'netaira-p7-')), 'h.db'))
     const repo = new Repo(db)
     new SettingsService(repo).update({ crashReports: true, updateChannel: 'beta' })
     expect(new SettingsService(repo, undefined, undefined, () => ({ ...NO_LOCKS, crashReportsDisabled: true, updateChannel: 'stable' })).get()).toMatchObject({ crashReports: false, updateChannel: 'stable' })

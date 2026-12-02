@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
-import { ACK, ByteQueue, CRC_REQUEST, EOT, NAK, frameBlock, receiveFile, sendFile, type ModemIO } from '@hopline/transports'
+import { ACK, ByteQueue, CRC_REQUEST, EOT, NAK, frameBlock, receiveFile, sendFile, type ModemIO } from '@netaira/transports'
 import type { AuditEntry } from '../src/main/db/audit'
 import { TransferService, type FilesHost } from '../src/main/files/service'
 import { TabModem } from '../src/session-host/modem'
@@ -20,7 +20,7 @@ import { FilesSchemas } from '../src/main/ipc/files'
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null }, dialog: {}, ipcMain: { handle: () => {}, on: () => {} }, nativeImage: {}, shell: {} }))
 
-const root = mkdtempSync(join(tmpdir(), 'hopline-modem-'))
+const root = mkdtempSync(join(tmpdir(), 'netaira-modem-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 

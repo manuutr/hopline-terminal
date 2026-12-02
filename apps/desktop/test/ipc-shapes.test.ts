@@ -131,7 +131,7 @@ beforeAll(async () => {
   })
   await vault.init()
   const repo = new Repo(db, vault.key)
-  const exportTo = join(dir, 'out.hopline')
+  const exportTo = join(dir, 'out.netaira')
   const pickers: Pickers = {
     openKeyFile: async () => keyFile,
     saveExport: async () => exportTo,
@@ -223,7 +223,7 @@ beforeAll(async () => {
   // Trust UX: the egress log holds one request recorded the way llm/egress.ts records it.
   const egress = new EgressLog(db, vault.key)
   await egress.record({ provider: 'anthropic', model: 'claude-opus-5-5', destination: 'api.anthropic.com', source: 'agent', sessionName: 'r1', runId: 'run-1', body: { model: 'claude-opus-5-5', messages: [{ role: 'user', content: 'show version' }] } })
-  handlers = { ...handlers, ...trustHandlers({ egress, policy: PolicyService.none(), audit: new AuditLog(db), saveFile: async (name) => join(dir, name.startsWith('hopline-audit-') ? name : 'egress.jsonl') }) }
+  handlers = { ...handlers, ...trustHandlers({ egress, policy: PolicyService.none(), audit: new AuditLog(db), saveFile: async (name) => join(dir, name.startsWith('netaira-audit-') ? name : 'egress.jsonl') }) }
   // Phase 7: updates (no updater in a test: a dev build never checks) and crash reports (a stub transport).
   const crash = new CrashReporting({ settings: () => settings.get(), locks: () => NO_LOCKS, known: () => [], version: '0.7.0', builtInDsn: '', fetch: async () => ({ status: 200, headers: { get: () => null } }), dumpsDir: () => join(dir, 'dumps'), confirm: async () => true })
   const updates = new UpdateService({ backend: () => { throw new Error('no updater in tests') }, settings: () => settings.get(), locks: () => NO_LOCKS, version: '0.7.0', mode: () => 'auto', openSessions: () => 0, emit: () => {}, releaseUrl: () => null, dev: true, installOnQuit: false })

@@ -2,7 +2,7 @@ import { PROVIDERS, isAccount, providerName } from '@shared/providers'
 import { execFileSync } from 'node:child_process'
 import { closeSync, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
-import { PLATFORMS } from '@hopline/guard'
+import { PLATFORMS } from '@netaira/guard'
 import { parseEndpoint } from '@shared/ollama'
 import { localOnlyRefusal, policyImpliesLocalOnly } from '@shared/local-only'
 import { NO_LOCKS, type PolicyInfo, type PolicyLocks } from '@shared/policy'
@@ -15,7 +15,8 @@ import { parseDsn } from '@shared/privacy'
  * Where it is read from:
  *  1. the admin-managed location for the OS (below). When a file exists there, it is the policy:
  *     nothing a user can set (an environment variable) replaces it;
- *  2. otherwise `HOPLINE_POLICY` (a file path), for deployments that set it in a managed
+ *     The location from before the rename (Hopline) is still read when the new one has no file;
+ *  2. otherwise `NETAIRA_POLICY` (or `HOPLINE_POLICY`, its name before the rename; a file path), for deployments that set it in a managed
  *     environment, and for tests. A path that is set but missing or unreadable fails closed.
  *  3. otherwise: no policy.
  *
@@ -23,7 +24,9 @@ import { parseDsn } from '@shared/privacy'
  * on, AI off, and a banner with the reason.
  */
 
-export const POLICY_ENV = 'HOPLINE_POLICY'
+export const POLICY_ENV = 'NETAIRA_POLICY'
+/** The variable's name before the rename (1.7.0): still read, so existing deployments keep their policy. */
+export const LEGACY_POLICY_ENV = 'HOPLINE_POLICY'
 /** The largest policy file read (a policy is a few lines; anything larger is refused). */
 export const MAX_POLICY_BYTES = 256 * 1024
 
@@ -48,6 +51,13 @@ function regQueryCommonAppData(): string {
 }
 
 export function adminPolicyPath(platform: NodeJS.Platform = process.platform, programData: () => string = windowsProgramData): string {
+  if (platform === 'win32') return `${programData()}\\Netaira\\policy.json`
+  if (platform === 'darwin') return '/Library/Application Support/Netaira/policy.json'
+  return '/etc/netaira/policy.json'
+}
+
+/** Where admins put the policy before the rename (1.7.0). Still enforced: dropping it would fail open. */
+export function legacyAdminPolicyPath(platform: NodeJS.Platform = process.platform, programData: () => string = windowsProgramData): string {
   if (platform === 'win32') return `${programData()}\\Hopline\\policy.json`
   if (platform === 'darwin') return '/Library/Application Support/Hopline/policy.json'
   return '/etc/hopline/policy.json'
@@ -89,7 +99,7 @@ export const PolicySchema = z
       .optional(),
     maxRunTokenBudget: z.number().int().min(5_000).max(4_000_000).optional(),
     requireEgressLog: z.boolean().optional(),
-    /** `true`: Hopline never checks for updates (Settings shows "Managed by policy"). */
+    /** `true`: Netaira never checks for updates (Settings shows "Managed by policy"). */
     disableUpdates: z.boolean().optional(),
     updateChannel: z.enum(['stable', 'beta']).optional(),
     /** `true`: crash reports cannot be turned on. A policy can never turn them on for a user. */
@@ -140,7 +150,7 @@ export function locksOf(p: Policy): PolicyLocks {
 }
 
 /**
- * Fail closed: read-only on, AI off, logging required, and every command Hopline sends refused
+ * Fail closed: read-only on, AI off, logging required, and every command Netaira sends refused
  * (snippets, backups, send-to-many too: the broken file may have meant to block them; review L7).
  */
 export const FAIL_CLOSED: PolicyLocks = {
@@ -261,6 +271,8 @@ const exists = (p: string): boolean => {
 
 export interface LoadOptions {
   adminPath?: string
+  /** The admin location from before the rename; checked after adminPath. */
+  legacyAdminPath?: string
   env?: NodeJS.ProcessEnv
 }
 
@@ -269,7 +281,9 @@ export function loadPolicy(o: LoadOptions = {}): PolicyInfo {
   const env = o.env ?? process.env
   const admin = o.adminPath ?? adminPolicyPath(process.platform)
   if (exists(admin)) return readPolicy(admin)
-  const fromEnv = env[POLICY_ENV]?.trim()
+  const legacyAdmin = o.legacyAdminPath ?? (o.adminPath === undefined ? legacyAdminPolicyPath(process.platform) : undefined)
+  if (legacyAdmin && exists(legacyAdmin)) return readPolicy(legacyAdmin)
+  const fromEnv = env[POLICY_ENV]?.trim() || env[LEGACY_POLICY_ENV]?.trim()
   if (fromEnv) return readPolicy(fromEnv)
   return { state: 'none', source: null, locks: NO_LOCKS }
 }
@@ -299,7 +313,7 @@ export class PolicyService {
     const allowed = this.locks.allowedProviders
     const label = provider === 'ollama' ? 'Ollama' : `${providerName(provider)} (cloud)`
     if (allowed && !allowed.includes(provider)) return `${label} is not allowed by the team policy (allowed: ${allowed.length ? allowed.join(', ') : 'none'}).`
-    if (isAccount(provider) && this.locks.egressLogRequired) return 'Team policy requires the complete network request. An account client only exposes the masked prompt Hopline Terminal hands to it.'
+    if (isAccount(provider) && this.locks.egressLogRequired) return 'Team policy requires the complete network request. An account client only exposes the masked prompt Netaira hands to it.'
     if (provider === 'ollama' && endpoint !== undefined && this.locks.allowedOllamaEndpoints) {
       const u = parseEndpoint(endpoint)
       const origin = u ? `${u.protocol}//${u.host}` : ''

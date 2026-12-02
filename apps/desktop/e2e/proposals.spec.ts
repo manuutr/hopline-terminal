@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { AuditRow } from '../src/shared/types'
 import { runtime } from '../../../packages/simulator/src/index.ts'
-import { MOD, expect, sizeWindow, test, type Hopline } from './fixtures'
+import { MOD, expect, sizeWindow, test, type Netaira } from './fixtures'
 
 /**
  * Proposals v2 end to end (ARCHITECTURE §6.3): the approval card with its rollback plan, verify
@@ -9,14 +9,14 @@ import { MOD, expect, sizeWindow, test, type Hopline } from './fixtures'
  * timer expiring; the copied-line flag. The model is the Ollama fake: nothing leaves the machine.
  */
 
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
-async function connectModel(hop: Hopline, device: string) {
+async function connectModel(hop: Netaira, device: string) {
   const { page } = hop
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect(device)
   await page.keyboard.press(`${MOD}+I`)
@@ -30,7 +30,7 @@ async function connectModel(hop: Hopline, device: string) {
   return composer
 }
 
-const audit = (page: Page) => page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).hopline.audit.list(100))
+const audit = (page: Page) => page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).netaira.audit.list(100))
 
 const change = (token: string, iface = 'Gi1/0/2') => ({
   commands: [`interface ${iface}`, `description ${token}`],
@@ -109,7 +109,7 @@ test('proposal: verify fails, the user rolls back (configure replace, app-owned)
   expect(rows.find((r) => r.decision === 'rolled-back')).toMatchObject({ source: 'safety-net' })
 })
 
-test('proposal: the device timer expires before a confirm (EOS commit timer); Hopline Terminal reports the device rolled back', async ({ hop }) => {
+test('proposal: the device timer expires before a confirm (EOS commit timer); Netaira reports the device rolled back', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push(
     {

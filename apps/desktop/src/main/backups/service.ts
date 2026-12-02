@@ -1,5 +1,5 @@
-import { BACKUP_COMMANDS, PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
-import { classify, redact } from '@hopline/guard'
+import { BACKUP_COMMANDS, PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
+import { classify, redact } from '@netaira/guard'
 import type { BackupResult, BackupSchedule, BackupText, BackupTrigger } from '@shared/backups'
 import { bindingHostname, cleanTerminalText, clusterHostnames, configHostnames, deviceError, hostBound, sameHost, unbindablePrompt } from '@shared/cli'
 import { userInfo } from 'node:os'
@@ -122,7 +122,7 @@ export class BackupService {
       return fail('skipped', reason)
     }
     const command = BACKUP_COMMANDS[platform]
-    // The guard is the gate even for Hopline's own commands.
+    // The guard is the gate even for Netaira's own commands.
     const v = classify(command, platform)
     if (v.kind !== 'read') {
       this.audit(s, command, 'blocked', `${why}: not read-only (${v.reason})`)
@@ -400,8 +400,8 @@ export class BackupService {
   /** Check schedules every 30 s while the app runs, and once shortly after start (catch-up). */
   start(firstDelayMs = 10_000): void {
     if (this.timer) return
-    setTimeout(() => void this.tick().catch((e) => console.error('[hopline] backup schedule:', e)), firstDelayMs)
-    this.timer = setInterval(() => void this.tick().catch((e) => console.error('[hopline] backup schedule:', e)), TICK_MS)
+    setTimeout(() => void this.tick().catch((e) => console.error('[netaira] backup schedule:', e)), firstDelayMs)
+    this.timer = setInterval(() => void this.tick().catch((e) => console.error('[netaira] backup schedule:', e)), TICK_MS)
   }
 
   stop(): void {

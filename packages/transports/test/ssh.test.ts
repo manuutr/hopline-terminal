@@ -308,7 +308,7 @@ describe('SshTransport auth', () => {
   it('agent auth falls back to keyboard-interactive, and agentForward requests forwarding', async () => {
     // A fake agent with no identities: agent auth fails, then k-i takes the stored password.
     // Windows agents (Win32-OpenSSH, 1Password) listen on a named pipe; elsewhere it's a Unix socket.
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-agent-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-agent-'))
     const sockPath = process.platform === 'win32' ? `\\\\.\\pipe\\${basename(dir)}` : join(dir, 'agent.sock')
     const agent: Server = createServer((c) => {
       c.on('data', () => c.write(Buffer.from([0, 0, 0, 5, 12, 0, 0, 0, 0]))) // IDENTITIES_ANSWER, 0 keys

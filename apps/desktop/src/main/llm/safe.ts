@@ -1,5 +1,5 @@
 import { NetworkPrivacy } from './network-privacy'
-import { redact } from '@hopline/guard'
+import { redact } from '@netaira/guard'
 import type { ChatMessage, LlmProvider, Part, TurnRequest, TurnResult } from './types'
 
 /** Reasoning text forwarded per turn, for every provider (Ollama and the account clients also cap their own). */

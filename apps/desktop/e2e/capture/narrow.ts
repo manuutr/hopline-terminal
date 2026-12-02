@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { expect, sizeWindow } from '../fixtures'
 
-export const OUT = process.env['HOPLINE_SHOTS_OUT'] ?? join(__dirname, '../../../../docs/design/screens')
+export const OUT = process.env['NETAIRA_SHOTS_OUT'] ?? join(__dirname, '../../../../docs/design/screens')
 export const NARROW = [
   { w: 1100, h: 700 },
   { w: 900, h: 640 }
@@ -23,7 +23,7 @@ export async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<voi
     localStorage.setItem('hopline.theme', t)
     document.documentElement.classList.toggle('dark', t === 'dark')
     document.documentElement.style.colorScheme = t
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
   }, theme)
 }
 

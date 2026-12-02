@@ -65,7 +65,7 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await expect(versions.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
 
   // Export (redacted) goes through main's save dialog.
-  const out = join(mkdtempSync(join(tmpdir(), 'hopline-bk-')), 'core.txt')
+  const out = join(mkdtempSync(join(tmpdir(), 'netaira-bk-')), 'core.txt')
   await stubDialogs(hop.app, { save: out })
   await dialog.getByRole('button', { name: 'Export' }).click()
   await page.getByRole('menuitem', { name: 'Export (secrets redacted)' }).click()
@@ -75,7 +75,7 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   expect(file).not.toContain('104D000A0618')
 
   // Every capture is in the audit log as a backup.
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string }[]> } } }).hopline.audit.list(50))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; command: string }[]> } } }).netaira.audit.list(50))
   expect(audit.filter((a) => a.source === 'backup' && a.command === 'show running-config').length).toBeGreaterThanOrEqual(3)
 })
 

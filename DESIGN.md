@@ -1,10 +1,10 @@
-# Hopline workspace design
+# Netaira workspace design
 
-Hopline is an Electron desktop terminal for network engineers. The working surface is xterm.js 6 with WebGL and a DOM fallback. React and Zustand own the session tree, workspace splits and docked assistant. Tailwind maps CSS custom properties to renderer utilities. Radix, cmdk, Sonner and resizable panels supply the existing interaction primitives. Inter and JetBrains Mono ship locally.
+Netaira is an Electron desktop terminal for network engineers. The working surface is xterm.js 6 with WebGL and a DOM fallback. React and Zustand own the session tree, workspace splits and docked assistant. Tailwind maps CSS custom properties to renderer utilities. Radix, cmdk, Sonner and resizable panels supply the existing interaction primitives. Inter and JetBrains Mono ship locally.
 
 ## Design decisions and phase order
 
-1. **Foundation.** Keep Hopline’s signal teal for focus and selection. Use five quiet elevation steps, solid readable text and translucent shadows. Offer dark, light, system and high contrast. Use 4 px spacing, 4/6/8/12 px radii, tabular numerals and 16 px line icons. Standardize feedback, navigation and large surfaces at 120, 200 and 320 ms. OS and application reduced motion take priority. [Geist colors](https://vercel.com/geist/colors) · [Tailwind durations](https://tailwindcss.com/docs/transition-duration)
+1. **Foundation.** Keep Netaira’s signal teal for focus and selection. Use five quiet elevation steps, solid readable text and translucent shadows. Offer dark, light, system and high contrast. Use 4 px spacing, 4/6/8/12 px radii, tabular numerals and 16 px line icons. Standardize feedback, navigation and large surfaces at 120, 200 and 320 ms. OS and application reduced motion take priority. [Geist colors](https://vercel.com/geist/colors) · [Tailwind durations](https://tailwindcss.com/docs/transition-duration)
 2. **Terminal output.** Keep the device transcript selectable. Give wide device output its own horizontal viewport. Keep raw output available alongside semantic colors. Put timestamp, copy, rerun, attachment and error actions on the associated command. Mark restored history at its buffer position. Keep the reader’s position during incoming output. [Warp blocks](https://docs.warp.dev/terminal/blocks)
 3. **Liveness.** Derive state, activity, timing and alerts from transport events. Give each connection state a distinct shape. Keep retries and urgent syslog lines local to the affected pane. Show an unavailable RTT when no measurement exists. [Upstash metrics](https://upstash.com/docs/redis/howto/metrics-and-charts)
 4. **Workspace.** Preserve device names and their distinguishing suffixes. Use a moving selection rail, vendor pills and matched text in the sidebar. Surface recency, onboarding progress and drop positions where they help choose a device. Keep a mounted terminal across splits, moves and tab changes. Snap dividers to useful proportions. [Zed workspace](https://zed.dev/features) · [Linear search](https://linear.app/docs/search)
@@ -19,7 +19,7 @@ Capture interactions against isolated development fixtures. The user guide keeps
 
 ## Microinteractions in 1.0
 
-A single teal indicator travels between device tabs, leaving a soft edge beneath the selected tab. Segmented choices use the same movement. Switch thumbs briefly compress on press, a narrow band crosses loading rows, and notification icons settle as the toast arrives. Swiping a notification dismisses it. The indicator moves with a 200 ms transform, and reduced motion shows the destination immediately. These are original Hopline controls informed by the motion study. [Guanmo’s UI Moments reference](https://x.com/guanmo_ai/status/2125922208421978615)
+A single teal indicator travels between device tabs, leaving a soft edge beneath the selected tab. Segmented choices use the same movement. Switch thumbs briefly compress on press, a narrow band crosses loading rows, and notification icons settle as the toast arrives. Swiping a notification dismisses it. The indicator moves with a 200 ms transform, and reduced motion shows the destination immediately. These are original Netaira controls informed by the motion study. [Guanmo’s UI Moments reference](https://x.com/guanmo_ai/status/2125922208421978615)
 
 ## Premium polish in 1.4
 

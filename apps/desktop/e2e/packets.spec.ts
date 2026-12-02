@@ -1,14 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deviceFs, makeIosDevice, resolvePath, startSim } from '../../../packages/simulator/src/index.ts'
-import { expect, MOD, showSessions, sizeWindow, stubDialogs, test, type Hopline, waitForWorkspace } from './fixtures'
+import { expect, MOD, showSessions, sizeWindow, stubDialogs, test, type Netaira, waitForWorkspace } from './fixtures'
 
 // Exercise the same two DNS frames readers download in the public walkthrough.
 function dnsCapture(): Buffer {
   return readFileSync(join(__dirname, '../../../docs/examples/dns-failure/name-error.pcap'))
 }
 
-async function showPackets({ page }: Hopline) {
+async function showPackets({ page }: Netaira) {
   await page.keyboard.press(MOD + '+K')
   const palette = page.getByRole('combobox', { name: 'Command palette' })
   await palette.fill('Packet capture')
@@ -49,8 +49,8 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
   try {
     const { page, app, llm } = hop
     await page.evaluate(async ({ port, endpoint }) => {
-      await window.hopline.settings.update({ aiReadOnly: false, aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b', egressLog: true })
-      await window.hopline.sessions.save({ folderId: null, name: 'Packet lab', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })
+      await window.netaira.settings.update({ aiReadOnly: false, aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b', egressLog: true })
+      await window.netaira.sessions.save({ folderId: null, name: 'Packet lab', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })
     }, { port: sim.port, endpoint: llm.ollama.url })
     await page.reload()
     await showSessions(page)
@@ -80,7 +80,7 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     expect(commands[1]).toContain('match any')
     expect(commands.at(-2)).toMatch(/ stop$/)
     expect(commands.at(-1)).toMatch(/^no monitor capture/)
-    expect(await page.evaluate(() => window.hopline.transfer.list())).toMatchObject([{ state: 'done', protocol: 'scp', direction: 'download', done: bytes.length }])
+    expect(await page.evaluate(() => window.netaira.transfer.list())).toMatchObject([{ state: 'done', protocol: 'scp', direction: 'download', done: bytes.length }])
     await page.getByText('Busiest conversations by bytes').click()
     await expect(page.getByRole('table', { name: 'TCP and UDP conversations' })).toContainText('192.0.2.53:53')
     await page.getByRole('button', { name: 'udp.stream == 0' }).click()
@@ -91,10 +91,10 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     await page.getByText('Decoded header fields').click()
     await expect(page.getByRole('region', { name: 'Selected frame' })).toContainText('dns.flags.rcode')
     await expect(page.getByRole('region', { name: 'Selected frame' })).toContainText('DNS response code 3 (NXDOMAIN)')
-    if (process.env.HOPLINE_SHOTS) {
-      await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'packets.png') })
+    if (process.env.NETAIRA_SHOTS) {
+      await page.screenshot({ path: join(process.env.NETAIRA_SHOTS, 'packets.png') })
       await sizeWindow(app, page, 820, 620)
-      await page.screenshot({ path: join(process.env.HOPLINE_SHOTS, 'packets-narrow.png') })
+      await page.screenshot({ path: join(process.env.NETAIRA_SHOTS, 'packets-narrow.png') })
     }
     await page.getByRole('button', { name: 'Show full protocol details' }).click()
     await expect(page.getByLabel('Local protocol details')).toContainText('printer.invalid')
@@ -109,17 +109,17 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     expect(sent).not.toContain(bytes.toString('base64'))
     await page.getByRole('button', { name: 'Apply suggested display filter' }).click()
     await expect(page.getByRole('textbox', { name: 'Wireshark display filter' })).toHaveValue('frame.number == 2')
-    const log = await page.evaluate(() => window.hopline.egress.list({ limit: 5 }))
+    const log = await page.evaluate(() => window.netaira.egress.list({ limit: 5 }))
     expect(log.some((r) => r.source === 'packets')).toBe(true)
     await page.getByRole('button', { name: 'Save capture as…' }).click()
     await expect.poll(() => { try { return readFileSync(saved).equals(bytes) } catch { return false } }).toBe(true)
     await page.getByRole('button', { name: 'New capture…' }).click()
     await page.getByRole('button', { name: 'Open capture…' }).click()
     await expect(frames.getByRole('row')).toHaveCount(3)
-    const transfer = (await page.evaluate(() => window.hopline.transfer.list()))[0]!
+    const transfer = (await page.evaluate(() => window.netaira.transfer.list()))[0]!
     writeFileSync(join(hop.dir, transfer.localName), Buffer.concat([bytes, Buffer.from([0])]))
     const changed = await page.evaluate(async (id) => {
-      try { await window.hopline.packets.open({ kind: 'download', transferId: id }); return '' }
+      try { await window.netaira.packets.open({ kind: 'download', transferId: id }); return '' }
       catch (e) { return String(e) }
     }, transfer.id)
     expect(changed).toContain('downloaded file changed')
@@ -151,7 +151,7 @@ test('a filter reaches late frames and a bad expression preserves the previous r
 test('attach and drop appliance captures into chat without a terminal session', async ({ hop }) => {
   const { page, app, llm } = hop
   await page.evaluate(async (endpoint) => {
-    await window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b' })
+    await window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: endpoint, ollamaModel: 'qwen3:8b' })
   }, llm.ollama.url)
   await page.reload()
   await waitForWorkspace(page)

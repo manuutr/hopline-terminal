@@ -1,5 +1,5 @@
-import type { Transport } from '@hopline/transports'
-import { Forwards, SshTransport, TransportError } from '@hopline/transports'
+import type { Transport } from '@netaira/transports'
+import { Forwards, SshTransport, TransportError } from '@netaira/transports'
 import { StringDecoder } from 'node:string_decoder'
 import { startsOnConnect, type ForwardSpec, type ForwardStatus } from '@shared/files'
 import type { HostToMain, ModemResult, ModemSpec, OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
@@ -31,7 +31,7 @@ const NOTICE_QUIET_MS = 150
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, '')
 /** Keys typed while a paced paste runs are held (and sent after it) up to this many characters. */
 const MAX_HELD = 4096
-const DIM = (s: string) => `\r\n\x1b[2m[hopline] ${s}\x1b[0m\r\n`
+const DIM = (s: string) => `\r\n\x1b[2m[netaira] ${s}\x1b[0m\r\n`
 
 /** Port-like object (Electron's MessagePortMain in the host, a fake in tests). */
 export interface TabPort {
@@ -103,7 +103,7 @@ export class HostTab implements ExecTarget {
   private echo: boolean | undefined
   private echoMisses = 0
   private echoProbe: { started: number; text: string; timer: NodeJS.Timeout } | null = null
-  /** Text Hopline typed and could not confirm erased (the line may hold it), until the user clears the line. */
+  /** Text Netaira typed and could not confirm erased (the line may hold it), until the user clears the line. */
   private unsentText: string | null = null
   /** An XMODEM/YMODEM transfer owns the connection (session-host/modem.ts). */
   private modem: TabModem | null = null
@@ -196,7 +196,7 @@ export class HostTab implements ExecTarget {
    */
   private above(text: string): string {
     if (!this.line) return DIM(text)
-    return `\r\x1b[2K\x1b[2m[hopline] ${text}\x1b[0m\r\n${this.line}`
+    return `\r\x1b[2K\x1b[2m[netaira] ${text}\x1b[0m\r\n${this.line}`
   }
 
   /** The device output after its last line break (a prompt, a half-typed command), capped. */
@@ -597,7 +597,7 @@ export class HostTab implements ExecTarget {
   markUnsent(text: string): void {
     this.unsentText = text
     this.notice(
-      `The device's input line may still hold "${text.slice(0, 60)}", typed by Hopline Terminal but not sent (Enter was not pressed). Clear it with Ctrl-U or Ctrl-C before pressing Enter; Hopline Terminal types nothing on this session until you do.`
+      `The device's input line may still hold "${text.slice(0, 60)}", typed by Netaira but not sent (Enter was not pressed). Clear it with Ctrl-U or Ctrl-C before pressing Enter; Netaira types nothing on this session until you do.`
     )
   }
 

@@ -110,7 +110,7 @@ export function configBody(d: Device): string[] {
   const order = ['bash-shell', 'nxapi', 'scp-server', 'tunnel', 'ospf', 'eigrp', 'bgp', 'pim', 'interface-vlan', 'hsrp', 'lacp', 'dhcp', 'vpc', 'lldp', 'bfd', 'nv overlay']
   for (const f of [...order, ...KNOWN_FEATURES.filter((x) => !order.includes(x))]) if (feature(d, f) && f !== 'ssh') out.push(`feature ${f}`)
   out.push('')
-  out.push(`username ${d.user} password 5 $5$Hopline$sim  role network-admin`)
+  out.push(`username ${d.user} password 5 $5$Netaira$sim  role network-admin`)
   if (d.services['cdp'] === false) out.push('no cdp enable')
   if (d.motd !== undefined) out.push(`banner motd #${d.motd}#`)
   for (const a of d.acls) {

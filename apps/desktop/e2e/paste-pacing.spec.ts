@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
 const setClipboard = (page: Page, text: string) =>
-  page.evaluate((t) => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set(t), text)
+  page.evaluate((t) => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set(t), text)
 
 const strip = (page: Page) => page.locator('[data-paste-progress]')
 
@@ -27,7 +27,7 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
   const { page } = hop
   await hop.connect('core-sw1')
   // Main pushes the new pacing to open tabs at once (no reconnect).
-  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 700 }))
+  await page.evaluate(() => window.netaira.settings.update({ pasteLineDelayMs: 700 }))
 
   // 1. Four lines, 700 ms apart: in order, with "n of 4 lines sent" while it runs.
   const started = Date.now()
@@ -41,7 +41,7 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
   await expect.poll(hop.termText).toMatch(/show clock[\s\S]*show privilege[\s\S]*show users[\s\S]*show history[\s\S]*core-sw1#\s*$/)
 
   // 2. Esc while it runs: the line being sent finishes, nothing after it goes, the terminal says so.
-  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 1500 }))
+  await page.evaluate(() => window.netaira.settings.update({ pasteLineDelayMs: 1500 }))
   await pasteLines(page, 'show inventory\nshow arp\nshow cdp neighbors\nshow interfaces status\n', 4)
   await expect(strip(page)).toContainText('1 of 4 lines sent')
   await page.keyboard.press('Escape')
@@ -53,14 +53,14 @@ test('paste pacing: lines go one by one in order with progress in the strip; Esc
   expect(text).not.toMatch(/show arp|show cdp neighbors|show interfaces status/)
 
   // 3. Back to the default (0): the same paste goes at once, with no progress strip.
-  await page.evaluate(() => window.hopline.settings.update({ pasteLineDelayMs: 0 }))
+  await page.evaluate(() => window.netaira.settings.update({ pasteLineDelayMs: 0 }))
   await pasteLines(page, 'show clock\nshow users\n', 2)
   await expect.poll(hop.termText).toMatch(/Paste stopped[\s\S]*show clock[\s\S]*show users[\s\S]*core-sw1#\s*$/)
   await expect(strip(page)).toHaveCount(0)
 
   // 4. A per-session override paces this session although Settings say 0 (applied to the open tab).
   await page.evaluate(async () => {
-    const h = window.hopline
+    const h = window.netaira
     const s = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
     const store = await h.ux.overrides.get()
     await h.ux.overrides.set({ ...store, sessions: { ...store.sessions, [s.id]: { pasteLineDelayMs: 800 } } })

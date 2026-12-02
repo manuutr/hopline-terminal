@@ -1,4 +1,4 @@
-import { CONFIG_SESSIONS, getPlatform, matchParam, PLATFORM_IDS, PROFILES, type CommandNode, type ModeId, type ParamDef, type PlatformId } from '@hopline/cli-model'
+import { CONFIG_SESSIONS, getPlatform, matchParam, PLATFORM_IDS, PROFILES, type CommandNode, type ModeId, type ParamDef, type PlatformId } from '@netaira/cli-model'
 
 /**
  * Lines for the routing sweep (Phase 4 fix-round review R1/X1): every runnable command of a mode's

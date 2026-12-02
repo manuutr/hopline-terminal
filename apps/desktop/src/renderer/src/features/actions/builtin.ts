@@ -265,7 +265,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     when: () => !!ui().activeTabId,
     run: () => {
       const id = ui().activeTabId
-      if (id) window.hopline.term.sendBreak(id)
+      if (id) window.netaira.term.sendBreak(id)
     }
   },
   // Serial consoles: the modem-control lines, also shown (and clickable) in the status bar.
@@ -299,7 +299,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     category: 'Terminal',
     icon: Highlighter,
     keywords: 'colors syntax',
-    run: async () => ui().setSettings(await window.hopline.settings.update({ termHighlight: !ui().settings?.termHighlight }))
+    run: async () => ui().setSettings(await window.netaira.settings.update({ termHighlight: !ui().settings?.termHighlight }))
   },
   { id: 'app.knownHosts', title: 'Known hosts…', category: 'Sessions', icon: KeyRound, keywords: 'ssh host keys fingerprints import', run: openKnownHosts },
   // ------------------------------------------------------------ assistant
@@ -314,10 +314,10 @@ export const BUILTIN_ACTIONS: Action[] = [
     run: () => ui().set({ aiOpen: !ui().aiOpen })
   },
   {
-    // Ask Hopline (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
+    // Ask Netaira (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
     // keymap rules keep for the device (Ctrl+Space is NUL), and ⌘Space is Spotlight on macOS.
     id: 'ai.summon',
-    title: 'Ask Hopline',
+    title: 'Ask Netaira',
     category: 'Assistant',
     icon: MessageSquare,
     keywords: 'ask assistant ai summon question quick inline siri',
@@ -334,7 +334,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     run: async () => {
       // Locked by the team policy: say so instead of sending a change main would refuse.
       if (useTrust.getState().policy.locks.readOnly) return void toast.info('Read-only mode is managed by policy', { description: 'Your administrator turned it on. Ask them to change it.' })
-      ui().setSettings(await window.hopline.settings.update({ aiReadOnly: !ui().settings?.aiReadOnly }))
+      ui().setSettings(await window.netaira.settings.update({ aiReadOnly: !ui().settings?.aiReadOnly }))
     }
   },
   { id: 'egress.open', title: 'What left this machine', category: 'App', icon: ScrollText, keywords: 'egress sent requests prompts provider log trust privacy', run: () => useTrust.getState().openEgress(true) },
@@ -357,7 +357,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     icon: Moon,
     run: () => {
       const t = toggleTheme()
-      void window.hopline.settings.update({ theme: t }).then((next) => ui().setSettings(next))
+      void window.netaira.settings.update({ theme: t }).then((next) => ui().setSettings(next))
     }
   },
   { id: 'app.settings', title: 'Settings…', category: 'App', icon: Settings2, keywords: 'preferences api key', keys: ['Mod+,'], run: () => openSettings() },
@@ -403,7 +403,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     keywords: 'onboarding checklist tour help first run',
     run: () => useOnboarding.getState().reopen()
   },
-  ...(__HOPLINE_DEV_LAB__ ? [{
+  ...(__NETAIRA_DEV_LAB__ ? [{
     id: 'app.lab',
     title: 'Open the simulator lab',
     category: 'Sessions',

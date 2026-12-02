@@ -7,7 +7,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(() => {}, { error: () => {}, suc
 
 let onEvent: ((e: MultiEvent) => void) | undefined
 vi.stubGlobal('window', {
-  hopline: { multi: { onEvent: (f: (e: MultiEvent) => void) => ((onEvent = f), () => {}), info: async () => null } },
+  netaira: { multi: { onEvent: (f: (e: MultiEvent) => void) => ((onEvent = f), () => {}), info: async () => null } },
   addEventListener: () => {},
   removeEventListener: () => {},
   dispatchEvent: () => true

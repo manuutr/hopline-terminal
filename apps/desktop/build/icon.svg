@@ -1,12 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <!--
-    Hopline mark: one hop from a device you are on (ring) to the next (filled), over an arc.
-    Colours from docs/design/VISUAL-DIRECTION.md: canvas #0d0e10, surface #121316, accent #5ec9b6.
+    Netaira mark: an A drawn as a three-node topology. The apex is the device you are on; the two
+    feet are where the session and the assistant reach; the crossbar is the link between them.
+    Ground #0b1020, gradient #5ee7ff → #8b5cf6 (the assistant's colours), apex #eef1ff.
     Regenerate the png/ico/icns with `npm run icons` (scripts/icons.mjs) after editing.
   -->
-  <rect x="80" y="80" width="864" height="864" rx="196" fill="#121316"/>
+  <defs>
+    <linearGradient id="link" x1="300" y1="720" x2="724" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5ee7ff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="80" y="80" width="864" height="864" rx="196" fill="#0b1020"/>
   <rect x="81" y="81" width="862" height="862" rx="195" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
-  <path d="M 296 604 A 216 216 0 0 1 728 604" fill="none" stroke="#5ec9b6" stroke-width="60"/>
-  <circle cx="296" cy="604" r="74" fill="#121316" stroke="#5ec9b6" stroke-width="44"/>
-  <circle cx="728" cy="604" r="92" fill="#5ec9b6"/>
+  <path d="M 322 712 L 512 300 L 702 712 M 398 560 L 626 560" fill="none" stroke="url(#link)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="300" r="64" fill="#eef1ff"/>
+  <circle cx="322" cy="712" r="64" fill="#5ee7ff"/>
+  <circle cx="702" cy="712" r="64" fill="#8b5cf6"/>
 </svg>

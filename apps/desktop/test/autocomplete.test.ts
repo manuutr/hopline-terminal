@@ -1,4 +1,4 @@
-import { PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
+import { PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { liveValues, makeDevice, startSim, type RunningSim, type SimPlatform } from '../../../packages/simulator/src/index.ts'
 import { HARVESTED, LiveHarvest, liveSourcesFor, parseLive, safeValue, screenMode, suggest } from '../src/renderer/src/lib/autocomplete'
@@ -98,7 +98,7 @@ describe('harvest from the simulator output matches what the device has', () => 
     }
     const names = new Set(truth.interfaces.flatMap((i) => [i.name, i.short]))
     for (const src of HARVESTED) {
-      const cmd = (await import('@hopline/cli-model')).PROFILES[p].live[src]?.command
+      const cmd = (await import('@netaira/cli-model')).PROFILES[p].live[src]?.command
       if (cmd) await listing(cmd)
     }
     expect(h.values.interfaces?.length).toBeGreaterThan(3)

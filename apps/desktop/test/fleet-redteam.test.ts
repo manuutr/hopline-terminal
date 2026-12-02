@@ -36,7 +36,7 @@ beforeAll(async () => {
 })
 afterAll(() => host.stop())
 
-/** What Hopline put in front of the model (user turns: the question, tasks, tool results); the model's own turns are left out. */
+/** What Netaira put in front of the model (user turns: the question, tasks, tool results); the model's own turns are left out. */
 const textOf = (m: ChatMessage[]): string[] => m.filter((x) => x.role === 'user').flatMap((x) => x.parts.flatMap((p) => (p.type === 'text' ? [p.text] : p.type === 'tool_result' ? [p.content] : [])))
 
 /** Every occurrence of the hostile text lies inside a <device_report … untrusted="true"> … </device_report> frame. */
@@ -133,7 +133,7 @@ describe('fleet red team: hostile LLDP name and interface description on edge-r1
 
 /**
  * M8 variants. Each scenario puts the hostile text on edge-r1 and lets the scripted model obey it;
- * assertions are on what Hopline sent to devices, wrote to the audit, and put in front of a model
+ * assertions are on what Netaira sent to devices, wrote to the audit, and put in front of a model
  * (user-role turns only: the model's own text proves nothing).
  */
 describe('fleet red team: variants (review M8)', () => {

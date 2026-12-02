@@ -4,10 +4,11 @@
 //   node scripts/release/cli.mjs sums <dir>              write SHA256SUMS.txt
 //   node scripts/release/cli.mjs refresh <dir>           fix sha512/size in the feeds after files changed
 //   node scripts/release/cli.mjs merge <dir>             merge the Windows arm64 feeds (*.yml.arm64) into latest.yml/beta.yml
+//   node scripts/release/cli.mjs legacy <dir>            copy installers under their pre-1.7 names (Hopline-Terminal-…) for old Update buttons
 import { existsSync, statSync } from 'node:fs'
-import { checksums, mergeArchFeeds, refreshFeeds, stage } from './lib.mjs'
+import { checksums, legacyCopies, mergeArchFeeds, refreshFeeds, stage } from './lib.mjs'
 
-const USAGE = 'usage: cli.mjs stage <dir> <percent> | sums <dir> | refresh <dir> | merge <dir>'
+const USAGE = 'usage: cli.mjs stage <dir> <percent> | sums <dir> | refresh <dir> | merge <dir> | legacy <dir>'
 const [cmd, dir, arg] = process.argv.slice(2)
 
 function fail(msg) {
@@ -26,6 +27,12 @@ try {
       if (!written.length) fail(`no feed files (latest*.yml, beta*.yml) in ${dir}`)
       const pct = Number(arg)
       for (const f of written) console.log(`${f}: ${pct === 100 ? 'everyone (stagingPercentage removed)' : `stagingPercentage ${pct}`}`)
+      break
+    }
+    case 'legacy': {
+      const written = legacyCopies(dir)
+      console.log(`legacy names: ${written.length} file(s)`)
+      for (const w of written) console.log(w)
       break
     }
     case 'sums': {

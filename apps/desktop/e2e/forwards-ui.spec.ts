@@ -22,7 +22,7 @@ test.afterAll(async () => {
 test('port forwarding: inline field errors instead of toasts; a listening local forward offers Open', async ({ hop }) => {
   const { page } = hop
   await page.evaluate(async (port) => {
-    await window.hopline.sessions.save({ folderId: null, name: 'eos-fwd-ui', host: '127.0.0.1', port, protocol: 'ssh', platform: 'eos', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} } as never)
+    await window.netaira.sessions.save({ folderId: null, name: 'eos-fwd-ui', host: '127.0.0.1', port, protocol: 'ssh', platform: 'eos', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} } as never)
   }, eos.port)
   await page.reload()
   await page.getByText('eos-fwd-ui', { exact: true }).first().dblclick()

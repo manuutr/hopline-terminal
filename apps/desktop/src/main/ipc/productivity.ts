@@ -1,4 +1,4 @@
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import { z } from 'zod'
 import type { ProductivityStore } from '../productivity/store'
 import { KeymapSchema, SnippetScopeSchema } from '../productivity/store'

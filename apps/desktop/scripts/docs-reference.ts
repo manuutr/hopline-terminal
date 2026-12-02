@@ -56,11 +56,11 @@ const DEFAULTS: Record<string, string> = {
   filesOnConnect: 'Off',
   autoReconnect: 'On',
   reopenLastLayout: 'Off',
-  logDir: '`Documents/Hopline/logs`',
+  logDir: '`Documents/Netaira/logs`',
   logTemplate: '`%S_%Y-%M-%D_%h-%m-%s.log`',
   logTimestamps: 'Off',
   logRotateDaily: 'On',
-  termTheme: 'Hopline Terminal (follows the app theme)',
+  termTheme: 'Netaira (follows the app theme)',
   termFontFamily: 'Bundled JetBrains Mono',
   termFontSize: '13 px, line height 1.2',
   termCursorStyle: 'Bar, blinking',
@@ -90,7 +90,7 @@ const DEFAULTS: Record<string, string> = {
 const DESCRIPTIONS: Record<string, string> = {
   workspaceTour: 'Take a four-stop tour of saved sessions, the terminal, workspace chat and packet captures.',
   aiModel: 'Pick a model from the provider\'s list (Anthropic, OpenAI and Gemini list the models your key can use; Codex CLI lists ChatGPT\'s; Ollama lists the server\'s), or choose Other model… and type its ID. ChatGPT and GitHub Copilot can keep the account default. The header chip in the Assistant panel changes it too.',
-  aiEffort: 'How long the model thinks before it answers: Model default (Hopline Terminal sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort.',
+  aiEffort: 'How long the model thinks before it answers: Model default (Netaira sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort.',
   aiAccount: 'Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it.',
   aiRunTokenBudget: 'Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum.',
   termFontSize: 'Font size and line height of the terminal.',
@@ -107,7 +107,7 @@ const DESCRIPTIONS: Record<string, string> = {
   netbox: 'Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault.',
   crashReportDsn: 'Where crash reports go when you turn them on: the release\'s built-in DSN, your own Sentry or GlitchTip DSN, or the team policy\'s.',
   updateAutoCheck: 'Check GitHub Releases every six hours. GitHub sees your IP address and which version you download.',
-  exportFile: 'Export folders, sessions, credential profiles, portable settings and known hosts to one encrypted `.hopline` file (scrypt + AES-256-GCM). Secrets only on explicit opt-in. There is no recovery without the passphrase.',
+  exportFile: 'Export folders, sessions, credential profiles, portable settings and known hosts to one encrypted `.netaira` file (scrypt + AES-256-GCM). Secrets only on explicit opt-in. There is no recovery without the passphrase.',
   configBackups: 'Running-config history per device, diffs and schedules. Opens Config backups. Not part of the export file.'
 }
 
@@ -142,7 +142,7 @@ export function renderSettings(): string {
       lines.push('| Setting | What it does | Default | Key and deep link |', '| --- | --- | --- | --- |')
       for (const s of rows) {
         const what = DESCRIPTIONS[s.key] ?? hints.get(s.key)!
-        lines.push(`| **${cell(s.label)}** | ${cell(what)} | ${cell(DEFAULTS[s.key] ?? '—')} | ${code(s.key)}<br>${code(`hopline://settings/${section}/${s.key}`)} |`)
+        lines.push(`| **${cell(s.label)}** | ${cell(what)} | ${cell(DEFAULTS[s.key] ?? '—')} | ${code(s.key)}<br>${code(`netaira://settings/${section}/${s.key}`)} |`)
       }
       lines.push('')
     }

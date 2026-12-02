@@ -49,7 +49,7 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
       .then((m) => {
         if (disposed || !host.current) return
         mod.current = m
-        const theme = () => (getTheme() !== 'light' ? 'hopline-dark' : 'hopline-light')
+        const theme = () => (getTheme() !== 'light' ? 'netaira-dark' : 'netaira-light')
         const d = m.monaco.editor.createDiffEditor(host.current, {
           readOnly: true,
           originalEditable: false,
@@ -75,10 +75,10 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
         editor.current = d
         const sub = d.onDidUpdateDiff(() => onChangesRef.current((d.getLineChanges() ?? []) as LineChange[]))
         const onTheme = () => m.monaco.editor.setTheme(theme())
-        window.addEventListener('hopline:theme', onTheme)
+        window.addEventListener('netaira:theme', onTheme)
         off = () => {
           sub.dispose()
-          window.removeEventListener('hopline:theme', onTheme)
+          window.removeEventListener('netaira:theme', onTheme)
         }
         setReady(true)
       })

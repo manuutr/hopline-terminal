@@ -29,7 +29,7 @@ const req = (over: Partial<TurnRequest> = {}): TurnRequest => ({
 
 async function codexTurnWith(script: TurnScript): Promise<{ result: Promise<unknown>; sent: () => Record<string, unknown>[]; done: () => Promise<void> }> {
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-hardening-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-hardening-'))
   const key = new DataKey()
   key.setKey(randomBytes(32))
   const settings = new SettingsService(new Repo(db), key)
@@ -183,7 +183,7 @@ describe('opening sign-in links', () => {
 describe('the ChatGPT model list', () => {
   it('runs `codex debug models` once for concurrent asks and reuses the list for 60 s', async () => {
     const db = openDb(':memory:')
-    const root = await mkdtemp(join(tmpdir(), 'hopline-models-'))
+    const root = await mkdtemp(join(tmpdir(), 'netaira-models-'))
     const key = new DataKey()
     key.setKey(randomBytes(32))
     const settings = new SettingsService(new Repo(db), key)

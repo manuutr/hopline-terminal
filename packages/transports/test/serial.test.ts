@@ -306,7 +306,7 @@ describe('open errors', () => {
 
   it('uses the native binding by default and maps its missing-port error', async () => {
     // A name the platform's binding would actually try to open: COMx on Windows, a device node elsewhere.
-    const path = process.platform === 'win32' ? 'COM250' : '/dev/hopline-no-such-port'
+    const path = process.platform === 'win32' ? 'COM250' : '/dev/netaira-no-such-port'
     const t = new SerialTransport({ path, baudRate: 9600, dataBits: 8, parity: 'none', stopBits: 1, flow: 'none' })
     const err = await t.connect().catch((e: unknown) => e)
     expect(err).toMatchObject({ code: 'unreachable', failure: 'not-found' })

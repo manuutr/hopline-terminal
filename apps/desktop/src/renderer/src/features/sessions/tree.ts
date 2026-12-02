@@ -1,4 +1,4 @@
-import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@hopline/guard'
+import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import type { Folder, Session } from '@shared/types'
 
 /**

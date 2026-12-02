@@ -2,7 +2,7 @@
 
 Open Settings with `Mod+,`. **Workspace** has appearance, onboarding and notification preferences. Use **Assistant** to connect a model, **Connections** for keep-alive and logging, or **Terminal** for text, cursor and input. **Show tips** reveals explanations for the current page.
 
-Search for a setting or keyboard shortcut by name or synonym. For example, search for “anti-idle” and press Enter to reach Keep-alive. Links of the form `hopline://settings/<section>/<key>` open the same controls in installed builds.
+Search for a setting or keyboard shortcut by name or synonym. For example, search for “anti-idle” and press Enter to reach Keep-alive. Links of the form `netaira://settings/<section>/<key>` open the same controls in installed builds.
 
 Choose **Save** to apply your edits. Some actions apply immediately, including privacy choices. Settings fixed by your organization show **Managed by policy**. Individual connections can also inherit folder preferences. [Team policy](team-policy.md) · [Per-host overrides](sessions.md#per-host-overrides)
 
@@ -19,137 +19,137 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Reduce motion** | Keep transitions and the terminal cursor still. Your system’s reduced-motion setting also applies. | — | `reduceMotion`<br>`hopline://settings/appearance/reduceMotion` |
-| **Theme** | Dark or light app theme. The terminal follows it unless you pick a terminal theme. | Dark | `theme`<br>`hopline://settings/appearance/theme` |
-| **Button bar** | Show saved snippets above the terminal. This takes effect immediately. | Hidden | `buttonBar`<br>`hopline://settings/appearance/buttonBar` |
-| **Workspace tour** | Take a four-stop tour of saved sessions, the terminal, workspace chat and packet captures. | — | `workspaceTour`<br>`hopline://settings/appearance/workspaceTour` |
-| **Getting started** | Review the getting started checklist in the session sidebar. | Shown until closed | `gettingStarted`<br>`hopline://settings/appearance/gettingStarted` |
-| **Panel sizes** | Restore the default sidebar, assistant and file panel sizes. | — | `panelSizes`<br>`hopline://settings/appearance/panelSizes` |
+| **Reduce motion** | Keep transitions and the terminal cursor still. Your system’s reduced-motion setting also applies. | — | `reduceMotion`<br>`netaira://settings/appearance/reduceMotion` |
+| **Theme** | Dark or light app theme. The terminal follows it unless you pick a terminal theme. | Dark | `theme`<br>`netaira://settings/appearance/theme` |
+| **Button bar** | Show saved snippets above the terminal. This takes effect immediately. | Hidden | `buttonBar`<br>`netaira://settings/appearance/buttonBar` |
+| **Workspace tour** | Take a four-stop tour of saved sessions, the terminal, workspace chat and packet captures. | — | `workspaceTour`<br>`netaira://settings/appearance/workspaceTour` |
+| **Getting started** | Review the getting started checklist in the session sidebar. | Shown until closed | `gettingStarted`<br>`netaira://settings/appearance/gettingStarted` |
+| **Panel sizes** | Restore the default sidebar, assistant and file panel sizes. | — | `panelSizes`<br>`netaira://settings/appearance/panelSizes` |
 
 ### Workspace › Notifications
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Approvals waiting** | A desktop notification when the assistant waits for your approval and Hopline Terminal is not the focused window. | On | `notifyApprovals`<br>`hopline://settings/notifications/notifyApprovals` |
-| **Unexpected disconnects** | A desktop notification when a session drops without you closing it and Hopline Terminal is not the focused window. | On | `notifyDisconnects`<br>`hopline://settings/notifications/notifyDisconnects` |
+| **Approvals waiting** | A desktop notification when the assistant waits for your approval and Netaira is not the focused window. | On | `notifyApprovals`<br>`netaira://settings/notifications/notifyApprovals` |
+| **Unexpected disconnects** | A desktop notification when a session drops without you closing it and Netaira is not the focused window. | On | `notifyDisconnects`<br>`netaira://settings/notifications/notifyDisconnects` |
 
 ### Assistant
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Provider** | Choose a cloud API, a ChatGPT or GitHub Copilot account, or an Ollama server you control. | Anthropic | `aiProvider`<br>`hopline://settings/assistant/aiProvider` |
-| **API key** | Encrypted in your vault. Never sent to the window or put in a prompt. | — | `apiKey`<br>`hopline://settings/assistant/apiKey` |
-| **Account** | Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it. | — | `aiAccount`<br>`hopline://settings/assistant/aiAccount` |
-| **Model** | Pick a model from the provider's list (Anthropic, OpenAI and Gemini list the models your key can use; Codex CLI lists ChatGPT's; Ollama lists the server's), or choose Other model… and type its ID. ChatGPT and GitHub Copilot can keep the account default. The header chip in the Assistant panel changes it too. | `claude-opus-5-5` (Claude Opus 5.5); ChatGPT and GitHub Copilot: the account default | `aiModel`<br>`hopline://settings/assistant/aiModel` |
-| **Effort** | How long the model thinks before it answers: Model default (Hopline Terminal sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort. | Model default (Anthropic: medium) | `aiEffort`<br>`hopline://settings/assistant/aiEffort` |
-| **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`hopline://settings/assistant/ollamaEndpoint` |
-| **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`hopline://settings/assistant/aiConnection` |
-| **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`hopline://settings/assistant/aiReadOnly` |
-| **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`hopline://settings/assistant/aiLocalOnly` |
-| **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Hopline. Nothing is sent to the device. | — | `summonDoubleTap`<br>`hopline://settings/assistant/summonDoubleTap` |
-| **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`hopline://settings/assistant/inlineHints` |
-| **Run budget** | Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum. | 200,000 tokens | `aiRunTokenBudget`<br>`hopline://settings/assistant/aiRunTokenBudget` |
-| **Log what leaves** | Keep every request sent to a model, exactly as sent (redacted), encrypted on this machine. The oldest are removed past 64 MB. | On | `egressLog`<br>`hopline://settings/assistant/egressLog` |
-| **Command timeout** | Per agent command. Ctrl-C is sent when exceeded. | 30 s | `commandTimeoutMs`<br>`hopline://settings/assistant/commandTimeoutMs` |
-| **Output cap** | Max output per agent command. | 512 KB | `outputCapBytes`<br>`hopline://settings/assistant/outputCapBytes` |
+| **Provider** | Choose a cloud API, a ChatGPT or GitHub Copilot account, or an Ollama server you control. | Anthropic | `aiProvider`<br>`netaira://settings/assistant/aiProvider` |
+| **API key** | Encrypted in your vault. Never sent to the window or put in a prompt. | — | `apiKey`<br>`netaira://settings/assistant/apiKey` |
+| **Account** | Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it. | — | `aiAccount`<br>`netaira://settings/assistant/aiAccount` |
+| **Model** | Pick a model from the provider's list (Anthropic, OpenAI and Gemini list the models your key can use; Codex CLI lists ChatGPT's; Ollama lists the server's), or choose Other model… and type its ID. ChatGPT and GitHub Copilot can keep the account default. The header chip in the Assistant panel changes it too. | `claude-opus-5-5` (Claude Opus 5.5); ChatGPT and GitHub Copilot: the account default | `aiModel`<br>`netaira://settings/assistant/aiModel` |
+| **Effort** | How long the model thinks before it answers: Model default (Netaira sends nothing), Low, Medium or High. Lower is faster. Sent as Anthropic effort, OpenAI reasoning effort, Gemini thinking level, Ollama think (models that can think), Codex CLI model_reasoning_effort and Copilot CLI --effort. | Model default (Anthropic: medium) | `aiEffort`<br>`netaira://settings/assistant/aiEffort` |
+| **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`netaira://settings/assistant/ollamaEndpoint` |
+| **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`netaira://settings/assistant/aiConnection` |
+| **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`netaira://settings/assistant/aiReadOnly` |
+| **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`netaira://settings/assistant/aiLocalOnly` |
+| **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device. | — | `summonDoubleTap`<br>`netaira://settings/assistant/summonDoubleTap` |
+| **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`netaira://settings/assistant/inlineHints` |
+| **Run budget** | Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum. | 200,000 tokens | `aiRunTokenBudget`<br>`netaira://settings/assistant/aiRunTokenBudget` |
+| **Log what leaves** | Keep every request sent to a model, exactly as sent (redacted), encrypted on this machine. The oldest are removed past 64 MB. | On | `egressLog`<br>`netaira://settings/assistant/egressLog` |
+| **Command timeout** | Per agent command. Ctrl-C is sent when exceeded. | 30 s | `commandTimeoutMs`<br>`netaira://settings/assistant/commandTimeoutMs` |
+| **Output cap** | Max output per agent command. | 512 KB | `outputCapBytes`<br>`netaira://settings/assistant/outputCapBytes` |
 
 ### Connections
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Keep-alive** | SSH keep-alive interval. 0 disables. A session or folder can override it. | 30 s | `keepAliveSec`<br>`hopline://settings/connections/keepAliveSec` |
-| **Open Files on SSH connect** | Show the remote file browser when the active SSH session connects. The terminal keeps keyboard focus. | Off | `filesOnConnect`<br>`hopline://settings/connections/filesOnConnect` |
-| **Auto-reconnect** | Retry with backoff when a session drops (not on auth or host-key errors). | On | `autoReconnect`<br>`hopline://settings/connections/autoReconnect` |
-| **Reopen last layout on launch** | When the app starts, open the layout you saved or opened last. Its tabs connect one after another, the active one first. | Off | `reopenLastLayout`<br>`hopline://settings/connections/reopenLastLayout` |
-| **Known hosts** | SSH host keys you trust, and import from OpenSSH. | — | `knownHosts`<br>`hopline://settings/connections/knownHosts` |
+| **Keep-alive** | SSH keep-alive interval. 0 disables. A session or folder can override it. | 30 s | `keepAliveSec`<br>`netaira://settings/connections/keepAliveSec` |
+| **Open Files on SSH connect** | Show the remote file browser when the active SSH session connects. The terminal keeps keyboard focus. | Off | `filesOnConnect`<br>`netaira://settings/connections/filesOnConnect` |
+| **Auto-reconnect** | Retry with backoff when a session drops (not on auth or host-key errors). | On | `autoReconnect`<br>`netaira://settings/connections/autoReconnect` |
+| **Reopen last layout on launch** | When the app starts, open the layout you saved or opened last. Its tabs connect one after another, the active one first. | Off | `reopenLastLayout`<br>`netaira://settings/connections/reopenLastLayout` |
+| **Known hosts** | SSH host keys you trust, and import from OpenSSH. | — | `knownHosts`<br>`netaira://settings/connections/knownHosts` |
 
 ### Connections › Logging
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Log folder** | Where session logs are written when logging is on. Choose a folder on this computer; it is saved at once. | `Documents/Hopline/logs` | `logDir`<br>`hopline://settings/logging/logDir` |
-| **Log file name** | Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log | `%S_%Y-%M-%D_%h-%m-%s.log` | `logTemplate`<br>`hopline://settings/logging/logTemplate` |
-| **Timestamp each line** | Prefix logged lines with [hh:mm:ss.ms]. | Off | `logTimestamps`<br>`hopline://settings/logging/logTimestamps` |
-| **New log file daily** | Long-running sessions roll over to a new file at midnight. | On | `logRotateDaily`<br>`hopline://settings/logging/logRotateDaily` |
+| **Log folder** | Where session logs are written when logging is on. Choose a folder on this computer; it is saved at once. | `Documents/Netaira/logs` | `logDir`<br>`netaira://settings/logging/logDir` |
+| **Log file name** | Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log | `%S_%Y-%M-%D_%h-%m-%s.log` | `logTemplate`<br>`netaira://settings/logging/logTemplate` |
+| **Timestamp each line** | Prefix logged lines with [hh:mm:ss.ms]. | Off | `logTimestamps`<br>`netaira://settings/logging/logTimestamps` |
+| **New log file daily** | Long-running sessions roll over to a new file at midnight. | On | `logRotateDaily`<br>`netaira://settings/logging/logRotateDaily` |
 
 ### Terminal
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Theme** | Colors for terminal output. | Hopline Terminal (follows the app theme) | `termTheme`<br>`hopline://settings/terminal/termTheme` |
-| **Smooth caret movement** | Ease the blinking bar cursor between cells. | — | `termSmoothCaret`<br>`hopline://settings/terminal/termSmoothCaret` |
-| **Font ligatures** | Join operator pairs such as arrows in the terminal font. | — | `termLigatures`<br>`hopline://settings/terminal/termLigatures` |
-| **Font** | Any installed monospace font. Empty uses the bundled JetBrains Mono. | Bundled JetBrains Mono | `termFontFamily`<br>`hopline://settings/terminal/termFontFamily` |
-| **Size and spacing** | Font size and line height of the terminal. | 13 px, line height 1.2 | `termFontSize`<br>`hopline://settings/terminal/termFontSize` |
-| **Cursor** | Block, bar or underline, and whether it blinks. Reduced motion stops the blink. | Bar, blinking | `termCursorStyle`<br>`hopline://settings/terminal/termCursorStyle` |
-| **Restore history** | Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security. | On | `termRestoreScrollback`<br>`hopline://settings/terminal/termRestoreScrollback` |
-| **Scrollback** | Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines). | 20,000 lines | `termScrollback`<br>`hopline://settings/terminal/termScrollback` |
-| **Output highlighting** | Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain. | On | `termHighlight`<br>`hopline://settings/terminal/termHighlight` |
-| **Highlight rules** | Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides. | My rules | `termHighlightSets`<br>`hopline://settings/terminal/termHighlightSets` |
-| **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`hopline://settings/terminal/termScreenReader` |
-| **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`hopline://settings/terminal/termAutocomplete` |
+| **Theme** | Colors for terminal output. | Netaira (follows the app theme) | `termTheme`<br>`netaira://settings/terminal/termTheme` |
+| **Smooth caret movement** | Ease the blinking bar cursor between cells. | — | `termSmoothCaret`<br>`netaira://settings/terminal/termSmoothCaret` |
+| **Font ligatures** | Join operator pairs such as arrows in the terminal font. | — | `termLigatures`<br>`netaira://settings/terminal/termLigatures` |
+| **Font** | Any installed monospace font. Empty uses the bundled JetBrains Mono. | Bundled JetBrains Mono | `termFontFamily`<br>`netaira://settings/terminal/termFontFamily` |
+| **Size and spacing** | Font size and line height of the terminal. | 13 px, line height 1.2 | `termFontSize`<br>`netaira://settings/terminal/termFontSize` |
+| **Cursor** | Block, bar or underline, and whether it blinks. Reduced motion stops the blink. | Bar, blinking | `termCursorStyle`<br>`netaira://settings/terminal/termCursorStyle` |
+| **Restore history** | Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security. | On | `termRestoreScrollback`<br>`netaira://settings/terminal/termRestoreScrollback` |
+| **Scrollback** | Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines). | 20,000 lines | `termScrollback`<br>`netaira://settings/terminal/termScrollback` |
+| **Output highlighting** | Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain. | On | `termHighlight`<br>`netaira://settings/terminal/termHighlight` |
+| **Highlight rules** | Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides. | My rules | `termHighlightSets`<br>`netaira://settings/terminal/termHighlightSets` |
+| **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`netaira://settings/terminal/termScreenReader` |
+| **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`netaira://settings/terminal/termAutocomplete` |
 
 ### Terminal › Paste
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Line delay** | Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it. | 0 ms (off) | `pasteLineDelayMs`<br>`hopline://settings/paste/pasteLineDelayMs` |
-| **Character delay** | Wait between characters of a multi-line paste. Single keystrokes are never delayed. | 0 ms (off) | `pasteCharDelayMs`<br>`hopline://settings/paste/pasteCharDelayMs` |
-| **Wait for the prompt between lines** | Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway. | Off | `pasteWaitPrompt`<br>`hopline://settings/paste/pasteWaitPrompt` |
+| **Line delay** | Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it. | 0 ms (off) | `pasteLineDelayMs`<br>`netaira://settings/paste/pasteLineDelayMs` |
+| **Character delay** | Wait between characters of a multi-line paste. Single keystrokes are never delayed. | 0 ms (off) | `pasteCharDelayMs`<br>`netaira://settings/paste/pasteCharDelayMs` |
+| **Wait for the prompt between lines** | Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway. | Off | `pasteWaitPrompt`<br>`netaira://settings/paste/pasteWaitPrompt` |
 
 ### Themes and fonts
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Terminal palettes** | Browse built-in and saved terminal palettes, filter by dark or light, and preview device output before saving. | — | `themeLibrary`<br>`hopline://settings/themes/themeLibrary` |
-| **Theme generator** | Build a terminal theme from a base and an accent colour (OKLCH). Lightness is tuned until every colour passes WCAG AA. | — | `themeGenerator`<br>`hopline://settings/themes/themeGenerator` |
-| **Import and export** | Preview a Hopline Terminal, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette. | — | `themeImport`<br>`hopline://settings/themes/themeImport` |
-| **Font preview** | Choose the font in Terminal. This preview checks its glyphs. | — | `fontPreview`<br>`hopline://settings/themes/fontPreview` |
+| **Terminal palettes** | Browse built-in and saved terminal palettes, filter by dark or light, and preview device output before saving. | — | `themeLibrary`<br>`netaira://settings/themes/themeLibrary` |
+| **Theme generator** | Build a terminal theme from a base and an accent colour (OKLCH). Lightness is tuned until every colour passes WCAG AA. | — | `themeGenerator`<br>`netaira://settings/themes/themeGenerator` |
+| **Import and export** | Preview a Netaira, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette. | — | `themeImport`<br>`netaira://settings/themes/themeImport` |
+| **Font preview** | Choose the font in Terminal. This preview checks its glyphs. | — | `fontPreview`<br>`netaira://settings/themes/fontPreview` |
 
 ### Keyboard
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Shortcuts** | Rebind any app shortcut. Keys the device needs (Ctrl+letter, Tab, Alt+letter and others) are refused. See [Keyboard shortcuts](keyboard-shortcuts.md). | — | `keymap`<br>`hopline://settings/keyboard/keymap` |
+| **Shortcuts** | Rebind any app shortcut. Keys the device needs (Ctrl+letter, Tab, Alt+letter and others) are refused. See [Keyboard shortcuts](keyboard-shortcuts.md). | — | `keymap`<br>`netaira://settings/keyboard/keymap` |
 
 ### Credentials
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Credential profiles** | Saved usernames with a password, a private key, the SSH agent, or ask every time. Secrets stay in main and are never shown again. | — | `credentials`<br>`hopline://settings/credentials/credentials` |
+| **Credential profiles** | Saved usernames with a password, a private key, the SSH agent, or ask every time. Secrets stay in main and are never shown again. | — | `credentials`<br>`netaira://settings/credentials/credentials` |
 
 ### Security
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Protection** | How the data key that encrypts every secret is protected: OS keychain, master password, or session only (forgotten at quit). | OS keychain; without a keyring, session only until you set a master password | `vaultMode`<br>`hopline://settings/security/vaultMode` |
-| **Master password** | Re-wraps the data key; nothing else is re-encrypted. | — | `masterPassword`<br>`hopline://settings/security/masterPassword` |
-| **Auto-lock** | Lock the vault after this many idle minutes (0 turns it off). Locking also happens when the screen locks. | 15 min | `autoLock`<br>`hopline://settings/security/autoLock` |
+| **Protection** | How the data key that encrypts every secret is protected: OS keychain, master password, or session only (forgotten at quit). | OS keychain; without a keyring, session only until you set a master password | `vaultMode`<br>`netaira://settings/security/vaultMode` |
+| **Master password** | Re-wraps the data key; nothing else is re-encrypted. | — | `masterPassword`<br>`netaira://settings/security/masterPassword` |
+| **Auto-lock** | Lock the vault after this many idle minutes (0 turns it off). Locking also happens when the screen locks. | 15 min | `autoLock`<br>`netaira://settings/security/autoLock` |
 
 ### Updates & privacy › Updates
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Automatic update checks** | Check GitHub Releases every six hours. GitHub sees your IP address and which version you download. | On | `updateAutoCheck`<br>`hopline://settings/updates/updateAutoCheck` |
-| **Update channel** | Beta gets new versions first, and every stable one too. | Stable | `updateChannel`<br>`hopline://settings/updates/updateChannel` |
+| **Automatic update checks** | Check GitHub Releases every six hours. GitHub sees your IP address and which version you download. | On | `updateAutoCheck`<br>`netaira://settings/updates/updateAutoCheck` |
+| **Update channel** | Beta gets new versions first, and every stable one too. | Stable | `updateChannel`<br>`netaira://settings/updates/updateChannel` |
 
 ### Updates & privacy › Crash reports
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Send crash reports** | Sends scrubbed error reports. Device output, commands and identifying fields are removed. | Off | `crashReports`<br>`hopline://settings/crash/crashReports` |
-| **Crash report server** | Where crash reports go when you turn them on: the release's built-in DSN, your own Sentry or GlitchTip DSN, or the team policy's. | The release's built-in DSN, if any | `crashReportDsn`<br>`hopline://settings/crash/crashReportDsn` |
+| **Send crash reports** | Sends scrubbed error reports. Device output, commands and identifying fields are removed. | Off | `crashReports`<br>`netaira://settings/crash/crashReports` |
+| **Crash report server** | Where crash reports go when you turn them on: the release's built-in DSN, your own Sentry or GlitchTip DSN, or the team policy's. | The release's built-in DSN, if any | `crashReportDsn`<br>`netaira://settings/crash/crashReportDsn` |
 
 ### Sync & export
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Config backups** | Running-config history per device, diffs and schedules. Opens Config backups. Not part of the export file. | — | `configBackups`<br>`hopline://settings/data/configBackups` |
-| **Export** | Export folders, sessions, credential profiles, portable settings and known hosts to one encrypted `.hopline` file (scrypt + AES-256-GCM). Secrets only on explicit opt-in. There is no recovery without the passphrase. | — | `exportFile`<br>`hopline://settings/data/exportFile` |
-| **Import from a file** | Shows what will change before anything is written. | — | `importFile`<br>`hopline://settings/data/importFile` |
-| **Folder sync** | Keep sessions in step across machines through a folder you choose (Dropbox, a Git checkout). Secrets only if you opt in. | — | `folderSync`<br>`hopline://settings/data/folderSync` |
-| **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`hopline://settings/data/importSessions` |
-| **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`hopline://settings/data/netbox` |
+| **Config backups** | Running-config history per device, diffs and schedules. Opens Config backups. Not part of the export file. | — | `configBackups`<br>`netaira://settings/data/configBackups` |
+| **Export** | Export folders, sessions, credential profiles, portable settings and known hosts to one encrypted `.netaira` file (scrypt + AES-256-GCM). Secrets only on explicit opt-in. There is no recovery without the passphrase. | — | `exportFile`<br>`netaira://settings/data/exportFile` |
+| **Import from a file** | Shows what will change before anything is written. | — | `importFile`<br>`netaira://settings/data/importFile` |
+| **Folder sync** | Keep sessions in step across machines through a folder you choose (Dropbox, a Git checkout). Secrets only if you opt in. | — | `folderSync`<br>`netaira://settings/data/folderSync` |
+| **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
+| **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
 66 settings in 14 sections.
 

@@ -23,16 +23,16 @@ import { authenticodeVerifier } from './update/verify'
  * and crash/service.ts; this file only connects them to Electron.
  */
 
-/** Built in by CI from the HOPLINE_SENTRY_DSN secret (electron.vite.config.ts); '' otherwise. */
-declare const __HOPLINE_SENTRY_DSN__: string
-declare const __HOPLINE_RELEASES_URL__: string
+/** Built in by CI from the NETAIRA_SENTRY_DSN secret (electron.vite.config.ts); '' otherwise. */
+declare const __NETAIRA_SENTRY_DSN__: string
+declare const __NETAIRA_RELEASES_URL__: string
 
 let signedCache: boolean | null = null
 /** macOS: Squirrel.Mac only installs an update signed by the same Developer ID. */
 function macSigned(): boolean {
   if (signedCache !== null) return signedCache
   try {
-    // .../Hopline Terminal.app/Contents/MacOS/Hopline Terminal → .../Hopline Terminal.app
+    // .../Netaira.app/Contents/MacOS/Netaira → .../Netaira.app
     const bundle = dirname(dirname(dirname(app.getPath('exe'))))
     const out = execFileSync('/usr/bin/codesign', ['-dv', '--verbose=2', bundle], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000 })
     signedCache = /Authority=Developer ID Application/.test(out)
@@ -63,7 +63,7 @@ function winPublisher(): boolean {
  * button downloads the installer on a click and opens it (update/manual.ts).
  */
 export function updateMode(): UpdateMode {
-  const e2eAuto = !!process.env['HOPLINE_E2E'] && !app.isPackaged && process.env['HOPLINE_E2E_UPDATE_MODE'] === 'auto'
+  const e2eAuto = !!process.env['NETAIRA_E2E'] && !app.isPackaged && process.env['NETAIRA_E2E_UPDATE_MODE'] === 'auto'
   return decideUpdateMode({ platform: process.platform, macSigned, winPublisher, e2eAuto })
 }
 
@@ -105,7 +105,7 @@ function httpsOnlyFetch(url: string): Promise<Response> {
  * is only recorded.
  */
 function manualInstaller(e2e: boolean): ManualInstaller {
-  const base = (e2e && process.env['HOPLINE_E2E_RELEASES_URL']) || __HOPLINE_RELEASES_URL__
+  const base = (e2e && process.env['NETAIRA_E2E_RELEASES_URL']) || __NETAIRA_RELEASES_URL__
   const facts = () => ({ platform: process.platform, arch: process.arch, linuxPackage: linuxPackage(process.env, packageType) })
   return {
     asset: (version) => installerAsset(facts(), version),
@@ -121,7 +121,7 @@ function manualInstaller(e2e: boolean): ManualInstaller {
     },
     open: async (path: string, action: InstallerAction) => {
       if (e2e) {
-        ;(globalThis as { __hoplineInstallerOpened?: { path: string; action: InstallerAction } }).__hoplineInstallerOpened = { path, action }
+        ;(globalThis as { __netairaInstallerOpened?: { path: string; action: InstallerAction } }).__netairaInstallerOpened = { path, action }
         return
       }
       if (action === 'show') return void shell.showItemInFolder(path)
@@ -155,12 +155,12 @@ function startCrashpad(): void {
  * from the next launch. The settings overlay already reads false when the policy forbids reports.
  */
 export function startCrashpadIfOptedIn(settings: SettingsService): void {
-  if (process.env['HOPLINE_E2E'] && !app.isPackaged) return
+  if (process.env['NETAIRA_E2E'] && !app.isPackaged) return
   if (!settings.get().crashReports) return
   try {
     startCrashpad()
   } catch (e) {
-    console.error('[hopline] crash reporter did not start:', e instanceof Error ? e.message : e)
+    console.error('[netaira] crash reporter did not start:', e instanceof Error ? e.message : e)
   }
 }
 
@@ -180,9 +180,9 @@ export function setupPrivacy(o: {
   egress?: EgressLog
 }): PrivacySetup {
   const dev = !app.isPackaged
-  const e2e = !!process.env['HOPLINE_E2E'] && dev
+  const e2e = !!process.env['NETAIRA_E2E'] && dev
   // e2e (dev builds only): a local fake update server. Without it a dev build never checks.
-  const testFeed = e2e ? process.env['HOPLINE_E2E_UPDATE_URL'] : undefined
+  const testFeed = e2e ? process.env['NETAIRA_E2E_UPDATE_URL'] : undefined
   const version = app.getVersion()
 
   // electron-updater is loaded on the first check, not at startup: requiring it costs ~40 ms
@@ -201,7 +201,7 @@ export function setupPrivacy(o: {
       autoUpdater.setFeedURL({ provider: 'generic', url: testFeed })
       autoUpdater.disableDifferentialDownload = true
       // The test must see "restart" asked for, and nothing may ever be installed.
-      const record = () => ((globalThis as { __hoplineInstallRequested?: number }).__hoplineInstallRequested = ((globalThis as { __hoplineInstallRequested?: number }).__hoplineInstallRequested ?? 0) + 1)
+      const record = () => ((globalThis as { __netairaInstallRequested?: number }).__netairaInstallRequested = ((globalThis as { __netairaInstallRequested?: number }).__netairaInstallRequested ?? 0) + 1)
       return new Proxy(autoUpdater, {
         get: (t, k) => (k === 'quitAndInstall' ? record : (Reflect.get(t, k) as unknown)),
         set: (t, k, v) => Reflect.set(t, k, v)
@@ -219,11 +219,11 @@ export function setupPrivacy(o: {
     openSessions: o.liveSessions,
     freeze: o.freezeSessions,
     emit: (s) => o.broadcast('update:status', s),
-    releaseUrl: (v) => `${__HOPLINE_RELEASES_URL__}/tag/v${encodeURIComponent(v)}`,
+    releaseUrl: (v) => `${__NETAIRA_RELEASES_URL__}/tag/v${encodeURIComponent(v)}`,
     dev: dev && !testFeed,
     installOnQuit: !e2e,
     installer: manualInstaller(e2e),
-    ...(testFeed ? { firstDelayMs: Number(process.env['HOPLINE_E2E_UPDATE_DELAY'] ?? 600_000) } : {})
+    ...(testFeed ? { firstDelayMs: Number(process.env['NETAIRA_E2E_UPDATE_DELAY'] ?? 600_000) } : {})
   })
 
   const known = (): string[] => {
@@ -245,7 +245,7 @@ export function setupPrivacy(o: {
     locks: () => o.policy.locks,
     known,
     version,
-    builtInDsn: typeof __HOPLINE_SENTRY_DSN__ === 'string' ? __HOPLINE_SENTRY_DSN__ : '',
+    builtInDsn: typeof __NETAIRA_SENTRY_DSN__ === 'string' ? __NETAIRA_SENTRY_DSN__ : '',
     // net.fetch: Chromium's network stack, so a corporate proxy applies like it does to updates.
     fetch: async (url, init) => {
       const r = await net.fetch(url, { method: init.method, body: init.body as BodyInit, headers: init.headers })
@@ -272,7 +272,7 @@ export function setupPrivacy(o: {
   // Errors in main. The monitor variant only observes: Electron's own handling is unchanged.
   process.on('uncaughtExceptionMonitor', (e, origin) => void crash.capture(e, 'main', origin === 'unhandledRejection' ? 'rejection' : 'exception'))
   process.on('unhandledRejection', (r) => {
-    console.error('[hopline] unhandled rejection:', r)
+    console.error('[netaira] unhandled rejection:', r)
     crash.capture(r, 'main', 'rejection')
   })
   app.on('render-process-gone', (_e, _wc, d) => void crash.processGone('renderer', d.reason, d.exitCode))

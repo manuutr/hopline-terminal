@@ -3,7 +3,7 @@
  * abbreviations (exact > priority shortcut > unique prefix > parameter), reports the failing token
  * and character for caret placement, and answers `?` help and Tab completion.
  *
- * Shape mirrors docs/research/cli-overview.md §2.2 so it can later be fed by @hopline/cli-model.
+ * Shape mirrors docs/research/cli-overview.md §2.2 so it can later be fed by @netaira/cli-model.
  */
 
 export type ParamKind = 'word' | 'line' | 'int' | 'ipv4' | 'mask' | 'prefix' | 'mac' | 'iface' | 'enum' | 'vlanlist' | 'time' | 'asn' | 'regex' | 'string'

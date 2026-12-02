@@ -4,7 +4,7 @@ import type { FrameState } from '@shared/types'
 
 /**
  * The frameless window (docs/design/VISUAL-DIRECTION.md § Window): tabs live in the title bar.
- * macOS keeps its native traffic lights; Windows and Linux draw Hopline's own minimise /
+ * macOS keeps its native traffic lights; Windows and Linux draw Netaira's own minimise /
  * maximise / close, which call back here. Close goes through `win.close()`, so the window's
  * "Close N open sessions?" confirmation still runs.
  */
@@ -38,10 +38,10 @@ export function windowHandlers(): Record<string, Handler> {
 
 /**
  * The OS has a screen reader (or other assistive technology) attached. e2e runs on dev builds can
- * pretend one is (HOPLINE_E2E_SCREEN_READER=1): the WSL and CI desktops never report one.
+ * pretend one is (NETAIRA_E2E_SCREEN_READER=1): the WSL and CI desktops never report one.
  */
 export function screenReaderActive(): boolean {
-  if (process.env['HOPLINE_E2E'] && !app.isPackaged && process.env['HOPLINE_E2E_SCREEN_READER'] === '1') return true
+  if (process.env['NETAIRA_E2E'] && !app.isPackaged && process.env['NETAIRA_E2E_SCREEN_READER'] === '1') return true
   return app.accessibilitySupportEnabled
 }
 

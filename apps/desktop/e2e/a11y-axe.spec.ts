@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { OllamaChatBody, OllamaTurn } from '../test/fake-llm'
 import { axeCheck } from './support/axe'
-import { treeRow, MOD, expect, launchHopline, showSessions, test, type Hopline } from './fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, test, type Netaira } from './fixtures'
 
 /**
  * axe-core on the main surfaces in dark, light and high contrast (docs/ACCESSIBILITY.md).
@@ -115,9 +115,9 @@ test('axe: connected tab, splits, files, backups, multi-run', async ({ hop }) =>
   await closeDialog(page)
 })
 
-async function connectModel(hop: Hopline): Promise<Page> {
+async function connectModel(hop: Netaira): Promise<Page> {
   const { page } = hop
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+I`)
@@ -179,7 +179,7 @@ test('axe: fleet scope and run', async ({ hop }) => {
     }
     return { text: 'still thinking', delayMs: 60_000 }
   }
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
@@ -200,8 +200,8 @@ test('axe: fleet scope and run', async ({ hop }) => {
 })
 
 test('axe: first-run steps (privacy, import, add host, connect)', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-  const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
   try {
     const steps = page.locator('[data-first-run]')
     await expect(steps).toContainText('Before you start')
@@ -267,7 +267,7 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
 test('axe: connection details, endpoint history and completed assistant code', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ text: 'Read the clock.\n\n```cli\nshow clock\nshow version\n```' })
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await page.reload()
   await hop.connect('core-sw1')
   await page.getByRole('button', { name: 'Connection details for core-sw1' }).click()

@@ -1,8 +1,8 @@
 # Technical follow-ups
 
-- **SecureCRT keyword highlighting import.** Highlight rule sets import Hopline JSON only. Reading SecureCRT keyword `.ini` files would convert their keywords (and regex keywords, through the same safe-subset validator) into a rule set; a sanitized sample file with its colours is needed.
+- **SecureCRT keyword highlighting import.** Highlight rule sets import Netaira JSON only. Reading SecureCRT keyword `.ini` files would convert their keywords (and regex keywords, through the same safe-subset validator) into a rule set; a sanitized sample file with its colours is needed.
 - **Session imports.** SecureCRT session imports read connection settings. A sanitized button-bar export and its expected snippet mapping would help extend the importer to saved buttons.
-- **On-device verification.** Real Junos commit-history samples can help validate how Hopline identifies pending and confirmed commits across releases. Include both the command and a sanitized result.
+- **On-device verification.** Real Junos commit-history samples can help validate how Netaira identifies pending and confirmed commits across releases. Include both the command and a sanitized result.
 - **Privacy fixtures.** A partial terminal selection can omit the header identifying a description column. Include the complete command output and the partial selection when reporting an example. Review exported session logs locally before sharing them.
 - **Electron tests.** The session-host timing checks are sensitive to CPU starvation. Run with an isolated profile and a quiet machine. Record the affected OS, test and trace when a retry changes the result.
 - **Template backtracking.** `cisco_ios_show_platform.textfsm` uses `^(-+\s*)+$$`, which backtracks exponentially on a long run of dashes followed by other text. The main-process vm timeout bounds it at about 200 ms. Upstream `^-[-\s]*$$` would match the same lines; patching locally would be lost on the next template refresh.
@@ -36,7 +36,7 @@
   - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
   - `.thinking-dots` in `styles.css` is unused and can go.
 - **External secret stores (1.5).** 1Password (`op read`) is done for a password profile's password ([sessions guide](guide/sessions.md#password-from-1password)). Not done: a key passphrase from 1Password (no column marks it without a schema change), HashiCorp Vault, Delinea Secret Server, and OpenSSH certificates or FIDO (`sk-`) keys, which ssh2 1.17 cannot parse even through an agent.
-- **Ask Hopline voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.
+- **Ask Netaira voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.
 - **TFTP server follow-ups (1.5).** Cut from v1 by the security review of [design/TFTP.md](design/TFTP.md):
   - IPv6 (the server is `udp4` only; an IPv6 peer gives no preselection).
   - Changing the allowlist or the receive setting while a run is going, and a one-click **Allow** on a dropped source. Today you stop and start again.

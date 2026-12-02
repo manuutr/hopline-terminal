@@ -1,4 +1,4 @@
-import { parseOutput, type Cell, type ParseResult } from '@hopline/parsers'
+import { parseOutput, type Cell, type ParseResult } from '@netaira/parsers'
 import { createContext, runInContext } from 'node:vm'
 
 /** Main-process TextFSM: device output is untrusted, so a runaway template regex is stopped, never allowed to hang main. */

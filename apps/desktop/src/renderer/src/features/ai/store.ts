@@ -158,7 +158,7 @@ export const useAi = create<AiState>((set, get) => {
   const run = async (tabId: string, prompt: string, selection?: string, opts?: AskOptions) => {
     try {
       markChecklist('assistant')
-      const { runId } = await window.hopline.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}) })
+      const { runId } = await window.netaira.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}) })
       // Events may already have arrived (or the run may already be done): only fill in a still-pending id.
       patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
       settleStop(tabId, runId)
@@ -172,7 +172,7 @@ export const useAi = create<AiState>((set, get) => {
   const settleStop = (tabId: string, runId: string) => {
     if (!get().byTab[tabId]?.stopAsked) return
     patch(tabId, (t) => ({ ...t, stopAsked: false }))
-    void window.hopline.agent.cancel(runId)
+    void window.netaira.agent.cancel(runId)
   }
   const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length })
 
@@ -213,19 +213,19 @@ export const useAi = create<AiState>((set, get) => {
     cancel: (tabId) => {
       const runId = get().byTab[tabId]?.runId
       if (runId === 'pending') patch(tabId, (t) => ({ ...t, stopAsked: true }))
-      else if (runId) void window.hopline.agent.cancel(runId)
+      else if (runId) void window.netaira.agent.cancel(runId)
     },
 
     reset: (tabId) => {
-      void window.hopline.agent.reset(tabId)
+      void window.netaira.agent.reset(tabId)
       patch(tabId, () => ({ entries: [] }))
     },
 
-    act: (proposalId, action) => window.hopline.agent.change(proposalId, action),
+    act: (proposalId, action) => window.netaira.agent.change(proposalId, action),
 
     decide: async (tabId, proposalId, approve, ack, lines) => {
       try {
-        await window.hopline.agent.decide(proposalId, approve, ack, lines)
+        await window.netaira.agent.decide(proposalId, approve, ack, lines)
       } catch (e) {
         // Timed out or cancelled in main before this click: the card must not claim a decision.
         if (e instanceof Error && e.message.includes(NO_LONGER_OPEN)) {
@@ -251,7 +251,7 @@ export const useAi = create<AiState>((set, get) => {
         entries: t.entries.map((x) => (x.kind === 'suggestions' && x.id === entryId ? { ...x, ran: [...x.ran, suggestionId] } : x))
       }))
       try {
-        const { runId } = await window.hopline.agent.runSuggestion(suggestionId)
+        const { runId } = await window.netaira.agent.runSuggestion(suggestionId)
         patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
         settleStop(tabId, runId)
       } catch (e) {
@@ -377,19 +377,19 @@ export function wireAgentEvents(): void {
   if (wired) return
   wired = true
   wireWorkspaceChat()
-  window.hopline.agent.onEvent((e) => useAi.getState().apply(e))
+  window.netaira.agent.onEvent((e) => useAi.getState().apply(e))
   // A provider just got connected (panel card or Settings): send the questions that waited for it.
   useUi.subscribe((s, prev) => {
     if (s.settings?.aiConfigured && !prev.settings?.aiConfigured) useAi.getState().flushWaiting()
   })
   // "@ai" from the terminal and "Explain this output". Wired here, not in the panel, so they work while it is collapsed.
-  window.addEventListener('hopline:explain', (ev) => {
+  window.addEventListener('netaira:explain', (ev) => {
     const { tabId, text, intent = 'explain', subject } = (ev as CustomEvent<ExplainDetail>).detail
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
     void useAi.getState().ask(tabId, explainPrompt(intent, subject), text, explainDisplay(intent, subject))
   })
-  window.addEventListener('hopline:ask', (ev) => {
+  window.addEventListener('netaira:ask', (ev) => {
     const { tabId, text } = (ev as CustomEvent<{ tabId: string; text: string }>).detail
     selectDeviceChat()
     void useAi.getState().ask(tabId, text)
@@ -397,7 +397,7 @@ export function wireAgentEvents(): void {
 }
 
 /**
- * `hopline:explain` (docs/design/LIVENESS-AI.md): the inline chips, the block toolbar, the selection
+ * `netaira:explain` (docs/design/LIVENESS-AI.md): the inline chips, the block toolbar, the selection
  * menu and the catch-up row all ask through this one event. `text` is the attached device output
  * (scrubbed by the caller); `subject` names what it is ("show ip bgp summary", "the last 12 minutes").
  */
@@ -425,5 +425,5 @@ export function explainPrompt(intent: ExplainIntent, subject?: string): string {
 
 /** Dispatch helper for callers: `askAbout({ tabId, text, intent: 'fix', subject: 'show run int Gi0/1' })`. */
 export function askAbout(detail: ExplainDetail): void {
-  window.dispatchEvent(new CustomEvent<ExplainDetail>('hopline:explain', { detail }))
+  window.dispatchEvent(new CustomEvent<ExplainDetail>('netaira:explain', { detail }))
 }

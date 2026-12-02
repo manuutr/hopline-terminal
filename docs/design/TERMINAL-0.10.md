@@ -2,7 +2,7 @@
 
 This release focuses on work an engineer can complete inside a local network terminal. The four products below informed the interaction choices. The comparison covers the features adapted for this release.
 
-| Product | Workflow in the reference product | How to use it in Hopline |
+| Product | Workflow in the reference product | How to use it in Netaira |
 | --- | --- | --- |
 | [MobaXterm](https://mobaxterm.mobatek.net/download-home-edition.html) | SSH browser can follow the terminal folder. | Turn on **Follow folder** in Files when a shell reports its working directory. Manual navigation takes control back. The existing SFTP channel provides the listing. |
 | [PuTTY](https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter3.html) | Copy the terminal contents, including scrollback. | **Edit › Copy all terminal output** joins wrapped lines and masks recognised secrets before copying. |

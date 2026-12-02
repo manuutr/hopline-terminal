@@ -1,4 +1,4 @@
-import { resolve as resolveCommand, PROFILES, type PlatformId } from '@hopline/cli-model'
+import { resolve as resolveCommand, PROFILES, type PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
 import { toast } from '../../lib/notify'
 import type { AnyPlatform } from '@shared/cli'
@@ -163,10 +163,10 @@ export class BlockController {
     // The new run lands at the live prompt: that is where the user is now.
     useBlocks.getState().select(this.tabId, null)
     try {
-      const r = await window.hopline.blocks.rerun(this.tabId, b.command)
+      const r = await window.netaira.blocks.rerun(this.tabId, b.command)
       if (r.action === 'insert') {
         this.sent(r.command)
-        window.hopline.term.write(this.tabId, r.command)
+        window.netaira.term.write(this.tabId, r.command)
         this.term.focus()
         toast('Inserted at the prompt, not run', { description: `${r.reason}. Review it and press Enter yourself.` })
       } else if (r.status !== 'ok') toast.error('Re-run did not complete', { description: r.error ?? r.status })
@@ -184,7 +184,7 @@ export class BlockController {
   /** Send the block to the assistant as context (redacted in main before any provider sees it). */
   ask(b: Block): void {
     useUi.getState().set({ aiOpen: true })
-    window.dispatchEvent(new CustomEvent('hopline:explain', { detail: { tabId: this.tabId, text: this.askText(b) } }))
+    window.dispatchEvent(new CustomEvent('netaira:explain', { detail: { tabId: this.tabId, text: this.askText(b) } }))
   }
 
   /** What an ask about the block sends: the prompt line and its output, scrubbed and capped. */

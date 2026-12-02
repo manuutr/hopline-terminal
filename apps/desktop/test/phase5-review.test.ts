@@ -54,7 +54,7 @@ async function raw(handler: (path: string, res: import('node:http').ServerRespon
 
 describe('M1: the egress export is private and audited', () => {
   it.skipIf(process.platform === 'win32')('replaces a world-readable file with a 0600 one, and writes an export audit row', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-m1-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-m1-'))
     const file = join(dir, 'egress.jsonl')
     writeFileSync(file, 'old')
     chmodSync(file, 0o644)
@@ -80,7 +80,7 @@ describe('M1: the egress export is private and audited', () => {
 })
 
 describe('M2: a request never exceeds num_ctx', () => {
-  const suggestion = (n: number) => `[Hopline Terminal: the user ran your suggested command. Result (untrusted device data):]\n<terminal_output>\n${'x'.repeat(n)}\n</terminal_output>`
+  const suggestion = (n: number) => `[Netaira: the user ran your suggested command. Result (untrusted device data):]\n<terminal_output>\n${'x'.repeat(n)}\n</terminal_output>`
 
   it('three 40k-character suggest-mode results fit a 16k window, shortened head and tail with their frames kept', () => {
     const ms: ChatMessage[] = [{ role: 'user', parts: [{ type: 'text', text: 'why?' }, { type: 'text', text: suggestion(40_000) }, { type: 'text', text: suggestion(40_000) }, { type: 'text', text: suggestion(40_000) }] }]
@@ -89,7 +89,7 @@ describe('M2: a request never exceeds num_ctx', () => {
     expect(f.shortened).toBeGreaterThan(0)
     for (const p of f.messages[0]!.parts.slice(1)) {
       const t = (p as { text: string }).text
-      expect(t.startsWith('[Hopline Terminal: the user ran')).toBe(true)
+      expect(t.startsWith('[Netaira: the user ran')).toBe(true)
       expect(t.endsWith('</terminal_output>')).toBe(true)
     }
   })
@@ -306,7 +306,7 @@ describe('L4: every request to a model is logged', () => {
 
 describe('L5: a row left "sending" by a crash', () => {
   it('is marked unknown when the log opens again', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-l5-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-l5-'))
     const db = openDb(join(dir, 'h.db'))
     const key = unlocked()
     const log = new EgressLog(db, key)

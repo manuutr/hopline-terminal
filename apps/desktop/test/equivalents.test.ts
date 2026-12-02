@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { EQUIVALENTS, equivalentOf, type PlatformId } from '@hopline/cli-model'
-import { classify } from '@hopline/guard'
+import { EQUIVALENTS, equivalentOf, type PlatformId } from '@netaira/cli-model'
+import { classify } from '@netaira/guard'
 import { translate } from '../src/main/productivity/multi-plan'
 
 describe('cli-model equivalents', () => {

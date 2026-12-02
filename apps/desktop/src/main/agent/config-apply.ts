@@ -1,5 +1,5 @@
-import { CONFIG_SESSIONS, netLineAllowed, type ConfigSession } from '@hopline/cli-model'
-import { classify, classifyConfigLines, PLATFORM_LABELS, type Classification } from '@hopline/guard'
+import { CONFIG_SESSIONS, netLineAllowed, type ConfigSession } from '@netaira/cli-model'
+import { classify, classifyConfigLines, PLATFORM_LABELS, type Classification } from '@netaira/guard'
 import { cleanTerminalText, promptState, configPlan, deviceError, isModelled, modeChangeLine, type AnyPlatform, type ConfigPlan } from '@shared/cli'
 import type { ExecResultMsg as ExecResult, PromptInfo } from '@shared/host-protocol'
 
@@ -17,7 +17,7 @@ export interface CheckedProposal {
   /** Reasons of the lines the guard marks disruptive (they need a typed confirmation). */
   disruptive: string[]
   /**
-   * Wrapper lines that belong to the safety net (EOS `configure session hopline-…`, `commit timer`,
+   * Wrapper lines that belong to the safety net (EOS `configure session netaira-…`, `commit timer`,
    * Junos `commit confirmed N`): sent as app-owned net lines, never classified by the deny-list.
    * Never a proposal line.
    */

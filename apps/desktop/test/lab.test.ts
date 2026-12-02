@@ -13,7 +13,7 @@ import { LAB_FOLDER, SimulatorLab } from '../src/main/lab'
 import { DataKey } from '../src/main/vault/datakey'
 import { randomBytes } from 'node:crypto'
 
-const dir = mkdtempSync(join(tmpdir(), 'hopline-lab-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-lab-'))
 const labs: SimulatorLab[] = []
 afterAll(async () => {
   await Promise.all(labs.map((l) => l.stop()))

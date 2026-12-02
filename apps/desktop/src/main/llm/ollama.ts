@@ -79,7 +79,7 @@ async function request(endpoint: string, path: string, body: unknown, signal: Ab
   }
   if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
     void res.body?.cancel().catch(() => {})
-    throw new OllamaError('other', `The Ollama server answered with a redirect (${res.status ? `HTTP ${res.status}` : 'HTTP 3xx'}), which Hopline Terminal does not follow. Enter the server's own address.`, 'http_error')
+    throw new OllamaError('other', `The Ollama server answered with a redirect (${res.status ? `HTTP ${res.status}` : 'HTTP 3xx'}), which Netaira does not follow. Enter the server's own address.`, 'http_error')
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
@@ -159,7 +159,7 @@ const MALFORMED = 'Ollama sent a malformed response.'
 export const INVALID_TOOL_NAME = 'invalid_tool_call'
 
 /**
- * One streamed chunk, type-checked: the fields Hopline reads, or an OllamaError with fixed text.
+ * One streamed chunk, type-checked: the fields Netaira reads, or an OllamaError with fixed text.
  * A tool call that is not usable (no name, a name that is not a tool name, arguments that are not
  * an object) is kept as an `invalid` call: the model gets an error back for it and nothing runs.
  */

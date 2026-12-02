@@ -12,7 +12,7 @@ export interface AnthropicClientOptions {
 /**
  * Where Anthropic requests go. Always passed to the SDK explicitly: left unset, the SDK falls back
  * to the ANTHROPIC_BASE_URL environment variable, which would send the key and device data to a
- * host the user never chose in Hopline while the egress log says api.anthropic.com (P8 D-L1).
+ * host the user never chose in Netaira while the egress log says api.anthropic.com (P8 D-L1).
  */
 export const ANTHROPIC_DEFAULT_URL = 'https://api.anthropic.com'
 export const anthropicBaseURL = (baseURL: string | undefined): string => baseURL || ANTHROPIC_DEFAULT_URL

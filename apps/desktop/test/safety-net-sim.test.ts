@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import { makeDevice, makeEosDevice, makeIosDevice, runtime, startSim, type Device, type RunningSim } from '../../../packages/simulator/src/index.ts'
 import type { AgentEvent, AuditRow, Settings } from '@shared/types'
 import { Agent } from '../src/main/agent/agent'
@@ -73,36 +73,36 @@ const CASES: Case[] = [
     platform: 'iosxe',
     device: makeIosDevice,
     name: 'core-sw1',
-    commands: ['interface Gi1/0/2', 'description hopline-net-test'],
+    commands: ['interface Gi1/0/2', 'description netaira-net-test'],
     rollback: ['interface Gi1/0/2', 'no description'],
-    verify: [{ command: 'show interfaces description', expect: 'Gi1/0/2 shows hopline-net-test' }],
+    verify: [{ command: 'show interfaces description', expect: 'Gi1/0/2 shows netaira-net-test' }],
     show: 'show running-config interface Gi1/0/2'
   },
   {
     platform: 'nxos',
     device: () => makeDevice('nxos'),
     name: 'leaf1',
-    commands: ['interface Ethernet1/1', 'description hopline-net-test'],
+    commands: ['interface Ethernet1/1', 'description netaira-net-test'],
     rollback: ['interface Ethernet1/1', 'no description'],
-    verify: [{ command: 'show interface description', expect: 'Eth1/1 shows hopline-net-test' }],
+    verify: [{ command: 'show interface description', expect: 'Eth1/1 shows netaira-net-test' }],
     show: 'show running-config interface Ethernet1/1'
   },
   {
     platform: 'eos',
     device: makeEosDevice,
     name: 'dist-eos1',
-    commands: ['interface Ethernet1', 'description hopline-net-test'],
+    commands: ['interface Ethernet1', 'description netaira-net-test'],
     rollback: ['interface Ethernet1', 'no description'],
-    verify: [{ command: 'show interfaces description', expect: 'Et1 shows hopline-net-test' }],
+    verify: [{ command: 'show interfaces description', expect: 'Et1 shows netaira-net-test' }],
     show: 'show running-config interfaces Ethernet1'
   },
   {
     platform: 'junos',
     device: () => makeDevice('junos'),
     name: 'edge-r1',
-    commands: ['set system location building hopline-net-test'],
+    commands: ['set system location building netaira-net-test'],
     rollback: ['delete system location'],
-    verify: [{ command: 'show configuration system', expect: 'location building hopline-net-test' }],
+    verify: [{ command: 'show configuration system', expect: 'location building netaira-net-test' }],
     show: 'show configuration system'
   }
 ]
@@ -120,8 +120,8 @@ for (const k of CASES) {
     /** One proposal: approve, then `decide` on the applied change (confirm, rollback, or a device expiry first). */
     async function flow(decide: 'confirm' | 'rollback' | 'expire', extra: Record<string, unknown> = {}) {
       // Each flow writes its own token, so an earlier confirmed flow cannot make a rollback look applied.
-      const token = `hopline-${decide.slice(0, 2)}-${Math.random().toString(36).slice(2, 7)}`
-      const tag = (s: string) => s.replace('hopline-net-test', token)
+      const token = `netaira-${decide.slice(0, 2)}-${Math.random().toString(36).slice(2, 7)}`
+      const tag = (s: string) => s.replace('netaira-net-test', token)
       const { tab, client } = await fakeTab(sim.port, 1000, { platform: k.platform, name: k.name })
       for (let i = 0; i < 300 && detectPrompt(tab.tail, k.platform).mode === 'unknown'; i++) await new Promise((r) => setTimeout(r, 10))
       const db = openDb(':memory:')
@@ -187,7 +187,7 @@ for (const k of CASES) {
       expect(netRows(r.rows).length).toBeGreaterThan(0)
       if (k.platform === 'junos') expect(runtime(sim.device).pending('junos-commit-confirm')).toBe(false)
       if (k.platform === 'eos') expect(Object.keys((sim.device.vendor as { eos: { sessions: object } }).eos.sessions).some((n) => runtime(sim.device).pending(`eos-commit-${n}`))).toBe(false)
-      if (k.platform === 'nxos') expect((sim.device.vendor as { nxos?: { checkpoints: { name: string }[] } }).nxos?.checkpoints.some((c) => c.name.startsWith('hopline-')) ?? false).toBe(false)
+      if (k.platform === 'nxos') expect((sim.device.vendor as { nxos?: { checkpoints: { name: string }[] } }).nxos?.checkpoints.some((c) => c.name.startsWith('netaira-')) ?? false).toBe(false)
     })
 
     it('verify fails, the user rolls back: the device is back to its previous configuration', async () => {
@@ -205,14 +205,14 @@ for (const k of CASES) {
     })
 
     if (k.platform === 'junos' || k.platform === 'eos')
-      it('the device timer expires before a confirm: Hopline Terminal detects the device rolled back and reports it', async () => {
+      it('the device timer expires before a confirm: Netaira detects the device rolled back and reports it', async () => {
         const r = await flow('expire')
         expect(r.provider.results[1]![0]).toMatch(/rolled the change back by itself/)
         expect(last(r.events)).toMatchObject({ phase: 'expired' })
         expect(r.live).toBe(false)
         expect(r.rows.at(-1)).toMatchObject({ source: 'safety-net', decision: 'expired', approver: null })
         // Nothing was confirmed after the expiry.
-        const confirmLines = k.platform === 'junos' ? ['commit and-quit'] : [/configure session hopline-[0-9a-f]{8} commit$/]
+        const confirmLines = k.platform === 'junos' ? ['commit and-quit'] : [/configure session netaira-[0-9a-f]{8} commit$/]
         const after = r.sent.slice(r.sent.findIndex((s) => /show system commit|show configuration sessions/.test(s.command) && s !== r.sent[0]))
         for (const c of confirmLines) expect(after.some((s) => (typeof c === 'string' ? s.command === c : c.test(s.command)))).toBe(false)
       })

@@ -29,7 +29,7 @@ export const useImport = create<ImportState>(() => ({
 
 export async function refreshNetBoxSource(): Promise<void> {
   try {
-    useImport.setState({ netbox: await window.hopline.importer.netBoxSource() })
+    useImport.setState({ netbox: await window.netaira.importer.netBoxSource() })
   } catch {
     /* not fatal: re-sync just isn't offered */
   }
@@ -49,14 +49,14 @@ export async function showPlan(plan: SessionImportPlan): Promise<void> {
   const target = useImport.getState().initialTarget
   let p = plan
   if (target && !plan.resync && plan.options.targetFolderId !== target) {
-    p = await window.hopline.importer.plan(plan.token, { targetFolderId: target, keepFolders: plan.options.keepFolders })
+    p = await window.netaira.importer.plan(plan.token, { targetFolderId: target, keepFolders: plan.options.keepFolders })
   }
   useImport.setState({ open: true, step: 'preview', plan: p, source: p.source })
 }
 
 export function closeImport(): void {
   const { plan } = useImport.getState()
-  if (plan) void window.hopline.importer.cancel(plan.token).catch(() => {})
+  if (plan) void window.netaira.importer.cancel(plan.token).catch(() => {})
   useImport.setState({ open: false, plan: null, step: 'source', initialTarget: null })
 }
 
@@ -67,7 +67,7 @@ export async function resyncNetBox(): Promise<void> {
   useImport.setState({ resyncing: true })
   const t = toast.loading('Fetching devices from NetBox…')
   try {
-    const plan = await window.hopline.importer.resyncNetBox()
+    const plan = await window.netaira.importer.resyncNetBox()
     toast.dismiss(t)
     useImport.setState({ initialTarget: null })
     await showPlan(plan)

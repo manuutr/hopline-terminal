@@ -1,6 +1,6 @@
 # OSPF neighbors see each other but cannot finish adjacency
 
-An IOS XE core and a Junos edge share an area 0 link. The adjacency stalls during database exchange. Use **Split right** in Hopline to keep the core's interface output visible while you query the edge. You can then compare the two IPv4 MTUs directly. This workflow needs read access to both routers and works without a model.
+An IOS XE core and a Junos edge share an area 0 link. The adjacency stalls during database exchange. Use **Split right** in Netaira to keep the core's interface output visible while you query the edge. You can then compare the two IPv4 MTUs directly. This workflow needs read access to both routers and works without a model.
 
 ## 1. Identify the local interface
 

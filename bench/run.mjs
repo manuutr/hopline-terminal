@@ -5,7 +5,7 @@
  *
  *   node bench/run.mjs [--no-build] [--no-package] [--grep <spec>] [--label <name>] [--quick]
  *
- * Nothing pops up: Electron runs with HOPLINE_HIDDEN=1 (an off-screen, unfocusable window), the
+ * Nothing pops up: Electron runs with NETAIRA_HIDDEN=1 (an off-screen, unfocusable window), the
  * e2e build keeps its clipboard in memory, and native dialogs are stubbed.
  */
 import { spawnSync } from 'node:child_process'
@@ -32,15 +32,15 @@ function run(cmd, argv, opts = {}) {
 rmSync(join(here, 'results', '.raw'), { recursive: true, force: true })
 // The same switch for the bundle: the packaged bench build accepts Playwright's --remote-debugging-port
 // (every other packaged build exits on it; apps/desktop/src/main/index.ts).
-if (!has('--no-build')) run(npm, ['run', 'build'], { env: has('--no-package') ? {} : { HOPLINE_UNFUSED_BENCH_BUILD: '1' } })
+if (!has('--no-build')) run(npm, ['run', 'build'], { env: has('--no-package') ? {} : { NETAIRA_UNFUSED_BENCH_BUILD: '1' } })
 if (!has('--no-package')) {
   const target = process.platform === 'win32' ? '--win' : process.platform === 'darwin' ? '--mac' : '--linux'
   // Unfused (apps/desktop/scripts/fuses.cjs): Playwright drives the packaged app over --inspect, which
   // the release fuses turn off. Local benchmark builds only; never shipped.
-  run(npx, ['electron-builder', '--config', 'electron-builder.config.cjs', '--publish', 'never', target, 'dir'], { cwd: desktop, env: { HOPLINE_UNFUSED_BENCH_BUILD: '1' } })
+  run(npx, ['electron-builder', '--config', 'electron-builder.config.cjs', '--publish', 'never', target, 'dir'], { cwd: desktop, env: { NETAIRA_UNFUSED_BENCH_BUILD: '1' } })
 }
 const env = {
-  HOPLINE_HIDDEN: '1',
+  NETAIRA_HIDDEN: '1',
   ...(has('--quick') ? { BENCH_STARTUP_RUNS: '2', BENCH_FLOOD_MB: '10', BENCH_ANSI_MB: '5', BENCH_SCROLL_LINES: '20000', BENCH_TABS: '5', BENCH_LATENCY_SAMPLES: '10', BENCH_REPEAT: '1' } : {})
 }
 const pw = ['playwright', 'test', '-c', 'bench/playwright.config.ts', '--grep-invert', 'soak']

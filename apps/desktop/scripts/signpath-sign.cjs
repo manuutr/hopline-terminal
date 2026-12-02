@@ -1,5 +1,5 @@
 // Windows signing through SignPath (decision D6, docs/SIGNING.md), as electron-builder's custom
-// sign hook: called for every file it signs (hopline.exe, the uninstaller, the installer), before
+// sign hook: called for every file it signs (netaira.exe, the uninstaller, the installer), before
 // latest.yml is written, so the update feed's sha512 matches the signed installer.
 //
 // Only used when electron-builder.config.cjs finds SIGNPATH_API_TOKEN, SIGNPATH_ORGANIZATION_ID,
@@ -38,7 +38,7 @@ async function sign(configuration) {
   form.append('ProjectSlug', process.env.SIGNPATH_PROJECT_SLUG)
   form.append('SigningPolicySlug', process.env.SIGNPATH_POLICY_SLUG)
   if (process.env.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG) form.append('ArtifactConfigurationSlug', process.env.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG)
-  form.append('Description', `Hopline Terminal ${process.env.GITHUB_REF_NAME || 'local'}: ${basename(file)}`)
+  form.append('Description', `Netaira ${process.env.GITHUB_REF_NAME || 'local'}: ${basename(file)}`)
   form.append('Artifact', new Blob([await readFile(file)]), basename(file))
 
   const submit = await fetch(`${api}/${org}/SigningRequests`, { method: 'POST', headers: auth, body: form, redirect: 'error' })

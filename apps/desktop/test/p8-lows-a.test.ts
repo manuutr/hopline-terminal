@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classify } from '@hopline/guard'
+import { classify } from '@netaira/guard'
 import { contextChangeLine } from '@shared/cli'
 import { newKey, sign, verify } from '@shared/verdict'
 import { hostRefusal } from '../src/session-host/guard-check'

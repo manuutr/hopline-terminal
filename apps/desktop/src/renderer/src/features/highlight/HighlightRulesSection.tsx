@@ -61,7 +61,7 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
   }
   const importFile = async () => {
     try {
-      const got = await window.hopline.ux.rules.import()
+      const got = await window.netaira.ux.rules.import()
       if (!got) return
       const room = LIMITS.sets - latest().length
       if (got.length > room) return void toast.error(`That file has ${got.length} sets; there is room for ${room} more.`)
@@ -75,7 +75,7 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
   }
   const exportSet = async (s: HighlightRuleSet) => {
     try {
-      if (await window.hopline.ux.rules.export([s])) toast.success(`Exported ${s.name}`)
+      if (await window.netaira.ux.rules.export([s])) toast.success(`Exported ${s.name}`)
     } catch (e) {
       notifyError('Could not export the highlight rules', e)
     }

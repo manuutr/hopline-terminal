@@ -1,8 +1,8 @@
 # BGP stays Active on a link that is up
 
-The campus core (`10.0.0.5`, IOS XE) peers with the transit edge (`10.0.0.6`, Junos). Both routers have other peers. You need to know whether the two routers report the same failure for this adjacency. You can ask Hopline to gather the evidence across both peers, or run the commands yourself and search the open tabs.
+The campus core (`10.0.0.5`, IOS XE) peers with the transit edge (`10.0.0.6`, Junos). Both routers have other peers. You need to know whether the two routers report the same failure for this adjacency. You can ask Netaira to gather the evidence across both peers, or run the commands yourself and search the open tabs.
 
-## Ask Hopline to investigate both routers
+## Ask Netaira to investigate both routers
 
 With a tool-capable model connected, right-click **Transit peering** in **Sessions** and choose **Investigate across devices…**. Click **Resolve scope**, check that **Campus core** and **Transit edge** are selected, and enter this question.
 
@@ -10,13 +10,13 @@ With a tool-capable model connected, right-click **Transit peering** in **Sessio
 
 ![The investigation preview showing the question, the two selected routers and the Investigate 2 devices button](07-ask-both-routers.png)
 
-Click **Investigate 2 devices**. Hopline opens a read-only connection to each saved device. In this run, the assistant chose `show ip bgp summary` and `show logging` on IOS XE, and `show bgp summary` and `show log messages` on Junos.
+Click **Investigate 2 devices**. Netaira opens a read-only connection to each saved device. In this run, the assistant chose `show ip bgp summary` and `show logging` on IOS XE, and `show bgp summary` and `show log messages` on Junos.
 
 ![The completed investigation with commands and evidence under each router and the merged answer on the right](08-read-both-reports.png)
 
-Read the two reports beside the answer. The core rejected a digest from `10.0.0.6`, and the edge rejected one from `10.0.0.5`. Hopline checks each quoted evidence line against the output that worker collected. That gives the two owners a reason to check the key rotation for this adjacency. The intended key still has to come from their secret-management process.
+Read the two reports beside the answer. The core rejected a digest from `10.0.0.6`, and the edge rejected one from `10.0.0.5`. Netaira checks each quoted evidence line against the output that worker collected. That gives the two owners a reason to check the key rotation for this adjacency. The intended key still has to come from their secret-management process.
 
-This capture used a scripted local model to make the run reproducible. The desktop ran the commands against both SSH fixtures and checked the evidence. A model you connect can choose different commands. [Fleet investigation guide](https://github.com/manuutr/hopline-terminal/blob/main/docs/guide/fleet.md)
+This capture used a scripted local model to make the run reproducible. The desktop ran the commands against both SSH fixtures and checked the evidence. A model you connect can choose different commands. [Fleet investigation guide](https://github.com/manuutr/netaira/blob/main/docs/guide/fleet.md)
 
 ## Collect and search the same evidence yourself
 
@@ -54,7 +54,7 @@ Run `show log messages | match tcp_auth_ok` in the edge tab. Junos records a **w
 
 ### 6. Search once and take both lines to the peer owners
 
-Open **Find in all tabs…** (`Ctrl+Shift+Alt+F` on Windows/Linux, `⌘⌥F` on macOS). Search for `MD5 digest`. Hopline groups matching lines by session. Select a result to jump to its full terminal line. Right-click that command block and choose **Copy for ticket**. Repeat for the other router to attach both sources.
+Open **Find in all tabs…** (`Ctrl+Shift+Alt+F` on Windows/Linux, `⌘⌥F` on macOS). Search for `MD5 digest`. Netaira groups matching lines by session. Select a result to jump to its full terminal line. Right-click that command block and choose **Copy for ticket**. Repeat for the other router to attach both sources.
 
 ![Find in all tabs showing three matching lines under Campus core and three under Transit edge](06-search-both-sessions.png)
 

@@ -2,7 +2,7 @@
 
 Research date: 2026-11-24. Products covered: **SecureCRT** (VanDyke), **MobaXterm** (Mobatek), **Termius**, **Tabby**, **Royal TS / Royal TSX** (Royal Apps).
 
-Purpose: decide what Hopline v1 must do so a network engineer can switch from SecureCRT or MobaXterm on day one. The appendices give enough detail to build session importers.
+Purpose: decide what Netaira v1 must do so a network engineer can switch from SecureCRT or MobaXterm on day one. The appendices give enough detail to build session importers.
 
 ## 0. Method, evidence tiers, and limitations
 
@@ -83,7 +83,7 @@ Limitations:
 - **Serial pricing conflict:** the changelog for 10.1.0 says "Proxy, Agent Forwarding, Host chains, and Serial connections are now available for free" [V]. A January 2025 Reddit comment said "you just have to have a subscription for serial use" [U]. The gating changed over time.
 - **Sync:** end-to-end encrypted vaults (personal, team, custom). Losing the encryption password is unrecoverable. [V]
 
-### Tabby. Open source, Electron, the closest architectural analogue to Hopline.
+### Tabby. Open source, Electron, the closest architectural analogue to Netaira.
 
 - **Basics:** MIT licence. Windows, macOS, Linux, plus a web app. Latest release v1.0.238 (2026-10-07). [V] [GitHub](https://github.com/Eugeny/tabby)
 - **SSH:** connection manager, jump hosts, agent forwarding (Pageant and Windows OpenSSH agent), X11 (`tabby-ssh/src/session/x11.ts`), port forwarding UI, a keyboard-interactive auth panel, and login scripts. [V] from the README and source tree.
@@ -190,7 +190,7 @@ Key: Y = yes, N = no, P = partial or limited, ? = unconfirmed. Evidence tiers ar
 - **MobaXterm** keeps sessions in `MobaXterm.ini` under `[Bookmarks]` and `[Bookmarks_N]` sections, and exports `.mxtsessions` (Appendix C). [U] One engineer generates `.mxtsessions` from Nautobot with the bastion pre-filled as the SSH gateway.
 - **Termius** uses Vault > Groups (which inherit settings, including jump chains) > Hosts, with tags and labels. Groups are explicitly not folders. [V]
 - **Royal TS** uses Documents > Folders > Connections, with credential and property inheritance and Dynamic Folders driven by scripts. [V]
-- **Hopline implication:** v1 needs four things:
+- **Netaira implication:** v1 needs four things:
   - a folder tree, plus tags
   - inherited defaults (folder-level username, jump host, credential)
   - named credential profiles
@@ -252,7 +252,7 @@ Key: Y = yes, N = no, P = partial or limited, ? = unconfirmed. Evidence tiers ar
   - Targeting a tab group or the visible sessions is described in VanDyke's scripting examples (search snippet only; [command window automation](https://www.vandyke.com/support/scripting/scripting-examples/command-window-automation.html)).
   - Users praise multi-session input and warn about it [U]: "mobaxterm, mult-exec is absolutely priceless." Another commenter: "I use it too often to push config to 150+ devices simultaniously. Handle with care, though". The product that reply refers to is unclear, because the archive lost the reply nesting.
   - The `Show Chat Window` session key exists [F].
-  - **For Hopline:** the AI safety layer should treat broadcast as a high-risk action, with an explicit target list and confirmation.
+  - **For Netaira:** the AI safety layer should treat broadcast as a high-risk action, with an explicit target list and confirmation.
 - **Paste pacing:** [U] A commenter said a vendor recommended a client "primarily because you could give it a timing parameter to control the time between commands when just pasting a string of commands". Which product the reply refers to is unclear in the archived thread, which lost the reply nesting. SecureCRT's keys for this are `Line Send Delay` and `Character Send Delay` [F]. Network CLIs, especially over serial or slow AAA, are widely known to drop characters on fast pastes.
 - **Button bar:** [U] "Programmable buttons for commands, keyword highlighting, session management, logging, issue commands to multiple sessions" was one team's list of reasons for SecureCRT. The keys are `User Button Bar` and `User Button Bar Name` [F].
 - **Emulation details network engineers notice:** VT100 line drawing, 80/132 column switching (`Enable 80-132 Column Switching` [F]), Backspace/Delete mapping (`Map Backspace`, `Map Delete` [F]), answerback, and "Translate Incoming CR To CRLF" [F]. [U] An HN commenter: "SecureCRT was the only windows client I could find that renders [ACS line drawing] all correctly." ([HN](https://news.ycombinator.com/item?id=9369663))
@@ -274,7 +274,7 @@ Key: Y = yes, N = no, P = partial or limited, ? = unconfirmed. Evidence tiers ar
   - No incumbent understands device CLIs. Termius autocomplete uses history, snippets and paths, not device grammar [V].
   - [U] One engineer replaced SecureCRT with WSL + fzf to fuzzy-find hosts faster: "I can now use the fuzzy finder to SSH to switches dad quicker than I ever could in SecureCRT." (verbatim, typo included)
   - **Quick, fuzzy host search is a must-have.**
-- **"Maps":** topology/network-map features were **not checked**. None showed up in the feature pages I read. SecureCRT's "maps" are **keymaps** (`Keymap Name`, `Keymap v2` [F]). Keymaps and topology views are both whitespace Hopline could own; topology is not table stakes.
+- **"Maps":** topology/network-map features were **not checked**. None showed up in the feature pages I read. SecureCRT's "maps" are **keymaps** (`Keymap Name`, `Keymap v2` [F]). Keymaps and topology views are both whitespace Netaira could own; topology is not table stakes.
 
 ### 3.6 Sync and teams
 
@@ -348,7 +348,7 @@ This ranking is my judgment from sections 1–4. "Reliance" means a network engi
    - Console work is unavoidable (new installs, recovery, ROMMON). Royal TSX's missing Send Break pushes users back to SecureCRT [U].
 5. **Automatic session logging.**
    - Filename tokens (`%S`, `%H`, `%Y-%M-%D`, etc.), per-line timestamps, start on connect (serial: on port open), new file at midnight, unique-name-if-in-use.
-   - The most-praised safety net ("saved me when I've botched something") [U]. It is evidence for change tickets, and it is also the natural data source for Hopline's AI context.
+   - The most-praised safety net ("saved me when I've botched something") [U]. It is evidence for change tickets, and it is also the natural data source for Netaira's AI context.
 6. **Importers for SecureCRT (Sessions folder + XML), MobaXterm (.mxtsessions/.mobaconf), PuTTY, OpenSSH config and CSV.**
    - Switching cost is the main moat. Termius invested in exactly these importers [V].
    - Appendices A–D give the formats.
@@ -358,7 +358,7 @@ This ranking is my judgment from sections 1–4. "Reliance" means a network engi
    - Comparing output side by side (two switches in a pair, before and after) is daily work. SecureCRT 9.7 just added Snapshots.
 9. **Send to multiple sessions with explicit targeting.**
    - Targets: all, tab group, visible or selected, with per-session lock or exclude and a clear indicator.
-   - Loved and feared in equal measure [U]. Hopline's safety-first stance can make this better than SecureCRT's: a preview of target hosts and a confirmation for config-mode commands.
+   - Loved and feared in equal measure [U]. Netaira's safety-first stance can make this better than SecureCRT's: a preview of target hosts and a confirmation for config-mode commands.
 10. **Keyword highlighting with regex and importable sets.**
     - Ships with a network preset: interface states, err-disabled, `%LINK-3-UPDOWN`, IPs/MACs, deny/permit.
     - Strong loyalty driver for SecureCRT [U]. Tabby's most-requested missing feature (#632). Importing SecureCRT keyword `.ini` files would win converts.
@@ -372,7 +372,7 @@ This ranking is my judgment from sections 1–4. "Reliance" means a network engi
     - Shared credentials cut churn when passwords rotate. Secret-store integration is a stated reason to switch [U].
 14. **Snippets / command library with a button bar.**
     - Per-folder or per-vendor sets.
-    - SecureCRT's button bar and Command Manager are explicitly cited [U]. In Hopline this pairs naturally with AI-suggested commands that pass through the same safety gate.
+    - SecureCRT's button bar and Command Manager are explicitly cited [U]. In Netaira this pairs naturally with AI-suggested commands that pass through the same safety gate.
 15. **Logon actions (expect/send).**
     - Automate terminal-server hops, `enable`, `terminal length 0`.
     - Used to traverse jump hosts that forbid forwarding [V]. Removes repetitive steps on every connect.
@@ -477,8 +477,8 @@ Explicitly **not** v1: RDP/VNC, X11 (keep the option on the roadmap), Mosh, full
 **Importer recommendations:**
 
 - Read the whole Sessions tree recursively and preserve folder paths.
-- Resolve `Firewall Name=Session:<path>` to a Hopline jump-host reference by path. Report unresolved ones.
-- Map `Credential Title` to a Hopline credential profile placeholder.
+- Resolve `Firewall Name=Session:<path>` to a Netaira jump-host reference by path. Report unresolved ones.
+- Map `Credential Title` to a Netaira credential profile placeholder.
 - **Do not silently decrypt passwords.** Default to asking the user to re-enter them. Decryption of `02:` / `03:` blobs is technically possible (see HyperSine; its tool takes the config passphrase as an optional separate input). If offered at all, make it opt-in and explicit.
 - Report skipped protocols (RDP, TAPI, Local Shell).
 
@@ -685,11 +685,11 @@ RustConn's documented serial layout (port at index 1, plain baud at index 2) **d
 
 - `[PortForwarding]` (from an importer comment [3P], format **?**): `0000.Name=Local;user@host:22;dest:port;listen;?;key;bind;proxy;-1`.
 - **Passwords and credentials** are not in `.mxtsessions` lines. They are stored encrypted with the master password, in registry keys for installed builds or `[Passwords]` / `[Credentials]` sections in the portable `.ini`. That location is [3P] and the details are **?**; Metasploit's module reads both ([doc](https://github.com/rapid7/metasploit-framework/blob/master/documentation/modules/post/windows/gather/credentials/moba_xterm.md)).
-- Termius can import encrypted `.mobaconf` with the user's passphrase [V]. For Hopline v1, skip passwords and prompt instead.
+- Termius can import encrypted `.mobaconf` with the user's passphrase [V]. For Netaira v1, skip passwords and prompt instead.
 
 ## Appendix D: Other import sources (brief)
 
-- **OpenSSH `~/.ssh/config`:** map `Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump` (chain, comma-separated), `ProxyCommand`, `ForwardAgent`, `ForwardX11`, `LocalForward` / `RemoteForward` / `DynamicForward`, `ServerAliveInterval` / `ServerAliveCountMax`, `ConnectTimeout`, `KexAlgorithms` / `Ciphers` / `MACs` / `HostKeyAlgorithms`. This is the same property set Tabby's importer maps ([sshImporters.ts](https://github.com/Eugeny/tabby/blob/master/tabby-electron/src/sshImporters.ts)). Termius ignores `ProxyCommand` [V]; Hopline should at least warn.
+- **OpenSSH `~/.ssh/config`:** map `Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump` (chain, comma-separated), `ProxyCommand`, `ForwardAgent`, `ForwardX11`, `LocalForward` / `RemoteForward` / `DynamicForward`, `ServerAliveInterval` / `ServerAliveCountMax`, `ConnectTimeout`, `KexAlgorithms` / `Ciphers` / `MACs` / `HostKeyAlgorithms`. This is the same property set Tabby's importer maps ([sshImporters.ts](https://github.com/Eugeny/tabby/blob/master/tabby-electron/src/sshImporters.ts)). Termius ignores `ProxyCommand` [V]; Netaira should at least warn.
 - **PuTTY:** registry `HKCU\Software\SimonTatham\PuTTY\Sessions\<url-encoded name>` (well-known; not re-verified here). On non-Windows, Termius accepts a `.reg` export [V].
 - **CSV:** mirror SecureCRT's Text Import Wizard columns (section 3.1) so engineers can reuse their existing NetBox/Nautobot exports.
 

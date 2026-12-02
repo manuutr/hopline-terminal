@@ -84,7 +84,7 @@ const BASE_VARS = [
 export function opEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {}
   for (const name of [...BASE_VARS, ...OP_VARS]) if (env[name]) out[name] = env[name]
-  // `op signin` in a shell exports OP_SESSION_<account>: honour one if Hopline Terminal inherited it.
+  // `op signin` in a shell exports OP_SESSION_<account>: honour one if Netaira inherited it.
   for (const [name, v] of Object.entries(env)) if (/^OP_SESSION_[A-Za-z0-9_]{1,64}$/.test(name) && v) out[name] = v
   out.NO_COLOR = '1'
   return out

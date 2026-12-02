@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * `hopline --smoke`: load the native modules the way the app does, print one line each, and exit
+ * `netaira --smoke`: load the native modules the way the app does, print one line each, and exit
  * (0: all loaded). For release checks of a packaged build (RELEASING.md, release.yml), which can
  * no longer use `ELECTRON_RUN_AS_NODE` once the RunAsNode fuse is off.
  *
@@ -18,7 +18,7 @@ export function isSmoke(argv: readonly string[] = process.argv): boolean {
 }
 
 export async function runSmoke(): Promise<number> {
-  const scratch = mkdtempSync(join(tmpdir(), 'hopline-smoke-'))
+  const scratch = mkdtempSync(join(tmpdir(), 'netaira-smoke-'))
   app.setPath('userData', scratch)
   app.setPath('crashDumps', join(scratch, 'Crashpad'))
   let failed = 0
@@ -33,7 +33,7 @@ export async function runSmoke(): Promise<number> {
   }
   if (app.isPackaged) await step('production inventory', () => {
     const root = app.getAppPath()
-    if (__HOPLINE_DEV_LAB__ || ['node_modules/@hopline/simulator', 'packages/simulator'].some((path) => existsSync(join(root, path)))) {
+    if (__NETAIRA_DEV_LAB__ || ['node_modules/@netaira/simulator', 'packages/simulator'].some((path) => existsSync(join(root, path)))) {
       throw new Error('The build contains the development simulator')
     }
   })

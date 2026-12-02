@@ -14,7 +14,7 @@ import { itemState, resolveMenu, type UiMenu, type UiNode } from './model'
 /** At this window width and up the menus are inline (File Edit View …); below, one ≡ button. */
 export const INLINE_MENUS_MIN_WIDTH = 1280
 
-const dev = (): boolean => import.meta.env.DEV || !!window.hopline?.testMode
+const dev = (): boolean => import.meta.env.DEV || !!window.netaira?.testMode
 
 /** Group runs of radio items so each run is one radio group (Theme, the Window menu's tabs). */
 function groups(items: UiNode[]): (UiNode | UiNode[])[] {

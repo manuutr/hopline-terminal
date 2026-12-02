@@ -1,4 +1,4 @@
-# Palo Alto Networks PAN-OS CLI reference for Hopline
+# Palo Alto Networks PAN-OS CLI reference for Netaira
 
 > **Scope:** PAN-OS 10.1 / 10.2 / 11.x on NGFWs (hardware and PA-VM). Panorama and WildFire appliances use the same shell but different command trees; they are out of scope. Researched 2026-11.
 > **Confidence legend:**
@@ -6,9 +6,9 @@
 > - **[secondary]**: a fetched third-party source: ntc-templates `.raw` captures, Netmiko or scrapli-community driver source.
 > - **[unverified, from memory]**: not confirmed this session.
 >
-> **Whitespace caveat:** vendor pages were read through an HTML-to-text converter. Vendor transcripts below are text-verified but spacing-unverified. Column layouts in section 6 were taken byte-for-byte from ntc-templates `.raw` captures and filled with Hopline values at the same field widths. Several captures predate 10.x (noted per block).
+> **Whitespace caveat:** vendor pages were read through an HTML-to-text converter. Vendor transcripts below are text-verified but spacing-unverified. Column layouts in section 6 were taken byte-for-byte from ntc-templates `.raw` captures and filled with Netaira values at the same field widths. Several captures predate 10.x (noted per block).
 >
-> **Hopline lab topology (invented, 10.x style):** `fw1` is a PA-VM on PAN-OS 11.1.6, with management 10.255.10.10/24 and HA peer `fw2`.
+> **Netaira lab topology (invented, 10.x style):** `fw1` is a PA-VM on PAN-OS 11.1.6, with management 10.255.10.10/24 and HA peer `fw2`.
 > - ethernet1/1 10.0.3.2/30, zone `untrust`, eBGP to edge-r1 10.0.3.1 AS 65000.
 > - ethernet1/2 10.0.3.6/30, zone `trust`, to core-sw1 10.0.3.5 (OSPF area 0 and iBGP AS 65001 peer).
 > - ethernet1/3.100 10.100.0.1/24, zone `dmz`.
@@ -66,9 +66,9 @@ Key points:
   So the vsys is appended to the hostname with a hyphen. With a hostname of `fw1` this gives `admin@fw1-vsys2>` [unverified, from memory: extrapolated from the single doc example]. `set system setting target-vsys none` returns to the device-wide context. A vsys created from the CLI appears in that list only after you log out and back in [doc, same page]. Multi-vsys is reported by `show system info` as `multi-vsys: on|off` [secondary, ntc raw].
 - **HA state:** in an HA pair the local HA state is appended in parentheses, for example `admin@fw1(active)>`, `admin@fw2(passive)>`, `admin@fw1(suspended)>`, `admin@fw1(non-functional)>`, and in active/active mode `admin@fw1(active-primary)>` / `admin@fw2(active-secondary)>`. In config mode the form is `admin@fw1(active)#`. These are [unverified, from memory]. A search snippet of a LIVEcommunity thread showed `admin@pafw2(active)>`, but the page could not be opened (HTTP 403). Indirect evidence: scrapli-community's PAN-OS prompt regex `^[\w\._-]+@[\w\.\(\)_-]+>\s?$` explicitly allows `(` and `)` in the host part [secondary] https://raw.githubusercontent.com/scrapli/scrapli_community/main/scrapli_community/paloalto/panos/paloalto_panos.py. The active-primary / active-secondary role names exist for active/active HA, but the prompt string itself was not seen.
 - When HA and vsys combine, the order is likely `admin@fw1-vsys2(active)>`. This is [unverified, from memory].
-- **Hostnames:** dots and dashes are allowed in the hostname (`Lab-5250`, `PA-3060` appear in docs). No doc seen says whether the prompt truncates at the first dot; Hopline should treat everything between `@` and `>`/`#` as the host. There is no `>`→privileged step: no `enable`. Admin role (superuser, superreader, device admin and so on) restricts commands, not the prompt.
+- **Hostnames:** dots and dashes are allowed in the hostname (`Lab-5250`, `PA-3060` appear in docs). No doc seen says whether the prompt truncates at the first dot; Netaira should treat everything between `@` and `>`/`#` as the host. There is no `>`→privileged step: no `enable`. Admin role (superuser, superreader, device admin and so on) restricts commands, not the prompt.
 
-Regexes Hopline can use:
+Regexes Netaira can use:
 ```ts
 const PANOS_PROMPT = /^([\w.\-]+)@([\w.\-]+?)(?:-(vsys\d+))?(?:\(([a-z-]+)\))?([>#])\s?$/
 // groups: user, host, vsys, haState, modeChar  (vsys/HA suffix order unverified)
@@ -89,7 +89,7 @@ const PANOS_EDIT_BANNER = /^\[edit(?: ([^\]]+))?\]\s*$/
   2. `--more--`, the string mentioned in Netmiko's `disable_paging` docstring ("Disable paging (the '--more--' prompts)"). This is a code comment, not a capture [secondary].
 
   Whether the pager line erases itself after a key press is [unverified]. If it is `less`-style, the status line is redrawn in place with `\r` / ESC[K rather than backspaces.
-- **Hopline implication:** the shared `' --More-- '` constant in `shell.ts` is wrong or unverified for PAN-OS either way. Make the pager string a per-platform setting, and have the PAN-OS sim default to pager off, or to the `lines N-M` form, until a capture is obtained.
+- **Netaira implication:** the shared `' --More-- '` constant in `shell.ts` is wrong or unverified for PAN-OS either way. Make the pager string a per-platform setting, and have the PAN-OS sim default to pager off, or to the `lines N-M` form, until a capture is obtained.
 
 ## 3. Help and completion
 
@@ -169,7 +169,7 @@ All of this section is [unverified, from memory]. The CLI line editor is Emacs/r
 - Ctrl-Shift-6 has no break-sequence meaning.
 - `q` quits the pager.
 
-Hopline delta: the simulator's "Ctrl-Z returns to exec" is Cisco behaviour; disable it for PAN-OS.
+Netaira delta: the simulator's "Ctrl-Z returns to exec" is Cisco behaviour; disable it for PAN-OS.
 
 ## 5. Config model
 
@@ -208,7 +208,7 @@ Enqueued              Dequeued       ID             Type    Status Result Comple
 Details:Configuration is valid
 ```
 Commit output [unverified, from memory]: `Commit job <N> is in progress. Use Ctrl+C to return to command prompt`, then progress dots with `55%` and `100%` markers, then `Configuration committed successfully`, then `[edit]` and the prompt. Netmiko waits for `100%` and then checks, case-insensitively, for `configuration committed successfully` [secondary]; that is the only verified part.
-On a failed commit, Hopline should expect `Validation Error:` followed by indented detail and then `commit failed` [unverified]. Confirmed-commit, automatic rollback after a timer, does **not exist** on PAN-OS. Grepping the 11.1 configure hierarchy for `confirm` finds nothing [doc]. Configuration locks for multi-admin use are `request config-lock ...` and `request commit-lock ...` [doc ops hierarchy].
+On a failed commit, Netaira should expect `Validation Error:` followed by indented detail and then `commit failed` [unverified]. Confirmed-commit, automatic rollback after a timer, does **not exist** on PAN-OS. Grepping the 11.1 configure hierarchy for `confirm` finds nothing [doc]. Configuration locks for multi-admin use are `request config-lock ...` and `request commit-lock ...` [doc ops hierarchy].
 
 **Confirm prompts.** The y/n style is `(y or n)`, not IOS `[confirm]` [doc] https://knowledgebase.paloaltonetworks.com/kcsArticleDetail?id=kA10g000000PNns:
 ```
@@ -218,7 +218,7 @@ Executing this command will install a new version of software. It will not take 
 admin@Lab-5250> request restart system
 Executing this command will disconnect the current session. Do you want to continue? (y or n)
 ```
-Whether the line breaks fall between the sentences is unverified. `set cli confirmation-prompt off` disables some of these prompts. This is dangerous for Hopline: the guard should not let the agent run it.
+Whether the line breaks fall between the sentences is unverified. `set cli confirmation-prompt off` disables some of these prompts. This is dangerous for Netaira: the guard should not let the agent run it.
 
 ## 6. Show commands
 
@@ -264,7 +264,7 @@ Whether the line breaks fall between the sentences is unverified. `set cli confi
 
 ### Samples (fw1)
 
-**`show system info`.** Field names and order are from the ntc raw capture (PAN-OS 7.0.1 PA-VM) [secondary] https://raw.githubusercontent.com/networktocode/ntc-templates/master/tests/paloalto_panos/show_system_info/paloalto_panos_show_system_info.raw. Values are Hopline's. Key order matches the raw. 10.x/11.x insert more keys, such as `device-certificate-status`, `advanced-routing` and `cloud-mode`, which are omitted here [unverified]. The doc example on the view-settings page uses the same `key: value` style.
+**`show system info`.** Field names and order are from the ntc raw capture (PAN-OS 7.0.1 PA-VM) [secondary] https://raw.githubusercontent.com/networktocode/ntc-templates/master/tests/paloalto_panos/show_system_info/paloalto_panos_show_system_info.raw. Values are Netaira's. Key order matches the raw. 10.x/11.x insert more keys, such as `device-certificate-status`, `advanced-routing` and `cloud-mode`, which are omitted here [unverified]. The doc example on the view-settings page uses the same `key: value` style.
 ```
 admin@fw1> show system info
 
@@ -577,7 +577,7 @@ PlatformRules proposal (new `panos` platform). PAN-OS has no `do`; config mode u
 ```ts
 const panos: PlatformRules = {
   read: ['show', 'ping', 'traceroute', 'less', 'grep', 'ls', 'find', 'diff'],
-  // ping without `count` runs until Ctrl-C: Hopline must enforce a timeout or inject `count 5`
+  // ping without `count` runs until Ctrl-C: Netaira must enforce a timeout or inject `count 5`
   // `test` is read-only on PAN-OS (security-policy-match, nat-policy-match, routing fib-lookup)
   // but `test` also has vpn ike-sa / ipsec-sa which *initiate* tunnels; keep it in `other`.
   blocked: ['debug', 'delete', 'scp', 'tftp', 'ftp', 'ssh', 'schedule', 'tail', 'view-pcap'],
@@ -666,20 +666,20 @@ All names are lower-case and written in full. There is no CLI abbreviation such 
 | Virtual wire | Uses physical names; the vwire object has its own name | |
 | SD-WAN | `sdwan.901` (10.x+) | `^sdwan\.\d+$` [unverified] |
 
-Combined regex for Hopline's live-value parser:
+Combined regex for Netaira's live-value parser:
 ```ts
 const PANOS_IF = /\b(ethernet\d+\/\d+(?:\.\d+)?|ae\d+(?:\.\d+)?|(?:loopback|tunnel|vlan|sdwan)(?:\.\d+)?|ha[1-4](?:-[ab])?|hsci|dedicated-ha[12]|management)\b/
 ```
 
 ## 10. Simulator and guard fit
 
-Deltas between the current Hopline simulator (`shell.ts`, `engine.ts`) and PAN-OS:
+Deltas between the current Netaira simulator (`shell.ts`, `engine.ts`) and PAN-OS:
 
 1. **Prompt.**
-   - Format: Hopline uses `hostname>` / `hostname(config)#`, while PAN-OS uses `user@host>` / `user@host#`, plus optional `-vsysN` and `(active)` suffixes.
+   - Format: Netaira uses `hostname>` / `hostname(config)#`, while PAN-OS uses `user@host>` / `user@host#`, plus optional `-vsysN` and `(active)` suffixes.
    - The `[edit]` / `[edit <path>]` banner line must be printed before every config-mode prompt, including after command output.
    - Login: the banner prints `Last login: ...` and ends with `admin@fw1>` [unverified]. Netmiko then runs `show system info` and waits for its `operational-mode:` line, so the sim must implement that command [secondary].
-2. **Modes.** Hopline has 5 Cisco modes; PAN-OS needs only `exec` and `config`, plus an `editPath: string[]` context. Recommended Mode names: `'op'` and `'configure'`. Alternatively, map them to the existing `'exec'` and `'config'` and add `editPath`. There is no `config-if`, `config-router` or `config-vlan`. Sub-mode is a path such as `['network','interface','ethernet','ethernet1/1']`. `exit` in config mode at `[edit]` leaves to op mode. At a deeper path, `exit` behaves like `up` [unverified]. `quit` always leaves.
+2. **Modes.** Netaira has 5 Cisco modes; PAN-OS needs only `exec` and `config`, plus an `editPath: string[]` context. Recommended Mode names: `'op'` and `'configure'`. Alternatively, map them to the existing `'exec'` and `'config'` and add `editPath`. There is no `config-if`, `config-router` or `config-vlan`. Sub-mode is a path such as `['network','interface','ethernet','ethernet1/1']`. `exit` in config mode at `[edit]` leaves to op mode. At a deeper path, `exit` behaves like `up` [unverified]. `quit` always leaves.
 3. **Enter config.** `configure` prints `Entering configuration mode`. `exit`/`quit` prints `Exiting configuration mode` [doc]. If uncommitted changes exist, PAN-OS warns about them on exit [unverified string].
 4. **Error strings** (substrings verified via scrapli; full forms unverified; see section 3). Replace the IOS `% Invalid input detected at '^' marker.`, `% Ambiguous command:` and `% Incomplete command.` with `Unknown command: <word>`, `Invalid syntax.` and `Server error : <msg>`. Do not print a caret line.
 5. **Pager** (string unresolved; see section 2). Replace the shared `' --More-- '` with a per-platform pager. For PAN-OS, default to a `less`-style `lines A-B` status (or no pager) until it is captured. Support `set cli pager off|on`.

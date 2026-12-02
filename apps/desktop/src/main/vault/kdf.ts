@@ -24,7 +24,7 @@ export function checkParams(p: ScryptParams): ScryptParams {
 
 /**
  * Tighter bounds for an export file's header, which anyone can write: at most 2^18 (256 MiB with
- * r=8), r exactly 8, p at most 2. Hopline itself writes N=2^17, r=8, p=1.
+ * r=8), r exactly 8, p at most 2. Netaira itself writes N=2^17, r=8, p=1.
  */
 export function checkFileParams(p: ScryptParams): ScryptParams {
   checkParams(p)

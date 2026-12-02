@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { detectDelimiter, folderPathOf, parseCsv, planImport, sessionRef, toSessionInput, type CsvImportResult, type CsvMapping, type ImportedSession, type ImportResult } from '@hopline/importers'
-import { isPlatform } from '@hopline/guard'
+import { detectDelimiter, folderPathOf, parseCsv, planImport, sessionRef, toSessionInput, type CsvImportResult, type CsvMapping, type ImportedSession, type ImportResult } from '@netaira/importers'
+import { isPlatform } from '@netaira/guard'
 import type {
   Folder,
   SessionPlatform,

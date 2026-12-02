@@ -16,7 +16,7 @@ vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, ipcMain: { handle
 /** 1.5: "Local only" (shared/local-only.ts). Enforced in main; the status bar only shows it. */
 
 const policy = (body: object) => {
-  const info = parsePolicy(JSON.stringify({ version: 1, ...body }), '/etc/hopline/policy.json')
+  const info = parsePolicy(JSON.stringify({ version: 1, ...body }), '/etc/netaira/policy.json')
   if (info.state !== 'active') throw new Error(info.state === 'invalid' ? info.error : 'no policy')
   return new PolicyService(info)
 }

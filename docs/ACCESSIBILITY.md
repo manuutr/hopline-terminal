@@ -1,6 +1,6 @@
 # Accessibility
 
-Hopline aims at WCAG 2.2 AA. This page says what is supported, how to use it, and how it is tested. Shortcuts use **Mod** for Ctrl+Shift on Windows and Linux and ⌘ on macOS (see Settings → Keyboard), except where a key is written in full.
+Netaira aims at WCAG 2.2 AA. This page says what is supported, how to use it, and how it is tested. Shortcuts use **Mod** for Ctrl+Shift on Windows and Linux and ⌘ on macOS (see Settings → Keyboard), except where a key is written in full.
 
 ## Screen readers
 
@@ -8,7 +8,7 @@ Hopline aims at WCAG 2.2 AA. This page says what is supported, how to use it, an
 
 Turn it on in **Settings → Terminal → Screen reader mode**, or run **Turn on screen reader mode** from the command palette (Mod+K, then type `>screen reader`).
 
-When the operating system reports a screen reader (NVDA, JAWS, Narrator, VoiceOver or Orca, through Electron's `accessibilitySupportEnabled`), Hopline offers the mode once with a "Screen reader detected" notice. It never turns the mode on by itself. Your answer is remembered, and the setting can be changed at any time.
+When the operating system reports a screen reader (NVDA, JAWS, Narrator, VoiceOver or Orca, through Electron's `accessibilitySupportEnabled`), Netaira offers the mode once with a "Screen reader detected" notice. It never turns the mode on by itself. Your answer is remembered, and the setting can be changed at any time.
 
 With the mode on:
 
@@ -16,7 +16,7 @@ With the mode on:
 - New output from the **active tab** is read aloud through one polite live region. The reader speaks it when it is idle and does not interrupt you.
 - Announcements are throttled to **at most one a second**. A command's whole answer, plus the prompt that follows it, is read as one announcement.
 - Output of more than 8 lines or 500 characters is **summarised** instead of read in full, for example "1,204 lines of output. Last: interface Gi1/0/48 core-sw1#". Use the buffer view to read it.
-- What you type is not echoed back by Hopline (your reader already echoes keys). The prompt line is spoken only together with new output.
+- What you type is not echoed back by Netaira (your reader already echoes keys). The prompt line is spoken only together with new output.
 - Background tabs are silent. Switch tabs to hear one.
 
 xterm's own live region (assertive and unthrottled) is muted, so nothing is announced twice.
@@ -79,7 +79,7 @@ A collapsed panel's divider stays in the Tab order, so the keyboard can bring th
 | `apps/desktop/e2e/a11y-axe.spec.ts` | axe-core (`@axe-core/playwright`, WCAG 2.0–2.2 A/AA plus best practices) in dark, light and high contrast. Surfaces include the empty state, palette, each settings section, session dialog, known hosts, audit log, connected tab, sidebar, splits, files, backups, multi-run, AI setup, empty and with a proposal, egress dialog, fleet scope and run, the buffer view, the first-run steps (privacy, import, add host, connect), the getting started checklist, settings search (with and without matches), the folder and session overrides dialogs, connection details, Quick Connect history and completed assistant code. Serious and critical findings fail the test. Results are written to `test-results/axe-report.jsonl`. |
 | `apps/desktop/e2e/a11y-keyboard.spec.ts` | A Tab walk of the window, palette, settings, session dialog and audit log. Every stop must show a visible indicator, focus must never be on the body, it must stay inside dialogs and return after them. Also checks F6/Shift+F6 and Delete on a tab. |
 | `apps/desktop/e2e/a11y-dividers.spec.ts` | Arrows, Shift+arrows, Home/End and Enter on the sidebar, assistant, pane and files dividers, and that sizes survive a reload or a zoom. |
-| `apps/desktop/e2e/a11y-screen-reader.spec.ts` | The offer (with a faked screen reader, `HOPLINE_E2E_SCREEN_READER=1`, dev builds only), polite and throttled announcements, the flood summary, the muted xterm live region, and the buffer view (jump, find, copying a range and a block, focus return). |
+| `apps/desktop/e2e/a11y-screen-reader.spec.ts` | The offer (with a faked screen reader, `NETAIRA_E2E_SCREEN_READER=1`, dev builds only), polite and throttled announcements, the flood summary, the muted xterm live region, and the buffer view (jump, find, copying a range and a block, focus return). |
 | `apps/desktop/test/a11y-contrast.test.ts` and `design-tokens.test.ts` | Every text/background token pair, including composited states, and that no text in the renderer is faded with opacity or an alpha modifier on a text token. |
 | `apps/desktop/test/a11y-announce.test.ts`, `divider.test.ts` | The announcement throttle and summary, buffer text mapping, and the divider key model. |
 

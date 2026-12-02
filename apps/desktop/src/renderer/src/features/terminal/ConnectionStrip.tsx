@@ -50,7 +50,7 @@ export function AlertJump({ tab }: { tab: Tab }) {
 }
 
 export function reconnectTab(tab: Tab) {
-  void window.hopline.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
+  void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
 
 /**
@@ -105,7 +105,7 @@ export function ConnectionStrip({ tab, focused, visible }: { tab: Tab; focused: 
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
-        <Button size="sm" variant="ghost" onClick={() => window.hopline.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
+        <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
       </> : <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}

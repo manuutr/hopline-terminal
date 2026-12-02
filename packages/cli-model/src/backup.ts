@@ -2,7 +2,7 @@ import type { PlatformId } from './types'
 
 /**
  * The read-only command that prints a platform's whole running configuration, for config backups.
- * Every entry must classify as `read` with @hopline/guard (packages/guard/test/backup.test.ts).
+ * Every entry must classify as `read` with @netaira/guard (packages/guard/test/backup.test.ts).
  *
  * - Junos: `display set` gives one line per statement, which diffs far better than the brace tree.
  * - PAN-OS: the running config as XML (`format set` is not on every release).

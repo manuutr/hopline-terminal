@@ -1,10 +1,10 @@
-# Ask Hopline: the summon bar (1.4)
+# Ask Netaira: the summon bar (1.4)
 
-Ask Hopline is the assistant you call up over the terminal and that answers in place, without the docked panel. It builds on [LIVENESS-AI.md](LIVENESS-AI.md), and the rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold.
+Ask Netaira is the assistant you call up over the terminal and that answers in place, without the docked panel. It builds on [LIVENESS-AI.md](LIVENESS-AI.md), and the rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold.
 
 ## Shortcut
 
-The action is `ai.summon`, titled "Ask Hopline". It is in the palette, the AI menu (**Ask &Hopline**) and Settings › Keyboard.
+The action is `ai.summon`, titled "Ask Netaira". It is in the palette, the AI menu (**Ask &Netaira**) and Settings › Keyboard.
 
 The default key is **Mod+L**: Ctrl+Shift+L on Windows and Linux, ⌘L on macOS.
 
@@ -52,11 +52,11 @@ The state chips are quiet. The unknown-platform chip uses the warn colour, as it
 
 A chip is removed with its ×, or with Backspace on an empty input.
 
-- **Without the device chip**, or without a connected tab, the question goes to the workspace chat (`askWorkspace`): Hopline help and general networking questions. That path does not stream, and its answers have no command rows.
+- **Without the device chip**, or without a connected tab, the question goes to the workspace chat (`askWorkspace`): Netaira help and general networking questions. That path does not stream, and its answers have no command rows.
 - **The selection and the last block** go in `ask`'s `selection` argument, never in the prompt. Main frames that argument as untrusted terminal output and redacts it. The text is scrubbed first, through the same `askable()` and `askText()` paths as every inline ask.
 - **Attachments are sent once.** A follow-up does not attach them again.
 
-Without a model, the bar shows one line, "Connect a model to ask Hopline.", and a button that opens the panel's setup. With a tab, that is the device chat's setup; without one, it is the workspace chat's.
+Without a model, the bar shows one line, "Connect a model to ask Netaira.", and a button that opens the panel's setup. With a tab, that is the device chat's setup; without one, it is the workspace chat's.
 
 ## The answer card
 

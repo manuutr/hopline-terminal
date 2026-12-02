@@ -74,7 +74,7 @@ test('closing the last connection and reopening it respect a manually collapsed 
 test('sidebar geometry: the tag chips take their own row above the tree, even with the tree scrolled', async ({ hop }) => {
   const { page } = hop
   await page.evaluate(async () => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }>; bulkUpdate: (ids: string[], p: unknown) => Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<{ id: string }>; bulkUpdate: (ids: string[], p: unknown) => Promise<unknown> } } }).netaira
     const ids: string[] = []
     for (let i = 0; i < 40; i++) {
       const s = await h.sessions.save({ folderId: null, name: `leaf-${String(i).padStart(2, '0')}`, host: '10.0.0.1', port: 22, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })

@@ -27,7 +27,7 @@ test('review a proposed circuit turn-up and roll it back when the carrier stays 
   try {
     await withDevices('Change window', [{ name: 'Border switch', platform: 'iosxe', device: router }], async page => {
       const snap = (name: string) => picture(page, 'circuit-rollback', name)
-      await page.evaluate(url => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: false }), model.url)
+      await page.evaluate(url => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: false }), model.url)
       await page.reload()
       await connect(page, 'Border switch', /core-sw1#\s*$/)
       await command(page, 'show ip bgp summary', /10\.0\.0\.2[^\n]*Idle[\s\S]*core-sw1#\s*$/)

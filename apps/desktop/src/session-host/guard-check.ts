@@ -1,5 +1,5 @@
-import { classify, detectMode } from '@hopline/guard'
-import { netLineAllowed } from '@hopline/cli-model'
+import { classify, detectMode } from '@netaira/guard'
+import { netLineAllowed } from '@netaira/cli-model'
 import { hostBound, isModelled, sameHost, type AnyPlatform } from '@shared/cli'
 import { policyBlocked, type BlockRules } from '@shared/policy-deny'
 

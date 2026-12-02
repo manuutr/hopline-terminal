@@ -12,8 +12,8 @@
  */
 import { createSocket, type Socket } from 'node:dgram'
 import { z } from 'zod'
-import { parseIpv4 } from '@hopline/transports/src/tftp/addr.ts'
-import { TftpEngine, type Clock, type Peer, type RequestSocket, type TransferSocket } from '@hopline/transports/src/tftp/engine.ts'
+import { parseIpv4 } from '@netaira/transports/src/tftp/addr.ts'
+import { TftpEngine, type Clock, type Peer, type RequestSocket, type TransferSocket } from '@netaira/transports/src/tftp/engine.ts'
 import { TFTP_FILE_BYTES, TFTP_FREE_FLOOR, TFTP_RUN_BYTES, type MainToTftpHost, type TftpBindError, type TftpHostToMain } from '@shared/tftp'
 import { FolderFiles, freeBytes } from './files'
 

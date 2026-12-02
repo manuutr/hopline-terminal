@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { makeEosDevice, startSim } from '../../../../packages/simulator/src/index.ts'
-import { MOD, expect, showSessions, stubDialogs, test, treeRow, type Hopline } from '../fixtures'
+import { MOD, expect, showSessions, stubDialogs, test, treeRow, type Netaira } from '../fixtures'
 import { assertFits, NARROW, sizeTo, snapNarrow } from './narrow'
 
 const openAi = async (page: Page) => {
@@ -29,7 +29,7 @@ const focusTerm = async (page: Page, which: 'first' | 'last') => {
 }
 
 /** Split the focused pane and connect `name` in the new pane (answers a password prompt if one shows). */
-const split = async (hop: Hopline, name: string) => {
+const split = async (hop: Netaira, name: string) => {
   const { page } = hop
   await focusTerm(page, 'first')
   await page.keyboard.press('Control+Shift+D')
@@ -48,17 +48,17 @@ const split = async (hop: Hopline, name: string) => {
 test('narrow: files panel with the AI panel and a split', async ({ hop }) => {
   const { app, page } = hop
   const eos = await startSim({ device: makeEosDevice(), port: 0, files: { sftp: true } })
-  const local = mkdtempSync(join(tmpdir(), 'hopline-narrow-files-'))
+  const local = mkdtempSync(join(tmpdir(), 'netaira-narrow-files-'))
   const img = join(local, 'EOS-4.32.2F-very-long-image-name.swi')
   writeFileSync(img, Buffer.alloc(400_000, 9))
   try {
     await page.evaluate(async (port) => {
-      await window.hopline.sessions.save({ folderId: null, name: 'leaf-files', host: '127.0.0.1', port, protocol: 'ssh', platform: 'eos', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} } as never)
+      await window.netaira.sessions.save({ folderId: null, name: 'leaf-files', host: '127.0.0.1', port, protocol: 'ssh', platform: 'eos', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} } as never)
     }, eos.port)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
     // Uploads need read-only mode off since 0.5.1.
-    await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+    await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
     await sizeTo(app, page, 1100, 700)
     await showSessions(page)
     await page.getByText('leaf-files', { exact: true }).first().dblclick()
@@ -161,7 +161,7 @@ test('narrow: config backups dialog with the AI panel and a split', async ({ hop
   await split(hop, 'dist-eos1')
   await openAi(page)
   await page.evaluate(async () => {
-    const h = window.hopline
+    const h = window.netaira
     const { folders } = await h.sessions.list()
     const lab = folders.find((f) => f.name === 'Lab (simulator)')!
     await h.backups.saveSchedule({ kind: 'folder', target: lab.id, cadence: 'weekly', weekday: 1, time: '02:30', enabled: true })

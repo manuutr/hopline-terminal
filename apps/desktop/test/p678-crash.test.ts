@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, utimesSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SECRET_KEYWORDS } from '@hopline/guard'
+import { SECRET_KEYWORDS } from '@netaira/guard'
 import { NO_LOCKS, type PolicyLocks } from '@shared/policy'
 import type { Settings } from '@shared/types'
 import { scrubText } from '../src/main/crash/scrub'
@@ -16,7 +16,7 @@ const NOW = Date.UTC(2026, 10, 25)
 function reporter(s: Partial<Settings> = {}, over: Partial<CrashDeps> = {}, locks: PolicyLocks = NO_LOCKS) {
   const sent: string[] = []
   const rows: { kind: string; destination: string; bytes: number; status?: number | null }[] = []
-  const dumps = mkdtempSync(join(tmpdir(), 'hopline-dumps-'))
+  const dumps = mkdtempSync(join(tmpdir(), 'netaira-dumps-'))
   let settings = { crashReports: true, crashReportDsn: 'http://abcdef0123456789@127.0.0.1:1/42', updateChannel: 'stable', ...s } as Settings
   const deps: CrashDeps = {
     settings: () => settings,
@@ -96,12 +96,12 @@ describe('M2: native dumps do not outlive the opt-in', () => {
   })
 
   it('the dumps folder is created owner-only (0700)', () => {
-    const dir = join(mkdtempSync(join(tmpdir(), 'hopline-cd-')), 'Crashpad')
+    const dir = join(mkdtempSync(join(tmpdir(), 'netaira-cd-')), 'Crashpad')
     ensurePrivateDir(dir)
     if (process.platform !== 'win32') expect(statSync(dir).mode & 0o777).toBe(0o700)
     // An existing, too-open folder is tightened.
     if (process.platform !== 'win32') {
-      const open = mkdtempSync(join(tmpdir(), 'hopline-cd2-'))
+      const open = mkdtempSync(join(tmpdir(), 'netaira-cd2-'))
       ensurePrivateDir(open)
       expect(statSync(open).mode & 0o777).toBe(0o700)
     }

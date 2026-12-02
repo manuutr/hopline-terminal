@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolve } from '@hopline/cli-model'
+import { resolve } from '@netaira/cli-model'
 import { policyBlocked } from '@shared/policy-deny'
 import { agentReach, reachRefusal } from '../src/main/fleet/reach'
 

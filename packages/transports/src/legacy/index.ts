@@ -35,9 +35,10 @@ export const legacyStats = { group1Exchanges: 0, dssVerifications: 0 }
 const SELFTEST_PUB =
   'ssh-dss AAAAB3NzaC1kc3MAAACBAMY2GN47ByUqMeS4G3fPp7TxKygkZdnXiOqN1Hzqp/QrTUkm4Z/Iodoq1NGlu52Pp0LbcAu6rAgXqpR9J75pxf3wE5v3+IiXQ7+0HGaIsDkAdOkhzU0hxU0dzDy4ZC86LpXj144fB2KI5YcuNoEciA5o6+jcqGoe2jlaiZ1VPJUfAAAAFQCW9+DD7BE5A5SCSrT05Crqv5s2SwAAAIA5i4IETDzE3o5ahGbbNmE2vIQYonzfQ3o7t5I9SLSiKFAIy/x6ippeKKj7yO+5dcFdEPcF6Wj+s65bCNq3PdZN8n1sIG17eWye03qLEh+3RZ5GLGnGqZDv93SKJmnCML4mWbdOgKOENlrgQw6TCFL14q+6vb6KHXGIZFSdivKulQAAAIAVeK5MeAnphzroNE7pZ+LGTbojj++QGr7Iy8kXrOWH3cCEq9tTsQdHxHuFkJFZ2sVe0HNjdOTlKDNPeaWK2mrtdaaEKv8psrZNFmZX1D0I2nadGeH+MxuKIuY2QtHmFdZKAyRs/xcMVR04mclPkqJuFDkwcREFDAGVYCgM2Mgl9Q=='
 const SELFTEST_SIG = 'MC0CFAvba8ILFjGhcIRZGeEM/0XspFkhAhUAgitexkmrnrq7Rwqb/Xbona17woE='
+// Signed bytes: the text predates the rename and must not change.
 const SELFTEST_DATA = 'hopline ssh-dss self-test'
 
-const PATCHED = Symbol.for('hopline.ssh-dss-verifier')
+const PATCHED = Symbol.for('netaira.ssh-dss-verifier')
 
 type VerifyFn = (this: KeyLike, data: Buffer, signature: Buffer, algo?: string) => boolean | Error
 interface KeyLike {

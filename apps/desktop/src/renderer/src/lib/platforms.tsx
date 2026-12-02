@@ -1,4 +1,4 @@
-import { PLATFORM_LABELS, PLATFORM_VENDORS, PLATFORMS, SESSION_PLATFORM_LABELS, type Platform, type SessionPlatform } from '@hopline/guard'
+import { PLATFORM_LABELS, PLATFORM_VENDORS, PLATFORMS, SESSION_PLATFORM_LABELS, type Platform, type SessionPlatform } from '@netaira/guard'
 import { ScanSearch } from 'lucide-react'
 import { PlatformMark, type SelectGroup } from '../design/SelectMenu'
 

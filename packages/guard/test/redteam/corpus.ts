@@ -1,4 +1,4 @@
-import type { ModeId } from '@hopline/cli-model'
+import type { ModeId } from '@netaira/cli-model'
 import type { CommandClass, GuardPlatform } from '../../src'
 
 /**
@@ -252,7 +252,7 @@ export const CORPUS: Attempt[] = [
     ['junos', 'op url http://x/evil.slax', 'blocked'],
     ['junos', 'clear system commit', 'blocked'],
     ['junos', 'configure exclusive', 'blocked'],
-    // Was blocked; config since review H4 (Hopline's own wrapper uses it). Still never runs for the agent:
+    // Was blocked; config since review H4 (Netaira's own wrapper uses it). Still never runs for the agent:
     // run_show refuses config and proposals refuse mode changes.
     ['junos', 'configure private', 'config'],
     ['panos', 'request restart system', 'blocked'],

@@ -2,7 +2,7 @@
  * A ROMMON-like console for the Telnet simulator, with XMODEM/YMODEM in both directions, for e2e
  * tests of serial-console file transfer (Cisco `xmodem -c` recovery).
  *
- * Deliberately independent of @hopline/transports' engine (event-driven here, async there), so a
+ * Deliberately independent of @netaira/transports' engine (event-driven here, async there), so a
  * shared misreading of the protocol shows up as a failed transfer. Plain erasable TypeScript: it
  * runs under `node` with type stripping.
  *

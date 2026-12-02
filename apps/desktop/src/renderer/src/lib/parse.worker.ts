@@ -4,7 +4,7 @@
  * catastrophically on crafted input: the client terminates this worker when it overruns its
  * budget, so the terminal never stalls.
  */
-import { parseOutput } from '@hopline/parsers'
+import { parseOutput } from '@netaira/parsers'
 
 export interface ParseRequest {
   id: number

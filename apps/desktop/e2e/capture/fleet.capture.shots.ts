@@ -17,7 +17,7 @@ async function snap(page: Page, name: string): Promise<void> {
       localStorage.setItem('hopline.theme', theme)
       document.documentElement.classList.toggle('dark', theme === 'dark')
       document.documentElement.style.colorScheme = theme
-      window.dispatchEvent(new CustomEvent('hopline:theme', { detail: theme }))
+      window.dispatchEvent(new CustomEvent('netaira:theme', { detail: theme }))
     }, t)
     await page.waitForTimeout(250)
     await page.screenshot({ path: join(OUT, `${name}-${t}.png`) })
@@ -72,12 +72,12 @@ test('fleet: scope preview and a finished run', async ({ hop }) => {
   try {
     hop.llm.ollama.route.fn = route
     await page.evaluate(async (p) => {
-      const h = window.hopline
+      const h = window.netaira
       const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
       const lab = (await h.sessions.list()).folders.find((f) => f.name === 'Lab (simulator)')!
       await h.sessions.save({ folderId: lab.id, host: '127.0.0.1', protocol: 'ssh', username: 'admin', credentialId: cred.id, logToFile: false, notes: '', options: {}, tags: [], name: 'edge-r1', port: p, platform: 'iosxe' } as never)
     }, edge.port)
-    await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' } as never), hop.llm.ollama.url)
+    await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' } as never), hop.llm.ollama.url)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
     await sizeTo(app, page, 1440, 900)

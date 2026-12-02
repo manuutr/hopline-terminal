@@ -5,7 +5,7 @@ test('palette finds a live command block and opens a setting directly', async ({
   await hop.connect('core-sw1')
   await page.keyboard.type('show interfaces status\r')
   await expect.poll(() => page.evaluate(() => {
-    const { blocks } = (window as unknown as { __hoplineTest: { blocks: () => { command: string }[] } }).__hoplineTest
+    const { blocks } = (window as unknown as { __netairaTest: { blocks: () => { command: string }[] } }).__netairaTest
     return blocks().map((block) => block.command)
   })).toContain('show interfaces status')
   await page.keyboard.press(`${MOD}+K`)

@@ -197,7 +197,7 @@ describe('backup AAD binds the session id and the version id', () => {
     expect(r.db.prepare('SELECT COUNT(*) AS n FROM config_backups WHERE aad_v = 1').get()).toEqual({ n: 0 })
     // Nothing so far is a late migration.
     expect(r.audit.list(50).filter((a) => a.kind === 'migration')).toHaveLength(0)
-    // After the sweep, a v1 row (an older Hopline after a downgrade, or written into the database)
+    // After the sweep, a v1 row (an older Netaira after a downgrade, or written into the database)
     // still reads (B4: no unreadable row), is re-bound to the session it sits in, and is audited (B5).
     await insertV1('late', CFG('late'))
     expect(await r.store.text('late')).toBe(CFG('late'))

@@ -1,12 +1,12 @@
 /**
  * 0.7 UX surfaces (Phase 6): first run, the getting-started checklist, settings search, per-host
  * overrides, the keymap clash list and Themes and fonts. Each at 1440×900 and 1100×700, dark and light:
- *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts ux.capture
+ *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts ux.capture
  */
 import type { ElectronApplication, Page } from '@playwright/test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { treeRow, expect, launchHopline, showSessions, test } from '../fixtures'
+import { treeRow, expect, launchNetaira, showSessions, test } from '../fixtures'
 import { sizeTo, snapNarrow } from './narrow'
 
 const SIZES = [
@@ -72,7 +72,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
     page,
     '74-settings-landed',
     async () => {
-      await app.evaluate(() => (globalThis as { __hoplineDeepLink?: (u: string) => void }).__hoplineDeepLink!('hopline://settings/notifications/notifyDisconnects'))
+      await app.evaluate(() => (globalThis as { __netairaDeepLink?: (u: string) => void }).__netairaDeepLink!('netaira://settings/notifications/notifyDisconnects'))
       await expect(settings.locator('[data-setting-key="notifyDisconnects"]')).toHaveAttribute('data-flash', /.*/)
     },
     closeSettings
@@ -106,7 +106,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
   )
 
   // Keymap clash list.
-  await page.evaluate(() => window.hopline.keymap.set({ 'pane.splitRight': ['Mod+K'] }))
+  await page.evaluate(() => window.netaira.keymap.set({ 'pane.splitRight': ['Mod+K'] }))
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await both(
@@ -159,7 +159,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
     },
     closeSettings
   )
-  await page.evaluate(() => window.hopline.settings.update({ crashReports: false, crashReportDsn: '' }))
+  await page.evaluate(() => window.netaira.settings.update({ crashReports: false, crashReportDsn: '' }))
 
   await both(
     app,
@@ -175,7 +175,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
 })
 
 test('0.7 first run with the privacy step, and a failed read', async () => {
-  const { app, page, dir } = await launchHopline({ env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+  const { app, page, dir } = await launchNetaira({ env: { NETAIRA_E2E_FIRST_RUN: '1' } })
   try {
     await both(app, page, '69-first-run-privacy', async () => {
       await expect(page.locator('[data-first-run] [data-step="privacy"]')).toBeVisible()

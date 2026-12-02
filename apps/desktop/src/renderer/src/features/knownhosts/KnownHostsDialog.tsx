@@ -6,7 +6,7 @@ import type { KnownHost } from '@shared/types'
 import { Badge, Button, Dialog, EmptyState, Input, LoadError, Loading, useLoad } from '../../design'
 import { notifyError } from '../../lib/connect'
 
-export const openKnownHosts = (): void => void window.dispatchEvent(new Event('hopline:known-hosts'))
+export const openKnownHosts = (): void => void window.dispatchEvent(new Event('netaira:known-hosts'))
 
 const SOURCE: Record<KnownHost['source'], string> = { tofu: 'first use', import: 'imported', user: 'approved' }
 
@@ -14,7 +14,7 @@ const SOURCE: Record<KnownHost['source'], string> = { tofu: 'first use', import:
 export function KnownHostsDialog(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const list = useLoad(() => window.hopline.knownHosts.list(), [], false)
+  const list = useLoad(() => window.netaira.knownHosts.list(), [], false)
   const rows: KnownHost[] = list.data ?? []
   const load = list.reload
   useEffect(() => {
@@ -22,8 +22,8 @@ export function KnownHostsDialog(): React.JSX.Element {
       setOpen(true)
       void load()
     }
-    window.addEventListener('hopline:known-hosts', on)
-    return () => window.removeEventListener('hopline:known-hosts', on)
+    window.addEventListener('netaira:known-hosts', on)
+    return () => window.removeEventListener('netaira:known-hosts', on)
   }, [])
 
   const shown = useMemo(() => {
@@ -34,7 +34,7 @@ export function KnownHostsDialog(): React.JSX.Element {
   // The row disappearing is the confirmation; the key is trusted again on the next connection.
   const forget = async (r: KnownHost) => {
     try {
-      await window.hopline.knownHosts.remove(r.host, r.port)
+      await window.netaira.knownHosts.remove(r.host, r.port)
     } catch (e) {
       notifyError(`Could not forget ${r.host}:${r.port}`, e)
     }
@@ -43,10 +43,10 @@ export function KnownHostsDialog(): React.JSX.Element {
 
   const importSsh = async () => {
     try {
-      const r = await window.hopline.knownHosts.importOpenSsh()
+      const r = await window.netaira.knownHosts.importOpenSsh()
       const extra = [r.alreadyKnown && `${r.alreadyKnown} already known`, r.hashed && `${r.hashed} hashed (skipped)`, r.skipped && `${r.skipped} other lines skipped`].filter(Boolean)
       if (r.conflicts.length)
-        toast.warning(`Imported ${r.added} keys; ${r.conflicts.length} host(s) differ from what Hopline Terminal trusts`, {
+        toast.warning(`Imported ${r.added} keys; ${r.conflicts.length} host(s) differ from what Netaira trusts`, {
           description: `Left unchanged: ${r.conflicts.slice(0, 5).map((c) => `${c.host}:${c.port}`).join(', ')}${r.conflicts.length > 5 ? '…' : ''}`
         })
       else toast.success(`Imported ${r.added} host keys`, { description: extra.join(' · ') || r.file })
@@ -61,7 +61,7 @@ export function KnownHostsDialog(): React.JSX.Element {
       open={open}
       onOpenChange={setOpen}
       title="Known hosts"
-      description="SSH host keys Hopline Terminal trusts. A device presenting any other key is stopped with a warning. Forget a host to trust its key again on the next connection."
+      description="SSH host keys Netaira trusts. A device presenting any other key is stopped with a warning. Forget a host to trust its key again on the next connection."
       className="w-[min(760px,94vw)]"
       footer={
         <Button onClick={() => void importSsh()}>

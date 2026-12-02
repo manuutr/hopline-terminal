@@ -10,7 +10,7 @@ import { Row, Section } from './parts'
 const MODE: Record<VaultMode, { label: string; hint: string }> = {
   keychain: { label: 'OS keychain', hint: 'Unlocked with your login (DPAPI, macOS Keychain, libsecret/kwallet).' },
   master: { label: 'Master password', hint: 'Asked at startup and after the auto-lock delay. Works without a keyring.' },
-  session: { label: 'Session only', hint: 'Secrets live in memory and are forgotten when Hopline Terminal quits.' }
+  session: { label: 'Session only', hint: 'Secrets live in memory and are forgotten when Netaira quits.' }
 }
 
 /** Settings → Security: how saved secrets are protected (D5). */
@@ -19,14 +19,14 @@ export function SecurityPanel(): React.JSX.Element {
   const [form, setForm] = useState<null | 'set' | 'change'>(null)
   const [current, setCurrent] = useState('')
   if (!vault) return <></>
-  const apply = (info: Awaited<ReturnType<typeof window.hopline.vault.status>>) => useUi.getState().set({ vault: info })
+  const apply = (info: Awaited<ReturnType<typeof window.netaira.vault.status>>) => useUi.getState().set({ vault: info })
 
   const switchTo = async (mode: VaultMode) => {
     if (mode === vault.mode) return
     if (mode === 'master') return setForm('set')
     // Main verifies the current master password and confirms session-only in a native dialog.
     try {
-      const info = await window.hopline.vault.setMode({ mode, ...(vault.mode === 'master' ? { current } : {}) })
+      const info = await window.netaira.vault.setMode({ mode, ...(vault.mode === 'master' ? { current } : {}) })
       apply(info)
       if (info.mode !== mode) return
       setCurrent('')
@@ -79,7 +79,7 @@ export function SecurityPanel(): React.JSX.Element {
             <Row k="masterPassword" label="Master password" hint="Re-wraps the data key; nothing else is re-encrypted.">
               <div className="flex gap-2">
                 <Button onClick={() => setForm('change')}>Change master password…</Button>
-                <Button variant="ghost" disabled={vault.locked} onClick={() => void window.hopline.vault.lock().then(apply)}>
+                <Button variant="ghost" disabled={vault.locked} onClick={() => void window.netaira.vault.lock().then(apply)}>
                   <Lock /> Lock now
                 </Button>
               </div>
@@ -87,7 +87,7 @@ export function SecurityPanel(): React.JSX.Element {
             <Row
               k="autoLock"
               label="Auto-lock"
-              hint="Lock after this many minutes without keyboard or mouse activity in Hopline Terminal. 0 never locks. Open sessions keep running. Changing it needs the current master password. Hopline Terminal also locks when the machine sleeps or the screen locks; on Linux the screen lock is only seen where the desktop reports it, so rely on sleep and this timer there."
+              hint="Lock after this many minutes without keyboard or mouse activity in Netaira. 0 never locks. Open sessions keep running. Changing it needs the current master password. Netaira also locks when the machine sleeps or the screen locks; on Linux the screen lock is only seen where the desktop reports it, so rely on sleep and this timer there."
             >
               <div className="flex items-center gap-2">
                 <Input
@@ -101,7 +101,7 @@ export function SecurityPanel(): React.JSX.Element {
                   onBlur={(e) => {
                     const v = Math.max(0, Math.min(1440, Math.round(Number(e.target.value) || 0)))
                     if (v === vault.autoLockMin) return
-                    void window.hopline.vault.setAutoLock(v, current || undefined).then(
+                    void window.netaira.vault.setAutoLock(v, current || undefined).then(
                       (info) => {
                         apply(info)
                         if (info.autoLockMin === v) setCurrent('')

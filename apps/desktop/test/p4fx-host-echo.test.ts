@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { Transport } from '@hopline/transports'
+import type { Transport } from '@netaira/transports'
 import type { OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
 import { HostTab, type TabPort } from '../src/session-host/tab'
 
@@ -159,7 +159,7 @@ describe('HostTab unsent-text flag (E3 abandon not verified)', () => {
     tab.markUnsent('display version')
     expect(tab.unsent()).toBe('display version')
     await tick(400)
-    expect(port.text()).toMatch(/may still hold "display version", typed by Hopline Terminal but not sent/)
+    expect(port.text()).toMatch(/may still hold "display version", typed by Netaira but not sent/)
     port.fromRenderer({ t: 'w', d: 'x' })
     expect(tab.unsent()).toBe('display version')
     port.fromRenderer({ t: 'w', d: '\x15' })

@@ -1,14 +1,14 @@
 /**
  * Device @-mentions (F11): the terminal and composer autocomplete, the pre-filled fleet preview and
  * an unknown mention, at 1440×900 and 1100×700 in both themes. Writes `mentions-*-<w>-<theme>.png`
- * to HOPLINE_SHOTS_OUT (default docs/design/screens).
+ * to NETAIRA_SHOTS_OUT (default docs/design/screens).
  */
 import { MOD, expect, test } from '../fixtures'
 import { sizeTo, snapNarrow } from './narrow'
 
 test('mentions: autocomplete and the pre-filled fleet preview', async ({ hop }) => {
   const { app, page } = hop
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' } as never), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' } as never), hop.llm.ollama.url)
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await hop.connect('core-sw1')

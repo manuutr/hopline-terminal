@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { startSim, type Device, type RunningSim } from '../../../../packages/simulator/src/index.ts'
 import type { Platform } from '../../src/shared/types'
 import { neutralUser } from './operator'
-import { treeRow, launchHopline, showSessions, sizeWindow, termTextOf } from '../fixtures'
+import { treeRow, launchNetaira, showSessions, sizeWindow, termTextOf } from '../fixtures'
 
 interface Endpoint {
   name: string
@@ -14,24 +14,24 @@ interface Endpoint {
 }
 
 export async function withDevices(folder: string, endpoints: Endpoint[], run: (page: Page) => Promise<void>) {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-example-'))
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-example-'))
   const servers: RunningSim[] = []
-  let app: Awaited<ReturnType<typeof launchHopline>>['app'] | undefined
+  let app: Awaited<ReturnType<typeof launchNetaira>>['app'] | undefined
   try {
     for (const { device } of endpoints) {
       servers.push(await startSim({ device, host: '127.0.0.1', port: 0 }))
     }
-    const launched = await launchHopline({ dir, production: true, waitFor: '' })
+    const launched = await launchNetaira({ dir, production: true, waitFor: '' })
     app = launched.app
     await neutralUser(app)
     const { page } = launched
-    await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0)
+    await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
     expect(await page.evaluate(async () => ({
-      lab: 'lab' in window.hopline, inventory: await window.hopline.sessions.list()
+      lab: 'lab' in window.netaira, inventory: await window.netaira.sessions.list()
     }))).toMatchObject({ lab: false, inventory: { sessions: [], folders: [] } })
     await sizeWindow(app, page, 1360, 850)
     await page.evaluate(async ({folder, sessions}) => {
-      const api = window.hopline
+      const api = window.netaira
       await api.settings.update({ updateAutoCheck: false, privacyReviewed: true, termFontSize: 16 })
       await api.ux.onboarding.set({ ...await api.ux.onboarding.get(), stepsDone: true, checklistDismissed: true })
       const group = await api.sessions.saveFolder({ name: folder, parentId: null })

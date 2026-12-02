@@ -27,7 +27,7 @@ export async function askWithMentions(tabId: string, text: string): Promise<void
   const tab = useUi.getState().tabs.find((t) => t.tabId === tabId)
   const sessionId = tab?.sessionId ?? null
   try {
-    const r = await window.hopline.fleet.mentions({ text, sessionId })
+    const r = await window.netaira.fleet.mentions({ text, sessionId })
     const prev = useFleet.getState().mention
     useFleet.setState({
       open: true,

@@ -15,7 +15,7 @@ export const KIND_LABEL: Record<CredentialKind, string> = {
 
 const KIND_HINT: Record<CredentialKind, string> = {
   password: 'Saved encrypted. Leave it empty to be asked on connect.',
-  key: 'OpenSSH, PEM or PuTTY (.ppk v2/v3). Hopline Terminal reads the file itself; it is stored encrypted.',
+  key: 'OpenSSH, PEM or PuTTY (.ppk v2/v3). Netaira reads the file itself; it is stored encrypted.',
   agent: 'Keys stay in your SSH agent (OpenSSH, Pageant, 1Password). Nothing is stored here.',
   prompt: 'Only the username is saved. The password is asked for on every connection.'
 }
@@ -64,7 +64,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
     if (!editing?.from1Password) return
     // The reference is not a secret; main reads it from the vault (unlocked) for editing.
     let live = true
-    window.hopline.credentials
+    window.netaira.credentials
       .reference(editing.id)
       .then((r) => live && setReference(r ?? ''))
       .catch((e) => live && setError(errorText(e)))
@@ -78,7 +78,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const runTest = async () => {
     setTest({ state: 'busy' })
     try {
-      const r = await window.hopline.credentials.test1Password(ref)
+      const r = await window.netaira.credentials.test1Password(ref)
       setTest(r.ok ? { state: 'ok' } : { state: 'error', message: r.message })
     } catch (e) {
       setTest({ state: 'error', message: errorText(e) })
@@ -90,7 +90,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const pick = async () => {
     setError(null)
     try {
-      const k = await window.hopline.credentials.importKey()
+      const k = await window.netaira.credentials.importKey()
       if (k) {
         setPicked(k)
         if (!name) setName(k.comment || k.file)
@@ -116,7 +116,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
         if (passphrase) input.passphrase = passphrase
         else if (clear) input.passphrase = ''
       }
-      const saved = await window.hopline.credentials.save(input)
+      const saved = await window.netaira.credentials.save(input)
       setSecret('')
       setPassphrase('')
       onClose(saved)
@@ -303,7 +303,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
 
         {locked && <p className="col-span-2 text-xs text-warn">Unlock the vault to save passwords or keys.</p>}
         {vault?.mode === 'session' && (kind === 'password' || kind === 'key') && (
-          <p className="col-span-2 text-xs text-warn">Session-only vault: this {kind === 'password' && source === '1password' ? '1Password reference' : 'secret'} is forgotten when Hopline Terminal quits.</p>
+          <p className="col-span-2 text-xs text-warn">Session-only vault: this {kind === 'password' && source === '1password' ? '1Password reference' : 'secret'} is forgotten when Netaira quits.</p>
         )}
         {error && (
           <p role="alert" className="col-span-2 text-xs text-danger">

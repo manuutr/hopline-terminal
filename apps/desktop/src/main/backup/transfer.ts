@@ -6,7 +6,7 @@ import type { Repo, Tombstone, TombstoneType } from '../db/repo'
 import { ImportPayload, SettingsPatch } from '../ipc/schemas'
 
 /**
- * What a .hopline file carries: folders, sessions, credential profiles (secrets only on request),
+ * What a .netaira file carries: folders, sessions, credential profiles (secrets only on request),
  * appearance preferences, trusted host keys and (for folder sync) deletions. Never the vault
  * itself (data key, master-password record), the sync configuration, the audit log or the API key.
  */

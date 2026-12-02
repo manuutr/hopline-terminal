@@ -8,18 +8,18 @@ import { downloadInstaller, installerAsset, linuxPackage, parseSums } from '../s
 describe('installerAsset: the release file this install came from', () => {
   const v = '1.3.1'
   it('names the files release.yml publishes', () => {
-    expect(installerAsset({ platform: 'win32', arch: 'x64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-win-x64.exe', action: 'install' })
-    expect(installerAsset({ platform: 'darwin', arch: 'arm64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-mac-arm64.dmg', action: 'install' })
-    expect(installerAsset({ platform: 'darwin', arch: 'x64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-mac-x64.dmg', action: 'install' })
-    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'appimage' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-x86_64.AppImage', action: 'show' })
-    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-amd64.deb', action: 'show' })
-    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-x86_64.rpm', action: 'show' })
+    expect(installerAsset({ platform: 'win32', arch: 'x64', linuxPackage: null }, v)).toEqual({ file: 'Netaira-1.3.1-win-x64.exe', action: 'install' })
+    expect(installerAsset({ platform: 'darwin', arch: 'arm64', linuxPackage: null }, v)).toEqual({ file: 'Netaira-1.3.1-mac-arm64.dmg', action: 'install' })
+    expect(installerAsset({ platform: 'darwin', arch: 'x64', linuxPackage: null }, v)).toEqual({ file: 'Netaira-1.3.1-mac-x64.dmg', action: 'install' })
+    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'appimage' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-x86_64.AppImage', action: 'show' })
+    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-amd64.deb', action: 'show' })
+    expect(installerAsset({ platform: 'linux', arch: 'x64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-x86_64.rpm', action: 'show' })
   })
   it('arm64: Windows on Arm and Linux on Arm get their own files', () => {
-    expect(installerAsset({ platform: 'win32', arch: 'arm64', linuxPackage: null }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-win-arm64.exe', action: 'install' })
-    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'appimage' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-arm64.AppImage', action: 'show' })
-    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-arm64.deb', action: 'show' })
-    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Hopline-Terminal-1.3.1-linux-aarch64.rpm', action: 'show' })
+    expect(installerAsset({ platform: 'win32', arch: 'arm64', linuxPackage: null }, v)).toEqual({ file: 'Netaira-1.3.1-win-arm64.exe', action: 'install' })
+    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'appimage' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-arm64.AppImage', action: 'show' })
+    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'deb' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-arm64.deb', action: 'show' })
+    expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: 'rpm' }, v)).toEqual({ file: 'Netaira-1.3.1-linux-aarch64.rpm', action: 'show' })
     expect(installerAsset({ platform: 'linux', arch: 'arm64', linuxPackage: null }, v)).toBeNull()
   })
   it('nothing where no build exists, the packaging is unknown, or the version is not a version', () => {
@@ -42,8 +42,8 @@ describe('installerAsset: the release file this install came from', () => {
 describe('parseSums', () => {
   it('reads sha256sum lines, binary marker included', () => {
     const a = 'a'.repeat(64)
-    const m = parseSums(`${a}  Hopline-Terminal-1.3.0-win-x64.exe\r\n${'B'.repeat(64)} *x.dmg\nnot a line\n`)
-    expect(m.get('Hopline-Terminal-1.3.0-win-x64.exe')).toBe(a)
+    const m = parseSums(`${a}  Netaira-1.3.0-win-x64.exe\r\n${'B'.repeat(64)} *x.dmg\nnot a line\n`)
+    expect(m.get('Netaira-1.3.0-win-x64.exe')).toBe(a)
     expect(m.get('x.dmg')).toBe('b'.repeat(64))
     expect(m.size).toBe(2)
   })
@@ -54,7 +54,7 @@ describe('downloadInstaller', () => {
   afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })))
   const payload = Buffer.from('MZ the installer bytes '.repeat(1000))
   const sha = createHash('sha256').update(payload).digest('hex')
-  const file = 'Hopline-Terminal-1.3.1-win-x64.exe'
+  const file = 'Netaira-1.3.1-win-x64.exe'
   const base = 'https://github.com/o/r/releases'
 
   function fake(o: { sums?: string; body?: Buffer; redirectTo?: string; status?: number } = {}) {
@@ -66,14 +66,14 @@ describe('downloadInstaller', () => {
       if (o.redirectTo) Object.defineProperty(r, 'url', { value: o.redirectTo })
       return r
     }
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-upd-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-upd-'))
     dirs.push(dir)
     return { fetch, dir, urls }
   }
 
   it('downloads from the tag, checks SHA256SUMS.txt, reports progress, drops older installers', async () => {
     const f = fake()
-    writeFileSync(join(f.dir, 'Hopline-Terminal-1.3.0-win-x64.exe'), 'old')
+    writeFileSync(join(f.dir, 'Netaira-1.3.0-win-x64.exe'), 'old')
     const seen: number[] = []
     const path = await downloadInstaller({ fetch: f.fetch, dir: f.dir }, { base: `${base}/`, version: '1.3.1', file, onProgress: (p) => seen.push(p) })
     expect(f.urls).toEqual([`${base}/download/v1.3.1/SHA256SUMS.txt`, `${base}/download/v1.3.1/${file}`])

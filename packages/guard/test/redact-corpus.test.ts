@@ -31,7 +31,7 @@ const { makeDevice, platforms, Shell } = (await import(/* @vite-ignore */ SIM_PA
 /** Secrets the simulator's renderers print verbatim (packages/simulator/src/vendors/*). */
 const SEEDED: Record<SimPlatform, string[]> = {
   ios: ['X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM', 'e7Hj5Rm2pZkT0vYc8NwL3fXa9uIq6sDgOyBhKnM1', 'n3tw0rkRO', 'pr1vRW', '104D000A0618'],
-  nxos: ['$5$Hopline$sim'],
+  nxos: ['$5$Netaira$sim'],
   iosxr: ['e7Hj5Rm2pZkT0vYc8NwL3fXa9uIq6sDgOyBhKnM1'],
   junos: ['$6$REDACTED'],
   c9800: ['XfVbM_ZEXOMbOJfAVBMgfM'],

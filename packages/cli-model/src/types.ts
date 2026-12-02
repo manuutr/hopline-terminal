@@ -1,5 +1,5 @@
 /**
- * Public types for @hopline/cli-model.
+ * Public types for @netaira/cli-model.
  *
  * Everything here is plain data or pure functions so the same model can be shared by the
  * simulator, the guard and the renderer's autocomplete. See docs/research/cli-overview.md §2.

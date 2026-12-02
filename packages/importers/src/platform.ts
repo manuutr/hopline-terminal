@@ -3,7 +3,7 @@ import type { Platform } from './types'
 
 /**
  * Platform slugs and drivers seen in NetBox, Nautobot (network_driver), Netmiko
- * and CSV exports. `null` marks a known OS that Hopline has no `Platform` for
+ * and CSV exports. `null` marks a known OS that Netaira has no `Platform` for
  * (yet): it is reported, never mapped to a lookalike.
  */
 const SLUGS: Record<string, Platform | null> = {
@@ -62,7 +62,7 @@ const SLUGS: Record<string, Platform | null> = {
   huawei: 'vrp',
   'huawei-vrp': 'vrp',
   'huawei-vrpv8': 'vrp',
-  // Known, but not a Hopline Platform yet (tier 3 and older switch OSes).
+  // Known, but not a Netaira Platform yet (tier 3 and older switch OSes).
   'aruba-os': null,
   'aruba-osswitch': null,
   'hp-procurve': null,
@@ -81,7 +81,7 @@ const SLUGS: Record<string, Platform | null> = {
 
 export interface PlatformMatch {
   platform?: Platform
-  /** The slug names an OS Hopline knows of but has no Platform for. */
+  /** The slug names an OS Netaira knows of but has no Platform for. */
   unsupported?: boolean
 }
 

@@ -17,7 +17,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error 
 
 const STATUS_TONE: Record<EgressRow['status'], 'ok' | 'warn' | 'danger' | 'neutral'> = { ok: 'ok', sending: 'neutral', error: 'danger', cancelled: 'warn', unknown: 'warn' }
 const STATUS_HINT: Partial<Record<EgressRow['status'], string>> = {
-  unknown: 'Hopline Terminal stopped while this request was being sent: it may have left.',
+  unknown: 'Netaira stopped while this request was being sent: it may have left.',
   error: 'The request failed; it may still have reached the server.',
   cancelled: 'Cancelled; it may still have reached the server.'
 }
@@ -73,7 +73,7 @@ export function EgressDialog(): React.JSX.Element {
     const n = ++seq.current
     setLoad({ state: 'loading' })
     try {
-      const [r, s] = await Promise.all([window.hopline.egress.search({ search: search.trim() || undefined, limit: 1000 }), window.hopline.egress.stats()])
+      const [r, s] = await Promise.all([window.netaira.egress.search({ search: search.trim() || undefined, limit: 1000 }), window.netaira.egress.stats()])
       if (n !== seq.current) return
       setRows(r.rows)
       setStats(s)
@@ -97,7 +97,7 @@ export function EgressDialog(): React.JSX.Element {
     setDetailError(null)
     if (sel === null || !open) return
     let live = true
-    window.hopline.egress
+    window.netaira.egress
       .get(sel)
       .then((d) => live && setDetail(d))
       .catch((e) => live && setDetailError(errText(e)))
@@ -111,7 +111,7 @@ export function EgressDialog(): React.JSX.Element {
 
   const exportRows = async () => {
     try {
-      const r = await window.hopline.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
+      const r = await window.netaira.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
       if (r.file) toast.success(`Exported ${r.rows} request${r.rows === 1 ? '' : 's'}`, { description: r.file })
     } catch (e) {
       toast.error('Export failed', { description: errText(e) })

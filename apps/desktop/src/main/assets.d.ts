@@ -5,4 +5,4 @@ declare module '*?asset' {
 }
 
 /** Compiled out of production main, preload and renderer bundles. */
-declare const __HOPLINE_DEV_LAB__: boolean
+declare const __NETAIRA_DEV_LAB__: boolean

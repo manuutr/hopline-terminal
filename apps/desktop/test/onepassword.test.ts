@@ -11,7 +11,7 @@ const REF = 'op://Network Team/core-sw admin/password'
 
 let dir: string
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'hopline-op-'))
+  dir = await mkdtemp(join(tmpdir(), 'netaira-op-'))
 })
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true })

@@ -152,7 +152,7 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
  *
  * Decision: custom themes colour the terminal. The UI tokens the generator derives are stored and
  * exported with the theme (and shown as swatches) but do not repaint the app chrome yet: the chrome
- * stays on the audited Hopline tokens, whose safety colours and contrast are tested.
+ * stays on the audited Netaira tokens, whose safety colours and contrast are tested.
  */
 export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX.Element {
   const themes = useThemes((s) => s.list)
@@ -180,7 +180,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
   }
   const importFile = async () => {
     try {
-      const d = await window.hopline.ux.themes.import()
+      const d = await window.netaira.ux.themes.import()
       if (d) setDraft(d)
     } catch (e) {
       notifyError('Could not import the theme', e)
@@ -198,14 +198,14 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
   }
   const exportTheme = async (t: CustomTheme) => {
     try {
-      if (await window.hopline.ux.themes.export(t)) toast.success(`Exported ${t.label}`)
+      if (await window.netaira.ux.themes.export(t)) toast.success(`Exported ${t.label}`)
     } catch (e) {
       notifyError('Could not export the theme', e)
     }
   }
   const remove = async (t: CustomTheme) => {
-    if (!(await askConfirm(`Delete ${t.label}?`, form.termTheme === t.id ? 'The terminal uses it now and goes back to the Hopline Terminal theme.' : 'Export it first to keep a copy.', 'Delete'))) return
-    // A deleted theme falls back to the Hopline theme (terminalTheme), even if this form is cancelled.
+    if (!(await askConfirm(`Delete ${t.label}?`, form.termTheme === t.id ? 'The terminal uses it now and goes back to the Netaira theme.' : 'Export it first to keep a copy.', 'Delete'))) return
+    // A deleted theme falls back to the Netaira theme (terminalTheme), even if this form is cancelled.
     if (form.termTheme === t.id) up('termTheme', 'auto')
     try {
       await useThemes.getState().remove(t.id)
@@ -221,7 +221,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
         <PaletteBrowser form={form} custom={themes} onSelect={(id) => up('termTheme', id)} />
       </Section>
       <Section title="Your themes">
-        <Row k="themeImport" label="Import and export" hint="Preview a Hopline Terminal, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette.">
+        <Row k="themeImport" label="Import and export" hint="Preview a Netaira, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette.">
           <div>
             <Button onClick={() => void importFile()}>Import…</Button>
           </div>

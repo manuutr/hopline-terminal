@@ -1,4 +1,4 @@
-import { MOD, expect, launchHopline, showSessions, termTextOf, test } from './fixtures'
+import { MOD, expect, launchNetaira, showSessions, termTextOf, test } from './fixtures'
 import { rmSync } from 'node:fs'
 
 const prompt = /core-sw1#\s*$/
@@ -26,9 +26,9 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
   }
   await expect.poll(termText).toMatch(prompt)
   await expect(page.getByText(/host key/i)).toHaveCount(0)
-  const lab = await page.evaluate(() => window.hopline.lab!.info())
+  const lab = await page.evaluate(() => window.netaira.lab!.info())
   expect(lab.running).toBe(true)
-  const { sessions } = await page.evaluate(() => window.hopline.sessions.list())
+  const { sessions } = await page.evaluate(() => window.netaira.sessions.list())
   const core = sessions.find((s) => s.id === lab.sessionIds[0])!
   expect(core.name).toBe('core-sw1')
   expect(core.host).toBe('127.0.0.1')
@@ -62,7 +62,7 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
 })
 
 test('first run: Skip setup hides the steps for good; adding a host moves to Connect with that host', async () => {
-  const { app, page, dir } = await launchHopline()
+  const { app, page, dir } = await launchNetaira()
   try {
     const steps = page.locator('[data-first-run]')
     await expect(steps).toBeVisible()
@@ -86,11 +86,11 @@ test('first run: Skip setup hides the steps for good; adding a host moves to Con
 })
 
 test.describe('without an OS keychain (Linux without a keyring)', () => {
-  test.use({ hopEnv: { HOPLINE_E2E_NO_KEYCHAIN: '1' } })
+  test.use({ hopEnv: { NETAIRA_E2E_NO_KEYCHAIN: '1' } })
 
   test('every checklist step can be done in a session-only vault: 1/4 after the first connect is the same as with a keychain', async ({ hop }) => {
     const { page } = hop
-    // The vault asks first: session only keeps secrets in memory until Hopline quits.
+    // The vault asks first: session only keeps secrets in memory until Netaira quits.
     await page.getByRole('button', { name: 'Session only' }).click()
     const steps = page.locator('[data-first-run]')
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -129,21 +129,21 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
   })
 
   test('after a restart the session-only vault has a new key: the lab writes its login again, so background runs still log in', async () => {
-    const env = { HOPLINE_E2E_NO_KEYCHAIN: '1' }
-    const first = await launchHopline({ env })
+    const env = { NETAIRA_E2E_NO_KEYCHAIN: '1' }
+    const first = await launchNetaira({ env })
     try {
       await first.page.getByRole('button', { name: 'Session only' }).click()
       const steps = first.page.locator('[data-first-run]')
       await steps.getByRole('button', { name: 'Skip setup' }).click()
-      await first.page.evaluate(() => window.hopline.lab!.start())
+      await first.page.evaluate(() => window.netaira.lab!.start())
     } finally {
       await first.app.close()
     }
-    const { app, page } = await launchHopline({ env, dir: first.dir })
+    const { app, page } = await launchNetaira({ env, dir: first.dir })
     try {
       // Session only was chosen last time: no question now, just a new key.
       // No tab is open: every device connects in the background with the stored login.
-      await page.evaluate(() => window.hopline.lab!.start())
+      await page.evaluate(() => window.netaira.lab!.start())
       await page.keyboard.press(`${MOD}+K`)
       await page.getByRole('combobox', { name: 'Command palette' }).fill('#Lab')
       await page.getByRole('option', { name: /^Lab \(simulator\)/ }).click()

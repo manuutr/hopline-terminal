@@ -88,7 +88,7 @@ function assertUsable(text: string, pub: Buffer) {
   const k = one(parsePrivateKey(text))
   expect(k.isPrivateKey()).toBe(true)
   expect(k.getPublicSSH()).toEqual(pub)
-  const data = Buffer.from('hopline')
+  const data = Buffer.from('netaira')
   expect(k.verify(data, k.sign(data))).toBe(true)
 }
 

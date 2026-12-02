@@ -26,13 +26,13 @@ export function updateLine(u: UpdateStatus): string {
     case 'current':
       return `Up to date (checked ${when(s.checkedAt)}).`
     case 'available':
-      return s.installer ? `Hopline Terminal ${s.version} is available.` : `Hopline Terminal ${s.version} is available. Install it the way you installed Hopline Terminal.`
+      return s.installer ? `Netaira ${s.version} is available.` : `Netaira ${s.version} is available. Install it the way you installed Netaira.`
     case 'fetched':
-      return `Hopline Terminal ${s.version} is downloaded and matches the release checksum. ${fetchedNext(s.action, s.file)}`
+      return `Netaira ${s.version} is downloaded and matches the release checksum. ${fetchedNext(s.action, s.file)}`
     case 'downloading':
-      return `Downloading Hopline Terminal ${s.version}… ${s.percent}%`
+      return `Downloading Netaira ${s.version}… ${s.percent}%`
     case 'ready':
-      return `Hopline Terminal ${s.version} is ready. It installs when you quit Hopline Terminal.`
+      return `Netaira ${s.version} is ready. It installs when you quit Netaira.`
     case 'error':
       return s.during === 'download' ? `Could not download the update: ${s.message}` : `Could not check: ${s.message}`
   }
@@ -40,10 +40,10 @@ export function updateLine(u: UpdateStatus): string {
 
 /** What happens next with a downloaded installer: Windows and macOS open it, Linux names the step. */
 function fetchedNext(action: InstallerAction, file: string): string {
-  if (action === 'install') return 'Install closes Hopline Terminal and opens the installer.'
+  if (action === 'install') return 'Install closes Netaira and opens the installer.'
   if (file.endsWith('.deb')) return `It is in your Downloads folder. Install it with: sudo apt install ./${file}`
   if (file.endsWith('.rpm')) return `It is in your Downloads folder. Install it with: sudo dnf install ./${file}`
-  return 'It is in your Downloads folder. Quit Hopline Terminal and run the new AppImage in place of this one.'
+  return 'It is in your Downloads folder. Quit Netaira and run the new AppImage in place of this one.'
 }
 
 const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', show: 'Show in folder' }
@@ -60,7 +60,7 @@ export function PrivacyPanel(): React.JSX.Element {
 
   const save = async (patch: SettingsPatch) => {
     try {
-      useUi.getState().setSettings(await window.hopline.settings.update(patch))
+      useUi.getState().setSettings(await window.netaira.settings.update(patch))
       await usePrivacy.getState().load()
     } catch (e) {
       notifyError('Could not save', e)
@@ -79,38 +79,38 @@ export function PrivacyPanel(): React.JSX.Element {
 
   const checkNow = () =>
     run('check', async () => {
-      const s = await window.hopline.updates.check()
+      const s = await window.netaira.updates.check()
       usePrivacy.setState({ update: s })
     })
   const restart = () =>
     run('restart', async () => {
-      const r = await window.hopline.updates.restart()
-      if (!r.ok && r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Hopline Terminal never restarts with sessions open. The update installs when you quit.' })
+      const r = await window.netaira.updates.restart()
+      if (!r.ok && r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Netaira never restarts with sessions open. The update installs when you quit.' })
     })
   const fetchUpdate = () =>
     run('fetch', async () => {
-      usePrivacy.setState({ update: await window.hopline.updates.fetch() })
+      usePrivacy.setState({ update: await window.netaira.updates.fetch() })
     })
   const installUpdate = () =>
     run('install', async () => {
-      const r = await window.hopline.updates.install()
+      const r = await window.netaira.updates.install()
       if (r.ok) return
-      if (r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Installing closes Hopline Terminal. Close your sessions first.' })
+      if (r.reason === 'sessions') toast(`${r.open} session${r.open === 1 ? ' is' : 's are'} open`, { description: 'Installing closes Netaira. Close your sessions first.' })
       else if (r.reason === 'failed') toast.error('Could not open the installer', { description: r.message })
     })
   const testCrash = () =>
     run('test', async () => {
-      const r = await window.hopline.crash.test()
+      const r = await window.netaira.crash.test()
       if (r.ok) toast.success('Test crash report sent', { description: r.id ? `Event ${r.id.slice(0, 8)}` : undefined })
       else toast.error('Test crash report not sent', { description: r.status ? `The server answered ${r.status}.` : 'Crash reports are off or the server cannot be reached.' })
     })
   const dumpAction = (id: string, send: boolean) =>
     run(id, async () => {
       if (send) {
-        const r = await window.hopline.crash.sendDump(id)
+        const r = await window.netaira.crash.sendDump(id)
         if (r.ok) toast.success('Crash dump sent')
         else if (r.reason !== 'cancelled') toast.error('Crash dump not sent')
-      } else await window.hopline.crash.deleteDump(id)
+      } else await window.netaira.crash.deleteDump(id)
       await usePrivacy.getState().refreshCrash()
     })
 
@@ -161,7 +161,7 @@ export function PrivacyPanel(): React.JSX.Element {
               </Button>
             )}
             {(update?.state.kind === 'available' || update?.state.kind === 'fetched') && update.state.url && (
-              <Button size="sm" variant="ghost" onClick={() => (update.state.kind === 'available' || update.state.kind === 'fetched') && update.state.url && void window.hopline.links.open(update.state.url)}>
+              <Button size="sm" variant="ghost" onClick={() => (update.state.kind === 'available' || update.state.kind === 'fetched') && update.state.url && void window.netaira.links.open(update.state.url)}>
                 Release notes
               </Button>
             )}
@@ -177,7 +177,7 @@ export function PrivacyPanel(): React.JSX.Element {
                 Restart and install
               </Button>
             )}
-            <span className="text-2xs text-fg-subtle">Hopline Terminal {update?.current ?? __APP_VERSION__}</span>
+            <span className="text-2xs text-fg-subtle">Netaira {update?.current ?? __APP_VERSION__}</span>
           </div>
         </Row>
       </Section>
@@ -226,7 +226,7 @@ export function PrivacyPanel(): React.JSX.Element {
                   disabled={busy === 'dumps-all'}
                   onClick={() =>
                     void run('dumps-all', async () => {
-                      await window.hopline.crash.deleteAllDumps()
+                      await window.netaira.crash.deleteAllDumps()
                       await usePrivacy.getState().refreshCrash()
                     })
                   }

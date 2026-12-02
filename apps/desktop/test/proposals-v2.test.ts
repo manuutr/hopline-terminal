@@ -343,7 +343,7 @@ describe('copied-line flag', () => {
 
 describe('applied change: confirm, rollback, read-only, expiry', () => {
   it('read-only switched on after the apply refuses the confirm; the change stays open and the attempt is audited', async () => {
-    const { ctl } = control('nxos', () => at('leaf1#', 'leaf1'), { 'checkpoint hopline-': '...........Done' })
+    const { ctl } = control('nxos', () => at('leaf1#', 'leaf1'), { 'checkpoint netaira-': '...........Done' })
     let pid = ''
     const errors: string[] = []
     const r = run(propose({ commands: ['interface Ethernet1/1', 'description x'], rollback: ['interface Ethernet1/1', 'no description'], verify: [{ command: 'show interface description', expect: 'x' }] }), ctl, {}, (e, agent) => {
@@ -368,7 +368,7 @@ describe('applied change: confirm, rollback, read-only, expiry', () => {
     const outputs: Record<string, string | (() => string)> = {}
     const { ctl, sent } = control('nxos', () => at('leaf1#', 'leaf1'), outputs)
     const orig = ctl.exec
-    ctl.exec = async (t, c, k, o) => (c.startsWith('checkpoint hopline-') ? { status: 'ok', output: 'ERROR: Maximum number of user checkpoints (10) reached', durationMs: 1, bytes: 10 } : orig(t, c, k, o))
+    ctl.exec = async (t, c, k, o) => (c.startsWith('checkpoint netaira-') ? { status: 'ok', output: 'ERROR: Maximum number of user checkpoints (10) reached', durationMs: 1, bytes: 10 } : orig(t, c, k, o))
     const r = run(propose({ commands: ['interface Ethernet1/1', 'description x'], rollback: ['interface Ethernet1/1', 'no description'], verify: [{ command: 'show interface description', expect: 'x' }] }), ctl, {}, (e, agent) => {
       if (e.type === 'proposal') setTimeout(() => agent.decide(e.proposalId, true), 5)
     })
@@ -388,11 +388,11 @@ describe('applied change: confirm, rollback, read-only, expiry', () => {
     expect(sent.map((s) => s.command)).toEqual(['show archive', 'archive config', 'show archive'])
   })
 
-  it('a timer net: when the deadline passes, Hopline Terminal checks the device with a guarded read and reports its own rollback', async () => {
+  it('a timer net: when the deadline passes, Netaira checks the device with a guarded read and reports its own rollback', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     let pending = true
     const { ctl, sent } = control('eos', () => at('dist-eos1#', 'dist-eos1'), {
-      'show configuration sessions': () => (pending ? '  Name          State\n  hopline-x pendingCommitTimer' : '  Name State').replace('hopline-x', sent.find((s) => s.command.startsWith('configure session '))!.command.split(' ')[2]!)
+      'show configuration sessions': () => (pending ? '  Name          State\n  netaira-x pendingCommitTimer' : '  Name State').replace('netaira-x', sent.find((s) => s.command.startsWith('configure session '))!.command.split(' ')[2]!)
     })
     const r = run(propose({ commands: ['interface Ethernet1', 'description x'], rollback: ['interface Ethernet1', 'no description'], verify: [{ command: 'show interfaces description', expect: 'x' }], confirm_minutes: 2 }), ctl, {}, (e, agent) => {
       if (e.type === 'proposal') setTimeout(() => agent.decide(e.proposalId, true), 5)
@@ -441,7 +441,7 @@ describe('applied change: confirm, rollback, read-only, expiry', () => {
   it('net-line output is redacted before the model and the window', async () => {
     const { ctl } = control('nxos', () => at('leaf1#', 'leaf1'))
     const orig = ctl.exec
-    ctl.exec = async (t, c, k, o) => (c.startsWith('checkpoint hopline-') ? { status: 'ok', output: 'ERROR: snmp-server community S3cretCommunity group network-operator', durationMs: 1, bytes: 10 } : orig(t, c, k, o))
+    ctl.exec = async (t, c, k, o) => (c.startsWith('checkpoint netaira-') ? { status: 'ok', output: 'ERROR: snmp-server community S3cretCommunity group network-operator', durationMs: 1, bytes: 10 } : orig(t, c, k, o))
     const r = run(propose({ commands: ['interface Ethernet1/1', 'description x'], rollback: ['interface Ethernet1/1', 'no description'], verify: [{ command: 'show interface description', expect: 'x' }] }), ctl, {}, (e, agent) => {
       if (e.type === 'proposal') setTimeout(() => agent.decide(e.proposalId, true), 5)
     })
@@ -473,7 +473,7 @@ describe('applied change: confirm, rollback, read-only, expiry', () => {
 })
 
 describe('session host: net verdicts', () => {
-  const NAME = 'hopline-0a1b2c3d'
+  const NAME = 'netaira-0a1b2c3d'
   it('accepts a net line only in its template and mode, bound to the approved device', () => {
     expect(netRefusal(`configure session ${NAME}`, 'eos', 'config', '\r\ndist-eos1#', ['dist-eos1'])).toBeNull()
     expect(netRefusal(`configure session ${NAME}`, 'eos', 'config', '\r\ndist-eos1(config)#', ['dist-eos1'])).toMatch(/not one of this platform's safety-net lines/)

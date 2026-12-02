@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
-import { Forwards, SshTransport } from '@hopline/transports'
+import { Forwards, SshTransport } from '@netaira/transports'
 import { deviceFs, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
 import type { AuditEntry } from '../src/main/db/audit'
 import { TransferService, type FilesHost } from '../src/main/files/service'
@@ -24,7 +24,7 @@ import { FilesSchemas } from '../src/main/ipc/files'
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null }, dialog: {}, ipcMain: { handle: () => {}, on: () => {} }, nativeImage: {}, shell: {} }))
 
-const root = mkdtempSync(join(tmpdir(), 'hopline-files-'))
+const root = mkdtempSync(join(tmpdir(), 'netaira-files-'))
 const sims: RunningSim[] = []
 afterAll(async () => {
   await Promise.all(sims.map((s) => s.close()))
@@ -263,7 +263,7 @@ describe('SFTP transfers (EOS-like device)', () => {
       expect(down.state).toBe('done')
       expect(down.sha256).toBe(sha(data))
       expect(readFileSync(join(t.dl, 'EOS-4.31.swi')).equals(data)).toBe(true)
-      expect(readdirSync(t.dl).some((n) => n.endsWith('.hopline-part'))).toBe(false)
+      expect(readdirSync(t.dl).some((n) => n.endsWith('.netaira-part'))).toBe(false)
       // Drag-out (and reveal) only hand a finished download's path to the window that owns it.
       expect(t.svc.localPath(t.wc, down.id)).toBe(join(t.dl, 'EOS-4.31.swi'))
       expect(t.svc.localPath(t.other, down.id)).toBeUndefined()
@@ -386,7 +386,7 @@ describe('SFTP transfers (EOS-like device)', () => {
       t.drop()
       const failed = await t.finished(id)
       expect(failed.state).toBe('error')
-      expect(readdirSync(t.dl)).toContain('big.bin.hopline-part')
+      expect(readdirSync(t.dl)).toContain('big.bin.netaira-part')
       await t.relink()
       await t.svc.open('tab1', t.wc)
       await t.svc.retry(t.wc, id)

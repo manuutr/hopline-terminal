@@ -22,7 +22,7 @@ const BYPASSES: [string, string][] = [
   ['panos', 'show config candidate'],
   ['panos', 'show config pushed-template'],
   ['eos', 'show session-config'],
-  ['nxos', 'show checkpoint hopline-00000000']
+  ['nxos', 'show checkpoint netaira-00000000']
 ]
 
 describe('configuration dump equivalents (M3)', () => {

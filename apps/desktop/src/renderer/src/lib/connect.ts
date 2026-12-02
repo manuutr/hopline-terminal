@@ -63,7 +63,7 @@ export async function createQuickSession(target: QuickTarget): Promise<Session |
     t = { ...t, username: user, label: `${user}@${t.label}` }
   }
   try {
-    const s = await window.hopline.sessions.createEphemeral(quickSessionInput(t))
+    const s = await window.netaira.sessions.createEphemeral(quickSessionInput(t))
     const ui = useUi.getState()
     // Callers open a tab right away (same tick): the store drops quick sessions no tab uses.
     ui.set({ quick: [...ui.quick, s] })
@@ -83,7 +83,7 @@ export async function saveQuickSession(id: string): Promise<void> {
   const name = (await askText('Save as session', q.name, { description: `${q.protocol.toUpperCase()} ${q.host}${q.port ? ':' + q.port : ''}` }))?.trim()
   if (!name) return
   try {
-    const saved = await window.hopline.sessions.saveEphemeral(id, { name, folderId: null })
+    const saved = await window.netaira.sessions.saveEphemeral(id, { name, folderId: null })
     await useUi.getState().load()
     const now = useUi.getState()
     useUi.setState({

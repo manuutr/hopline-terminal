@@ -1,6 +1,6 @@
 # Performance
 
-How Hopline is measured, what it costs today, and the targets it is held to. Phase 8 (0.7.0) built
+How Netaira is measured, what it costs today, and the targets it is held to. Phase 8 (0.7.0) built
 the benchmark suite and the soak test and fixed the worst offenders they found.
 
 ## Running it
@@ -16,14 +16,14 @@ SOAK_MINUTES=30 npm run soak       # soak test (default 30 min, 10 tabs)
 
 Everything runs hidden and leaves the desktop alone:
 
-- `HOPLINE_HIDDEN=1` puts the window off screen, unfocusable, with background throttling off, so
+- `NETAIRA_HIDDEN=1` puts the window off screen, unfocusable, with background throttling off, so
   frames still render at full rate. The packaged app honours it too, but only for window placement.
-- `HOPLINE_E2E=1` (test mode) gives an in-memory clipboard and keychain. No native dialogs are ever
+- `NETAIRA_E2E=1` (test mode) gives an in-memory clipboard and keychain. No native dialogs are ever
   opened: every prompt the suites hit is an in-app dialog.
-- Each launch gets a throwaway profile. The packaged build ignores `HOPLINE_USER_DATA`, so the
+- Each launch gets a throwaway profile. The packaged build ignores `NETAIRA_USER_DATA`, so the
   startup bench isolates it with `XDG_CONFIG_HOME`.
 - The startup bench packages its own `--dir` build **without Electron fuses**
-  (`HOPLINE_UNFUSED_BENCH_BUILD=1`, refused in CI and with signing credentials): Playwright attaches
+  (`NETAIRA_UNFUSED_BENCH_BUILD=1`, refused in CI and with signing credentials): Playwright attaches
   over `--inspect`, which the release fuses turn off (RELEASING.md › Smoke test and fuses). Never ship
   `release/*-unpacked` from `npm run bench`; the dist scripts rebuild it fused.
 - The devices are the bundled simulator (IOS, EOS over SSH, and Telnet). Started with `bench: true`
@@ -40,8 +40,8 @@ main, fill rates) are shown but never flagged.
 
 | Spec | Method |
 | --- | --- |
-| startup | Packaged `release/linux-unpacked/hopline` and the dev build, 5 runs each. For each: a first launch on a fresh profile, then a returning launch. Times spawn → first paint (`ready-to-show`), → `hopline:ready` (settings loaded, first frame), → Ctrl+K palette visible. |
-| throughput | One tab runs `bench flood`: plain 50 MB, ANSI-heavy 20 MB (256-colour, truecolour, bold/underline/inverse) and 20 MB of debug lines, each 3 times, on WebGL (`HOPLINE_GPU=1`) and DOM. Bytes/s counted in the page; a rAF recorder gives frame p50/p95/p99 and dropped frames; `longtask` and `long-animation-frame` observers give the long tasks. |
+| startup | Packaged `release/linux-unpacked/netaira` and the dev build, 5 runs each. For each: a first launch on a fresh profile, then a returning launch. Times spawn → first paint (`ready-to-show`), → `netaira:ready` (settings loaded, first frame), → Ctrl+K palette visible. |
+| throughput | One tab runs `bench flood`: plain 50 MB, ANSI-heavy 20 MB (256-colour, truecolour, bold/underline/inverse) and 20 MB of debug lines, each 3 times, on WebGL (`NETAIRA_GPU=1`) and DOM. Bytes/s counted in the page; a rAF recorder gives frame p50/p95/p99 and dropped frames; `longtask` and `long-animation-frame` observers give the long tasks. |
 | scroll | Scrollback 110k, filled with `bench lines 100000`, then 400 frames of fling (60 lines per frame) and 400 random jumps. With `BENCH_SCROLL_TABS=10` the harness verifies ten live sessions, toggles the assistant and palette four times, and reports the first cycle separately. The WebGL first-cycle target is a 17 ms p95 frame interval. The benchmark also records the terminal’s graphics adapter and Chromium rasterization mode. |
 | memory | Idle, then 20 tabs × `bench lines 10000 ansi`. RSS per process from `app.getAppMetrics()` (main, renderer, session host, GPU) plus the JS heap. Then the periodic scrollback save is fired on every tab, and the bench records the long tasks, worst frame, longest single task and main's event-loop delay. |
 | latency | Capture-phase keydown → the echo parsed by xterm → the next frame painted, 40 keys. Split into recv (echo at the renderer) and parsed. Idle, and while another tab floods. |

@@ -102,7 +102,7 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
     if (sel && !visible) hideRef.current('release')
   }, [sel, visible])
 
-  // Ask Hopline is open over this pane: its chips already carry the error and the selection.
+  // Ask Netaira is open over this pane: its chips already carry the error and the selection.
   const summoned = useSummon((st) => st.open && st.tabId === tabId)
   if (!sel || !at || summoned) return null
   const explain = () => {

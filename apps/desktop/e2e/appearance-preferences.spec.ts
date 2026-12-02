@@ -11,7 +11,7 @@ test('high contrast and reduced motion persist and reach an open terminal', asyn
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast')
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { options(): { cursorBlink: boolean } } }).__hoplineTest.options().cursorBlink)).toBe(false)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { options(): { cursorBlink: boolean } } }).__netairaTest.options().cursorBlink)).toBe(false)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast')
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')

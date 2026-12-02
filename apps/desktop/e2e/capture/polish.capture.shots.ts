@@ -1,7 +1,7 @@
 /**
  * Premium polish review (docs/design/PREMIUM-POLISH.md): the menu bar, a context menu, the tab menu,
  * the command palette, a tooltip, a dialog and the sidebar on hover, in dark and light at 1440×900.
- *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts polish.capture
+ *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts polish.capture
  */
 import type { Page } from '@playwright/test'
 import { join } from 'node:path'

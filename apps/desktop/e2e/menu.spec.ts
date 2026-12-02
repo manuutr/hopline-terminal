@@ -37,7 +37,7 @@ test('menu bar: inline at 1440 px, the ≡ button when narrow, roles for assisti
   await bar(page).getByRole('menuitem', { name: 'Application menu' }).click()
   await expect(page.getByRole('menu')).toBeVisible()
   await expect(page.getByRole('menu').getByRole('menuitem', { name: 'View' })).toBeVisible()
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: `${process.env['HOPLINE_SHOTS']}/compact-menu.png` })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: `${process.env['NETAIRA_SHOTS']}/compact-menu.png` })
   await page.getByRole('menuitem', { name: 'Find a command…' }).click()
   await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -101,7 +101,7 @@ test('menu bar: a command runs through the same gate as its key; disabled items 
 
 test('menu bar: the read-only checkbox follows the setting and toggles it; a modal blocks menu commands', async ({ hop }) => {
   const { page } = hop
-  const readOnly = () => page.evaluate(async () => (await (window as unknown as { hopline: { settings: { get: () => Promise<{ aiReadOnly: boolean }> } } }).hopline.settings.get()).aiReadOnly)
+  const readOnly = () => page.evaluate(async () => (await (window as unknown as { netaira: { settings: { get: () => Promise<{ aiReadOnly: boolean }> } } }).netaira.settings.get()).aiReadOnly)
   expect(await readOnly()).toBe(true)
   await openTop(page, 'Session')
   const item = cmd(page, 'ai.readOnly')
@@ -114,40 +114,40 @@ test('menu bar: the read-only checkbox follows the setting and toggles it; a mod
   await cmd(page, 'ai.readOnly').click()
   await expect.poll(readOnly).toBe(true)
   // The same gate as keys: behind a modal dialog a menu command (from main) does nothing.
-  await page.evaluate(() => (window as unknown as { hopline: { app: { info: () => Promise<unknown> } } }).hopline.app.info())
+  await page.evaluate(() => (window as unknown as { netaira: { app: { info: () => Promise<unknown> } } }).netaira.app.info())
   await openTop(page, 'Help')
   await cmd(page, 'app.about').click()
-  const about = page.getByRole('dialog', { name: 'About Hopline Terminal' })
+  const about = page.getByRole('dialog', { name: 'About Netaira' })
   await expect(about).toBeVisible()
   await expect(about.locator('[data-about]')).toContainText(/Electron\s*\d+/)
   await about.getByRole('button', { name: 'Copy version info' }).click()
-  expect(await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toMatch(/^Version: .+\nElectron: /)
+  expect(await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toMatch(/^Version: .+\nElectron: /)
   const ran = await page.evaluate(() => {
     // What a native menu click sends: refused while a dialog is up.
-    return (window as unknown as { __hoplineMenu?: (c: unknown) => boolean }).__hoplineMenu?.({ id: 'ai.readOnly' })
+    return (window as unknown as { __netairaMenu?: (c: unknown) => boolean }).__netairaMenu?.({ id: 'ai.readOnly' })
   })
   expect(ran).toBe(false)
   expect(await readOnly()).toBe(true)
   await page.keyboard.press('Escape')
   await expect(about).toHaveCount(0)
   // Unknown ids and missing arguments are refused outright.
-  expect(await page.evaluate(() => (window as unknown as { __hoplineMenu: (c: unknown) => boolean }).__hoplineMenu({ id: 'settings.update' }))).toBe(false)
-  expect(await page.evaluate(() => (window as unknown as { __hoplineMenu: (c: unknown) => boolean }).__hoplineMenu({ id: 'session.openRecent' }))).toBe(false)
+  expect(await page.evaluate(() => (window as unknown as { __netairaMenu: (c: unknown) => boolean }).__netairaMenu({ id: 'settings.update' }))).toBe(false)
+  expect(await page.evaluate(() => (window as unknown as { __netairaMenu: (c: unknown) => boolean }).__netairaMenu({ id: 'session.openRecent' }))).toBe(false)
 })
 
 test('menu bar: Edit acts on the element that had the keyboard (copy from the terminal, paste into a field)', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   await page.evaluate(() => {
-    const t = (window as unknown as { __hoplineTest: { raw: () => { selectAll: () => void } | null } }).__hoplineTest.raw()
+    const t = (window as unknown as { __netairaTest: { raw: () => { selectAll: () => void } | null } }).__netairaTest.raw()
     t?.selectAll()
   })
   await openTop(page, 'Edit')
   await cmd(page, 'edit.copy').click()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toContain('core-sw1#')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toContain('core-sw1#')
   // Paste into the session search field.
   await showSessions(page)
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set('dist'))
+  await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('dist'))
   await page.locator('#session-search').focus()
   await openTop(page, 'Edit')
   // A field has the keyboard: Undo is for it.
@@ -186,9 +186,9 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await menu.getByRole('menuitem', { name: 'Select all', exact: true }).click()
   await term.click({ button: 'right', position: { x: 200, y: 60 } })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Copy', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toContain('core-sw1#')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toContain('core-sw1#')
   // Paste to device… always asks first, with what is about to be sent.
-  await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set('show clock'))
+  await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('show clock'))
   await term.click({ button: 'right', position: { x: 200, y: 60 } })
   await page.getByRole('menu').getByRole('menuitem', { name: /^Paste to device/ }).click()
   const confirm = page.getByRole('dialog', { name: 'Paste a line into core-sw1?' })

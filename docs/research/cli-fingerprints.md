@@ -21,7 +21,7 @@ Primary source: NMAP = nmap `nmap-service-probes` https://svn.nmap.org/nmap/nmap
 
 Other Cisco-ish banners in NMAP (V): `^SSH-([\d.]+)-IPSSH-([\d.]+)` (Cisco/3com IPSSHd), `^SSH-1\.5-X` (Cisco VPN 3000), `^SSH-([\d.]+)-1\.00\r\n` (Cisco IP phone), `Could not load host key. Closing connection...` (misconfigured Cisco switch, no RSA key). Also MikroTik `^SSH-([\d.]+)-ROSSSH` and Mocana `^SSH-2\.0-Mocana SSH` (embedded devices).
 
-## Practical guidance for Hopline
+## Practical guidance for Netaira
 - Banner is decisive only for **AireOS** (`CISCO_WLC`) and **FortiOS** (`FortiSSH_` / random token). `Cisco-1.25` means "Cisco proprietary stack" (IOS, IOS-XE, ASA, 9800); `Cisco-2.0` suggests IOS-XR.
 - `OpenSSH_*` covers NX-OS, EOS, Junos, PAN-OS, FTD/FXOS and possibly SB: fall through to prompt shape and the first `show version` line.
 - Second-stage signals (see per-platform files):

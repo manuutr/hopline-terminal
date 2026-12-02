@@ -1,4 +1,4 @@
-import { classify, isPlatform, type Platform } from '@hopline/guard'
+import { classify, isPlatform, type Platform } from '@netaira/guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentSuggestion } from '@shared/types'
 import { policyBlocked, type BlockRules } from '@shared/policy-deny'

@@ -1,4 +1,4 @@
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import { SERIAL_DEFAULTS, type Protocol, type QuickSessionInput, type SerialSettings, type SessionPlatform } from '@shared/types'
 
 /**

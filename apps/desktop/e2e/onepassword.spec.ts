@@ -7,11 +7,11 @@ import { MOD, expect, stubDialogs, test, waitForWorkspace } from './fixtures'
 
 /**
  * A credential profile that reads its password from 1Password. The `op` here is a fake in a temp
- * folder (HOPLINE_E2E_OP_DIR, honoured only in e2e dev builds): the real 1Password CLI never runs.
+ * folder (NETAIRA_E2E_OP_DIR, honoured only in e2e dev builds): the real 1Password CLI never runs.
  */
 const SECRET = 'Op-Sim-Canary-Pw-7731'
 const REF = 'op://Lab/Core switch/password'
-const opDir = mkdtempSync(join(tmpdir(), 'hopline-fake-op-'))
+const opDir = mkdtempSync(join(tmpdir(), 'netaira-fake-op-'))
 writeFileSync(
   join(opDir, 'op'),
   [
@@ -26,7 +26,7 @@ chmodSync(join(opDir, 'op'), 0o755)
 
 let sim: RunningSim
 test.skip(process.platform === 'win32', 'the fake op is a shell script')
-test.use({ hopEnv: { HOPLINE_E2E_OP_DIR: opDir } })
+test.use({ hopEnv: { NETAIRA_E2E_OP_DIR: opDir } })
 test.beforeAll(async () => {
   sim = await startSim({ device: makeIosDevice(), port: 0, password: SECRET })
 })
@@ -85,8 +85,8 @@ test('a profile reads its password from 1Password at connect time; the value nev
   await expect(dlg).toBeHidden()
   await expect(page.locator('[data-credential="Core from 1Password"]')).toContainText('from 1Password')
   // Main confirmed the new reference profile natively, naming the item (review M10; the fixture says yes).
-  const asked = await hop.app.evaluate(() => (globalThis as { __hoplineAsked?: string[] }).__hoplineAsked ?? [])
-  expect(asked.some((a) => a.startsWith(`Read "Core from 1Password" from 1Password?\nHopline Terminal will read ${REF} with 1Password CLI`))).toBe(true)
+  const asked = await hop.app.evaluate(() => (globalThis as { __netairaAsked?: string[] }).__netairaAsked ?? [])
+  expect(asked.some((a) => a.startsWith(`Read "Core from 1Password" from 1Password?\nNetaira will read ${REF} with 1Password CLI`))).toBe(true)
 
   // Editing shows the reference (not a secret) back.
   await page.locator('[data-credential="Core from 1Password"]').getByRole('button', { name: /Edit/ }).click()
@@ -110,12 +110,12 @@ test('a profile reads its password from 1Password at connect time; the value nev
   await expect(page.locator('[role=dialog] input[type=password]')).toHaveCount(0)
 
   // The audit log names the profile and the reference.
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list(n: number): Promise<{ command: string; reason: string }[]> } } }).hopline.audit.list(50))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list(n: number): Promise<{ command: string; reason: string }[]> } } }).netaira.audit.list(50))
   expect(audit.find((r) => r.command === '(credential from 1Password)')?.reason).toContain(`profile "Core from 1Password" from 1Password (${REF})`)
 
   // The value went to the device and nowhere else this side can see or keep.
   const rendererState = await page.evaluate(async () => {
-    const h = (window as unknown as { hopline: { credentials: { list(): Promise<unknown> }; audit: { list(n: number): Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { credentials: { list(): Promise<unknown> }; audit: { list(n: number): Promise<unknown> } } }).netaira
     return JSON.stringify([document.body.innerText, [...document.querySelectorAll('input')].map((i) => i.value), { ...localStorage }, await h.credentials.list(), await h.audit.list(200)])
   })
   expect(rendererState).not.toContain(SECRET)

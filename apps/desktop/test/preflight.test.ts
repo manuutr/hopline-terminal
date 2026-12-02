@@ -6,7 +6,7 @@ describe('paste pre-flight', () => {
     const p = preflight('iosxe', ['configure terminal', 'interface Gi1/0/3', ' description uplink', ' shutdown', '!', 'exit', 'router bgp 65001', ' neighbor 10.0.0.2 shutdown', 'end', 'show ip interface brief', 'write erase'], 'exec')
     expect(p.lines.map((l) => l.kind)).toEqual(['config', 'config', 'config', 'disruptive', 'comment', 'config', 'config', 'disruptive', 'config', 'read', 'blocked'])
     expect(p.worst).toBe('blocked')
-    expect(preflightSummary(p)).toBe('1 line Hopline Terminal would never send for you, 2 disruptive lines, 6 configuration lines, 1 read-only line.')
+    expect(preflightSummary(p)).toBe('1 line Netaira would never send for you, 2 disruptive lines, 6 configuration lines, 1 read-only line.')
   })
 
   it('starts from the mode the prompt shows', () => {

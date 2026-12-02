@@ -7,10 +7,10 @@ import { promises as fs, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { decode, encode } from '@hopline/transports/src/tftp/packet.ts'
+import { decode, encode } from '@netaira/transports/src/tftp/packet.ts'
 import type { TftpHostToMain } from '@shared/tftp'
 import { realClock, runHost } from '../src/tftp-host/runtime'
-import { tftpGet, tftpPut } from '@hopline/simulator/src/tftp-client.ts'
+import { tftpGet, tftpPut } from '@netaira/simulator/src/tftp-client.ts'
 
 let dir: string
 let host: ReturnType<typeof startHost> | null = null
@@ -19,7 +19,7 @@ const WAIT = process.platform === 'win32' ? 15_000 : 5000
 if (process.platform === 'win32') vi.setConfig({ testTimeout: 30_000 })
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hopline-tftp-rt-'))
+  dir = mkdtempSync(join(tmpdir(), 'netaira-tftp-rt-'))
   writeFileSync(join(dir, 'image.bin'), Buffer.alloc(3000, 7))
 })
 afterEach(async () => {

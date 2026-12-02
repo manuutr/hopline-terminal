@@ -62,7 +62,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
 | Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
-| Ask Hopline | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
+| Ask Netaira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
 
 ### View
 

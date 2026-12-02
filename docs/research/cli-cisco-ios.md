@@ -1,4 +1,4 @@
-# Cisco IOS and IOS-XE CLI reference for Hopline
+# Cisco IOS and IOS-XE CLI reference for Netaira
 
 > **Scope.** Classic Cisco IOS 12.x/15.x (ISR G2, Catalyst 2960/3560/3750) and Cisco IOS-XE 16.x/17.x (Catalyst 9000, ISR 4000, ASR 1000, C8000). The reference box is the simulator fixture `core-sw1` (C9300-48P, IOS-XE 17.9.4a "Cupertino", AS 65001). Where IOS and IOS-XE differ, the difference is called out under **IOS vs IOS-XE**.
 > **Researched.** 2026-11.
@@ -175,9 +175,9 @@ core-sw1#
 | Ctrl-V, Esc Q | Insert the next keystroke literally. Use it to put `?` inside a `description` or regex. | [S2][S3] |
 | `terminal no editing` | Disables all of the editing keys above. | [unverified, from memory] |
 
-**For Hopline:**
+**For Netaira:**
 - **Ctrl-C:** the simulator returns to exec on Ctrl-C from config, which matches. It should **not** stop a ping; only Ctrl-^ should.
-- **Ctrl-R:** on IOS this redraws the line. Hopline's own Ctrl-R history search is a client feature, so it must not send 0x12 to the device expecting a search.
+- **Ctrl-R:** on IOS this redraws the line. Netaira's own Ctrl-R history search is a client feature, so it must not send 0x12 to the device expecting a search.
 
 ## 5. Config model
 
@@ -952,7 +952,7 @@ The current simulator, measured against real IOS-XE 17.9 on a C9300 (see `packag
 **Pager and control keys**
 9. **Pager** (`shell.ts` `pageKey()`): it writes ` --More-- `, then on a key press sends BS x 10, 10 spaces and BS x 10. Space gives a page, Enter gives a line, and any other key quits. Ctrl-C quits with CRLF. All of this matches IOS behavior as remembered (section 2).
 10. **Keys during a running command.** While a command is busy (ping, traceroute), all input is queued in `this.queue`, so neither Ctrl-C nor Ctrl-^ (0x1E) can abort it. Add a Ctrl-^ handler that aborts ping/traceroute (both already print `Type escape sequence to abort.`). Ctrl-C at an idle prompt prints `^C` and drops to exec, which is fine.
-10a. **Missing editing keys.** Only Backspace, Ctrl-C, Ctrl-Z, Ctrl-U, Tab, `?` and Up/Down are handled. Ctrl-A/E/B/F, Ctrl-W, Ctrl-K, Ctrl-P/N, Ctrl-R/L and Left/Right are ignored, and Ctrl-U erases with `\b \b` per character. Ctrl-W and Ctrl-A/E matter most for Hopline's line editing tests.
+10a. **Missing editing keys.** Only Backspace, Ctrl-C, Ctrl-Z, Ctrl-U, Tab, `?` and Up/Down are handled. Ctrl-A/E/B/F, Ctrl-W, Ctrl-K, Ctrl-P/N, Ctrl-R/L and Left/Right are ignored, and Ctrl-U erases with `\b \b` per character. Ctrl-W and Ctrl-A/E matter most for Netaira's line editing tests.
 
 **Config model and dangerous prompts**
 11. **`reload`** should print `System configuration has been modified. Save? [yes/no]:` when running differs from startup (track a `dirty` flag cleared by `write memory`), then `Proceed with reload? [confirm]`. Add `reload in N` / `reload at` / `reload cancel`, using the [S4] strings.

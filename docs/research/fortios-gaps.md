@@ -1,6 +1,6 @@
 # FortiOS support: gaps and plan (2026-11-30)
 
-An audit of what Hopline Terminal does for Cisco IOS but not, or only weakly, for FortiOS. The audit came from reading code, not from running a device: each item is reproduced with a failing test before it is fixed. The command and prompt research is in [cli-fortinet-fortios.md](cli-fortinet-fortios.md).
+An audit of what Netaira does for Cisco IOS but not, or only weakly, for FortiOS. The audit came from reading code, not from running a device: each item is reproduced with a failing test before it is fixed. The command and prompt research is in [cli-fortinet-fortios.md](cli-fortinet-fortios.md).
 
 Status: ✅ done · ⏳ in progress · ⬜ open · 🔬 needs a capture from a real FortiGate
 

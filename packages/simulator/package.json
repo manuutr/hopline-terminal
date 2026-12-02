@@ -1,8 +1,8 @@
 {
-  "name": "@hopline/simulator",
+  "name": "@netaira/simulator",
   "private": true,
   "version": "1.6.0",
-  "description": "Fake IOS/EOS SSH server for developing and demoing Hopline without real gear",
+  "description": "Fake IOS/EOS SSH server for developing and demoing Netaira without real gear",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

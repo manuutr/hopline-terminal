@@ -18,7 +18,7 @@ import { flushAll, registerFlush } from '../src/renderer/src/lib/save-queue'
 /** Phase 6–8 review: the Lows (L1, L3, L7, L8, L9, L11). */
 
 const require = createRequire(import.meta.url)
-const tmp = mkdtempSync(join(tmpdir(), 'hopline-p678-'))
+const tmp = mkdtempSync(join(tmpdir(), 'netaira-p678-'))
 const labs: SimulatorLab[] = []
 afterAll(async () => {
   await Promise.all(labs.map((l) => l.stop()))
@@ -67,7 +67,7 @@ describe('L1: "Restart and install" closes the door before it counts', () => {
 
   it('the session host refuses to open a tab or a background connection while an install starts', async () => {
     const src = (await import('node:fs')).readFileSync(join(__dirname, '../src/main/host/client.ts'), 'utf8')
-    const opens = src.match(/if \(this\.installingUpdate\) throw new Error\('Hopline Terminal is restarting to install an update'\)/g) ?? []
+    const opens = src.match(/if \(this\.installingUpdate\) throw new Error\('Netaira is restarting to install an update'\)/g) ?? []
     expect(opens).toHaveLength(2)
   })
 })

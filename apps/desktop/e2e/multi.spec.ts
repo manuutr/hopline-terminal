@@ -4,18 +4,18 @@ import type { AuditRow, CredentialInfo, Folder, Session, SessionInput } from '..
 import { MOD, expect, test } from './fixtures'
 
 type W = {
-  hopline: {
+  netaira: {
     audit: { list: (n: number) => Promise<AuditRow[]> }
     credentials: { list: () => Promise<CredentialInfo[]> }
     sessions: { list: () => Promise<{ folders: Folder[]; sessions: Session[] }>; save: (s: SessionInput) => Promise<Session>; saveFolder: (f: { name: string; parentId: string | null }) => Promise<Folder> }
   }
 }
-const audit = (page: Page) => page.evaluate(() => (window as unknown as W).hopline.audit.list(200))
+const audit = (page: Page) => page.evaluate(() => (window as unknown as W).netaira.audit.list(200))
 
 /** A "Fleet" folder with the seeded IOS-XE and EOS simulators plus Junos and NX-OS ones, all on the seeded credential. */
 async function fleet(page: Page, ports: { ios: number; eos: number; junos: number; nxos: number }) {
   await page.evaluate(async (p) => {
-    const h = (window as unknown as W).hopline
+    const h = (window as unknown as W).netaira
     const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
     const folder = await h.sessions.saveFolder({ name: 'Fleet', parentId: null })
     const base = { folderId: folder.id, host: '127.0.0.1', protocol: 'ssh' as const, username: 'admin', credentialId: cred.id, logToFile: false, notes: '', options: {}, tags: ['fleet'] }
@@ -149,7 +149,7 @@ test('send to many: open tabs as targets, disruptive refused with the reason, co
   await expect(dlg.locator('tr[data-target="core-sw1"]')).toContainText('read-only mode is on')
   await expect(dlg.getByRole('button', { name: /Send to 0/ })).toBeDisabled()
   await dlg.getByRole('button', { name: 'Back' }).click()
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
 
   await dlg.getByLabel('Commands to send').fill('clear ip bgp *')
   await dlg.getByRole('button', { name: /^Preview/ }).click()

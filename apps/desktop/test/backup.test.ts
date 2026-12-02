@@ -48,7 +48,7 @@ async function seeded() {
   return { ...p, cred, agent, lab, core }
 }
 
-describe('.hopline export format', () => {
+describe('.netaira export format', () => {
   it('round-trips folders, sessions, profiles, settings and known hosts into a fresh profile', async () => {
     const a = await seeded()
     const file = await sealFile(await buildPayload(a.repo, true), 'export-passphrase', FAST)
@@ -89,7 +89,7 @@ describe('.hopline export format', () => {
     // A header asking for absurd KDF memory is refused before any work is done.
     const hostile = Buffer.concat([Buffer.from(JSON.stringify({ ...h, kdf: { name: 'scrypt', N: 2 ** 30, r: 8, p: 1 } })), file.subarray(nl)])
     expect(() => readHeader(hostile)).toThrow(/parameters/)
-    expect(() => readHeader(Buffer.from('PK\x03\x04 zip file'))).toThrow(/Not a Hopline/)
+    expect(() => readHeader(Buffer.from('PK\x03\x04 zip file'))).toThrow(/Not a Netaira/)
     await expect(sealFile({}, 'short', FAST)).rejects.toThrow(/at least 8/)
   })
 
@@ -227,7 +227,7 @@ describe('folder sync', () => {
     writeFileSync(join(syncDir, SYNC_FILE), 'garbage')
     await s.check()
     expect(s.status().incoming).not.toBeNull()
-    await expect(s.readIncoming()).rejects.toThrow(/Not a Hopline/)
+    await expect(s.readIncoming()).rejects.toThrow(/Not a Netaira/)
     s.stop()
   })
 })

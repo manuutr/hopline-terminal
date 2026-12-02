@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkContrast } from '../src/shared/oklch'
 import { contrast } from '../src/shared/theme-file'
 import { TERM_COLOR_KEYS } from '../src/shared/ux'
-import { HOPLINE_PRESETS } from '../src/renderer/src/features/terminal/presets'
+import { NETAIRA_PRESETS } from '../src/renderer/src/features/terminal/presets'
 import { kbdLabel } from '../src/renderer/src/design/Kbd'
 import { isLightBg, TERM_THEMES } from '../src/renderer/src/features/terminal/theme'
 
@@ -18,7 +18,7 @@ describe('terminal minimum contrast (P2-17)', () => {
 
   it('ships distinct IDs and complete, legible colors for every new preset', () => {
     expect(new Set(TERM_THEMES.map((t) => t.id)).size).toBe(TERM_THEMES.length)
-    for (const { label, colors } of HOPLINE_PRESETS) {
+    for (const { label, colors } of NETAIRA_PRESETS) {
       for (const key of TERM_COLOR_KEYS) expect(colors[key], label + ' ' + key).toMatch(/^#[0-9a-f]{6}$/)
       expect(checkContrast({ term: colors }).filter((c) => !c.pass), label).toEqual([])
       expect(contrast(colors.foreground, colors.selectionBackground), label).toBeGreaterThanOrEqual(4.5)

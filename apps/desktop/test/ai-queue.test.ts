@@ -5,7 +5,7 @@ import type { Settings } from '@shared/types'
 
 const run = vi.fn(async () => ({ runId: 'run-1' }))
 vi.stubGlobal('window', {
-  hopline: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide: async () => {} } },
+  netaira: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide: async () => {} } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })

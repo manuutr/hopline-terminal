@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { makeDevice, makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import type { AuditRow } from '@shared/types'
 import { commandError } from '@shared/cli'
 import { AuditLog } from '../src/main/db/audit'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { makeFirewallLab } from '@hopline/simulator'
-import { parseOutput } from '@hopline/parsers'
+import { makeFirewallLab } from '@netaira/simulator'
+import { parseOutput } from '@netaira/parsers'
 import { routingTable, ipsecSummary } from '../../../packages/simulator/src/vendors/fortios/render'
 import { fibLookup, routingRoute, vpnFlow } from '../../../packages/simulator/src/vendors/panos/render'
 import { mergeTables } from '../src/renderer/src/features/multi/tables'

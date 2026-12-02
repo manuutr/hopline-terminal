@@ -1,15 +1,15 @@
 import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launchHopline, MOD, sizeWindow, stubDialogs } from '../fixtures'
+import { launchNetaira, MOD, sizeWindow, stubDialogs } from '../fixtures'
 import { picture } from './example-session'
 
 test('identify the DNS response in the downloadable two-frame capture', async () => {
-  const { app, page, dir } = await launchHopline({ production: true, waitFor: '' })
+  const { app, page, dir } = await launchNetaira({ production: true, waitFor: '' })
   try {
-    await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0)
+    await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
     await page.evaluate(async () => {
-      const api = window.hopline
+      const api = window.netaira
       await api.settings.update({ updateAutoCheck: false, privacyReviewed: true })
       await api.ux.onboarding.set({ ...await api.ux.onboarding.get(), stepsDone: true, checklistDismissed: true })
     })

@@ -76,7 +76,7 @@ const MAX_PREFLIGHT = 500
 /** Ask the assistant about the current selection. Handled by the AI panel. */
 export function explainSelection(tabId: string, text: string): void {
   useUi.getState().set({ aiOpen: true })
-  window.dispatchEvent(new CustomEvent('hopline:explain', { detail: { tabId, text } }))
+  window.dispatchEvent(new CustomEvent('netaira:explain', { detail: { tabId, text } }))
 }
 
 /**
@@ -209,9 +209,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (!dirty || !useUi.getState().settings?.termRestoreScrollback || !term.element) return
       dirty = false
       const data = serialize.serialize({ scrollback: 5000 })
-      return window.hopline.scrollback.save(tab.sessionId, data).catch(() => {})
+      return window.netaira.scrollback.save(tab.sessionId, data).catch(() => {})
     }
-    // Main asks for an immediate save before the window closes or Hopline quits (review L8).
+    // Main asks for an immediate save before the window closes or Netaira quits (review L8).
     const offFlush = registerFlush(tab.tabId, saveScrollback)
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
     // term.clear() fires no write, so mark the buffer changed by hand.
@@ -223,7 +223,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (useUi.getState().settings?.termRestoreScrollback) {
         dirty = true
         saveScrollback()
-      } else void window.hopline.scrollback.clear(tab.sessionId).catch(() => {})
+      } else void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
     }
     const el = host.current!
     /** A confirmed paste is going through xterm right now: its text goes to the host as a paste (paced there). */
@@ -241,7 +241,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         acquire: () => {
           if (webgl || disposed || glFailed) return
           // Benchmarks (e2e builds only) can force the DOM renderer to measure the fallback path.
-          if (window.hopline.testMode && localStorage.getItem('hopline:bench:renderer') === 'dom') return
+          if (window.netaira.testMode && localStorage.getItem('netaira:bench:renderer') === 'dom') return
           try {
             const addon = new WebglAddon()
             addon.onContextLoss(() => {
@@ -441,8 +441,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         if (o.send) {
           lastKeyAt = performance.now()
           ctl.sent(o.send)
-          if (pasteInFlight) window.hopline.term.paste(tab.tabId, o.send)
-          else window.hopline.term.write(tab.tabId, o.send)
+          if (pasteInFlight) window.netaira.term.paste(tab.tabId, o.send)
+          else window.netaira.term.write(tab.tabId, o.send)
         }
         for (const q of o.ask) {
           // Device mentions: the fleet view with this tab's session and the mentioned ones (nothing starts).
@@ -451,7 +451,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             continue
           }
           useUi.getState().set({ aiOpen: true })
-          window.dispatchEvent(new CustomEvent('hopline:ask', { detail: { tabId: tab.tabId, text: q } }))
+          window.dispatchEvent(new CustomEvent('netaira:ask', { detail: { tabId: tab.tabId, text: q } }))
         }
         ac?.sent(d, lineBefore)
       }
@@ -477,7 +477,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       term.onWriteParsed(() => {
         if (ai.line === null && lastOutputAt > lastKeyAt && isBarePrompt(beforeCursor())) ai.promptSeen()
       })
-      term.onResize(({ cols, rows }) => window.hopline.term.resize(tab.tabId, cols, rows))
+      term.onResize(({ cols, rows }) => window.netaira.term.resize(tab.tabId, cols, rows))
       term.onSelectionChange(() => {
         const sel = term.getSelection()
         setHasSelection(!!sel)
@@ -510,7 +510,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           if (e.type === 'keydown') {
             e.preventDefault()
             ctl.sent(seq)
-            window.hopline.term.write(tab.tabId, seq)
+            window.netaira.term.write(tab.tabId, seq)
           }
           return false
         }
@@ -536,7 +536,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         // Esc stops a paced paste after the line being sent (it is not sent to the device then).
         if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && useSignals.getState()[tab.tabId]?.paste) {
           e.preventDefault()
-          window.hopline.term.cancelPaste(tab.tabId)
+          window.netaira.term.cancelPaste(tab.tabId)
           return false
         }
         // → / End accept the ghost text (only while one is shown; otherwise they go to the device).
@@ -560,7 +560,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // The tab may close during any of these awaits: then never open the connection, or it would
       // stay alive with no terminal to show it.
       if (useUi.getState().settings?.termRestoreScrollback) {
-        const saved = await window.hopline.scrollback.load(tab.sessionId).catch(() => null)
+        const saved = await window.netaira.scrollback.load(tab.sessionId).catch(() => null)
         if (disposed) return
         if (saved?.data) {
           await new Promise<void>((r) => term.write(saved.data, r))
@@ -593,9 +593,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       dirty = false
       periodicSave = () => queueSave(tab.tabId, saveScrollback, () => performance.now() - lastOutputAt < 1000)
       try {
-        const info = await window.hopline.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
+        const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
         // Closed while opening: the close went out before the open landed, so close again.
-        if (disposed) return void window.hopline.term.close(tab.tabId).catch(() => {})
+        if (disposed) return void window.netaira.term.close(tab.tabId).catch(() => {})
         syncTabState(info)
       } catch (e) {
         // Some failures happen before the host can emit a connection-state event.
@@ -699,11 +699,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const unsubThemes = useThemes.subscribe(reapply)
     const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
     motionQuery.addEventListener('change', reapply)
-    window.addEventListener('hopline:theme', onTheme)
+    window.addEventListener('netaira:theme', onTheme)
     // Benchmarks (e2e builds only): run the periodic scrollback save now.
     const saveTimer = setInterval(() => periodicSave(), 30_000)
     const onBenchSave = () => periodicSave()
-    if (window.hopline.testMode) window.addEventListener('hopline:bench:save-scrollback', onBenchSave)
+    if (window.netaira.testMode) window.addEventListener('netaira:bench:save-scrollback', onBenchSave)
     ;(el as HTMLDivElement & { __paste?: (t: string) => void }).__paste = paste
 
     return () => {
@@ -720,8 +720,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       ro.disconnect()
       el.removeEventListener('paste', onPaste, true)
       motionQuery.removeEventListener('change', reapply)
-      window.removeEventListener('hopline:theme', onTheme)
-      window.removeEventListener('hopline:bench:save-scrollback', onBenchSave)
+      window.removeEventListener('netaira:theme', onTheme)
+      window.removeEventListener('netaira:bench:save-scrollback', onBenchSave)
       unsubUi()
       unsubOverrides()
       unsubThemes()

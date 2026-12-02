@@ -21,7 +21,7 @@ export function ChatLiveProgress({
   hint,
   testId
 }: {
-  /** The surface's progress events (window.hopline.workspaceChat.onProgress, packets.onProgress). */
+  /** The surface's progress events (window.netaira.workspaceChat.onProgress, packets.onProgress). */
   subscribe: (cb: (e: ChatProgress) => void) => () => void
   /** The phase before the model says anything (a capture stage such as "Decoding frames"). */
   verb?: string

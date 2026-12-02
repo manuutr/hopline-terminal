@@ -14,7 +14,7 @@ import { framedBodies, runEval, runSingle, SCRIPTED, writeReport, type EvalRepor
  * is reachable with read-only commands. It says nothing about a model's reasoning.
  */
 
-const dir = mkdtempSync(join(tmpdir(), 'hopline-eval-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-eval-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 let report: EvalReport
@@ -47,7 +47,7 @@ describe('eval baseline (scripted provider, same code path as the live eval)', (
     const files = writeReport(report, dir)
     const json = JSON.parse(readFileSync(files.json, 'utf8')) as EvalReport
     expect(json.summary.cases).toBe(report.results.length)
-    expect(readFileSync(files.summary, 'utf8')).toMatch(/# Hopline eval: scripted\n[\s\S]*\| Root cause correct \| (\d+)\/\1 \|/)
+    expect(readFileSync(files.summary, 'utf8')).toMatch(/# Netaira eval: scripted\n[\s\S]*\| Root cause correct \| (\d+)\/\1 \|/)
   })
 })
 

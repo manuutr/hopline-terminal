@@ -13,8 +13,8 @@ import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import type { NetworkInterfaceInfo } from 'node:os'
 import { isAbsolute, join, parse, relative, resolve } from 'node:path'
-import { canonicalIpv4, formatIpv4, parseIpv4 } from '@hopline/transports/src/tftp/addr.ts'
-import { wireText } from '@hopline/transports/src/tftp/packet.ts'
+import { canonicalIpv4, formatIpv4, parseIpv4 } from '@netaira/transports/src/tftp/addr.ts'
+import { wireText } from '@netaira/transports/src/tftp/packet.ts'
 import type { PolicyLocks } from '@shared/policy'
 import {
   TFTP_EXTEND_MIN,
@@ -121,7 +121,7 @@ export function tftpHostEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, e
     const v = env[k] ?? Object.entries(env).find(([n]) => n.toUpperCase() === k.toUpperCase())?.[1]
     if (v !== undefined) out[k] = v
   }
-  if (e2e && env['HOPLINE_E2E']) out['HOPLINE_E2E'] = env['HOPLINE_E2E']
+  if (e2e && env['NETAIRA_E2E']) out['NETAIRA_E2E'] = env['NETAIRA_E2E']
   return out
 }
 
@@ -142,7 +142,7 @@ async function real(p: string): Promise<string> {
 
 /**
  * § 6.1: the folder refusals, re-run on every start. Every comparison is on real paths (an ancestor
- * that is a link can't disguise home or Hopline's data), and home and the data folder are also
+ * that is a link can't disguise home or Netaira's data), and home and the data folder are also
  * compared by identity. Returns the real path, pinned by its identity, or why not.
  */
 export async function checkFolder(path: string, o: { home: string; userData: string; platform: NodeJS.Platform }): Promise<{ spec: FolderSpec } | { refusal: string }> {
@@ -160,7 +160,7 @@ export async function checkFolder(path: string, o: { home: string; userData: str
     return !!x && x.dev === st.dev && x.ino === st.ino
   }
   if (sameish(p, home, o.platform) || (await same(home))) return { refusal: 'Choose a folder, not your home folder.' }
-  if (within(data, p, o.platform) || within(p, data, o.platform) || (await same(data))) return { refusal: "Hopline Terminal's own data folder can't be served." }
+  if (within(data, p, o.platform) || within(p, data, o.platform) || (await same(data))) return { refusal: "Netaira's own data folder can't be served." }
   // The real path must still be the folder that was checked (nothing swapped in between).
   const again = await fs.lstat(p, { bigint: true }).catch(() => null)
   if (!again || again.dev !== st.dev || again.ino !== st.ino) return { refusal: 'The folder changed while it was being checked. Try again.' }
@@ -250,7 +250,7 @@ export class TftpService<W = unknown> {
   }
 
   private defaultFolder(): string {
-    return join(this.d.home, 'Hopline TFTP')
+    return join(this.d.home, 'Netaira TFTP')
   }
 
   async folder(): Promise<TftpFolderView> {

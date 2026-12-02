@@ -29,7 +29,7 @@ export const MODEM_ENTRIES: ModemEntry[] = [
 /** Run one entry on a tab: main opens the file dialog (send) or uses the download folder (receive). */
 export async function startModem(tabId: string, e: ModemEntry): Promise<void> {
   subscribeTransfers()
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   try {
     const item = e.direction === 'upload' ? await api.modemSend({ tabId, protocol: e.protocol }) : await api.modemReceive({ tabId, protocol: e.protocol === 'ymodem' ? 'ymodem' : 'xmodem' })
     if (item && e.direction === 'download') void api.downloadDir().then((downloadDir) => useFiles.setState({ downloadDir }))
@@ -67,7 +67,7 @@ export function ModemStrip({ tabId }: { tabId: string }): React.JSX.Element | nu
     return () => clearTimeout(timer)
   }, [it?.id, it?.state, finished])
   if (!it || dismissed === it.id) return null
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   const name = MODEM_NAMES[it.protocol as ModemProtocol]
   const Dir = it.direction === 'upload' ? ArrowUpFromLine : ArrowDownToLine
   const pct = it.size > 0 ? Math.min(100, (it.done / it.size) * 100) : 0

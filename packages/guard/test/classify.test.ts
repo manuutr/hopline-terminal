@@ -281,7 +281,7 @@ describe('parsed base command and pipe stages', () => {
 
 describe('platform labels', () => {
   it('match the cli-model profiles', async () => {
-    const { PROFILES } = await import('@hopline/cli-model')
+    const { PROFILES } = await import('@netaira/cli-model')
     for (const [p, label] of Object.entries(PLATFORM_LABELS)) expect(label).toBe(PROFILES[p as keyof typeof PROFILES].label)
   })
 })

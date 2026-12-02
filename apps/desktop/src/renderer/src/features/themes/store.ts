@@ -15,15 +15,15 @@ export const useThemes = create<ThemesState>((set, get) => ({
   list: [],
   loaded: false,
   load: async () => {
-    const list = await window.hopline.ux.themes.get()
+    const list = await window.netaira.ux.themes.get()
     set({ list, loaded: true })
   },
   save: async (t) => {
     const cur = get().list
     const next = cur.some((x) => x.id === t.id) ? cur.map((x) => (x.id === t.id ? t : x)) : [...cur, t]
-    set({ list: await window.hopline.ux.themes.set(next) })
+    set({ list: await window.netaira.ux.themes.set(next) })
   },
   remove: async (id) => {
-    set({ list: await window.hopline.ux.themes.set(get().list.filter((x) => x.id !== id)) })
+    set({ list: await window.netaira.ux.themes.set(get().list.filter((x) => x.id !== id)) })
   }
 }))

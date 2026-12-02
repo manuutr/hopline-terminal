@@ -1,4 +1,4 @@
-# Network CLI overview for Hopline
+# Network CLI overview for Netaira
 
 > Cross-platform summary of the six per-platform files in this folder. Researched 2026-11.
 > Every exact string below is copied from a platform file. That file has the citation and the confidence tag.
@@ -66,7 +66,7 @@
 | Ctrl-R | **Redraw line** (v) | **Redraw line** (v) | Reverse search (u) | **Reverse history search** (v) | (u) | none (u) |
 | Ctrl-Shift-6 | **Break / escape**: aborts ping, traceroute, DNS lookup (v) | not used (u) | not used (u) | not used | not used | not used |
 
-Hopline implication: Ctrl-R and Ctrl-Shift-6 must never be passed through blindly by a client-side "history search" or "abort" feature. Their meaning differs per platform.
+Netaira implication: Ctrl-R and Ctrl-Shift-6 must never be passed through blindly by a client-side "history search" or "abort" feature. Their meaning differs per platform.
 
 ### 1.5 Config model
 
@@ -184,7 +184,7 @@ interface PlatformProfile {
   id: Platform
   prompt: {
     render(ctx: SessionCtx): string        // 'core-sw1(config-if)#', 'netops@edge-r1# ', 'fgt-edge1 (port1) # '
-    regex: RegExp                          // used by Hopline to detect "device is idle"
+    regex: RegExp                          // used by Netaira to detect "device is idle"
     bannerLines?: (ctx: SessionCtx) => string[] // '{master:0}', '[edit interfaces ge-0/0/1]'
   }
   pager: { text: string | ((pct?: number) => string); erase: 'backspace' | 'cr'; keys: Record<string, 'line' | 'page' | 'half' | 'quit' | 'all'>; disable: string[] }
@@ -281,7 +281,7 @@ Notable guard fixes from the per-platform research:
 - **EOS:** the ` --More-- ` padding and keys, and whether ambiguous and incomplete carry `(at token N)`.
 - **Junos:** the exact `syntax error, expecting <command>: foo` form, and the pager erase sequence.
 - **FortiOS:** spaces around `--More--`, and the behaviour on ambiguous or incomplete input.
-- **All platforms:** the pager erase byte sequence, which matters for Hopline's output parsing and ghost-text cursor tracking.
+- **All platforms:** the pager erase byte sequence, which matters for Netaira's output parsing and ghost-text cursor tracking.
 
 A recorded transcript per platform (asciinema or raw PTY capture) of `?`, Tab, a typo, an ambiguous prefix, a paged `show running-config`, and Ctrl-C/Z would settle almost every (u) item. These transcripts could become simulator golden tests.
 

@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { policyBlocked } from '@shared/policy-deny'
-import { adminPolicyPath, decodePolicy, FAIL_CLOSED, loadPolicy, parsePolicy, POLICY_ENV, suspiciousKey, windowsProgramData } from '../src/main/policy/policy'
+import { adminPolicyPath, decodePolicy, FAIL_CLOSED, LEGACY_POLICY_ENV, legacyAdminPolicyPath, loadPolicy, parsePolicy, POLICY_ENV, suspiciousKey, windowsProgramData } from '../src/main/policy/policy'
 import { analyze } from '../src/main/productivity/runner'
 import { policyRefusal } from '../src/session-host/guard-check'
 
 /** Phase 5 safety review L7: team policy loading. */
 
-const dir = mkdtempSync(join(tmpdir(), 'hopline-p5-policy-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-p5-policy-'))
 const NOWHERE = join(dir, 'no-admin', 'policy.json')
 const put = (name: string, data: string | Uint8Array) => {
   const p = join(dir, name)
@@ -21,7 +21,7 @@ describe('Windows admin path (L7)', () => {
   it('comes from the registry, not the ProgramData environment variable', () => {
     const reg = '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders\r\n    Common AppData    REG_SZ    D:\\ProgramData\r\n\r\n'
     expect(windowsProgramData(() => reg)).toBe('D:\\ProgramData')
-    expect(adminPolicyPath('win32', () => 'D:\\ProgramData')).toBe('D:\\ProgramData\\Hopline\\policy.json')
+    expect(adminPolicyPath('win32', () => 'D:\\ProgramData')).toBe('D:\\ProgramData\\Netaira\\policy.json')
   })
   it('falls back to C:\\ProgramData when the registry cannot be read or looks wrong', () => {
     expect(
@@ -36,8 +36,8 @@ describe('Windows admin path (L7)', () => {
     const before = process.env['ProgramData']
     process.env['ProgramData'] = 'C:\\x'
     try {
-      expect(adminPolicyPath('win32', () => 'C:\\ProgramData')).toBe('C:\\ProgramData\\Hopline\\policy.json')
-      expect(adminPolicyPath('linux')).toBe('/etc/hopline/policy.json')
+      expect(adminPolicyPath('win32', () => 'C:\\ProgramData')).toBe('C:\\ProgramData\\Netaira\\policy.json')
+      expect(adminPolicyPath('linux')).toBe('/etc/netaira/policy.json')
     } finally {
       if (before === undefined) delete process.env['ProgramData']
       else process.env['ProgramData'] = before
@@ -46,7 +46,7 @@ describe('Windows admin path (L7)', () => {
 })
 
 describe('policy file contents (L7)', () => {
-  it.skipIf(process.platform === 'win32')('a dangling symlink at the admin path fails closed (HOPLINE_POLICY is not used)', () => {
+  it.skipIf(process.platform === 'win32')('a dangling symlink at the admin path fails closed (NETAIRA_POLICY is not used)', () => {
     const link = join(dir, 'dangling.json')
     symlinkSync(join(dir, 'gone.json'), link)
     const user = put('user.json', JSON.stringify({ version: 1, name: 'user' }))
@@ -83,8 +83,8 @@ describe('policy file contents (L7)', () => {
   })
 })
 
-describe('an invalid policy blocks every command Hopline Terminal sends (L7)', () => {
-  const rules = parsePolicy('{', '/etc/hopline/policy.json').locks.blockedCommands
+describe('an invalid policy blocks every command Netaira sends (L7)', () => {
+  const rules = parsePolicy('{', '/etc/netaira/policy.json').locks.blockedCommands
   it('snippets, send-to-many and backups (analyze, client.exec) refuse reads too', () => {
     expect(analyze('iosxe', ['show version'], { policy: rules })).toMatchObject({ kind: 'blocked', reason: expect.stringMatching(/policy file is invalid/) })
     expect(policyBlocked(rules, 'junos', 'show configuration')).toMatch(/policy file is invalid/)
@@ -96,5 +96,29 @@ describe('an invalid policy blocks every command Hopline Terminal sends (L7)', (
   it('no policy and an active policy are unchanged', () => {
     expect(loadPolicy({ adminPath: NOWHERE, env: {} }).locks.blockedCommands).toEqual({})
     expect(policyBlocked(parsePolicy('{"version":1}', '/p.json').locks.blockedCommands, 'iosxe', 'show version')).toBeNull()
+  })
+})
+
+describe('policy from before the rename (1.7.0)', () => {
+  const policy = (name: string) => put(`${name}.json`, JSON.stringify({ version: 1, name }))
+
+  it('the old admin location is still enforced when the new one has no file (no fail-open on upgrade)', () => {
+    const legacy = policy('legacy-admin')
+    expect(loadPolicy({ adminPath: NOWHERE, legacyAdminPath: legacy, env: { [POLICY_ENV]: policy('user') } })).toMatchObject({ state: 'active', name: 'legacy-admin' })
+  })
+
+  it('the new admin location wins over the old one', () => {
+    expect(loadPolicy({ adminPath: policy('new-admin'), legacyAdminPath: policy('old-admin'), env: {} })).toMatchObject({ state: 'active', name: 'new-admin' })
+  })
+
+  it('HOPLINE_POLICY is read when NETAIRA_POLICY is not set; NETAIRA_POLICY wins', () => {
+    expect(loadPolicy({ adminPath: NOWHERE, env: { [LEGACY_POLICY_ENV]: policy('old-env') } })).toMatchObject({ state: 'active', name: 'old-env' })
+    expect(loadPolicy({ adminPath: NOWHERE, env: { [LEGACY_POLICY_ENV]: policy('old-env'), [POLICY_ENV]: policy('new-env') } })).toMatchObject({ state: 'active', name: 'new-env' })
+  })
+
+  it('the old admin paths, per OS', () => {
+    expect(legacyAdminPolicyPath('win32', () => 'C:\\ProgramData')).toBe('C:\\ProgramData\\Hopline\\policy.json')
+    expect(legacyAdminPolicyPath('darwin')).toBe('/Library/Application Support/Hopline/policy.json')
+    expect(legacyAdminPolicyPath('linux')).toBe('/etc/hopline/policy.json')
   })
 })

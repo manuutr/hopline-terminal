@@ -15,7 +15,7 @@ const when = (t: number | null) => (t ? fmtWhen(t) : 'never')
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 /** Show the import summary (manual import or a newer folder-sync file). */
-export const reviewImport = (p: ImportPreview): void => void window.dispatchEvent(new CustomEvent('hopline:import-review', { detail: p }))
+export const reviewImport = (p: ImportPreview): void => void window.dispatchEvent(new CustomEvent('netaira:import-review', { detail: p }))
 
 /** Settings → Sync & export (D3): encrypted export/import, folder sync, and the way to device config backups. */
 export function DataPanel(): React.JSX.Element {
@@ -26,14 +26,14 @@ export function DataPanel(): React.JSX.Element {
   const [file, setFile] = useState<ImportFile | null>(null)
   const [sync, setSync] = useState<SyncStatus | null>(null)
   useEffect(() => {
-    void window.hopline.sync.status().then(setSync)
-    return window.hopline.sync.onStatus(setSync)
+    void window.netaira.sync.status().then(setSync)
+    return window.netaira.sync.onStatus(setSync)
   }, [])
 
   const exportNow = async () => {
     setBusy(true)
     try {
-      const r = await window.hopline.data.exportFile({ passphrase: pass, includeSecrets: secrets })
+      const r = await window.netaira.data.exportFile({ passphrase: pass, includeSecrets: secrets })
       if (!r) return
       setPass('')
       setPass2('')
@@ -47,7 +47,7 @@ export function DataPanel(): React.JSX.Element {
 
   const pick = async () => {
     try {
-      const f = await window.hopline.data.pickImport()
+      const f = await window.netaira.data.pickImport()
       if (f) setFile(f)
     } catch (e) {
       notifyError('Cannot import that file', e)
@@ -116,7 +116,7 @@ function NetBoxRow(): React.JSX.Element {
   const forget = async () => {
     if (!(await askConfirm('Forget the NetBox source?', 'The saved URL, filter and API token are deleted. Imported sessions stay; a later import from NetBox starts fresh.', 'Forget'))) return
     try {
-      await window.hopline.importer.forgetNetBox()
+      await window.netaira.importer.forgetNetBox()
       await refreshNetBoxSource()
     } catch (e) {
       notifyError('Could not forget the NetBox source', e)
@@ -160,7 +160,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
   const enable = async () => {
     if (!dir) return
     try {
-      const s = await window.hopline.sync.enable({ dirToken: dir.dirToken, passphrase: pass, includeSecrets: secrets })
+      const s = await window.netaira.sync.enable({ dirToken: dir.dirToken, passphrase: pass, includeSecrets: secrets })
       setPass('')
       if (s.enabled) {
         setDir(null)
@@ -172,7 +172,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
   }
   const review = async () => {
     try {
-      reviewImport(await window.hopline.sync.previewIncoming())
+      reviewImport(await window.netaira.sync.previewIncoming())
     } catch (e) {
       notifyError('Cannot read the sync file', e)
     }
@@ -181,12 +181,12 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
     return (
       <>
         <p className="py-2 text-xs text-fg-subtle">
-          Pick a folder that another tool syncs (Dropbox, OneDrive, a Git checkout). Hopline Terminal writes an encrypted export there after every change and offers to import a newer one
-          written by another machine. There is no Hopline Terminal cloud.
+          Pick a folder that another tool syncs (Dropbox, OneDrive, a Git checkout). Netaira writes an encrypted export there after every change and offers to import a newer one
+          written by another machine. There is no Netaira cloud.
         </p>
         <Row k="folderSync" label="Folder">
           <div className="flex items-center gap-2">
-            <Button onClick={() => void window.hopline.sync.pickDir().then((d) => d && setDir(d))}>
+            <Button onClick={() => void window.netaira.sync.pickDir().then((d) => d && setDir(d))}>
               <FolderSync /> Choose folder…
             </Button>
             {dir && (
@@ -233,10 +233,10 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
       )}
       <Row label="">
         <div className="flex gap-2">
-          <Button onClick={() => void window.hopline.sync.syncNow().catch((e) => notifyError('Sync failed', e))}>
+          <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Sync failed', e))}>
             <RefreshCw /> {sync.incoming ? 'Overwrite with this machine' : 'Write now'}
           </Button>
-          <Button variant="ghost" onClick={() => void window.hopline.sync.disable()}>
+          <Button variant="ghost" onClick={() => void window.netaira.sync.disable()}>
             Turn off
           </Button>
         </div>
@@ -254,7 +254,7 @@ function ImportPassphraseDialog({ file, onClose }: { file: ImportFile | null; on
     setError(null)
   }, [file])
   const cancel = () => {
-    if (file) void window.hopline.data.cancelImport(file.token)
+    if (file) void window.netaira.data.cancelImport(file.token)
     onClose()
   }
   const open = async () => {
@@ -262,7 +262,7 @@ function ImportPassphraseDialog({ file, onClose }: { file: ImportFile | null; on
     setBusy(true)
     setError(null)
     try {
-      const p = await window.hopline.data.previewImport(file.token, pass)
+      const p = await window.netaira.data.previewImport(file.token, pass)
       setPass('')
       onClose()
       reviewImport(p)
@@ -276,7 +276,7 @@ function ImportPassphraseDialog({ file, onClose }: { file: ImportFile | null; on
     <Dialog
       open={!!file}
       onOpenChange={(o) => !o && cancel()}
-      title="Import Hopline Terminal data"
+      title="Import Netaira data"
       description={file ? `${file.file} · exported ${fmtWhen(file.createdAt)}` : ''}
       footer={
         <>
@@ -319,18 +319,18 @@ export function ImportReviewDialog(): React.JSX.Element {
       setMode('merge')
       setP((e as CustomEvent<ImportPreview>).detail)
     }
-    window.addEventListener('hopline:import-review', on)
-    return () => window.removeEventListener('hopline:import-review', on)
+    window.addEventListener('netaira:import-review', on)
+    return () => window.removeEventListener('netaira:import-review', on)
   }, [])
   const cancel = () => {
-    if (p) void window.hopline.data.cancelImport(p.token)
+    if (p) void window.netaira.data.cancelImport(p.token)
     setP(null)
   }
   const apply = async () => {
     if (!p) return
     setBusy(true)
     try {
-      const r = await window.hopline.data.applyImport(p.token, mode)
+      const r = await window.netaira.data.applyImport(p.token, mode)
       setP(null)
       await useUi.getState().load()
       toast.success(mode === 'merge' ? 'Imported (merged)' : 'Imported (replaced)', {
@@ -463,15 +463,15 @@ export function ImportReviewDialog(): React.JSX.Element {
 /** A newer folder-sync file appeared: offer it (once per file). */
 export function wireSync(): () => void {
   let shown: number | null = null
-  return window.hopline.sync.onStatus((s) => {
+  return window.netaira.sync.onStatus((s) => {
     if (!s.incoming || s.incoming.mtime === shown) return
     shown = s.incoming.mtime
-    toast('A newer Hopline Terminal sync file is available', {
+    toast('A newer Netaira sync file is available', {
       description: s.file ?? undefined,
       duration: 30_000,
       action: {
         label: 'Review',
-        onClick: () => void window.hopline.sync.previewIncoming().then(reviewImport, (e) => notifyError('Cannot read the sync file', e))
+        onClick: () => void window.netaira.sync.previewIncoming().then(reviewImport, (e) => notifyError('Cannot read the sync file', e))
       }
     })
   })

@@ -60,15 +60,15 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(settingDef('aiReadOnly')?.section).toBe('assistant')
   })
 
-  it('deep links: only hopline://settings[/section[/key]] with registry names; anything else is refused', () => {
-    expect(parseDeepLink('hopline://settings')).toEqual({ kind: 'settings' })
-    expect(parseDeepLink('hopline://settings/')).toEqual({ kind: 'settings' })
-    expect(parseDeepLink('hopline://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'terminal', key: 'termFontSize' })
-    expect(parseDeepLink('hopline://settings/notifications')).toEqual({ kind: 'settings', section: 'notifications' })
+  it('deep links: only netaira://settings[/section[/key]] with registry names; anything else is refused', () => {
+    expect(parseDeepLink('netaira://settings')).toEqual({ kind: 'settings' })
+    expect(parseDeepLink('netaira://settings/')).toEqual({ kind: 'settings' })
+    expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'terminal', key: 'termFontSize' })
+    expect(parseDeepLink('netaira://settings/notifications')).toEqual({ kind: 'settings', section: 'notifications' })
     // Unknown key: the section only. Unknown section: refused.
-    expect(parseDeepLink('hopline://settings/terminal/apiKey')).toEqual({ kind: 'settings', section: 'terminal' })
-    expect(parseDeepLink('hopline://settings/evil/x')).toBeNull()
-    for (const bad of ['hopline://connect/10.0.0.1', 'hopline://settings/terminal/termFontSize?x=1', 'hopline://settings/../../etc', 'https://settings/terminal', 'hopline://settings/terminal/termFont%53ize', 'hopline://settings/__proto__', 'hopline://settings/constructor', `hopline://settings/terminal/${'a'.repeat(300)}`])
+    expect(parseDeepLink('netaira://settings/terminal/apiKey')).toEqual({ kind: 'settings', section: 'terminal' })
+    expect(parseDeepLink('netaira://settings/evil/x')).toBeNull()
+    for (const bad of ['netaira://connect/10.0.0.1', 'netaira://settings/terminal/termFontSize?x=1', 'netaira://settings/../../etc', 'https://settings/terminal', 'netaira://settings/terminal/termFont%53ize', 'netaira://settings/__proto__', 'netaira://settings/constructor', `netaira://settings/terminal/${'a'.repeat(300)}`])
       expect(parseDeepLink(bad)).toBeNull()
     expect(parseDeepLink(42 as unknown as string)).toBeNull()
   })
@@ -76,7 +76,7 @@ describe('settings registry: search, openSettings and deep links read one list',
   it('Settings opens only through openSettings (lib/settings-nav.ts), so every link lands on its row', () => {
     const hits = files.filter((f) => rel(f) !== 'lib/settings-nav.ts' && /settingsOpen:\s*true/.test(code(f))).map(rel)
     expect(hits).toEqual([])
-    const events = files.filter((f) => /hopline:settings-tab/.test(code(f))).map(rel)
+    const events = files.filter((f) => /netaira:settings-tab/.test(code(f))).map(rel)
     expect(events).toEqual([])
   })
 })

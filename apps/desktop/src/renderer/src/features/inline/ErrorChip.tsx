@@ -123,7 +123,7 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
 
   useEscape(term, visible && held && !agentBusy, () => hide('dismiss'))
 
-  // Ask Hopline is open over this pane: its chips already carry the error and the selection.
+  // Ask Netaira is open over this pane: its chips already carry the error and the selection.
   const summoned = useSummon((st) => st.open && st.tabId === tabId)
   if (!block || !at || !held || summoned) return null
   const ask = (intent: ExplainIntent) => {

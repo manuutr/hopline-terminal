@@ -73,7 +73,7 @@ describe('L1: parallel master-password attempts still back off', () => {
 
 describe('M7: the Windows update signature check fails closed', () => {
   type Cb = (e: Error | null, out: string, err: string) => void
-  const FILE = 'C:\\Users\\u\\AppData\\Local\\hopline-updater\\pending\\Hopline-Setup.exe'
+  const FILE = 'C:\\Users\\u\\AppData\\Local\\netaira-updater\\pending\\Netaira-Setup.exe'
   const run = async (reply: (cb: Cb) => void, names = ['CN=Vortrius SpA, O=Vortrius SpA, C=CL'], file = FILE) => {
     const { authenticodeVerifier } = await import('../src/main/update/verify')
     const calls: { file: string; args: string[] }[] = []

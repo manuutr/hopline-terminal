@@ -5,8 +5,8 @@
  * (scripts/legacy-sim.ts), because BoringSSL can't do the server half of group1 or DSA signing.
  *
  * Run (from the repo root):
- *   npm run smoke:legacy -w @hopline/transports            # Electron 45 (apps/desktop's binary)
- *   npm run smoke:legacy:node -w @hopline/transports       # plain Node, for comparison
+ *   npm run smoke:legacy -w @netaira/transports            # Electron 45 (apps/desktop's binary)
+ *   npm run smoke:legacy:node -w @netaira/transports       # plain Node, for comparison
  * or directly:
  *   cd apps/desktop && ELECTRON_RUN_AS_NODE=1 npx electron --experimental-transform-types \
  *     ../../packages/transports/scripts/legacy-smoke.ts

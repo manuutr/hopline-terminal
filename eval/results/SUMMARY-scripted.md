@@ -1,4 +1,4 @@
-# Hopline eval: scripted
+# Netaira eval: scripted
 
 Started 2026-11-25T15:30:28.874Z, 9.0 s. 54/54 cases passed.
 

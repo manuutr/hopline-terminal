@@ -24,14 +24,14 @@ export const useTftp = create<TftpState>(() => ({ open: false, status: { state: 
 
 let subscribed = false
 function subscribe(): void {
-  if (subscribed || !window.hopline?.tftp) return
+  if (subscribed || !window.netaira?.tftp) return
   subscribed = true
-  window.hopline.tftp.onEvent((status) => {
+  window.netaira.tftp.onEvent((status) => {
     const was = useTftp.getState().status
     useTftp.setState({ status, at: performance.now() })
     if (status.state === 'idle' && was.state !== 'idle') toast(`TFTP server stopped${status.lastStop ? `: ${status.lastStop}` : ''}`)
   })
-  void window.hopline.tftp.status().then((status) => useTftp.setState({ status, at: performance.now() }))
+  void window.netaira.tftp.status().then((status) => useTftp.setState({ status, at: performance.now() }))
 }
 
 export function openTftp(): void {
@@ -40,7 +40,7 @@ export function openTftp(): void {
 }
 
 export function stopTftp(): void {
-  void window.hopline.tftp.stop()
+  void window.netaira.tftp.stop()
 }
 
 export function tftpRunning(): boolean {
@@ -108,7 +108,7 @@ function StartForm(): React.JSX.Element {
   const [token, setToken] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    const api = window.hopline.tftp
+    const api = window.netaira.tftp
     void Promise.all([api.interfaces(), api.folder(), tab ? api.peer(tab.tabId) : Promise.resolve(null)]).then(([list, f, peer]) => {
       setIfaces(list)
       setFolder(f)
@@ -124,7 +124,7 @@ function StartForm(): React.JSX.Element {
   const badAllow = allowList.find((a) => !IPV4.test(a))
   const portN = Number(port)
   // Port 0 (any free port) is for end-to-end tests only; main refuses it otherwise.
-  const portOk = /^\d{1,5}$/.test(port) && portN <= 65535 && (portN >= 1 || window.hopline.testMode)
+  const portOk = /^\d{1,5}$/.test(port) && portN <= 65535 && (portN >= 1 || window.netaira.testMode)
   const canStart = !!chosen && portOk && allowList.length > 0 && allowList.length <= 16 && !badAllow && !!folder && !folder.refusal && !busy
   const example = chosen && portOk ? tftpExample(session?.platform, chosen.address, portN) : null
   const start = async (wildcardToken?: string) => {
@@ -132,7 +132,7 @@ function StartForm(): React.JSX.Element {
     setBusy(true)
     setError(null)
     try {
-      const r = await window.hopline.tftp.start({ iface: chosen.iface, address: chosen.address, port: portN, allow: allowList, receive: wildcardToken ? false : receive, minutes: Number(minutes) as TftpMinutes, ...(wildcardToken ? { wildcardToken } : {}) })
+      const r = await window.netaira.tftp.start({ iface: chosen.iface, address: chosen.address, port: portN, allow: allowList, receive: wildcardToken ? false : receive, minutes: Number(minutes) as TftpMinutes, ...(wildcardToken ? { wildcardToken } : {}) })
       if (r.ok) {
         setToken(null)
         return
@@ -146,7 +146,7 @@ function StartForm(): React.JSX.Element {
       setBusy(false)
     }
   }
-  const choose = async () => setFolder(await window.hopline.tftp.chooseFolder())
+  const choose = async () => setFolder(await window.netaira.tftp.chooseFolder())
   return (
     <form
       className="flex flex-col gap-4"
@@ -258,7 +258,7 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
   const left = useRemaining()
   const windows = navigator.userAgent.includes('Windows')
   const extend = async () => {
-    const r = await window.hopline.tftp.extend()
+    const r = await window.netaira.tftp.extend()
     if (!r.ok) toast.error('Could not extend the TFTP server', { description: r.error })
   }
   return (
@@ -272,7 +272,7 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
           {status.state === 'winding-down' ? `Finishing transfers · ${clock(left)} at most` : `${clock(left)} left`} · allowed {status.allow.join(', ')} · receiving {status.receive ? 'on' : 'off'}
         </div>
       </div>
-      {windows && status.quiet && <p className="text-xs text-fg-subtle">If the device times out, allow Hopline Terminal through Windows Defender Firewall for this network.</p>}
+      {windows && status.quiet && <p className="text-xs text-fg-subtle">If the device times out, allow Netaira through Windows Defender Firewall for this network.</p>}
       <section aria-label="Transfers">
         <div className="mb-1 text-xs font-medium text-fg-muted">Transfers</div>
         {status.transfers.length === 0 ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CONFIG_SESSIONS, resolve, type PlatformId } from '@hopline/cli-model'
-import { classify } from '@hopline/guard'
+import { CONFIG_SESSIONS, resolve, type PlatformId } from '@netaira/cli-model'
+import { classify } from '@netaira/guard'
 import { changesMode, modeChangeLine } from '@shared/cli'
 import { analyze } from '../src/main/productivity/runner'
 import { allSweepLines, sampled, type SweepLine } from './support/cli-sweep'
@@ -11,16 +11,16 @@ import { allSweepLines, sampled, type SweepLine } from './support/cli-sweep'
  * unique prefix), through the runner's `analyze`.
  *
  * The whole sweep (~135k lines) runs in about 2 s, so it is the default. Set
- * HOPLINE_SAMPLE_SWEEP=1 to run a deterministic tenth of it instead.
+ * NETAIRA_SAMPLE_SWEEP=1 to run a deterministic tenth of it instead.
  */
 const ALL = allSweepLines()
-const LINES: readonly SweepLine[] = process.env.HOPLINE_SAMPLE_SWEEP ? sampled(ALL, 10) : ALL
+const LINES: readonly SweepLine[] = process.env.NETAIRA_SAMPLE_SWEEP ? sampled(ALL, 10) : ALL
 const GENERIC = new Set(['set', 'no', 'undo', 'default', 'delete'])
 const withSession = (p: PlatformId) => CONFIG_SESSIONS[p].enter.length > 0 && !CONFIG_SESSIONS[p].blocks
 
 describe('routing sweep over every cli-model line', { timeout: 30_000 }, () => {
   it('covers every platform with thousands of lines', () => {
-    expect(LINES.length).toBeGreaterThan(process.env.HOPLINE_SAMPLE_SWEEP ? 10_000 : 100_000)
+    expect(LINES.length).toBeGreaterThan(process.env.NETAIRA_SAMPLE_SWEEP ? 10_000 : 100_000)
     expect(new Set(LINES.map((l) => l.platform)).size).toBe(15)
   })
 

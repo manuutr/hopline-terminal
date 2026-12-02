@@ -33,7 +33,7 @@ export function CredentialsPanel(): React.JSX.Element {
     const used = c.usedBy ? `Used by ${c.usedBy} session${c.usedBy === 1 ? '' : 's'}: they will ask for a password on connect instead.` : 'No session uses it.'
     if (!(await askConfirm(`Delete ${c.name}?`, `${used} Its saved secret is deleted.`, 'Delete profile'))) return
     try {
-      await window.hopline.credentials.remove(c.id)
+      await window.netaira.credentials.remove(c.id)
       await reload()
     } catch (e) {
       notifyError('Could not delete the profile', e)

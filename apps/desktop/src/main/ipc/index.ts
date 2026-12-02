@@ -6,7 +6,7 @@ import { userInfo } from 'node:os'
 import { basename } from 'node:path'
 import { writePrivateFile } from '../private-file'
 import type { KeyImportInfo, NetBoxSource, SessionImportOutcome, SessionImportPlan } from '@shared/types'
-import type { FetchLike } from '@hopline/importers'
+import type { FetchLike } from '@netaira/importers'
 import type { AuditLog } from '../db/audit'
 import type { Repo } from '../db/repo'
 import type { SettingsService } from '../settings'
@@ -22,7 +22,7 @@ import { readSource, remapCsv, type FileSource } from '../importer/read'
 import { isLocked } from '../vault/datakey'
 import type { ScryptParams } from '../vault/kdf'
 import { inspectKey, MAX_KEY_BYTES } from '../vault/keys'
-import { isPpk, ppkInfo, ppkToOpenSsh } from '@hopline/transports/src/ppk.ts'
+import { isPpk, ppkInfo, ppkToOpenSsh } from '@netaira/transports/src/ppk.ts'
 import type { UnlockBroker } from '../vault/unlock'
 import type { Vault } from '../vault/vault'
 import * as S from './schemas'
@@ -102,7 +102,7 @@ export function registerAll(map: Record<string, Handler>): void {
 /** Register a handler whose first argument is validated by `schema`. */
 export function handle<T>(channel: string, schema: { parse: (x: unknown) => T }, fn: (arg: T, e: IpcMainInvokeEvent) => unknown): void {
   ipcMain.handle(channel, (e, arg: unknown) => {
-    if (!trustedSender(e)) throw new Error(`${channel}: refused, not from Hopline Terminal's own page`)
+    if (!trustedSender(e)) throw new Error(`${channel}: refused, not from Netaira's own page`)
     return fn(schema.parse(arg), e)
   })
 }
@@ -267,7 +267,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
         return (await repo.resolveCredential(credentialId))?.secretRef ?? null
       } catch (e) {
         if (!isLocked(e)) throw e
-        if (tried) throw new Error('Not saved: unlock the vault so Hopline Terminal can show which 1Password item this profile reads.')
+        if (tried) throw new Error('Not saved: unlock the vault so Netaira can show which 1Password item this profile reads.')
         await unlock.request()
       }
     }
@@ -279,7 +279,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
     const one = dests.length === 1
     return pickers.confirm(
       `Use the saved credential "${name}" with ${label}?`,
-      `${ref ? `Hopline Terminal will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${everyItem(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Hopline Terminal asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
+      `${ref ? `Netaira will read ${ref} with 1Password CLI and send it to` : 'Its password or key will be sent to'}:\n${everyItem(dests)}\n\nwhen ${one ? 'the session connects' : 'those sessions connect'}. Netaira asks because "${name}" has not been used there before. Cancel saves ${one ? 'the session' : 'them'} without it.`,
       'Use credential'
     )
   }
@@ -413,7 +413,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
             text = ppkToOpenSsh(text, passphrase)
             passphrase = ''
           } catch (e) {
-            // A key file Hopline refuses (e.g. Argon2 parameters over the cap) says why, not "wrong passphrase".
+            // A key file Netaira refuses (e.g. Argon2 parameters over the cap) says why, not "wrong passphrase".
             if (e instanceof Error && e.name === 'PpkError') throw e
             throw new Error('Wrong passphrase for this key')
           }
@@ -440,8 +440,8 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
           const ok = await pickers.confirm(
             `Read "${name}" from 1Password?`,
             users.length
-              ? `Hopline Terminal will read ${c.secretRef} with 1Password CLI and send it to:\n${everyItem(users.map((s) => whereOf(s)))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
-              : `Hopline Terminal will read ${c.secretRef} with 1Password CLI when a session that uses "${name}" connects. No session uses it yet: attaching it to one asks again, with the address. Cancel saves nothing.`,
+              ? `Netaira will read ${c.secretRef} with 1Password CLI and send it to:\n${everyItem(users.map((s) => whereOf(s)))}\n\nwhen ${users.length === 1 ? 'that session connects' : 'those sessions connect'}. Cancel leaves the profile as it was.`
+              : `Netaira will read ${c.secretRef} with 1Password CLI when a session that uses "${name}" connects. No session uses it yet: attaching it to one asks again, with the address. Cancel saves nothing.`,
             'Use 1Password'
           )
           if (!ok) throw new Error('Not saved: the 1Password reference was not confirmed.')
@@ -484,7 +484,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
             ? () =>
                 vaultConfirm(
                   'Keep secrets for this session only?',
-                  'Saved passwords, private keys, passphrases, the API key and the NetBox token stay in memory only and are gone for good when Hopline Terminal quits. Sessions and settings are kept.',
+                  'Saved passwords, private keys, passphrases, the API key and the NetBox token stay in memory only and are gone for good when Netaira quits. Sessions and settings are kept.',
                   'Session only'
                 )
             : undefined
@@ -527,7 +527,7 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       )
         return null
       const day = new Date().toISOString().slice(0, 10)
-      const path = await pickers.saveExport(`hopline-${day}.hopline`)
+      const path = await pickers.saveExport(`netaira-${day}.netaira`)
       if (!path) return null
       const payload = await buildPayload(repo, includeSecrets)
       // 0o600 also when it replaces an existing file (a tmp file renamed over it).

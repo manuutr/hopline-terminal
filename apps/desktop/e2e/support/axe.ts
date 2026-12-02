@@ -28,7 +28,7 @@ export async function setTheme(page: Page, theme: 'dark' | 'light' | 'contrast')
     document.documentElement.classList.toggle('contrast', t === 'contrast')
     document.documentElement.dataset.theme = t
     document.documentElement.style.colorScheme = t === 'light' ? 'light' : 'dark'
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
     // Measure the final palette even when an off-screen runner delays the first paint.
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     // Finite animations too: a value that just changed rolls in from 45 % opacity (.metric-value),
@@ -74,6 +74,6 @@ export async function axeCheck(page: Page, surface: string, opts: { strict?: boo
   for (const o of out) appendFileSync(REPORT, JSON.stringify(o) + '\n')
   const failing = out.flatMap((o) => o.failing.map((f) => `[${o.theme}] ${f}`))
   const moderate = out.flatMap((o) => o.moderate.map((f) => `[${o.theme}] ${f}`))
-  if (process.env['HOPLINE_AXE_LOG']) for (const l of [...failing, ...moderate]) console.log(`${surface}: ${l}`)
-  if (opts.strict !== false && !process.env['HOPLINE_AXE_EXPLORE']) expect(failing, `${surface}: serious or critical axe violations`).toEqual([])
+  if (process.env['NETAIRA_AXE_LOG']) for (const l of [...failing, ...moderate]) console.log(`${surface}: ${l}`)
+  if (opts.strict !== false && !process.env['NETAIRA_AXE_EXPLORE']) expect(failing, `${surface}: serious or critical axe violations`).toEqual([])
 }

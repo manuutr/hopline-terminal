@@ -4,7 +4,7 @@
  *
  * - Local paths come from main's own dialogs or from files the user dropped (resolved by the
  *   preload). The renderer names remote paths and transfer ids only.
- * - Downloads write `<name>.hopline-part` (exclusive, no-follow) inside the chosen folder and are
+ * - Downloads write `<name>.netaira-part` (exclusive, no-follow) inside the chosen folder and are
  *   moved to their final name when complete, never over an existing file unless the user chose
  *   "Overwrite" for it.
  * - One transfer runs per tab at a time; tabs run in parallel. Bytes move under an ack window, so
@@ -24,7 +24,7 @@ import type { HostToMain, MainToHost } from '@shared/host-protocol'
 import type { Session } from '@shared/types'
 import type { AuditEntry } from '../db/audit'
 import { directoryCommand, type ScpDirectoryEntry } from '@shared/scp-directory'
-import { scpPathProblem } from '@hopline/transports/src/scp.ts'
+import { scpPathProblem } from '@netaira/transports/src/scp.ts'
 import { checkUploadSource, childPath, commitPart, freeName, lstatMaybe, numbered, openPart, PART_SUFFIX, safeLocalName } from './paths'
 import { dialogList, dialogText } from '../dialog-text'
 

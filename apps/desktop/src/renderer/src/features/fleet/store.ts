@@ -228,7 +228,7 @@ export function applyFleetEvent(e: FleetEvent): void {
 export function subscribeFleet(): void {
   if (subscribed) return
   subscribed = true
-  window.hopline.fleet.onEvent((e) => {
+  window.netaira.fleet.onEvent((e) => {
     const s = useFleet.getState()
     if (s.status === 'starting' && s.runId === null) {
       if (early.length < EARLY_MAX) early.push(e)
@@ -251,7 +251,7 @@ export async function resolveScope(): Promise<void> {
   const s = useFleet.getState()
   useFleet.setState({ resolving: true, preview: null })
   try {
-    const preview = await window.hopline.fleet.scope(specOf(s.picked))
+    const preview = await window.netaira.fleet.scope(specOf(s.picked))
     useFleet.setState({ preview, selected: defaultSelection(preview), concurrency: preview.budget.concurrency, tokenBudget: preview.budget.tokens })
   } finally {
     useFleet.setState({ resolving: false })
@@ -264,12 +264,12 @@ export async function startRun(): Promise<void> {
   early = []
   useFleet.setState({ stopAsked: false, budgetTokens: s.tokenBudget, status: 'starting', runId: null, asked: s.question.trim(), step: 'run', lanes: [], plan: [], answer: '', notes: [], usage: zero, error: undefined, endedAt: null, startedAt: Date.now() })
   try {
-    const { runId } = await window.hopline.fleet.start({ scopeId: s.preview.scopeId, question: s.question.trim(), sessionIds: s.selected, concurrency: s.concurrency, tokenBudget: s.tokenBudget })
+    const { runId } = await window.netaira.fleet.start({ scopeId: s.preview.scopeId, question: s.question.trim(), sessionIds: s.selected, concurrency: s.concurrency, tokenBudget: s.tokenBudget })
     const held = early
     early = []
     useFleet.setState({ runId })
     for (const e of held) if (e.runId === runId) applyFleetEvent(e)
-    if (useFleet.getState().stopAsked) void window.hopline.fleet.cancel(runId)
+    if (useFleet.getState().stopAsked) void window.netaira.fleet.cancel(runId)
   } catch (e) {
     // A scope is used once: pick it again.
     useFleet.setState({ status: 'idle', step: 'scope', preview: null, selected: [] })
@@ -280,11 +280,11 @@ export async function startRun(): Promise<void> {
 /** Stop one device's lane; the run and the other lanes go on. */
 export function stopLane(name: string): void {
   const { runId } = useFleet.getState()
-  if (runId) void window.hopline.fleet.cancelLane(runId, name)
+  if (runId) void window.netaira.fleet.cancelLane(runId, name)
 }
 
 export function stopRun(): void {
   const { runId, status } = useFleet.getState()
-  if (runId) void window.hopline.fleet.cancel(runId)
+  if (runId) void window.netaira.fleet.cancel(runId)
   else if (status === 'starting') useFleet.setState({ stopAsked: true })
 }

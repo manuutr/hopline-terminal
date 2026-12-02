@@ -105,7 +105,7 @@ function HistoryView(): React.JSX.Element {
   const load = useCallback(async () => {
     if (!sid) return setVersions([])
     try {
-      const v = await window.hopline.backups.list(sid)
+      const v = await window.netaira.backups.list(sid)
       setListErr(null)
       setVersions(v)
       setSelected((cur) => (cur && v.some((x) => x.id === cur) ? cur : (v[0]?.id ?? null)))
@@ -127,7 +127,7 @@ function HistoryView(): React.JSX.Element {
   useEffect(() => {
     for (const id of [selected, baseId === LIVE ? null : baseId])
       if (id && !texts[id] && !textErr[id])
-        void window.hopline.backups
+        void window.netaira.backups
           .get(id)
           .then((t) => setTexts((m) => ({ ...m, [id]: t })))
           .catch((e) => setTextErr((m) => ({ ...m, [id]: errText(e) })))
@@ -156,7 +156,7 @@ function HistoryView(): React.JSX.Element {
     if (!sid) return
     setBusy('live')
     try {
-      setLive(await window.hopline.backups.live(sid))
+      setLive(await window.netaira.backups.live(sid))
       setBase(LIVE)
     } catch (e) {
       toast.error('Could not read the running config', { description: errText(e) })
@@ -167,7 +167,7 @@ function HistoryView(): React.JSX.Element {
   const exportVersion = async (includeSecrets: boolean) => {
     if (!selected) return
     try {
-      const r = await window.hopline.backups.exportVersion(selected, includeSecrets)
+      const r = await window.netaira.backups.exportVersion(selected, includeSecrets)
       if (r.file) toast.success('Exported', { description: r.file })
     } catch (e) {
       toast.error('Export failed', { description: errText(e) })
@@ -428,7 +428,7 @@ function HistoryView(): React.JSX.Element {
               </div>
               <div className="shrink-0 border-t border-line px-2.5 py-2 text-2xs leading-relaxed text-fg-subtle">
                 <ShieldCheck className="mr-1 inline size-3 align-[-2px] text-ok" />
-                Secrets redacted{redactions ? ` (${redactions})` : ''}. A change inside a secret shows as unchanged. Hopline Terminal never pushes a config back to a device.
+                Secrets redacted{redactions ? ` (${redactions})` : ''}. A change inside a secret shows as unchanged. Netaira never pushes a config back to a device.
               </div>
             </div>
           )}
@@ -451,8 +451,8 @@ function SchedulesView(): React.JSX.Element {
   const tags = useMemo(() => [...new Set(sessions.flatMap((s) => s.tags))].sort(), [sessions])
 
   const load = useCallback(async () => {
-    setRows(await window.hopline.backups.schedules())
-    setRet(await window.hopline.backups.retention())
+    setRows(await window.netaira.backups.schedules())
+    setRet(await window.netaira.backups.retention())
   }, [])
   useEffect(() => {
     void load()
@@ -464,7 +464,7 @@ function SchedulesView(): React.JSX.Element {
   ]
   const save = async (s: Omit<BackupSchedule, 'createdAt' | 'lastRunAt' | 'lastSummary'> | (Omit<BackupSchedule, 'id' | 'createdAt' | 'lastRunAt' | 'lastSummary'> & { id?: string })) => {
     try {
-      await window.hopline.backups.saveSchedule({ id: s.id, kind: s.kind, target: s.target, cadence: s.cadence, weekday: s.weekday, time: s.time, enabled: s.enabled })
+      await window.netaira.backups.saveSchedule({ id: s.id, kind: s.kind, target: s.target, cadence: s.cadence, weekday: s.weekday, time: s.time, enabled: s.enabled })
       await load()
     } catch (e) {
       toast.error('Could not save the schedule', { description: errText(e) })
@@ -482,7 +482,7 @@ function SchedulesView(): React.JSX.Element {
     if (!scheduleFor) return
     useBackups.getState().set({ scheduleFor: null })
     void (async () => {
-      const existing = (await window.hopline.backups.schedules()).find((x) => x.kind === scheduleFor.kind && x.target === scheduleFor.target)
+      const existing = (await window.netaira.backups.schedules()).find((x) => x.kind === scheduleFor.kind && x.target === scheduleFor.target)
       if (existing) return
       // Added switched off: an unattended sign-in to every device in the folder needs an explicit "on".
       await save({ ...scheduleFor, cadence: 'daily', weekday: 1, time: '02:00', enabled: false })
@@ -493,7 +493,7 @@ function SchedulesView(): React.JSX.Element {
   }, [scheduleFor])
   const saveRet = async (r: BackupRetention) => {
     try {
-      setRet(await window.hopline.backups.setRetention(r))
+      setRet(await window.netaira.backups.setRetention(r))
     } catch (e) {
       toast.error('Could not save retention', { description: errText(e) })
     }
@@ -505,7 +505,7 @@ function SchedulesView(): React.JSX.Element {
         <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold">Schedules</h3>
-            <p className="text-xs text-fg-muted">Run while Hopline Terminal is open. A session without an open tab is reached over a background connection with its stored credentials; one that needs a typed sign-in is backed up when it next connects. A run missed while the app was closed runs once at the next start.</p>
+            <p className="text-xs text-fg-muted">Run while Netaira is open. A session without an open tab is reached over a background connection with its stored credentials; one that needs a typed sign-in is backed up when it next connects. A run missed while the app was closed runs once at the next start.</p>
           </div>
           <Button variant="secondary" onClick={add}>
             <Plus /> Add schedule
@@ -554,7 +554,7 @@ function SchedulesView(): React.JSX.Element {
                 <Toggle inline label="Enabled" checked={s.enabled} onChange={(v) => void save({ ...s, enabled: v })} />
                 <span className="flex-1" />
                 <Tooltip label="Delete schedule">
-                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void window.hopline.backups.removeSchedule(s.id).then(load)}>
+                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void window.netaira.backups.removeSchedule(s.id).then(load)}>
                     <Trash2 />
                   </Button>
                 </Tooltip>

@@ -11,7 +11,7 @@ export function treeRow(page: Page, name: string) {
   return page.getByRole('treeitem').filter({ has: label })
 }
 
-export interface Hopline {
+export interface Netaira {
   app: ElectronApplication
   page: Page
   sims: { ios: RunningSim; eos: RunningSim }
@@ -26,29 +26,29 @@ export interface Hopline {
 }
 
 /**
- * Launch Hopline on a profile directory (a fresh temp one by default). Tests that restart the app
+ * Launch Netaira on a profile directory (a fresh temp one by default). Tests that restart the app
  * or open a second profile (export → import elsewhere) call this directly; close the app yourself.
  */
-export async function launchHopline(opts: { production?: boolean; dir?: string; seedPorts?: string; waitFor?: string; anthropicUrl?: string; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; page: Page; dir: string }> {
-  const dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+export async function launchNetaira(opts: { production?: boolean; dir?: string; seedPorts?: string; waitFor?: string; anthropicUrl?: string; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; page: Page; dir: string }> {
+  const dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   const app = await electron.launch({
-    args: [opts.production ? '.' : process.env.HOPLINE_TEST_APP ?? 'out-test'],
+    args: [opts.production ? '.' : process.env.NETAIRA_TEST_APP ?? 'out-test'],
     cwd: join(__dirname, '..'),
     env: {
       ...process.env,
-      HOPLINE_USER_DATA: dir,
-      HOPLINE_SEED_PORTS: opts.seedPorts ?? '1,1,1',
+      NETAIRA_USER_DATA: dir,
+      NETAIRA_SEED_PORTS: opts.seedPorts ?? '1,1,1',
       ANTHROPIC_API_KEY: '',
       OPENAI_API_KEY: '',
       GEMINI_API_KEY: '',
       // A key pasted in a test can never reach api.anthropic.com: the client talks to a local fake
       // (or to a closed port when a test brings none).
-      HOPLINE_E2E_ANTHROPIC_URL: opts.anthropicUrl ?? 'http://127.0.0.1:9',
-      HOPLINE_E2E: '1',
-      // Never pop windows over the user's desktop. HOPLINE_SHOW=1 to watch a run.
-      HOPLINE_HIDDEN: process.env['HOPLINE_SHOW'] === '1' ? '' : '1',
+      NETAIRA_E2E_ANTHROPIC_URL: opts.anthropicUrl ?? 'http://127.0.0.1:9',
+      NETAIRA_E2E: '1',
+      // Never pop windows over the user's desktop. NETAIRA_SHOW=1 to watch a run.
+      NETAIRA_HIDDEN: process.env['NETAIRA_SHOW'] === '1' ? '' : '1',
       // A team policy only when a test sets one (docs/POLICY.md).
-      HOPLINE_POLICY: '',
+      NETAIRA_POLICY: '',
       ...opts.env
     }
   })
@@ -58,7 +58,7 @@ export async function launchHopline(opts: { production?: boolean; dir?: string; 
   await app.evaluate(({ dialog, shell }) => {
     // No browser tab or Explorer/Finder window either: links and "show in folder" are recorded.
     const opened: string[] = []
-    ;(globalThis as { __hoplineOpened?: string[] }).__hoplineOpened = opened
+    ;(globalThis as { __netairaOpened?: string[] }).__netairaOpened = opened
     shell.openExternal = (async (url: string) => void opened.push(url)) as typeof shell.openExternal
     shell.openPath = (async (p: string) => (opened.push(p), '')) as typeof shell.openPath
     shell.showItemInFolder = ((p: string) => void opened.push(p)) as typeof shell.showItemInFolder
@@ -66,7 +66,7 @@ export async function launchHopline(opts: { production?: boolean; dir?: string; 
     dialog.showSaveDialog = (async () => ({ canceled: true, filePath: '' })) as unknown as typeof dialog.showSaveDialog
     // Every question main asks, for specs that check one was asked (message, then detail).
     const asked: string[] = []
-    ;(globalThis as { __hoplineAsked?: string[] }).__hoplineAsked = asked
+    ;(globalThis as { __netairaAsked?: string[] }).__netairaAsked = asked
     dialog.showMessageBox = (async (...args: unknown[]) => {
       const o = args.find((a) => a && typeof a === 'object' && 'buttons' in (a as object)) as { cancelId?: number; message?: string; detail?: string } | undefined
       asked.push(`${o?.message ?? ''}\n${o?.detail ?? ''}`)
@@ -88,16 +88,16 @@ export async function launchHopline(opts: { production?: boolean; dir?: string; 
   page.on('console', (m) => void (/Content Security Policy/i.test(m.text()) && violations.push(m.text())))
   if (opts.waitFor !== '') await page.waitForSelector(`text=${opts.waitFor ?? 'Lab (simulator)'}`)
   // Hosted displays can clamp even a hidden Electron window to their native resolution.
-  if (process.env['HOPLINE_SHOW'] !== '1') await sizeWindow(app, page, 1440, 900)
+  if (process.env['NETAIRA_SHOW'] !== '1') await sizeWindow(app, page, 1440, 900)
   return { app, page, dir }
 }
 
 /** Wait for persisted settings and shortcut handlers after loading the desktop workspace. */
 export async function waitForWorkspace(page: Page): Promise<void> {
-  await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0)
+  await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
 }
 
-/** CSP violations the renderer logged, per window (launchHopline records them). */
+/** CSP violations the renderer logged, per window (launchNetaira records them). */
 export const cspViolations = new WeakMap<Page, string[]>()
 
 /** Answer native dialogs from the main process: file pickers return `paths`, message boxes press button 0. */
@@ -166,13 +166,13 @@ export async function sizeWindow(app: ElectronApplication, page: Page, width: nu
 export const LAB_FAULT_ANSWER = 'BGP to 10.0.0.2 is **Idle** because Gi1/0/2, the uplink to isp-r2, is administratively down. `no shutdown` on Gi1/0/2 should bring it back.'
 
 export const termTextOf = (page: Page) => () => page.evaluate(() => {
-  const w = window as unknown as { __hoplineActiveTab: () => string | null; __hoplineTest: { text: (tabId: string) => string } }
-  const id = w.__hoplineActiveTab()
-  return id ? w.__hoplineTest.text(id) : ''
+  const w = window as unknown as { __netairaActiveTab: () => string | null; __netairaTest: { text: (tabId: string) => string } }
+  const id = w.__netairaActiveTab()
+  return id ? w.__netairaTest.text(id) : ''
 })
 
-export const test = base.extend<{ hop: Hopline; hopEnv: Record<string, string> }>({
-  /** Extra environment for the app (`test.use({ hopEnv: { HOPLINE_POLICY: … } })`). */
+export const test = base.extend<{ hop: Netaira; hopEnv: Record<string, string> }>({
+  /** Extra environment for the app (`test.use({ hopEnv: { NETAIRA_POLICY: … } })`). */
   hopEnv: [{}, { option: true }],
   hop: async ({ hopEnv }, use) => {
     const ios = await startSim({ device: makeIosDevice(), port: 0 })
@@ -180,7 +180,7 @@ export const test = base.extend<{ hop: Hopline; hopEnv: Record<string, string> }
     const telnet = await startTelnetSim({ device: makeIosDevice(), port: 0 })
     const anthropic = await fakeAnthropic({ answer: LAB_FAULT_ANSWER })
     const ollama = await fakeOllama()
-    const { app, page, dir } = await launchHopline({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, anthropicUrl: anthropic.url, env: hopEnv })
+    const { app, page, dir } = await launchNetaira({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, anthropicUrl: anthropic.url, env: hopEnv })
     const termText = termTextOf(page)
     const connect = async (name: string) => {
       await showSessions(page)

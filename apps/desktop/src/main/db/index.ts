@@ -1,4 +1,4 @@
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import Database from 'better-sqlite3'
 import { chainExistingAuditRows, redactAuditLog } from './audit'
 
@@ -213,7 +213,7 @@ export function migrate(db: DB, target = MIGRATIONS.length): void {
       if (step === ADD_AUDIT_CHAIN) chainExistingAuditRows(db)
       const broken = db.pragma('foreign_key_check') as unknown[]
       // Report, don't brick startup over rows that were already dangling before this migration.
-      if (broken.length) console.warn(`[hopline] ${broken.length} dangling foreign key(s) after migration ${v + 1}`)
+      if (broken.length) console.warn(`[netaira] ${broken.length} dangling foreign key(s) after migration ${v + 1}`)
       db.pragma(`user_version = ${v + 1}`)
     })()
   }

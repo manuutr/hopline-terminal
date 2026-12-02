@@ -11,7 +11,7 @@ const LINES = Number(process.env['BENCH_SCROLL_LINES'] ?? 100_000)
 
 for (const want of ['webgl', 'dom'] as const) {
   test(`scroll ${LINES} lines (${want})`, async () => {
-    const l = await lab({ renderer: want, env: want === 'webgl' ? { HOPLINE_GPU: '1' } : {} })
+    const l = await lab({ renderer: want, env: want === 'webgl' ? { NETAIRA_GPU: '1' } : {} })
     try {
       await setSettings(l.page, { termScrollback: Math.min(200_000, LINES + 10_000), termRestoreScrollback: false })
       const states: Record<string, string> = {}
@@ -19,9 +19,9 @@ for (const want of ['webgl', 'dom'] as const) {
       await l.page.evaluate(() => {
         const w = window as unknown as {
           benchObserveConnection(id: string, state: string): Promise<void>
-          hopline: { term: { onState(fn: (event: { tabId: string; state: string }) => void): () => void } }
+          netaira: { term: { onState(fn: (event: { tabId: string; state: string }) => void): () => void } }
         }
-        w.hopline.term.onState(({ tabId, state }) => void w.benchObserveConnection(tabId, state))
+        w.netaira.term.onState(({ tabId, state }) => void w.benchObserveConnection(tabId, state))
       })
       for (let i = 1; i < TABS; i++) await l.open(i % 2 ? 'dist-eos1' : 'core-sw1')
       const tab = await l.open()
@@ -48,14 +48,14 @@ for (const want of ['webgl', 'dom'] as const) {
       await installRecorder(l.page)
       const fill = await runFlood(l.page, tab, `bench lines ${LINES}`, LINES * 60)
       record({ id: `scroll.${want}.fill_mb_per_s`, value: fill.bytes / 1024 / 1024 / (fill.ms / 1000), unit: 'MB/s', better: 'higher', info: true, note: `${LINES} lines into a ${LINES + 10_000}-line scrollback` })
-      const len = await l.page.evaluate((id) => (window as unknown as { __hoplineTest: { raw: (id: string) => { buffer: { active: { length: number } } } } }).__hoplineTest.raw(id).buffer.active.length, tab)
+      const len = await l.page.evaluate((id) => (window as unknown as { __netairaTest: { raw: (id: string) => { buffer: { active: { length: number } } } } }).__netairaTest.raw(id).buffer.active.length, tab)
       expect(len).toBeGreaterThanOrEqual(LINES)
       context(`scroll.${want}.buffer_lines`, len)
       for (const mode of ['fling', 'jump'] as const) {
         const raw = await l.page.evaluate(
           async ([id, m]) => {
             type Term = { scrollLines: (n: number) => void; scrollToLine: (n: number) => void; scrollToBottom: () => void; buffer: { active: { length: number } } }
-            const term = (window as unknown as { __hoplineTest: { raw: (id: string) => Term } }).__hoplineTest.raw(id)
+            const term = (window as unknown as { __netairaTest: { raw: (id: string) => Term } }).__netairaTest.raw(id)
             const bench = (window as unknown as { __bench: { start: () => void; stop: () => { frames: number[]; long: number[] } } }).__bench
             term.scrollToBottom()
             await new Promise((r) => requestAnimationFrame(r))

@@ -37,7 +37,7 @@ export interface NeighborView {
   /** The hostname the prompt showed. */
   device: string
   platform: string
-  /** The platform has neighbour commands Hopline knows. */
+  /** The platform has neighbour commands Netaira knows. */
   supported: boolean
   at: number
   links: NeighborLink[]
@@ -67,7 +67,7 @@ export interface CheckRead {
   truncated?: boolean
   /**
    * The table is per-protocol route counts (`PROTOCOL`, `ROUTES`) from a route summary, read
-   * because the routing table was larger than Hopline Terminal keeps. `command` is the summary.
+   * because the routing table was larger than Netaira keeps. `command` is the summary.
    */
   counts?: boolean
 }
@@ -215,7 +215,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
   if (before.counts || after.counts) return compareCounts(b, before, after)
   if (before.truncated || after.truncated)
-    return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Hopline Terminal keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
+    return { ...b, outcome: 'unreadable', mode: 'text', reason: 'the output was larger than Netaira keeps, so it cannot be compared completely', summary: [`${before.label}: too large to compare`] }
 
   const keys = before.table && after.table && before.table.headers.join('\0') === after.table.headers.join('\0') ? keyColumns(before.id, after.table.headers) : null
   if (before.table && after.table && keys) return compareTables(b, before.id, before.label, before.table, after.table, keys)
@@ -232,7 +232,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
 const countOf = (t: CheckTable | undefined): Map<string, number> => new Map((t?.rows ?? []).map((r) => [r[0] ?? '', Number(r[1])]))
 
 /**
- * Route counts per protocol (the routing table was larger than Hopline Terminal keeps). Both reads
+ * Route counts per protocol (the routing table was larger than Netaira keeps). Both reads
  * must be counts: a full table on one side and counts on the other cannot be compared.
  */
 function compareCounts(b: ReturnType<typeof base>, before: CheckRead, after: CheckRead): CheckDiff {
@@ -240,7 +240,7 @@ function compareCounts(b: ReturnType<typeof base>, before: CheckRead, after: Che
   if (!before.counts || !after.counts || !before.table || !after.table) {
     const reason = before.counts
       ? 'the before snapshot has route counts only (its routing table was too large to keep), but the routing table was read in full after the change. Take a new before snapshot.'
-      : 'the routing table grew larger than Hopline Terminal keeps (64 KB) after the change, so only route counts were read. Take a new before snapshot to compare counts.'
+      : 'the routing table grew larger than Netaira keeps (64 KB) after the change, so only route counts were read. Take a new before snapshot to compare counts.'
     return { ...out, outcome: 'unreadable', reason, summary: [`${before.label}: ${before.counts ? 'route counts before, full table after' : 'too large after the change, compare again from a new before snapshot'}`] }
   }
   const was = countOf(before.table)

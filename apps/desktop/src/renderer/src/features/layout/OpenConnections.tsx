@@ -180,7 +180,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                 }
               />
               {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openSession(session)} />}
-              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.hopline.term.reconnect(focused.tabId).catch(() => {})} />
+              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
               {session?.protocol === 'ssh' && (
