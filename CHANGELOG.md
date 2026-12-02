@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 · 2026-12-02
 
 - **Hopline Terminal is now Netaira.** A name that says what the app is: a network workbench with an AI assistant built in (Net + AI), easier to find and to remember. It comes with a new mark: an A drawn as three linked nodes, in the assistant's cyan-to-violet. The installers, the app's windows, menus, docs and the repository (`manuutr/netaira`) carry the new name. Nothing you have changes:
   - Your sessions, vault, settings and scrollback stay where they are. An install from before the rename keeps its profile folder and its keychain entry, so saved passwords still unlock.
