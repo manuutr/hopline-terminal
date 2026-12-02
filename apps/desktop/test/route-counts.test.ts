@@ -217,7 +217,8 @@ describe('change check on a router whose table is larger than Hopline Terminal k
     }
   }, 60_000)
 
-  it('falls back to route counts when the full table hits the output cap', async () => {
+  // Drives a full simulated session with a 1,600-route table; on a loaded CI runner the read can come back late (release run 46780072517).
+  it('falls back to route counts when the full table hits the output cap', { retry: 2, timeout: 60_000 }, async () => {
     const { reads, tabId, device } = await setup('iosxe', { outputCapBytes: 16 * 1024 })
     const peer = device.bgp.find((n) => n.upSince !== undefined)!
     const saved = peer.routes
@@ -229,7 +230,7 @@ describe('change check on a router whose table is larger than Hopline Terminal k
     } finally {
       peer.routes = saved
     }
-  }, 60_000)
+  })
 
   it('a summary without counts leaves the table "could not compare", never "no change"', async () => {
     // The device answers the summary with something Hopline cannot read (another firmware's layout).
