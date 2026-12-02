@@ -2,7 +2,7 @@
 
 ## 1.7.0 · 2026-12-02
 
-- **Hopline Terminal is now Netaira.** A name that says what the app is: a network workbench with an AI assistant built in (Net + AI), easier to find and to remember. It comes with a new mark: an A drawn as three linked nodes, in the assistant's cyan-to-violet. The installers, the app's windows, menus, docs and the repository (`manuutr/netaira`) carry the new name. Nothing you have changes:
+- **Hopline Terminal is now Netaira.** A name that says what the app is: a network workbench with an AI assistant built in (Net + AI), easier to find and to remember. It comes with a new mark: a lowercase n drawn as a network path that ends in a node with the assistant's spark, in cyan-to-violet. The installers, the app's windows, menus, docs and the repository (`manuutr/netaira`) carry the new name. Nothing you have changes:
   - Your sessions, vault, settings and scrollback stay where they are. An install from before the rename keeps its profile folder and its keychain entry, so saved passwords still unlock.
   - `hopline://settings/…` links, `.hopline` exports and the sync folder file keep working alongside `netaira://` and `.netaira`.
   - A team policy at the old location (`/etc/hopline/policy.json`, `/Library/Application Support/Hopline/`, `%ProgramData%\Hopline\`) or in `HOPLINE_POLICY` is still enforced. The new locations use `Netaira`, and a file there wins.

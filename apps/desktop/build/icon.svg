@@ -1,20 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <!--
-    Netaira mark: an A drawn as a three-node topology. The apex is the device you are on; the two
-    feet are where the session and the assistant reach; the crossbar is the link between them.
-    Ground #0b1020, gradient #5ee7ff → #8b5cf6 (the assistant's colours), apex #eef1ff.
+    Netaira mark: a lowercase n drawn as one routed network path, the way a link runs from the
+    console up and over to the next device, ending in a node with the assistant's spark inside.
+    Ground #0b1020, path #5ee7ff → #8b5cf6, node #eef1ff, spark #8b5cf6.
     Regenerate the png/ico/icns with `npm run icons` (scripts/icons.mjs) after editing.
   -->
   <defs>
-    <linearGradient id="link" x1="300" y1="720" x2="724" y2="300" gradientUnits="userSpaceOnUse">
+    <linearGradient id="path" x1="330" y1="0" x2="690" y2="0" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#5ee7ff"/>
       <stop offset="1" stop-color="#8b5cf6"/>
     </linearGradient>
+    <radialGradient id="glow" cx="662" cy="690" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
   </defs>
   <rect x="80" y="80" width="864" height="864" rx="196" fill="#0b1020"/>
   <rect x="81" y="81" width="862" height="862" rx="195" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
-  <path d="M 322 712 L 512 300 L 702 712 M 398 560 L 626 560" fill="none" stroke="url(#link)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="512" cy="300" r="64" fill="#eef1ff"/>
-  <circle cx="322" cy="712" r="64" fill="#5ee7ff"/>
-  <circle cx="702" cy="712" r="64" fill="#8b5cf6"/>
+  <circle cx="662" cy="690" r="150" fill="url(#glow)"/>
+  <path d="M 342 702 L 342 420 Q 342 322 440 322 L 564 322 Q 662 322 662 420 L 662 610" fill="none" stroke="url(#path)" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="662" cy="690" r="76" fill="#eef1ff"/>
+  <path d="M 662 650 L 672 680 L 702 690 L 672 700 L 662 730 L 652 700 L 622 690 L 652 680 Z" fill="#8b5cf6"/>
 </svg>
