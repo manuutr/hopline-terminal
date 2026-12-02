@@ -289,7 +289,7 @@ describe('IPC never returns secrets', () => {
       { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c; id' },
       { name: 'x', username: '', kind: 'key', secretRef: 'op://a/b/c' },
       { name: 'x', username: '', kind: 'password', secretRef: 'op://a/b/c', secret: 'pw' },
-      { name: 'x', username: '', kind: 'password', secret: '\u0000netaira-1password:op://a/b/c' }
+      { name: 'x', username: '', kind: 'password', secret: '\u0000hopline-1password:op://a/b/c' }
     ])
       expect(() => handlers['credentials:save']!.schema.parse(bad), JSON.stringify(bad)).toThrow()
     expect(() => handlers['credentials:test1Password']!.schema.parse('-h')).toThrow()

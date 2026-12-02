@@ -59,7 +59,7 @@ export async function buildPayload(repo: Repo, includeSecrets: boolean): Promise
     updatedAt: stamp.credential.get(c.id) ?? 0
   }))
   return {
-    format: 'netaira-data',
+    format: 'hopline-data',
     version: 1,
     exportedAt: Date.now(),
     includesSecrets: includeSecrets,

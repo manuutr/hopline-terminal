@@ -5,13 +5,13 @@ import { checkFileParams, derive, DEFAULT_SCRYPT, type ScryptParams } from '../v
 /**
  * The .netaira file (D3): one JSON header line, then AES-256-GCM over the gzipped JSON payload.
  *
- *   {"format":"netaira-export","version":1,"kdf":{"name":"scrypt","N":131072,"r":8,"p":1},"salt":"…","iv":"…","createdAt":…}\n
+ *   {"format":"hopline-export","version":1,"kdf":{"name":"scrypt","N":131072,"r":8,"p":1},"salt":"…","iv":"…","createdAt":…}\n
  *   <ciphertext><16-byte GCM tag>
  *
  * The key comes from the passphrase via scrypt. The header line is the GCM AAD, so changing any
  * of it (KDF params, salt, date) fails authentication just like changing the ciphertext.
  */
-export const FORMAT = 'netaira-export'
+export const FORMAT = 'hopline-export'
 export const VERSION = 1
 export const MAX_FILE_BYTES = 64 * 1024 * 1024
 const MAX_PLAIN_BYTES = 256 * 1024 * 1024

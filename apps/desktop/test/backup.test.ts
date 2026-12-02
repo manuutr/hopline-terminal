@@ -56,7 +56,7 @@ describe('.netaira export format', () => {
     expect(file.includes(Buffer.from('CANARY-PASSWORD'))).toBe(false)
     expect(file.includes(Buffer.from('sw1'))).toBe(false)
     const { header } = readHeader(file)
-    expect(header).toMatchObject({ format: 'netaira-export', version: 1, kdf: { name: 'scrypt', ...FAST } })
+    expect(header).toMatchObject({ format: 'hopline-export', version: 1, kdf: { name: 'scrypt', ...FAST } })
 
     const b = await profile()
     const payload = parsePayload((await openFile(file, 'export-passphrase')).payload)

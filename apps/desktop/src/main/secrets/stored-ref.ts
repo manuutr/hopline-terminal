@@ -7,7 +7,7 @@ import { isOpReference } from '@shared/onepassword'
  * only lets the list say "from 1Password" while the vault is locked. Export files and folder sync
  * carry the wrapped value as the profile's secret.
  */
-export const OP_ENVELOPE = '\u0000netaira-1password:'
+export const OP_ENVELOPE = '\u0000hopline-1password:'
 export const OP_MARKER = '1password'
 
 export const wrapRef = (reference: string): string => OP_ENVELOPE + reference

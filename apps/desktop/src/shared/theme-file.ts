@@ -280,7 +280,7 @@ export const themeFileLimit = (path: string): number => /\.ini$/i.test(path) ? 4
 export function parseThemeFile(path: string, text: string): ThemeDraft {
   text = text.replace(/^\uFEFF/, '')
   if (text.length > themeFileLimit(path)) throw new Error('That file is too large for a theme')
-  const name = (path.split(/[\\/]/).pop() ?? 'Imported theme').replace(/\.(netaira-theme\.json|json|itermcolors|termcolors|rtcp|ini)$/i, '')
+  const name = (path.split(/[\\/]/).pop() ?? 'Imported theme').replace(/\.(netaira-theme\.json|hopline-theme\.json|json|itermcolors|termcolors|rtcp|ini)$/i, '')
   if (/\.ini$/i.test(path)) return fromMoba(name, text)
   if (/\.(?:termcolors|rtcp)$/i.test(path)) return fromRoyal(name, text)
   if (/\.itermcolors$/i.test(path) || /^\s*(<\?xml|<plist|<!DOCTYPE)/i.test(text)) return fromItermColors(name, text)

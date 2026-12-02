@@ -332,7 +332,7 @@ describe('I1: IPC schemas refuse unknown keys', () => {
     expect(out).not.toHaveProperty('lastConnectedAt')
     expect(out).not.toHaveProperty('detected')
     expect(() => S.SessionInput.parse({ ...base, evil: 1 })).toThrow()
-    const payload = { format: 'netaira-data', version: 1, exportedAt: 0, includesSecrets: false, folders: [], credentials: [], knownHosts: [], sessions: [{ ...base, id: 's1', futureField: 'x' }] }
+    const payload = { format: 'hopline-data', version: 1, exportedAt: 0, includesSecrets: false, folders: [], credentials: [], knownHosts: [], sessions: [{ ...base, id: 's1', futureField: 'x' }] }
     expect(S.ImportPayload.safeParse(payload).success).toBe(true)
   })
   it.each(['FolderInput', 'CredentialInput', 'AgentRequest', 'Move', 'MoveMany', 'BulkUpdate', 'TermOpen', 'TermReconnect', 'PromptAnswer', 'ScrollbackSave', 'HostPort', 'Decide', 'VaultSetMode', 'ChangePassword', 'ExportRequest', 'ImportPreviewRequest', 'ImportApply', 'SyncEnable', 'ImportPick', 'ImportPlanRequest', 'ImportApplyRequest', 'NetBoxFetch', 'SaveEphemeral'])('%s refuses an unknown key', async (name) => {

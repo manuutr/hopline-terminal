@@ -180,10 +180,11 @@ The product was Hopline Terminal until 1.7.0. Some names are stored on users' ma
 | `hopline.db`, localStorage and settings keys `hopline.*` | Stored data. |
 | `app://hopline` (`APP_HOST`) | The renderer's origin: localStorage belongs to it. |
 | `hopline-dek-wrap-v1`, `hopline-vault-verifier`, `hopline:audit-command-hmac:v1`, `hopline-audit-chain/v1`, `hopline:backup-digest:v1` | Key-derivation, MAC and hash-chain labels: changing one breaks every existing vault, audit chain or backup. |
-| `hopline-sync.hopline` | The sync file other machines look for. |
+| `hopline-sync.hopline`, export format tags `hopline-export` and `hopline-data` | The sync file other machines look for, and the format every export, backup and sync file declares (1.6 machines read them too). |
+| `\u0000hopline-1password:` | Prefix of stored 1Password references in the database. |
 | `hopline ssh-dss self-test` | Signed bytes of the ssh-dss self-test vector. |
 
-Read for compatibility, written under the new name: `hopline://` links, `.hopline` exports, `HOPLINE_POLICY` and the `Hopline` admin policy locations (still enforced: dropping them would fail open), `Documents/Hopline/logs`. Releases also carry `Hopline-Terminal-…` copies of the installers for the Update button of 1.6 and older (`scripts/release/cli.mjs legacy`).
+Read for compatibility, written under the new name: `hopline://` links, `.hopline` exports and `.hopline-theme.json` themes, `HOPLINE_POLICY` and the `Hopline` admin policy locations (still enforced: dropping them would fail open), `Documents/Hopline/logs`. Releases also carry `Hopline-Terminal-…` copies of the installers for the Update button of 1.6 and older (`scripts/release/cli.mjs legacy`).
 
 ## 4. Data model (SQLite, better-sqlite3, WAL)
 

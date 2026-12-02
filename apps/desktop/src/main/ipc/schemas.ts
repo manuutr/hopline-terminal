@@ -323,7 +323,7 @@ const stamp = z.number().int().min(0).optional()
 
 /** An export file is untrusted input: every record is validated like an IPC payload. */
 export const ImportPayload = z.object({
-  format: z.literal('netaira-data'),
+  format: z.literal('hopline-data'),
   version: z.literal(1),
   exportedAt: z.number(),
   includesSecrets: z.boolean(),

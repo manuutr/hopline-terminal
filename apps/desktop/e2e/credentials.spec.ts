@@ -115,7 +115,7 @@ test('a key file picked through main shows its fingerprint; an encrypted key ask
 
 test('export with secrets, then import into a fresh profile and connect with the imported credential', async ({ hop }) => {
   const { page, app } = hop
-  const out = mkdtempSync(join(tmpdir(), 'netaira-export-'))
+  const out = mkdtempSync(join(tmpdir(), 'hopline-export-'))
   const file = join(out, 'backup.netaira')
   try {
     await addPasswordProfile(page, 'Canary admin')
