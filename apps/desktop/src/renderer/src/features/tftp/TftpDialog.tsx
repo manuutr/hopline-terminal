@@ -285,9 +285,11 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
                 <span className="min-w-0 flex-1 truncate font-mono">{t.file}</span>
                 <span className="shrink-0 font-mono text-fg-subtle">{t.client}</span>
                 <span className="shrink-0 tabular-nums">{formatBytes(t.bytes)}{t.total ? ` / ${formatBytes(t.total)}` : ''}</span>
-                <span className={cn('shrink-0', t.state === 'done' ? 'text-ok' : t.state === 'running' ? 'text-fg-muted' : 'text-danger')} title={t.error}>
-                  {t.state}
-                </span>
+                <Tooltip label={t.error ?? ''} disabled={!t.error}>
+                  <span className={cn('shrink-0', t.state === 'done' ? 'text-ok' : t.state === 'running' ? 'text-fg-muted' : 'text-danger')}>
+                    {t.state === 'timeout' ? 'timed out' : t.state === 'error' ? 'failed' : t.state}
+                  </span>
+                </Tooltip>
               </li>
             ))}
           </ul>

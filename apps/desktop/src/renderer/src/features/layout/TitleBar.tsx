@@ -1,4 +1,4 @@
-import { Columns2, Copy, Minus, PanelLeft, PanelRight, Plus, Rows2, Square, X } from 'lucide-react'
+import { Columns2, Copy, Minus, PanelLeft, PanelRight, Rows2, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FrameState } from '@shared/types'
 import { Button, cn, Tooltip } from '../../design'
@@ -6,6 +6,7 @@ import { isMac } from '../../lib/keys'
 import { useShortcutMap } from '../../lib/actions'
 import { useUi } from '../../store'
 import { INLINE_MENUS_MIN_WIDTH, MenuBar } from '../menu/MenuBar'
+import { NewMenuButton } from './NewMenu'
 
 export function TitleBar(): React.JSX.Element {
   const sc = useShortcutMap()
@@ -66,11 +67,7 @@ export function TitleBar(): React.JSX.Element {
             </Tooltip>
           </>
         )}
-        <Tooltip label="Go to session" shortcut={sc('session.switcher')}>
-          <Button variant="ghost" size="icon" aria-label="Go to session" className={iconBtn} onClick={() => useUi.getState().set({ switcherOpen: true })}>
-            <Plus />
-          </Button>
-        </Tooltip>
+        <NewMenuButton className={iconBtn} />
         <Tooltip label={aiOpen ? 'Hide assistant' : 'Show assistant'} shortcut={sc('ai.toggle')}>
           <Button
             variant="ghost"

@@ -999,6 +999,11 @@ export interface NetairaApi {
       /** The layout to reopen at launch: once per app run, only with "Reopen last layout on launch" on. */
       launch(): Promise<import('./ux').SavedLayout | null>
     }
+    /** The title bar "+" menu's order and hidden items (shared/ux.ts NEW_MENU_ITEMS), validated in main. */
+    newMenu: {
+      get(): Promise<import('./ux').NewMenuPrefs>
+      set(m: import('./ux').NewMenuPrefs): Promise<import('./ux').NewMenuPrefs>
+    }
     themes: {
       get(): Promise<import('./ux').CustomTheme[]>
       set(list: import('./ux').CustomTheme[]): Promise<import('./ux').CustomTheme[]>

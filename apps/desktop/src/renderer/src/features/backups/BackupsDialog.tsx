@@ -5,7 +5,7 @@ import { toast } from '../../lib/notify'
 import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from '@shared/backups'
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
-import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
+import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, Loading, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
 import { fmtWhen } from '../../lib/when'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
@@ -231,9 +231,9 @@ function HistoryView(): React.JSX.Element {
             {listErr ? (
               <LoadError what={`backups for ${session?.name ?? 'this session'}`} error={listErr} onRetry={() => void load()} />
             ) : !sid ? (
-              <EmptyState title="No sessions yet" body="Save a device to start its backup history." action={<Button size="sm" onClick={() => { set({ open: false }); useUi.getState().set({ editing: { open: true } }) }}>Add a device</Button>} />
+              <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />
             ) : (
-              <EmptyState icon={<FileClock />} title="No backups yet" body={connected ? 'Back up now to save the first version.' : 'Connect to the device, then back it up from here or the session menu.'} />
+              connected ? <EmptyState title="No backups yet." hint="Back up now to save the first version." /> : <EmptyState title="No backups yet." hint="Connect to the device, then back it up. Go to session" shortcut="session.switcher" />
             )}
           </div>
         ) : (
@@ -371,12 +371,11 @@ function HistoryView(): React.JSX.Element {
               {selected && textErr[selected] ? (
                 <LoadError what="this version" error={textErr[selected]!} onRetry={() => setTextErr(({ [selected]: _, ...rest }) => rest)} />
               ) : !sel ? (
-                <EmptyState icon={<History />} title={versions.length ? 'Loading…' : 'Nothing to compare'} body={versions.length ? undefined : 'Back up this session to start its history.'} />
+                versions.length ? <Loading what="this version" /> : <EmptyState title="Nothing to compare yet." hint="Back up this session to start its history." />
               ) : !both ? (
                 <EmptyState
-                  icon={<History />}
-                  title="Only one version"
-                  body={connected ? 'Compare it with the live running config, or back up again after a change.' : 'Take another backup after a change, or connect to compare with the live config.'}
+                  title="Only one version."
+                  hint={connected ? 'Compare it with the live running config, or back up again after a change.' : 'Back up again after a change, or connect to compare with the live config.'}
                   action={
                     connected && (
                       <Button variant="secondary" onClick={() => void compareLive()}>
@@ -512,7 +511,7 @@ function SchedulesView(): React.JSX.Element {
           </Button>
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={<CalendarClock />} title="No schedules" body="Back up a folder or a tag every day or week." />
+          <EmptyState title="No schedules yet." hint="Back up a folder or a tag every day or week." />
         ) : (
           <div className="divide-y divide-line border-y border-line">
             {rows.map((s) => (

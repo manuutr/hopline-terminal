@@ -19,6 +19,11 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | New session… | `Ctrl+Shift+N` | `⌘N` | Yes | `session.new` |
 | Quick connect… | `Ctrl+Shift+O` | `⌘O` | Yes | `session.quickConnect` |
 | Files (SFTP/SCP): open or close the panel | `Ctrl+Shift+J` | `⌘J` | Yes | `files.toggle` |
+| CDP/LLDP neighbors: show or hide | `Ctrl+Alt+Shift+G` | `⌥⌘G` | Yes | `device.neighbors` |
+| Change check (before and after)… | `Ctrl+Alt+Shift+K` | `⌥⌘K` | Yes | `device.changeCheck` |
+| Watch a show command… | `Ctrl+Alt+Shift+W` | `⌥⌘W` | Yes | `device.watch` |
+| Packet capture… | `Ctrl+Alt+Shift+P` | `⌥⌘P` | Yes | `packets.open` |
+| Session overview… | `Ctrl+Alt+Shift+S` | `⌥⌘S` | Yes | `workspace.overview` |
 
 ### Tabs and panes
 
@@ -35,6 +40,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Move tab up | `Ctrl+Shift+PgUp` | `⌘PgUp` | Yes | `tab.moveLeft` |
 | Move tab down | `Ctrl+Shift+PgDn` | `⌘PgDn` | Yes | `tab.moveRight` |
 | Go to next item that needs you | `Ctrl+Alt+Shift+N` | `⌥⌘N` | Yes | `activity.next` |
+| Open layout… | `Ctrl+Alt+Shift+O` | `⌥⌘O` | Yes | `layout.open` |
 | Focus the pane to the left, right, above or below | `Ctrl+Alt+←/→/↑/↓`, `Ctrl+Alt+Shift+←/→/↑/↓` | `⌃⌥←/→/↑/↓`, `⌥⌘←/→/↑/↓` | Yes | `pane.focus.*` |
 | Go to tab 1 to 8; 9 goes to the last tab | `Alt+1…9`, `Meta+1…9` | `⌥1…9`, `⌘1…9` | No | `tab.goto.*` |
 
@@ -64,6 +70,13 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | --- | --- | --- | --- | --- |
 | Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
 | Ask Netaira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
+| Stop the assistant | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
+| New assistant conversation | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
+| Assistant: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |
+| Assistant: the active device | `Ctrl+Alt+Shift+2` | `⌥⌘2` | Yes | `ai.scope.device` |
+| Assistant: capture chat | `Ctrl+Alt+Shift+3` | `⌥⌘3` | Yes | `ai.scope.capture` |
+| Investigate across devices… | `Ctrl+Alt+Shift+I` | `⌥⌘I` | Yes | `fleet.investigate` |
+| Switch model… | `Ctrl+Alt+Shift+A` | `⌥⌘A` | Yes | `ai.switchModel` |
 
 ### View
 
@@ -85,7 +98,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Settings… | `Ctrl+Shift+,` | `⌘,` | Yes | `app.settings` |
 | Keyboard shortcuts | `Ctrl+Shift+/` | `⌘/` | Yes | `app.shortcuts` |
 
-39 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
+52 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
 
 <!-- /generated:shortcuts -->
 
@@ -98,6 +111,8 @@ These belong to one part of the window and are not rebindable.
 | Terminal | Tab, → or End | Accept the autocomplete ghost text (Tab goes to the device when none is showing) |
 | Terminal, after `@ai ` | `@`, then Up/Down, Tab or Enter, Esc | Open the session list, choose, insert, close |
 | Terminal | Ctrl+click (⌘-click) on a link | Open it, after a confirmation |
+| Terminal | Esc | Always goes to the device, even while the assistant drives the session. Stop the assistant with `Mod+.` (Stop the assistant) |
+| Assistant conversation | Esc | Stop the run (not while an approved change is being applied: stop that from its card) |
 | Open connections | Up / Down, Enter, Delete | Move, activate, close the focused tab |
 | Session tree | Arrows, Enter, F2, Delete | Move, connect, rename, delete |
 | Files panel | Arrows, Enter, Backspace, Space, F2, Delete, Esc | Move, open or download, go up, select, rename, delete, back to the terminal |

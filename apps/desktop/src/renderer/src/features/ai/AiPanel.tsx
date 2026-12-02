@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, Paperclip, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ModelChip, silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
@@ -155,7 +155,7 @@ export function AiPanel(): React.JSX.Element {
     }}>
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
       <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className="@container gap-1 px-2">
-        <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><Paperclip /></Button></Tooltip>
+        <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
         {settings?.aiConfigured && <ModelChip settings={settings} />}
         {settings && conversation === 'device' && (
           <Tooltip label={locks.readOnly ? `${READ_ONLY_ON} Managed by policy: your administrator turned it on.` : `${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF} Click to turn it ${settings.aiReadOnly ? 'off' : 'on'}.`}>

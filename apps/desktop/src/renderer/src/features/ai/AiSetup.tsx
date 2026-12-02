@@ -5,7 +5,7 @@ import { Managed } from '../trust/Managed'
 import { policyName, useLocks, useTrust } from '../trust/store'
 import { useState } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId } from '@shared/types'
-import { Button, cn, Input, PasswordInput, Segmented, SelectMenu } from '../../design'
+import { Button, cn, Input, PasswordInput, Segmented, SelectMenu, Tooltip } from '../../design'
 import { useUi } from '../../store'
 import { insecureAcked, isInsecureEndpoint, normalizeEndpoint } from '@shared/ollama'
 import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from './setup-parts'
@@ -147,9 +147,11 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
             </label>
             <div className="flex gap-1.5">
               <Input id="ai-ollama-endpoint" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} onBlur={() => setEndpoint(normalizeEndpoint(endpoint))} className="font-mono" placeholder={DEFAULT_OLLAMA_ENDPOINT} />
-              <Button size="icon" aria-label="Find models" title="Find models" onClick={discovery.refresh} disabled={discovery.loading}>
+              <Tooltip label="Find models">
+              <Button size="icon" aria-label="Find models" onClick={discovery.refresh} disabled={discovery.loading}>
                 <RefreshCw className={cn(discovery.loading && 'animate-spin')} />
               </Button>
+              </Tooltip>
             </div>
           </div>
           {discovery.result && !discovery.result.ok ? (

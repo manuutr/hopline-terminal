@@ -50,7 +50,7 @@ export function PlanLines({ before = [], lines, after = [], className }: { befor
   const wrapped = before.length + after.length > 0
   const all = [...before.map((c) => ({ c, t: 'wrap' as const })), ...lines.map((l) => ({ c: l.command, t: l.kind === 'disruptive' ? ('danger' as const) : ('line' as const) })), ...after.map((c) => ({ c, t: 'wrap' as const }))]
   return (
-    <pre data-testid="plan-lines" className={cn('selectable overflow-x-auto rounded-md bg-term p-2 font-mono text-[12px] leading-[1.55]', className)}>
+    <pre data-testid="plan-lines" className={cn('selectable overflow-x-auto rounded-md bg-term p-2 font-mono text-xs leading-[1.55]', className)}>
       {all.map((x, i) => (
         <span key={i} className={x.t === 'wrap' ? 'text-fg-subtle' : x.t === 'danger' ? 'text-danger' : 'text-ok'}>
           {x.t !== 'wrap' && wrapped ? '+ ' : ''}

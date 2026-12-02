@@ -37,6 +37,7 @@ import { installActivity } from '../activity/actions'
 import { MultiDialog } from '../multi/MultiDialog'
 import { FleetView } from '../fleet/FleetView'
 import { installFleetActions } from '../fleet/actions'
+import { installAssistantActions } from '../ai/actions'
 import { SessionSwitcher } from './SessionSwitcher'
 import { StatusBar } from './StatusBar'
 import { TitleBar } from './TitleBar'
@@ -139,6 +140,7 @@ export function AppShell(): React.JSX.Element {
     installSnippetActions()
     installMultiActions()
     installFleetActions()
+    installAssistantActions()
     installA11yActions()
     installMenuActions()
     installLayoutActions()

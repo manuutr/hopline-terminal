@@ -1,5 +1,5 @@
 import { WORKSPACE_QUESTION_MAX, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
-import { ArrowUp, ArrowUpRight, CircleStop, ListChecks, MessageSquare, Network, Route } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, BookOpen, CircleStop, ListChecks, MessageSquare, Network, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../design'
 import { folderPath } from '../../lib/connect'
@@ -91,8 +91,11 @@ export function WorkspaceChat() {
           <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device
           </button>
-          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Log into ' + example.name + ' and check interfaces.' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
-            <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Check interfaces on ' + example.name : 'Investigate packet loss'}
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Which read-only checks should I run on ' + example.name + ' for an interface problem, and what does each one tell me?' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
+            <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Plan interface checks for ' + example.name : 'Narrow down packet loss'}
+          </button>
+          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('An OSPF neighbor is stuck in EXSTART. What usually causes that, and how do I confirm it?')}>
+            <BookOpen aria-hidden className="size-3.5 shrink-0" />Explain a protocol problem
           </button>
         </div>
       </div>}

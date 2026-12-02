@@ -12,24 +12,19 @@ import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
   const hasSample = sample?.connectedAt && sample.echoRtt !== undefined
-  return <span title={hasSample ? 'Device echo round trip, sampled ' + new Date(sample.sampledAt!).toLocaleTimeString() : 'Waiting for a matching device echo at the prompt'} className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
+  return <Tooltip label={hasSample ? 'Device echo round trip, sampled ' + new Date(sample.sampledAt!).toLocaleTimeString() : 'Waiting for a matching device echo at the prompt'}><span className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
     <Roll value={hasSample ? sample.echoRtt! : '—'}>{hasSample ? sample.echoRtt + ' ms' : '—'}</Roll> RTT
-  </span>
+  </span></Tooltip>
 }
 
+/**
+ * A session's state dot and activity blip in lists (tree, switcher, palette). No hint of its own:
+ * the row it sits in has the themed tooltip, and the status bar shows the vitals (uptime, echo RTT).
+ */
 export function SessionSignal({ tab }: { tab?: Tab }) {
   const v = useSignals((s) => (tab ? s[tab.tabId]?.vitals : undefined))
-  const [inspect, setInspect] = useState(false)
-  const [, tick] = useState(0)
-  useEffect(() => {
-    if (!inspect) return
-    const timer = setInterval(() => tick((n) => n + 1), 1000)
-    return () => clearInterval(timer)
-  }, [inspect])
   const activity = Math.max(v?.rxAt ?? 0, v?.txAt ?? 0)
-  const now = Date.now()
-  const label = [tab?.state ?? 'Idle', v?.connectedAt && 'Uptime ' + elapsed(now - v.connectedAt), v?.echoRtt && v.echoRtt + ' ms echo RTT', activity && 'Last activity ' + elapsed(now - activity) + ' ago'].filter(Boolean).join(' · ')
-  return <span title={label} onMouseEnter={() => setInspect(true)} onMouseLeave={() => setInspect(false)} className="inline-flex shrink-0 items-center gap-1">
+  return <span className="inline-flex shrink-0 items-center gap-1">
     <span className="relative inline-flex size-3 items-center justify-center" data-glyph={tab?.state ?? 'idle'}>
       <StatusDot state={tab?.state ?? 'idle'} />
       {activity > 0 && <span key={activity} aria-hidden className="activity-blip" />}
@@ -42,11 +37,11 @@ export function SessionSignal({ tab }: { tab?: Tab }) {
 export function AlertJump({ tab }: { tab: Tab }) {
   const alert = useSignals((s) => s[tab.tabId]?.alert)
   if (!alert || alert.marker.isDisposed) return null
-  return <button type="button" aria-label={alert.label + ' · Jump to line'} title={alert.label + ' · Jump to line'} className="rounded bg-danger-soft px-1 text-2xs font-medium tabular-nums text-danger" onClick={(e) => {
+  return <Tooltip label={alert.label + ' · Jump to line'}><button type="button" aria-label={alert.label + ' · Jump to line'} className="rounded bg-danger-soft px-1 text-2xs font-medium tabular-nums text-danger" onClick={(e) => {
     e.stopPropagation()
     useUi.getState().activate(tab.tabId)
     requestAnimationFrame(() => terminals.get(tab.tabId)?.term.scrollToLine(alert.marker.line))
-  }}><Roll value={alert.count} /></button>
+  }}><Roll value={alert.count} /></button></Tooltip>
 }
 
 export function reconnectTab(tab: Tab) {
@@ -109,7 +104,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
-      </> : <span className="min-w-0 truncate" role="status" title={steps.join(' → ')}>{status}</span>}
+      </> : <Tooltip label={steps.join(' → ')}><span className="min-w-0 truncate" role="status">{status}</span></Tooltip>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
@@ -120,7 +115,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           </Tooltip>
         )}
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
-        <span className="shrink-0 font-mono tabular-nums" title="Session uptime">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span>
+        <Tooltip label="Session uptime"><span className="shrink-0 font-mono tabular-nums">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span></Tooltip>
       </span>
     </>}
     {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}

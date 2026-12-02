@@ -33,6 +33,23 @@ describe('default shortcuts', () => {
     expect(decls.find((d) => d.id === 'files.toggle')?.keys).toEqual(['Mod+J'])
   })
 
+  it('finds the keys given in 1.8 to commands that only had the palette and the pointer', () => {
+    for (const id of ['fleet.investigate', 'device.watch', 'device.neighbors', 'device.changeCheck', 'packets.open', 'ai.switchModel', 'layout.open', 'workspace.overview', 'ai.newConversation', 'ai.stop', 'ai.scope.workspace', 'ai.scope.capture'])
+      expect(decls.find((d) => d.id === id)?.keys.length, id).toBe(1)
+  })
+
+  /**
+   * Mod+Alt+letter is Ctrl+Shift+Alt+letter on Windows and Linux and ⌘⌥letter on macOS. Keys the OS
+   * or the macOS menu roles own are never a default: ⌘⌥D (Dock), ⌘⌥H (Hide others), ⌘⌥M (Minimize
+   * all), ⌘⌥Esc (Force quit), ⌘H/⌘M/⌘Q and the Edit roles; Ctrl+Shift+U (Linux Unicode input),
+   * Ctrl+Shift+Alt+R (GNOME screencast) and Ctrl+Shift+Esc (Task Manager).
+   */
+  it('no default takes a key the OS or the macOS menu roles own', () => {
+    const owned = { mac: ['Alt+Meta+D', 'Alt+Meta+H', 'Alt+Meta+M', 'Alt+Meta+Escape', 'Meta+H', 'Meta+M', 'Meta+Q', 'Meta+A', 'Meta+Z', 'Meta+X'], pc: ['Ctrl+Shift+U', 'Ctrl+Alt+Shift+R', 'Ctrl+Shift+Escape'] }
+    const bad = decls.flatMap((d) => d.keys.filter((k) => owned.mac.includes(physicalId(k, true)) || owned.pc.includes(physicalId(k, false))).map((k) => `${d.id} ${k}`))
+    expect(bad).toEqual([])
+  })
+
   for (const mac of [false, true]) {
     const os = mac ? 'macOS' : 'Windows/Linux'
     it(`no default takes a key the device needs (${os})`, () => {

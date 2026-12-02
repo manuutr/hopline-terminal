@@ -2,9 +2,10 @@ import { Check, ChevronRight, Clock, OctagonAlert, RotateCcw, ShieldAlert, X } f
 import { forwardRef, useEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
-import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname } from '../../design'
+import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
+import { STEP_STATUS_LABEL } from './status'
 
 /**
  * The approval card (Proposals v2): the exact lines as a diff inside the platform's wrapper, one
@@ -77,12 +78,14 @@ const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify',
  */
 function CopiedFlag({ from, pinned }: { from: string; pinned?: boolean }): React.JSX.Element {
   return (
-    <span
-      data-testid="copied-flag"
-      className={cn('shrink-0', pinned && 'sticky right-0 -mr-2 py-px pl-2 pr-2 [background:linear-gradient(var(--color-warn-soft),var(--color-warn-soft)),var(--color-term)]')}
-      title={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for the assistant to relay: check it is what you want.`}>
-      <RiskLabel tone="warn">copied from output</RiskLabel>
-    </span>
+    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for the assistant to relay: check it is what you want.`}>
+      <span
+        data-testid="copied-flag"
+        className={cn('shrink-0', pinned && 'sticky right-0 -mr-2 py-px pl-2 pr-2 [background:linear-gradient(var(--color-warn-soft),var(--color-warn-soft)),var(--color-term)]')}
+      >
+        <RiskLabel tone="warn">copied from output</RiskLabel>
+      </span>
+    </Tooltip>
   )
 }
 
@@ -148,9 +151,11 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
         {ch.partial && <RiskLabel tone="warn">partial</RiskLabel>}
         <span className="flex-1" />
         {left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
-          <span data-testid="change-timer" className="flex items-center gap-1 tabular-nums text-fg-muted" title="The device rolls the change back by itself unless you confirm it">
-            <Clock className="size-3.5" /> rolls back in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-          </span>
+          <Tooltip label="The device rolls the change back by itself unless you confirm it">
+            <span data-testid="change-timer" className="flex items-center gap-1 tabular-nums text-fg-muted">
+              <Clock className="size-3.5" /> rolls back in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+            </span>
+          </Tooltip>
         )}
         {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{PHASE_LABEL[ch.phase]}</RiskLabel>}
       </div>
@@ -196,12 +201,12 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-2 py-1 text-left">
         <ChevronRight className={cn('size-3 text-fg-subtle transition-transform duration-[var(--dur-fast)]', open && 'rotate-90')} />
         <code className="min-w-0 flex-1 truncate font-mono text-xs text-fg" title={v.command}>{v.command}</code>
-        {v.status !== 'ok' && <RiskLabel tone="warn">{v.status}</RiskLabel>}
+        {v.status !== 'ok' && <RiskLabel tone="warn">{STEP_STATUS_LABEL[v.status]}</RiskLabel>}
       </button>
       {open && (
         <>
           <div className="px-2 text-2xs text-fg-subtle">Expected: {v.expect}</div>
-          <pre tabIndex={0} aria-label={`Output of ${v.command}`} className="selectable max-h-48 overflow-auto px-2 py-1 font-mono text-[11.5px] leading-[1.45] text-fg-muted">{v.output || '(no output)'}</pre>
+          <pre tabIndex={0} aria-label={`Output of ${v.command}`} className="selectable max-h-48 overflow-auto px-2 py-1 font-mono text-xs leading-[1.45] text-fg-muted">{v.output || '(no output)'}</pre>
         </>
       )}
     </div>
@@ -317,7 +322,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       )}
 
       <Section label={e.exec ? 'Command' : 'Change'} testId="plan-lines">
-        <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-[12px] leading-[1.55]">
+        <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
           {wrapBefore.map((c, i) => (
             <div key={`b${i}`} className="px-2 text-fg-subtle">
               {'  '}
@@ -369,7 +374,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
 
       {!!e.rollback?.length && (
         <Section label="Rollback plan" testId="rollback-plan">
-          <div className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-[12px] leading-[1.55]">
+          <div className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
             {e.rollback.map((c, i) => {
               const cp = copiedOf(e, 'rollback', i)
               return (
@@ -425,9 +430,14 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
           <Button variant={d ? 'secondary' : 'danger'} disabled={busy} onClick={() => void answer(false)}>
             <X /> Reject
           </Button>
-          <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} onClick={() => void answer(true)} title={armed ? undefined : 'Read the change first'}>
-            <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
-          </ArmedButton>
+          {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button. */}
+          <Tooltip label="Read the change first" disabled={armed}>
+            <span className="inline-flex">
+              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} onClick={() => void answer(true)}>
+                <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
+              </ArmedButton>
+            </span>
+          </Tooltip>
         </div>
       ) : (
         <ChangePanel e={e} card={card} />

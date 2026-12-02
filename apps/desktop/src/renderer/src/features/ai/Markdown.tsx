@@ -14,7 +14,7 @@ function spans(c: Inline[], key: string): ReactNode[] {
         return n.v
       case 'code':
         return (
-          <code key={k} className="rounded-sm bg-active px-1 py-px font-mono text-[12px] text-fg">
+          <code key={k} className="rounded-sm bg-active px-1 py-px font-mono text-xs text-fg">
             {n.v}
           </code>
         )
@@ -48,7 +48,7 @@ function block(b: Block, k: string, tabId?: string): ReactNode {
       return <CodeExcerpt key={k} text={b.v} language={b.lang} tabId={tabId} />
     case 'h':
       return (
-        <div key={k} className={`mb-1 mt-3 font-semibold text-fg first:mt-0 ${b.level <= 2 ? 'text-[14px]' : 'text-[13.5px]'}`}>
+        <div key={k} className={`mb-1 mt-3 font-semibold text-fg first:mt-0 ${b.level <= 2 ? 'text-base' : 'text-sm'}`}>
           {spans(b.c, k)}
         </div>
       )
@@ -71,7 +71,7 @@ function block(b: Block, k: string, tabId?: string): ReactNode {
     case 'table':
       return (
         <div key={k} className="my-2 overflow-x-auto rounded-md border border-line">
-          <table className="w-full border-collapse text-[12.5px] leading-[1.45]">
+          <table className="w-full border-collapse text-xs leading-[1.45]">
             <thead className="bg-active/60">
               <tr>
                 {b.head.map((c, j) => (
@@ -118,5 +118,5 @@ function block(b: Block, k: string, tabId?: string): ReactNode {
 }
 
 export function Markdown({ text, tabId }: { text: string; tabId?: string }): React.JSX.Element {
-  return <div className="selectable text-[13.5px] leading-[1.6] text-fg-muted">{parseMarkdown(text).map((b, i) => block(b, String(i), tabId))}</div>
+  return <div className="selectable text-sm leading-[1.6] text-fg-muted">{parseMarkdown(text).map((b, i) => block(b, String(i), tabId))}</div>
 }

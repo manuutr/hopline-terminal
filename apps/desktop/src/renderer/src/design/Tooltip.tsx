@@ -12,15 +12,18 @@ export function Tooltip({
   label,
   shortcut,
   side = 'bottom',
+  disabled = false,
   children
 }: {
   label: string
   shortcut?: string
   side?: 'top' | 'bottom' | 'left' | 'right'
+  /** Keep the trigger but show nothing (a hint that only applies sometimes, without remounting the trigger). */
+  disabled?: boolean
   children: ReactNode
 }): React.JSX.Element {
   return (
-    <T.Root>
+    <T.Root open={disabled ? false : undefined}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
         <T.Content

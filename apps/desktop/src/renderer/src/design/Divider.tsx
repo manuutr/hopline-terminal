@@ -131,7 +131,6 @@ export function Divider({
     <Separator
       id={id}
       aria-label={label}
-      title={label}
       disabled={disabled}
       onDoubleClick={() => {
         const g = group.current

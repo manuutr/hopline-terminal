@@ -78,7 +78,7 @@ export function KnownHostsDialog(): React.JSX.Element {
       ) : list.loading && !list.data ? (
         <Loading what="known hosts" />
       ) : shown.length === 0 ? (
-        <EmptyState action={rows.length ? <Button size="sm" onClick={() => setQ('')}>Clear filter</Button> : undefined} title={rows.length ? 'No matches' : 'No trusted hosts yet'} body={rows.length ? 'Try another filter.' : 'Keys are added the first time you connect to a device, or import them from OpenSSH.'} />
+        rows.length ? <EmptyState title={`No trusted host matches “${q.trim()}”.`} /> : <EmptyState title="No trusted hosts yet." hint="A key is added the first time you connect to a host. Quick connect" shortcut="session.quickConnect" />
       ) : (
         <table className="w-full text-left text-xs">
           <thead className="text-2xs text-fg-subtle">

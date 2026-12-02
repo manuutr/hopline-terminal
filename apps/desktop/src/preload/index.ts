@@ -382,6 +382,7 @@ const api: NetairaApi = {
     onboarding: { get: () => inv('ux:onboarding:get'), set: (st) => inv('ux:onboarding:set', st) },
     overrides: { get: () => inv('ux:overrides:get'), set: (st) => inv('ux:overrides:set', st) },
     layouts: { get: () => inv('ux:layouts:get'), set: (st) => inv('ux:layouts:set', st), launch: () => inv('ux:layouts:launch') },
+    newMenu: { get: () => inv('ux:newMenu:get'), set: (m) => inv('ux:newMenu:set', m) },
     themes: {
       get: () => inv('ux:themes:get'),
       set: (list) => inv('ux:themes:set', list),

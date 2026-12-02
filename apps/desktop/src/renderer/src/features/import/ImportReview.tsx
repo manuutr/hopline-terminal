@@ -2,7 +2,7 @@ import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS, SESSION_PLATFORMS as PLATFO
 import { ArrowRight, ChevronRight, CornerDownRight, FolderPlus, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CsvColumnField, SessionPlatform as Platform, SessionImportGoneRow, SessionImportPlan, SessionImportRow, SessionImportStatus } from '@shared/types'
-import { Button, cn, EmptyState, Label, Select } from '../../design'
+import { Button, cn, EmptyState, Label, Select, Tooltip } from '../../design'
 import { folderPath } from '../../lib/connect'
 import { useUi } from '../../store'
 import { errorText, Toggle } from '../settings/parts'
@@ -170,9 +170,9 @@ function PlatformCell({ r, review }: { r: SessionImportRow; review: Review }): R
         ))}
       </Select>
       {r.platformPrompt === 'guessed' && !review.platforms[r.index] && (
-        <span className="shrink-0 text-2xs text-fg-subtle" title="Guessed from the session name">
-          guess
-        </span>
+        <Tooltip label="Guessed from the session name">
+          <span className="shrink-0 text-2xs text-fg-subtle">guess</span>
+        </Tooltip>
       )}
     </div>
   )
@@ -449,7 +449,7 @@ export function ReviewBody({ review }: { review: Review }): React.JSX.Element {
       )}
 
       {empty ? (
-        <EmptyState icon={<TriangleAlert />} title="Nothing to import" body="No session could be read from this source. The warnings say why." />
+        <EmptyState title="Nothing to import." hint="No session could be read from this source; the warnings say why. Add a host by hand" shortcut="session.new" />
       ) : (
         <div role="group" aria-label="Sessions to import" className="rounded-lg border border-line">
           {allRows.length > 0 && (

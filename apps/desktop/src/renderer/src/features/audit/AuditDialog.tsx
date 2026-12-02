@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Download, Loader2, RefreshCw, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ChevronDown, Copy, Download, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { DropdownMenu as DM } from 'radix-ui'
 import { writeClipboard } from '../../lib/clipboard'
 import { useEffect, useMemo, useState } from 'react'
@@ -187,7 +187,7 @@ export function AuditDialog(): React.JSX.Element {
       ) : list.loading && !list.data ? (
         <Loading what="the audit log" />
       ) : shown.length === 0 ? (
-        <EmptyState action={<Button size="sm" onClick={() => rows.length ? setQ('') : useUi.getState().set({ auditOpen: false })}>{rows.length ? 'Clear filter' : 'Return to workspace'}</Button>} icon={<ScrollText />} title={rows.length ? 'No matches' : 'Nothing yet'} body={rows.length ? 'Try a different filter.' : 'Commands the assistant runs or attempts will appear here.'} />
+        rows.length ? <EmptyState title={`No entry matches “${q.trim()}”.`} /> : <EmptyState title="No assistant commands yet." hint="Commands the assistant runs or tries appear here. Ask Netaira" shortcut="ai.summon" />
       ) : (
         <div className="max-h-[60vh] overflow-auto rounded-md border border-line">
           <table className="w-full text-left text-xs">
@@ -211,7 +211,7 @@ export function AuditDialog(): React.JSX.Element {
                   <td className="px-2.5 py-1.5 font-mono text-fg">{r.command}</td>
                   <td className="px-2.5 py-1.5">
                     <div className="flex flex-wrap gap-1">
-                      <Badge tone={TONE[r.decision]}>{r.decision}</Badge>
+                      <Badge tone={TONE[r.decision]}>{r.decision.replace(/-/g, ' ')}</Badge>
                       {r.kind === 'config' && <Badge tone="warn">config</Badge>}
                       {r.kind === 'disruptive' && <Badge tone="danger">disruptive</Badge>}
                       {r.source === 'app' && <Badge tone="neutral">auto-detect</Badge>}

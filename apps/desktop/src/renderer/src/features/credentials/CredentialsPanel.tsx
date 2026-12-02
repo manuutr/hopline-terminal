@@ -54,7 +54,7 @@ export function CredentialsPanel(): React.JSX.Element {
         </Button>
       </div>
       {credentials.length === 0 ? (
-        <EmptyState icon={<KeyRound />} title="No credential profiles" body="Add one to sign in to many devices with the same account or key." />
+        <EmptyState title="No credential profiles yet." hint="Add one to sign in to many devices with the same account or key." />
       ) : (
         <ul className="divide-y divide-line rounded-lg border border-line" aria-label="Credential profiles">
           {credentials.map((c) => (

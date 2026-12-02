@@ -115,7 +115,7 @@ export function SnippetVarsDialog(): React.JSX.Element {
     >
       <div className="space-y-3">
         {req && vars.map((v, i) => <VarField key={v.name} v={v} tabId={req.tabId} value={values[v.name] ?? ''} onChange={(s) => setValues((x) => ({ ...x, [v.name]: s }))} autoFocus={i === 0} onSubmit={submit} />)}
-        <pre className="selectable overflow-x-auto rounded-md bg-term p-2 font-mono text-[12px] leading-[1.55] text-fg-muted" aria-label="Preview">
+        <pre className="selectable overflow-x-auto rounded-md bg-term p-2 font-mono text-xs leading-[1.55] text-fg-muted" aria-label="Preview">
           {preview}
         </pre>
       </div>

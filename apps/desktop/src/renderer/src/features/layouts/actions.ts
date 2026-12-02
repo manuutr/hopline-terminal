@@ -26,6 +26,7 @@ export function installLayoutActions(): void {
       category: 'Tabs and panes',
       icon: LayoutGrid,
       keywords: 'layouts saved tabs splits manage rename delete restore',
+      keys: ['Mod+Alt+O'],
       menu: { label: '&Open layout…' },
       run: () => openLayoutsDialog()
     },

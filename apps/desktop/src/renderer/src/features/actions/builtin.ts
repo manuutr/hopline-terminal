@@ -132,6 +132,14 @@ export const BUILTIN_ACTIONS: Action[] = [
   },
   { id: 'session.new', title: 'New session…', category: 'Sessions', icon: Plus, keys: ['Mod+N'], run: () => ui().set({ editing: { open: true } }) },
   {
+    id: 'session.newSerial',
+    title: 'New serial session…',
+    category: 'Sessions',
+    icon: Cable,
+    keywords: 'serial console com tty usb rs232 baud',
+    run: () => ui().set({ editing: { open: true, session: { protocol: 'serial', port: 0, host: '' } } })
+  },
+  {
     id: 'session.quickConnect',
     title: 'Quick connect…',
     category: 'Sessions',

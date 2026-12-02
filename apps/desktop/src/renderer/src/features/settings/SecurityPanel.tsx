@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import type { VaultMode } from '@shared/types'
-import { Badge, Button, Input } from '../../design'
+import { Badge, Button, Input, Tooltip } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { MasterPasswordForm, openUnlock } from '../vault/UnlockDialog'
@@ -41,18 +41,20 @@ export function SecurityPanel(): React.JSX.Element {
         <Row k="vaultMode" label="Protection" hint={MODE[vault.mode].hint}>
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Vault mode">
             {(Object.keys(MODE) as VaultMode[]).map((m) => (
+              <Tooltip key={m} label={`No secure keychain on this system (${vault.backend})`} disabled={m !== 'keychain' || vault.keychainAvailable}>
+              <span className="inline-flex">
               <Button
-                key={m}
                 size="sm"
                 role="radio"
                 aria-checked={vault.mode === m}
                 variant={vault.mode === m ? 'primary' : 'secondary'}
                 disabled={m === 'keychain' && !vault.keychainAvailable}
-                title={m === 'keychain' && !vault.keychainAvailable ? `No secure keychain on this system (${vault.backend})` : undefined}
                 onClick={() => void switchTo(m)}
               >
                 {MODE[m].label}
               </Button>
+              </span>
+              </Tooltip>
             ))}
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs">

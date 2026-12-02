@@ -24,6 +24,7 @@ export function installFleetActions(): void {
       category: 'Assistant',
       icon: Waypoints,
       keywords: 'fleet agent global multi device debug investigate coordinator workers lanes bgp ospf',
+      keys: ['Mod+Alt+I'],
       run: () => {
         const picked = selectedSessions()
         useFleet.getState().show(picked.length ? { sessions: picked } : undefined)
