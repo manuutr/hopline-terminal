@@ -6,6 +6,7 @@ import { parseDsn } from '@shared/privacy'
 import { isOpReference, OP_REFERENCE_MAX } from '@shared/onepassword'
 import { SESSION_COLORS } from '@shared/types'
 import { LIMITS, SET_ID } from '@shared/highlight-rules'
+import { PERSONA_LIMITS, personaProblem, validAvatar } from '@shared/persona'
 
 /** Every IPC payload from the renderer is validated here before main acts on it. */
 const id = z.string().min(1).max(64)
@@ -185,6 +186,28 @@ export const AiTestRequest = z
   .strict()
   .refine((r) => r.model !== '' || (ACCOUNT_PROVIDERS as readonly string[]).includes(r.provider), { path: ['model'], message: 'Enter a model id.' })
 
+/**
+ * One assistant persona (shared/persona.ts). Its text reaches the system prompt (after the fixed
+ * rules), so it is bounded and free of control characters; the avatar is a built-in id or a small
+ * PNG checked by signature and size. Main also re-checks stored personas when it reads them.
+ */
+export const PersonaSchema = z
+  .object({
+    id: z.string().max(48).regex(/^(?:builtin:[a-z]{1,20}|user:[0-9a-f-]{36})$/),
+    name: z.string().trim().min(1).max(PERSONA_LIMITS.name),
+    avatar: z.string().max(64 + Math.ceil((PERSONA_LIMITS.avatarBytes * 4) / 3)).refine(validAvatar, 'must be a built-in avatar or a PNG of at most 96×96 px and 24 KB'),
+    about: z.string().max(PERSONA_LIMITS.about)
+  })
+  .strict()
+  .superRefine((p, ctx) => {
+    const problem = personaProblem(p)
+    if (problem) ctx.addIssue({ code: 'custom', message: problem })
+  })
+export const PersonaList = z
+  .array(PersonaSchema)
+  .max(PERSONA_LIMITS.count)
+  .refine((list) => new Set(list.map((p) => p.id)).size === list.length, 'persona ids must be unique')
+
 export const SettingsPatch = z
   .object({
     theme: z.enum(['dark', 'light', 'system', 'contrast']),
@@ -203,6 +226,8 @@ export const SettingsPatch = z
     ollamaModel: OllamaModelName.or(z.literal('')),
     ollamaInsecureAck: Endpoint.or(z.literal('')),
     aiIntroDismissed: z.boolean(),
+    assistantPersonas: PersonaList,
+    assistantPersonaId: z.string().max(48).regex(/^(?:builtin:[a-z]{1,20}|user:[0-9a-f-]{36})$/),
     // 5k is the policy's own floor (policy.ts); settings.ts clamps a user's budget up to MIN_RUN_TOKEN_BUDGET.
     aiRunTokenBudget: z.number().int().min(5_000).max(4_000_000),
     egressLog: z.boolean(),

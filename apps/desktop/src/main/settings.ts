@@ -6,6 +6,7 @@ import { insecureAcked, isInsecureEndpoint } from '@shared/ollama'
 import { isOnDevice } from '@shared/local-only'
 import { DEFAULT_OLLAMA_ENDPOINT, type DerivedSettings, type Settings, type SettingsPatch } from '@shared/types'
 import { DEFAULT_SET_ID } from '@shared/highlight-rules'
+import { DEFAULT_PERSONA_ID } from '@shared/persona'
 import { DEFAULT_LOG_TEMPLATE } from '../session-host/logger'
 import type { Repo, SecretCipher } from './db/repo'
 import type { PolicyLocks } from '@shared/policy'
@@ -32,6 +33,8 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   ollamaModel: '',
   ollamaInsecureAck: '',
   aiIntroDismissed: false,
+  assistantPersonas: [],
+  assistantPersonaId: DEFAULT_PERSONA_ID,
   commandTimeoutMs: 30_000,
   outputCapBytes: 512 * 1024,
   keepAliveSec: 30,

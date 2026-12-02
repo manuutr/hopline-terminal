@@ -26,6 +26,8 @@ interface Deps {
   progress?(e: ChatProgress): void
   provider(): Promise<LlmProvider>
   sessions(): Session[]
+  /** The active persona's prompt block (main/agent/persona.ts), appended after the fixed rules. */
+  persona?(): string
 }
 
 async function readTrace(path: string) {
@@ -158,7 +160,7 @@ export class PacketWorkspace {
       const trace = id ? this.current(id) : undefined
       const provider = await this.d.provider()
       signal.throwIfAborted()
-      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [], this.d.progress)
+      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [], this.d.progress, this.d.persona?.() ?? '')
       signal.throwIfAborted()
       if (trace) this.history = [...this.history, { question, answer: answer.slice(0, 4000) }].slice(-6)
       return answer

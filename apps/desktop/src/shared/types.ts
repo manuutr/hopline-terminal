@@ -9,6 +9,7 @@ import type { BackupResult, BackupRetention, BackupSchedule, BackupScheduleInput
 import type { Classification, Platform, SessionPlatform } from '@netaira/guard'
 import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } from './egress'
 import type { PolicyInfo } from './policy'
+import type { Persona } from './persona'
 import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
 import type { ForwardApi, ForwardSpec, TransferApi } from './files'
 import type { TftpApi } from './tftp'
@@ -277,6 +278,13 @@ export interface Settings {
   aiConfigured: boolean
   /** The first-run card in the empty assistant panel was dismissed. */
   aiIntroDismissed: boolean
+  /**
+   * The user's assistant personas: their own and edited copies of built-ins (shared/persona.ts).
+   * Shapes tone, name and focus only; placed after the fixed rules in the system prompt.
+   */
+  assistantPersonas: Persona[]
+  /** The active persona's id (default `builtin:aira`). */
+  assistantPersonaId: string
   /** Token budget for one assistant run (input-equivalent tokens, as fleet/budget.ts meters them). */
   aiRunTokenBudget: number
   /** Keep the "what left this machine" log (every model request, as sent; encrypted, local). */
