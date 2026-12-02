@@ -204,7 +204,19 @@ export function EffortField({
   const model = list?.models.find((m) => m.id === modelValue(provider, settings))
   const offered = model?.efforts ?? EFFORTS
   const items = (['default', ...EFFORTS] as const).map((v) => ({ value: v, label: EFFORT_LABELS[v], disabled: v !== 'default' && !offered.includes(v) }))
-  return <Segmented<EffortChoice> label="Effort" size="sm" value={effortValue(provider, settings)} onChange={(v) => onChange(effortPatch(provider, settings, v))} items={items} />
+  const effort = effortValue(provider, settings)
+  const segmented = <Segmented<EffortChoice> label="Effort" size="sm" value={effort} onChange={(v) => onChange(effortPatch(provider, settings, v))} items={items} />
+  // A model that thinks little by default and shares no summary leaves the Thinking block empty:
+  // say so, so a quiet block does not look stuck.
+  if (!model?.quietThinking || (effort !== 'default' && effort !== 'low')) return segmented
+  return (
+    <div className="flex flex-col gap-1.5">
+      {segmented}
+      <p data-quiet-thinking className="text-xs text-fg-muted">{QUIET_THINKING_NOTE}</p>
+    </div>
+  )
 }
+
+export const QUIET_THINKING_NOTE = 'This model often answers without showing its thinking at this effort. Choose Medium or High to see it think.'
 
 export const EFFORT_HINT = 'How long the model thinks before it answers. Lower is faster; Model default sends nothing and lets the model decide.'
