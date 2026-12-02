@@ -684,14 +684,22 @@ if (primary) void app.whenReady().then(async () => {
       note.on('click', onClick)
       note.show()
     },
-    reveal: () => {
-      const win = BrowserWindow.getAllWindows()[0]
+    // The window that owns the tab (or ran the fleet investigation), then the tab itself.
+    reveal: (target) => {
+      const wc = target.what === 'fleet' ? fleetOwner : target.tabId ? term.windowOf(target.tabId) : null
+      const live = wc && !wc.isDestroyed() ? wc : null
+      const win = (live && BrowserWindow.fromWebContents(live)) || BrowserWindow.getAllWindows()[0]
       if (!win) return
       if (win.isMinimized()) win.restore()
       win.show()
       win.focus()
+      if (live) live.send('app:reveal', target)
     }
   })
+  /** The window that started the latest fleet run: its notification goes back there. */
+  let fleetOwner: WebContents | null = null
+  /** When each agent run started (its first event), for the "finished" notification's 30 s floor. */
+  const runStarted = new Map<string, number>()
   // P8 D-L4: a background connection that trusts a new host key leaves an audit row.
   term.onBackgroundHostKey = (tab, k) =>
     audit.append({
@@ -753,7 +761,7 @@ if (primary) void app.whenReady().then(async () => {
       redactions: null
     })
   term.onDropped = (tab, info) => {
-    notifier.disconnect(tab.session.id, tab.session.name, info.detail, info.state === 'reconnecting')
+    notifier.disconnect(tab.session.id, tab.session.name, info.detail, info.state === 'reconnecting', tab.tabId)
   }
   const agent = new Agent({
     term,
@@ -765,7 +773,13 @@ if (primary) void app.whenReady().then(async () => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)
       if (wc && !wc.isDestroyed()) wc.send('agent:event', e)
-      if (e.type === 'proposal') notifier.approval(e.proposalId, term.get(e.tabId)?.session.name ?? 'a session', e.commands.length, !!e.disruptive)
+      if (e.type === 'proposal') notifier.approval(e.proposalId, term.get(e.tabId)?.session.name ?? 'a session', e.commands.length, !!e.disruptive, e.tabId)
+      if (!runStarted.has(e.runId) && e.type !== 'done') runStarted.set(e.runId, Date.now())
+      if (e.type === 'done') {
+        const at = runStarted.get(e.runId)
+        runStarted.delete(e.runId)
+        if (at !== undefined) notifier.answered(e.tabId, term.get(e.tabId)?.session.name ?? 'a session', Date.now() - at, !!e.error)
+      }
     }
   })
   registerAgentIpc(agent, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents))
@@ -820,7 +834,14 @@ if (primary) void app.whenReady().then(async () => {
     settings,
     audit,
     provider: () => ai.provider(),
-    emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('fleet:event', ev),
+    emit: (wc, ev) => {
+      const w = wc as Electron.WebContents
+      if (w.isDestroyed()) return
+      w.send('fleet:event', ev)
+      if (ev.type !== 'run') return
+      if (ev.status === 'running') fleetOwner = w
+      else notifier.fleetDone(ev.devices.filter((d) => !d.excluded).length, Date.now() - ev.startedAt, ev.status)
+    },
     policy: () => ({ fleetMaxConcurrency: policy.locks.fleetMaxConcurrency, fleetMaxTokenBudget: policy.locks.fleetMaxTokenBudget, aiOff: policy.aiOff() })
   })
   registerFleetIpc(fleet)

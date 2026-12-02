@@ -609,6 +609,9 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="notifyDisconnects" label="Unexpected disconnects" hint="A desktop notification when a session drops without you closing it and Netaira is not the focused window.">
                   <Toggle label="Notify on unexpected disconnects" checked={form.notifyDisconnects} onChange={(v) => up('notifyDisconnects', v)} />
                 </Row>
+                <Row k="notifyFinished" label="Long runs finished" hint="A desktop notification when an assistant run of 30 seconds or more, or a fleet run, finishes and Netaira is not the focused window. It names the session, never the answer.">
+                  <Toggle label="Notify when a long run finishes" checked={form.notifyFinished} onChange={(v) => up('notifyFinished', v)} />
+                </Row>
               </Section>
             </>
           )}

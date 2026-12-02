@@ -1,6 +1,7 @@
 import type { StepStatus } from '@shared/types'
 import type { Entry } from './store'
 import { waitingForDecision } from './fold'
+import { elapsed } from '../../lib/time'
 
 /**
  * Pure helpers for the assistant's live status line and step timeline (docs/design/LIVENESS-AI.md,
@@ -38,13 +39,8 @@ export function liveVerb(entries: readonly Entry[], device?: string): string {
   return 'Thinking'
 }
 
-/** Elapsed run time: tenths under a minute ("4.2s"), then m:ss ("1:05"). */
-export function fmtElapsed(ms: number): string {
-  const s = Math.max(0, ms) / 1000
-  if (s < 60) return `${s.toFixed(1)}s`
-  const whole = Math.floor(s)
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
+/** Elapsed run time ("4.2s", "1m 05s"): the app's one duration format (lib/time.ts). */
+export const fmtElapsed = (ms: number): string => elapsed(ms)
 
 /** Output size, SI units: "512 B", "2.1 kB", "1.4 MB". */
 export function fmtBytes(n: number): string {

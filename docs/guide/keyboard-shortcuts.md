@@ -34,6 +34,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Previous tab | `Ctrl+PgUp` | `⌃PgUp` | Yes | `tab.prev` |
 | Move tab up | `Ctrl+Shift+PgUp` | `⌘PgUp` | Yes | `tab.moveLeft` |
 | Move tab down | `Ctrl+Shift+PgDn` | `⌘PgDn` | Yes | `tab.moveRight` |
+| Go to next item that needs you | `Ctrl+Alt+Shift+N` | `⌥⌘N` | Yes | `activity.next` |
 | Focus the pane to the left, right, above or below | `Ctrl+Alt+←/→/↑/↓`, `Ctrl+Alt+Shift+←/→/↑/↓` | `⌃⌥←/→/↑/↓`, `⌥⌘←/→/↑/↓` | Yes | `pane.focus.*` |
 | Go to tab 1 to 8; 9 goes to the last tab | `Alt+1…9`, `Meta+1…9` | `⌥1…9`, `⌘1…9` | No | `tab.goto.*` |
 
@@ -84,7 +85,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | Settings… | `Ctrl+Shift+,` | `⌘,` | Yes | `app.settings` |
 | Keyboard shortcuts | `Ctrl+Shift+/` | `⌘/` | Yes | `app.shortcuts` |
 
-38 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
+39 actions have a default shortcut. Every other action is in the command palette and can be given one in Settings › Keyboard.
 
 <!-- /generated:shortcuts -->
 

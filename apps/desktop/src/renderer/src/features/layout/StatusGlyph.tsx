@@ -1,10 +1,11 @@
-import { Bell, CircleSlash, CircleX, Hand, Loader2, RefreshCw, ShieldOff } from 'lucide-react'
+import { Bell, CircleSlash, CircleX, Hand, Loader2, MessageSquareDot, MessageSquareMore, RefreshCw, ShieldOff } from 'lucide-react'
 import { SessionSignal } from '../terminal/ConnectionStrip'
 import { cn, Tooltip } from '../../design'
-import { findPane, panes, topGlyph, type Glyph } from '../../lib/layout'
+import { findPane, panes, topGlyph, type Glyph, type GlyphInput } from '../../lib/layout'
 import { useUi, type Tab, type Workspace } from '../../store'
 import { useAi } from '../ai/store'
 import { useUnknownPlatform } from '../sessions/PlatformDetect'
+import { useActivity } from '../activity/store'
 
 export const GLYPH_LABEL: Record<Glyph, string> = {
   approval: 'Assistant needs your approval',
@@ -13,7 +14,10 @@ export const GLYPH_LABEL: Record<Glyph, string> = {
   reconnecting: 'Reconnecting…',
   config: 'Configuration mode',
   unknown: 'Platform unknown — AI commands blocked',
+  answered: 'Assistant answered',
+  working: 'Assistant working',
   bell: 'Bell',
+  watch: 'Watch output changed',
   unread: 'New output',
   connecting: 'Connecting…'
 }
@@ -44,7 +48,12 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
         return <ShieldOff className="size-3.5 text-warn" />
       case 'bell':
         return <Bell className="size-3.5 text-fg" />
+      case 'answered':
+        return <MessageSquareDot className="size-3.5 text-accent" />
+      case 'working':
+        return <MessageSquareMore className="size-3.5 text-fg-subtle" />
       case 'unread':
+      case 'watch':
         return <span className="size-1.5 rounded-full bg-accent" />
       case 'connecting':
         return <Loader2 className="size-3.5 animate-spin text-fg-subtle motion-reduce:animate-none" />
@@ -61,17 +70,38 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
 const pendingApproval = (byTab: ReturnType<typeof useAi.getState>['byTab'], tabId: string) =>
   !!byTab[tabId]?.entries.some((e) => e.kind === 'proposal' && e.state === 'pending')
 
+type Flags = Pick<GlyphInput, 'needsApproval' | 'assistantWorking' | 'answered' | 'watchChanged'>
+
+/**
+ * The assistant and activity flags of each tab, for its glyph: an approval, a run in progress, an
+ * unseen answer, an unseen watch change. One selector per store, returning a string, so a streamed
+ * token re-renders nothing.
+ */
+function useFlags(tabIds: string[]): (tabId: string) => Flags {
+  const key = tabIds.join(' ')
+  const ai = useAi((s) => tabIds.map((id) => (pendingApproval(s.byTab, id) ? 'a' : '') + (s.byTab[id]?.runId ? 'w' : '')).join(' '))
+  const seen = useActivity((s) => tabIds.map((id) => (s.finished.some((e) => e.kind === 'answer' && e.tabId === id && !e.failed) ? 'r' : '') + (s.finished.some((e) => e.kind === 'watch' && e.tabId === id) ? 'c' : '')).join(' '))
+  const a = ai.split(' ')
+  const f = seen.split(' ')
+  const ids = key.split(' ')
+  return (tabId) => {
+    const i = ids.indexOf(tabId)
+    const x = (a[i] ?? '') + (f[i] ?? '')
+    return { needsApproval: x.includes('a') || undefined, assistantWorking: x.includes('w') || undefined, answered: x.includes('r') || undefined, watchChanged: x.includes('c') || undefined }
+  }
+}
+
 /** The tab-bar view of a workspace: its title (focused pane's session) and its most urgent glyph. */
 export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyph | undefined; tabs: Tab[]; focused: Tab | undefined } {
   const allTabs = useUi((s) => s.tabs)
-  const byTab = useAi((s) => s.byTab)
   const ids = panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : []))
+  const flags = useFlags(ids)
   const tabs = ids.map((id) => allTabs.find((t) => t.tabId === id)).filter((t): t is Tab => !!t)
   const focusedId = findPane(ws.root, ws.focusedPaneId)?.tabId
   const focused = tabs.find((t) => t.tabId === focusedId)
   const title = focused?.title ?? tabs[0]?.title ?? 'Connect to…'
   const unknown = useUnknownPlatform()
-  const glyph = topGlyph(tabs.map((t) => ({ ...t, needsApproval: pendingApproval(byTab, t.tabId) || undefined, platformUnknown: unknown(t) })))
+  const glyph = topGlyph(tabs.map((t) => ({ ...t, ...flags(t.tabId), platformUnknown: unknown(t) })))
   return { title, glyph, tabs, focused }
 }
 
@@ -81,16 +111,16 @@ export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyp
  * has no open tab.
  */
 export function SessionStatus({ tabs, className }: { tabs: Tab[]; className?: string }): React.JSX.Element | null {
-  const byTab = useAi((s) => s.byTab)
+  const flags = useFlags(tabs.map((t) => t.tabId))
   const unknown = useUnknownPlatform()
   if (!tabs.length) return <SessionSignal />
-  const glyph = topGlyph(tabs.map((t) => ({ ...t, needsApproval: pendingApproval(byTab, t.tabId) || undefined, platformUnknown: unknown(t) })))
+  const glyph = topGlyph(tabs.map((t) => ({ ...t, ...flags(t.tabId), platformUnknown: unknown(t) })))
   const tab = tabs.find((t) => t.state === 'connected') ?? tabs[0]
-  if (glyph && !['connecting', 'down', 'reconnecting', 'unread'].includes(glyph)) return <StatusGlyph glyph={glyph} className={className} />
+  if (glyph && !['connecting', 'down', 'reconnecting', 'unread', 'watch'].includes(glyph)) return <StatusGlyph glyph={glyph} className={className} />
   return <SessionSignal tab={tab} />
 }
 
 export function useTabGlyph(tab: Tab): Glyph | undefined {
-  const approval = useAi((s) => pendingApproval(s.byTab, tab.tabId))
-  return topGlyph([{ ...tab, needsApproval: approval }])
+  const flags = useFlags([tab.tabId])
+  return topGlyph([{ ...tab, ...flags(tab.tabId) }])
 }

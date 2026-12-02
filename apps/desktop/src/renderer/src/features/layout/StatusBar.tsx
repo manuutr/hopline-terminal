@@ -25,6 +25,10 @@ import { UPDATE_READY_TEXT } from '@shared/privacy'
 import { toggleLine, useSerialLines } from '../terminal/serial-lines'
 import { cn } from '../../design'
 import { TftpStatusItem } from '../tftp/TftpDialog'
+import { ActivityStatus } from '../activity/ActivityStatus'
+import { fleetSummary } from '../fleet/summary'
+import { useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 /**
  * Every clickable status-bar item: quiet text, a hover and press fill; focus shows the global
@@ -110,6 +114,30 @@ function SerialLinesItem({ tab }: { tab: Tab }): React.JSX.Element | null {
   )
 }
 
+/**
+ * A fleet run whose view is closed keeps going (and spending tokens) (review P1-8): "Fleet · Running ·
+ * 3/5 devices · 1:12", ticking once a second. A click reopens the view. A finished run moves to the
+ * activity list's Finished group.
+ */
+function FleetItem(): React.JSX.Element | null {
+  const away = useFleet((s) => isRunning(s) && !s.open)
+  const run = useFleet(useShallow((s) => ({ status: s.status, lanes: s.lanes, startedAt: s.startedAt, endedAt: s.endedAt })))
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!away) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [away])
+  if (!away) return null
+  return (
+    <Tooltip label="A fleet investigation is still running and using tokens. Click to show it." side="top">
+      <button data-testid="fleet-status-item" className={cn(item, 'tabular-nums text-accent hover:text-accent')} onClick={() => useFleet.getState().show()}>
+        <Network className="size-3" /> Fleet · {fleetSummary(run, now)}
+      </button>
+    </Tooltip>
+  )
+}
+
 /** The focused tab's platform: what was detected (click to change), or why the AI is blocked. */
 function TabPlatformChip({ tab }: { tab: Tab }): React.JSX.Element | null {
   const p = useTabPlatform(tab)
@@ -149,9 +177,6 @@ export function StatusBar(): React.JSX.Element {
   const policyName = useTrust((s) => (s.policy.state === 'active' ? s.policy.name : null))
   // Shown while a rule keeps the assistant on-device (main enforces it; this only says so).
   const localOnly = localOnlySource({ assistantLocalOnly: policyLocalOnly }, settings)
-  // A fleet run keeps going (and spending tokens) when its view is closed (review P1-8): say so here,
-  // and reopen the view on a click.
-  const fleetAway = useFleet((s) => isRunning(s) && !s.open)
   // P1-14: an empty (launcher) pane is focused: describe the workspace's other live session instead.
   const ws = useUi(activeWorkspace)
   const fallback = useUi((s) => {
@@ -167,7 +192,8 @@ export function StatusBar(): React.JSX.Element {
     catch (err) { notifyError('Could not copy the connection address', err) }
   }
   const toggleReadOnly = async () => {
-    if (!settings || readOnlyLocked) return
+    if (!settings) return
+    if (readOnlyLocked) return void toast.info('Read-only mode is managed by policy', { description: 'Your administrator turned it on. Ask them to change it.' })
     try { useUi.getState().setSettings(await window.netaira.settings.update({ aiReadOnly: !settings.aiReadOnly })) }
     catch (err) { notifyError('Could not change read-only mode', err) }
   }
@@ -195,6 +221,7 @@ export function StatusBar(): React.JSX.Element {
         </span>
       )}
       <span className="flex-1" />
+      <ActivityStatus className={item} />
       {focusedTab && <FocusedVitals tab={focusedTab} />}
       {model && (
         <Tooltip label={model.title} side="top">
@@ -222,13 +249,7 @@ export function StatusBar(): React.JSX.Element {
       )}
       <TftpStatusItem className={item} />
       <UpdateItem />
-      {fleetAway && (
-        <Tooltip label="A fleet investigation is still running and using tokens. Click to show it." side="top">
-          <button data-testid="fleet-status-item" className={cn(item, 'text-accent hover:text-accent')} onClick={() => useFleet.getState().show()}>
-            <Network className="size-3" /> Fleet · running
-          </button>
-        </Tooltip>
-      )}
+      <FleetItem />
       {vault?.mode === 'session' && (
         <Tooltip label="Session-only vault: saved passwords and keys are forgotten when Netaira quits. Set a master password in Settings → Security." side="top">
           <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSettings('vaultMode')}>
@@ -257,23 +278,30 @@ export function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
       {settings && (
-        <div className="flex items-center">
-          <Tooltip label={readOnlyLocked ? 'Managed by policy' : 'Toggle read-only mode'} side="top">
-            <button aria-label="Toggle read-only mode" aria-pressed={settings.aiReadOnly} disabled={readOnlyLocked} onClick={() => void toggleReadOnly()} className={cn(item, 'w-6 justify-center px-0 text-fg-muted')}>
-              {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3 text-warn" />}
-            </button>
-          </Tooltip>
-        <Tooltip label={`${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF}${readOnlyLocked ? ' Managed by policy.' : ''}`} side="top">
+        // One control (review: the icon toggled, the word beside it opened Settings). A click turns
+        // read-only mode on or off; the tooltip names where the setting lives. Locked by policy, it
+        // changes nothing and says so.
+        <Tooltip
+          label={
+            readOnlyLocked
+              ? `${READ_ONLY_ON} Managed by policy.`
+              : `${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF} Click to turn it ${settings.aiReadOnly ? 'off' : 'on'}. Also in Settings → Assistant → Read-only mode.`
+          }
+          side="top"
+        >
           <button
             data-testid="read-only-status"
             data-managed={readOnlyLocked || undefined}
-            className={cn(item, settings.aiReadOnly ? 'text-accent hover:text-accent' : 'text-warn hover:text-warn')}
-            onClick={() => openSettings('aiReadOnly')}
+            aria-label="Read-only mode"
+            aria-pressed={settings.aiReadOnly}
+            aria-disabled={readOnlyLocked || undefined}
+            onClick={() => void toggleReadOnly()}
+            className={cn(item, settings.aiReadOnly ? 'text-accent hover:text-accent' : 'text-warn hover:text-warn', readOnlyLocked && 'cursor-default')}
           >
+            {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
             {settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}
           </button>
         </Tooltip>
-        </div>
       )}
       <span className="flex items-center gap-1">
         <Kbd keys={sc('palette.open') ?? 'Mod+K'} /> commands

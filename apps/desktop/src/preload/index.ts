@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
+import type { AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, RevealTarget, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
@@ -395,7 +395,8 @@ const api: NetairaApi = {
       export: (sets) => inv('ux:rules:export', sets)
     },
     importPersona: () => inv('ux:persona:import'),
-    onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
+    onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb),
+    onReveal: (cb) => on<[RevealTarget]>('app:reveal', cb)
   },
   ...(__NETAIRA_DEV_LAB__ ? { lab: {
     info: () => inv<{ running: boolean; sessionIds: string[] }>('lab:info'),

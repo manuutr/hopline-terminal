@@ -150,7 +150,8 @@ test('fleet: palette and tree entry points, lanes, verified evidence, merged ans
   await expect(lane('core-sw1').getByTestId('evidence-line')).toContainText('10.0.0.2')
   await expect(lane('core-sw1').getByTestId('report-flag').first()).toContainText('1 evidence line(s) dropped')
   await expect(view.getByTestId('fleet-answer')).toContainText('is Idle')
-  await expect(view.getByTestId('fleet-usage')).toContainText(/3 devices · .* \/ 400k tok/)
+  await expect(view.getByTestId('fleet-status')).toHaveText(/^Finished · 3 devices · \d+(m \d\d)?s$/)
+  await expect(view.getByTestId('fleet-usage')).toContainText(/ \/ 400k tok/)
   if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/fleet-run.png` })
 
   // Audit: every row is fleet, one run, a lane each; nothing but reads executed; reload blocked; the relayed task refused.

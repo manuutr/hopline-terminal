@@ -32,6 +32,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | --- | --- | --- | --- |
 | **Approvals waiting** | A desktop notification when the assistant waits for your approval and Netaira is not the focused window. | On | `notifyApprovals`<br>`netaira://settings/notifications/notifyApprovals` |
 | **Unexpected disconnects** | A desktop notification when a session drops without you closing it and Netaira is not the focused window. | On | `notifyDisconnects`<br>`netaira://settings/notifications/notifyDisconnects` |
+| **Long runs finished** | A desktop notification when an assistant run of 30 seconds or more, or a fleet run, finishes and Netaira is not the focused window. It names the session, never the answer. | Off | `notifyFinished`<br>`netaira://settings/notifications/notifyFinished` |
 
 ### Assistant
 
@@ -152,6 +153,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-67 settings in 14 sections.
+68 settings in 14 sections.
 
 <!-- /generated:settings -->

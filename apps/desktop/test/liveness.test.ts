@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BlockTracker, QUIET_MS, type BufferLike, type MarkerLike, type TermLike } from '../src/renderer/src/lib/blocks'
-import { capTail, catchUpText, countChunk, diffCounters, formatClock, newCounters, shouldCatchUp } from '../src/renderer/src/lib/catchup'
+import { capTail, catchUpText, countChunk, diffCounters, newCounters, shouldCatchUp } from '../src/renderer/src/lib/catchup'
 import { pushSample, RTT_SAMPLES, sparkPoints } from '../src/renderer/src/lib/rtt-history'
 import { cliModeLabel } from '../src/renderer/src/lib/layout'
 
@@ -154,13 +154,7 @@ describe('catch-up counting', () => {
   })
 })
 
-describe('clock and sparkline', () => {
-  it('formats running time', () => {
-    expect(formatClock(7_400)).toBe('0:07')
-    expect(formatClock(72_000)).toBe('1:12')
-    expect(formatClock(3_723_000)).toBe('1:02:03')
-  })
-
+describe('sparkline', () => {
   it('keeps the last 60 samples', () => {
     let ring: number[] | undefined
     for (let i = 0; i < 70; i++) ring = pushSample(ring, i)

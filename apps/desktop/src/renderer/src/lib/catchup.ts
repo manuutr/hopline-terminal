@@ -51,14 +51,6 @@ export function catchUpText(since: number, diff: OutputCounters): string {
   return parts.join(' · ')
 }
 
-/** Running time as a clock: `0:07`, `1:12`, `1:02:03`. */
-export function formatClock(ms: number): string {
-  const sec = Math.max(0, Math.floor(ms / 1000))
-  const s = String(sec % 60).padStart(2, '0')
-  if (sec < 3600) return Math.floor(sec / 60) + ':' + s
-  return Math.floor(sec / 3600) + ':' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ':' + s
-}
-
 /** Cap text for the model by keeping its tail (the newest output), with a note of what was cut. */
 export function capTail(text: string, max: number): string {
   if (text.length <= max) return text

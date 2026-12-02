@@ -7,6 +7,7 @@ import {
   focusAfterClose,
   focusDirection,
   glyphsFor,
+  GLYPH_PRIORITY,
   normalizeSizes,
   pane,
   paneOfTab,
@@ -274,6 +275,18 @@ describe('status glyphs', () => {
     expect(glyphsFor({ state: 'down', detail: 'closed', unread: true })).toEqual(['down', 'unread'])
     expect(glyphsFor({ state: 'reconnecting', bell: true })).toEqual(['reconnecting', 'bell'])
     expect(glyphsFor({ state: 'connected' })).toEqual([])
+  })
+
+  it('ranks the assistant glyphs below approval, auth and down, and above plain new output', () => {
+    expect(glyphsFor({ state: 'connected', answered: true, assistantWorking: true, watchChanged: true, unread: true })).toEqual(['answered', 'working', 'watch', 'unread'])
+    expect(glyphsFor({ state: 'connected', needsApproval: true, assistantWorking: true })).toEqual(['approval', 'working'])
+    expect(glyphsFor({ state: 'down', detail: 'Authentication failed', answered: true })).toEqual(['auth', 'answered'])
+    expect(topGlyph([{ state: 'connected', assistantWorking: true }, { state: 'down' }])).toBe('down')
+    expect(topGlyph([{ state: 'connected', answered: true }, { state: 'connected', assistantWorking: true }])).toBe('answered')
+    expect(topGlyph([{ state: 'connected', unread: true }, { state: 'connected', watchChanged: true }])).toBe('watch')
+    const rank = (g: (typeof GLYPH_PRIORITY)[number]) => GLYPH_PRIORITY.indexOf(g)
+    for (const g of ['answered', 'working'] as const) for (const above of ['approval', 'auth', 'down'] as const) expect(rank(g)).toBeGreaterThan(rank(above))
+    expect(rank('working')).toBeLessThan(rank('unread'))
   })
 
   it('shows config mode only while connected', () => {

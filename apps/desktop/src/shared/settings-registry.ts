@@ -111,6 +111,7 @@ export const SETTINGS: readonly SettingDef[] = [
   // Workspace → Notifications
   { key: 'notifyApprovals', section: 'notifications', label: 'Approvals waiting', keywords: 'desktop notification alert approve proposal' },
   { key: 'notifyDisconnects', section: 'notifications', label: 'Unexpected disconnects', keywords: 'desktop notification alert dropped connection lost' },
+  { key: 'notifyFinished', section: 'notifications', label: 'Long runs finished', keywords: 'desktop notification alert assistant answer done fleet run finished complete' },
   // Themes and fonts
   { key: 'themeLibrary', section: 'themes', label: 'Terminal palettes', keywords: 'browse preset theme dark light colours colors preview' },
   { key: 'themeGenerator', section: 'themes', label: 'Theme generator', keywords: 'oklch custom colours colors accent create' },

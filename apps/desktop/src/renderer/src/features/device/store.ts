@@ -171,6 +171,9 @@ export function forgetTab(tabId: string): void {
 // ------------------------------------------------------------------ watch
 
 let listening = false
+/** Told when a watch read changed lines (the activity list's Finished row and tab dot). */
+let onWatchChange: ((tabId: string) => void) | undefined
+export const setWatchChangeListener = (f: (tabId: string) => void): void => void (onWatchChange = f)
 /** Listen for watch reads once per window, and pick up watches that survived a reload. */
 export function listenWatches(): void {
   if (listening) return
@@ -181,7 +184,10 @@ export function listenWatches(): void {
     if (e.done) return setFor('watches', e.tabId, { ...w, ended: e.reason ?? 'stopped' })
     const info = { ...w.info, runs: e.run ?? w.info.runs }
     setFor('watches', e.tabId, { ...w, info, reads: [...w.reads, e].slice(-MAX_READS) })
-    if (e.changedCount) announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed`)
+    if (e.changedCount) {
+      announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed`)
+      onWatchChange?.(e.tabId)
+    }
   })
   void window.netaira.watch.list().then((list) => {
     for (const info of list) if (!useDevice.getState().watches[info.tabId]) setFor('watches', info.tabId, { info, reads: [] })

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
 import type { FleetReport, LaneStatus } from '@shared/fleet'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
-import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select } from '../../design'
+import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip } from '../../design'
 import { Divider } from '../../design/Divider'
 import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { notifyError } from '../../lib/connect'
@@ -19,6 +19,7 @@ import { useStickToBottom } from '../ai/useStickToBottom'
 import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope, startRun, stopLane, stopRun, subscribeFleet, toggleSelected, useFleet, type Lane, type Picked } from './store'
 import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
+import { fleetSummary } from './summary'
 
 /**
  * Fleet run (F10, read-only): pick a scope, ask one question, watch one lane per device and the
@@ -87,11 +88,6 @@ export async function confirmStopRun(): Promise<void> {
 const LANE_W = 264
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : String(n))
-const fmtElapsed = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  return s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s` : `${s}s`
-}
-
 // ------------------------------------------------------------------ scope step
 
 function ScopePicker(): React.JSX.Element {
@@ -115,14 +111,13 @@ function ScopePicker(): React.JSX.Element {
     const on = own || !!by
     // A device seed replaces this list: its rows read as inactive (fg-subtle, AA), not faded.
     const idle = !!picked.seed
-    return (
+    const button = (
       <button
         key={`${kind}:${id}`}
         role="checkbox"
         aria-checked={on}
         data-kind={kind}
         data-via={by ? 'true' : undefined}
-        title={by ? `Included by ${by}` : undefined}
         onClick={() => toggle(kind, id)}
         className={cn(
           'flex h-7 w-full items-center gap-2 rounded px-2 text-left text-sm outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring [&_svg]:size-3.5',
@@ -138,6 +133,7 @@ function ScopePicker(): React.JSX.Element {
         {hint && <span className="shrink-0 font-mono text-2xs text-fg-subtle">{hint}</span>}
       </button>
     )
+    return by ? <Tooltip key={`${kind}:${id}`} label={`Included by ${by}`} side="right">{button}</Tooltip> : button
   }
   const section = (title: string, items: React.ReactNode[]) =>
     items.length ? (
@@ -463,9 +459,11 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
         <span className={cn('ml-auto shrink-0 text-2xs', STATUS_TONE[lane.status])}>{STATUS_TEXT[lane.status]}</span>
         {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until ?? (runLive ? undefined : runEnded)} live={lane.until === undefined && runLive} className="shrink-0 text-2xs text-fg-subtle" />}
         {active && (
-          <button aria-label={`Stop ${lane.name}`} title="Stop this device (Esc)" onClick={() => void confirmStopLane(lane.name)} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle outline-none hover:bg-hover hover:text-danger focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3">
-            <Square />
-          </button>
+          <Tooltip label="Stop this device" shortcut="Escape">
+            <button aria-label={`Stop ${lane.name}`} onClick={() => void confirmStopLane(lane.name)} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle outline-none hover:bg-hover hover:text-danger focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3">
+              <Square />
+            </button>
+          </Tooltip>
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2.5 py-2">
@@ -494,8 +492,7 @@ function RunHeader(): React.JSX.Element {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [running])
-  const elapsed = (endedAt ?? now) - startedAt
-  const n = lanes.filter((l) => !l.excluded).length
+  const summary = fleetSummary({ status, lanes, startedAt, endedAt }, now)
   // The meter's own figure (output and cache weighted as the budget counts them), so the header and the stop agree.
   const total = usage.metered
   return (
@@ -504,11 +501,16 @@ function RunHeader(): React.JSX.Element {
         {asked}
       </span>
       <span data-testid="fleet-usage" className={cn('shrink-0 font-mono text-2xs tabular-nums', budgetTokens && total >= budgetTokens * 0.8 ? 'text-warn' : 'text-fg-muted')}>
-        <Roll value={n} /> device{n === 1 ? '' : 's'} · {fmtElapsed(elapsed)} · <Roll value={fmtTokens(total)} /> / {fmtTokens(budgetTokens)} tok{usage.costUsd !== null ? ` · ~$${usage.costUsd.toFixed(2)}` : ''}
+        <Roll value={fmtTokens(total)} /> / {fmtTokens(budgetTokens)} tok{usage.costUsd !== null ? ` · ~$${usage.costUsd.toFixed(2)}` : ''}
       </span>
-      <span data-testid="fleet-status" data-status={status} className={cn('shrink-0 text-xs', status === 'error' ? 'text-danger' : status === 'done' ? 'text-ok' : 'text-fg-muted')} title={error}>
-        {status === 'starting' ? 'starting' : status}
-      </span>
+      {(() => {
+        const el = (
+          <span data-testid="fleet-status" data-status={status} className={cn('shrink-0 text-xs tabular-nums', status === 'error' ? 'text-danger' : status === 'done' ? 'text-ok' : 'text-fg-muted')}>
+            {summary}
+          </span>
+        )
+        return error ? <Tooltip label={error}>{el}</Tooltip> : el
+      })()}
       {running ? (
         <Button variant="danger" size="sm" onClick={() => void confirmStopRun()} disabled={stopAsked} aria-keyshortcuts="Control+Shift+. Meta+.">
           <Square />
@@ -542,11 +544,13 @@ function StatusGrid({ lanes }: { lanes: Lane[] }): React.JSX.Element {
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-2">
         {lanes.map((l, i) => (
           <li key={`${i}:${l.name}`}>
-            <button data-grid-lane={l.name} data-status={l.status} onClick={() => go(l.name)} title={`${l.name}: ${STATUS_TEXT[l.status]}`} className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring">
-              <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[l.status])} />
-              <span className="min-w-0 flex-1 truncate text-fg-muted">{l.name}</span>
-              <span className={cn('shrink-0', STATUS_TONE[l.status])}>{STATUS_TEXT[l.status]}</span>
-            </button>
+            <Tooltip label={`${l.name}: ${STATUS_TEXT[l.status]}`}>
+              <button data-grid-lane={l.name} data-status={l.status} onClick={() => go(l.name)} className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring">
+                <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[l.status])} />
+                <span className="min-w-0 flex-1 truncate text-fg-muted">{l.name}</span>
+                <span className={cn('shrink-0', STATUS_TONE[l.status])}>{STATUS_TEXT[l.status]}</span>
+              </button>
+            </Tooltip>
           </li>
         ))}
       </ul>
@@ -591,7 +595,7 @@ function RunStep(): React.JSX.Element {
           {lanes
             .filter((l) => l.excluded)
             .map((l) => (
-              <li key={`x:${l.name}`} data-lane={l.name} data-status="excluded" title={l.excluded}>
+              <li key={`x:${l.name}`} data-lane={l.name} data-status="excluded">
                 <span className="text-fg-muted">{l.name}</span> not in this run: {l.excluded}
               </li>
             ))}
