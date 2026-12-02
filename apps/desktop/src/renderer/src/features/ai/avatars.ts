@@ -1,25 +1,27 @@
 import { PERSONA_LIMITS, type BuiltinAvatar } from '@shared/persona'
-import aira from '../../assets/avatars/aira.svg'
-import reviewer from '../../assets/avatars/reviewer.svg'
-import teacher from '../../assets/avatars/teacher.svg'
-import terse from '../../assets/avatars/terse.svg'
-import bgp from '../../assets/avatars/bgp.svg'
-import interfaces from '../../assets/avatars/interfaces.svg'
-import wireless from '../../assets/avatars/wireless.svg'
-import vpn from '../../assets/avatars/vpn.svg'
-import capture from '../../assets/avatars/capture.svg'
-import mop from '../../assets/avatars/mop.svg'
-import rollback from '../../assets/avatars/rollback.svg'
-import hardening from '../../assets/avatars/hardening.svg'
-import firewall from '../../assets/avatars/firewall.svg'
-import docs from '../../assets/avatars/docs.svg'
-import handover from '../../assets/avatars/handover.svg'
-import translator from '../../assets/avatars/translator.svg'
+import aira from '../../assets/avatars/aira.webp'
+import reviewer from '../../assets/avatars/reviewer.webp'
+import teacher from '../../assets/avatars/teacher.webp'
+import terse from '../../assets/avatars/terse.webp'
+import bgp from '../../assets/avatars/bgp.webp'
+import interfaces from '../../assets/avatars/interfaces.webp'
+import wireless from '../../assets/avatars/wireless.webp'
+import vpn from '../../assets/avatars/vpn.webp'
+import capture from '../../assets/avatars/capture.webp'
+import mop from '../../assets/avatars/mop.webp'
+import rollback from '../../assets/avatars/rollback.webp'
+import hardening from '../../assets/avatars/hardening.webp'
+import firewall from '../../assets/avatars/firewall.webp'
+import docs from '../../assets/avatars/docs.webp'
+import handover from '../../assets/avatars/handover.webp'
+import translator from '../../assets/avatars/translator.webp'
 
 /**
- * The built-in persona avatars, keyed by id (`builtin:aira`…). Original art made for Netaira; swap
- * a file in assets/avatars to change one. Vite serves them as files or data: URLs, both allowed by
- * the renderer's CSP. They are only ever drawn through <img>, so an SVG never runs as a document.
+ * The built-in persona avatars, keyed by id (`builtin:aira`…): the mascot family, one illustrated
+ * animal per job, original art made for Netaira (docs/design/VISUAL-DIRECTION.md, "Mascots"). Each
+ * is a 256 px WebP tile with a pastel ground and 22% rounded corners, transparent outside them;
+ * PersonaAvatar clips to the same shape. They are bigger than Vite's inline limit, so the build
+ * emits them as hashed files under the renderer's own origin ('self' in the CSP's img-src).
  */
 export const AVATARS: Record<BuiltinAvatar, { src: string; label: string }> = {
   'builtin:aira': { src: aira, label: 'Aira' },
@@ -50,6 +52,9 @@ export function avatarSrc(avatar: string | undefined): string {
 /**
  * An uploaded picture as a square PNG data URL, centre-cropped and drawn at 96 px (then smaller if
  * the PNG would pass the 24 KB cap). Main checks the result again (signature, size, dimensions).
+ * The crop stays a full square, not pre-rounded: PersonaAvatar rounds every avatar the same way when
+ * it draws it, so an upload matches the mascot tiles at every size, and the stored PNG has no
+ * transparent corners to fight a later shape change.
  */
 export async function downscaleAvatar(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file)

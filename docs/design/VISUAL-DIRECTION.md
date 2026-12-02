@@ -47,7 +47,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 - Spacing uses a 4 px grid. Rows are 28 px dense or 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
 - The title bar is 36 px and the status bar 22 px. The terminal's inner padding is 8 px.
-- Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12.
+- Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12. Persona avatars are the exception: a rounded square at 22 % of their size (`rounded-[22%]`), the mascot tiles' own corner, at every size (see "Mascots").
 - Floating layers get their edge from the shadow ring, never from a `border` on top of it:
 
 | Token | Use | Dark | Light |
@@ -105,6 +105,31 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
 - **Rim** (`.ai-rim`) is a 1 px conic ring drawn by a masked pseudo-element. It is faint at rest and turns once every 4 s while `data-ai-busy` is set.
 - **Motion.** Only opacity, `rotate` and the registered `--ai-angle` animate, never JS frames. Reduced motion stops every turn and breath, which leaves a still gradient.
 - **No refraction.** An SVG `feTurbulence` + `feDisplacementMap` filter in `backdrop-filter: url(#…)` renders in Electron 45. At a 24 px blur the distortion cannot be seen, and at low blur it makes the terminal look broken, so it is not used.
+
+## Mascots (persona avatars)
+
+The built-in persona avatars are a family of illustrated animal mascots, one per job. They replaced flat SVG creatures that looked cheap. Each is a 256 px WebP tile: a pastel ground, a 22 % corner radius and transparent outside it, the animal front-on and centred with one prop that says what it does. The app draws every avatar (built-in or uploaded) as a rounded square with the same 22 % radius, never a circle, with `object-cover`. Uploaded pictures are centre-cropped to a full square PNG (96 px) and rounded only when drawn, so they sit with the mascots at 16 to 56 px.
+
+| Persona | Mascot | Why |
+|---|---|---|
+| Aira | Red panda with a headset | The calm senior on the support line |
+| Change reviewer | Tortoise with reading glasses | Slow, careful, reads every line |
+| Teacher | Owl with spectacles | Explains the why |
+| Terse | Calm black cat | Says little, misses nothing |
+| BGP doctor | Fox with a stethoscope | Diagnoses sessions and paths |
+| Link & interface medic | Rabbit with a patch cable | Lives at the port |
+| Wireless RF helper | Bat with radio waves | Hears the air |
+| VPN & IPsec fixer | Mole with a helmet and padlock | Works in the tunnels |
+| Capture analyst | Raccoon with a magnifier | Goes through every packet |
+| MOP writer | Beaver with a clipboard | Builds the plan step by step |
+| Rollback planner | Armadillo with an undo arrow | Armoured, always has a way back |
+| Hardening auditor | Hedgehog with a shield | Spikes out, defaults locked down |
+| Firewall rule reviewer | Badger with a gatekeeper cap | Guards the gate, stubborn about rules |
+| Network documenter | Elephant with a notebook | Never forgets |
+| Shift handover | Meerkat with coffee | On watch, hands over the shift |
+| Vendor translator | Parrot with speech bubbles | Speaks every CLI |
+
+New mascots must match this set: the same soft illustrated style, line weight and front-on framing, a distinct pastel ground, one animal and one prop that says the job, 256 px WebP with transparent corners, under 24 KB. Original art only: no existing characters or brand mascots. Mascots appear only where persona avatars do (see "Do and don't"); never in the transcript, on safety surfaces or as decoration.
 
 ## Terminal themes
 

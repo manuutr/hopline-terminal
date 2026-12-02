@@ -6,9 +6,9 @@ import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
 import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
 
-/** A persona's avatar: always an <img> (an SVG is never inlined), round, decorative next to its name. */
+/** A persona's avatar: always an <img>, a rounded square (22%, the mascot tiles' own corner), decorative next to its name. */
 export function PersonaAvatar({ avatar, size = 20, className }: { avatar: string | undefined; size?: number; className?: string }): React.JSX.Element {
-  return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-full object-cover', className)} style={{ width: size, height: size }} />
+  return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-[22%] object-cover', className)} style={{ width: size, height: size }} />
 }
 
 /**
@@ -123,9 +123,9 @@ function AvatarPicker({ avatar, onChange, onError }: { avatar: string; onChange:
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Change avatar" data-testid="persona-avatar" className="group relative mt-0.5 rounded-full outline-offset-2 transition-transform duration-[var(--dur-fast)] active:scale-[0.97]">
+        <button type="button" aria-label="Change avatar" data-testid="persona-avatar" className="group relative mt-0.5 rounded-[22%] outline-offset-2 transition-transform duration-[var(--dur-fast)] active:scale-[0.97]">
           <PersonaAvatar avatar={avatar} size={52} />
-          <span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity duration-[var(--dur-fast)] group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute inset-0 grid place-items-center rounded-[22%] bg-black/45 text-white opacity-0 transition-opacity duration-[var(--dur-fast)] group-hover:opacity-100 group-focus-visible:opacity-100">
             <ImageUp className="size-4" />
           </span>
         </button>
@@ -139,7 +139,7 @@ function AvatarPicker({ avatar, onChange, onError }: { avatar: string; onChange:
                 aria-label={`${AVATARS[a].label} avatar`}
                 aria-pressed={avatar === a}
                 onClick={() => onChange(a)}
-                className={cn('grid place-items-center rounded-full p-0.5 outline-offset-1 hover:bg-hover', avatar === a && 'ring-2 ring-accent')}
+                className={cn('grid place-items-center rounded-[22%] p-0.5 outline-offset-1 hover:bg-hover', avatar === a && 'ring-2 ring-accent')}
               >
                 <PersonaAvatar avatar={a} size={40} />
               </button>
