@@ -3,9 +3,10 @@ import { MOD, expect, sizeWindow, test, type Netaira } from './fixtures'
 
 /**
  * Manual evidence for layout and visual passes (skipped in the normal suite). Set NETAIRA_REFRESH_SHOTS
- * to a directory and NETAIRA_REFRESH_TAG to a prefix (before / after): for dark and light it saves the
- * empty launcher, the main view (terminal + assistant, a background approval in the status bar) and the
- * status bar alone, at 1440×900 and 1100×700, and writes the terminal's cols × rows to grid.json.
+ * to a directory and NETAIRA_REFRESH_TAG to a prefix (before / after). For dark, light and high
+ * contrast it saves the empty launcher, the main view (terminal + assistant, a background approval in
+ * the status bar) and the status bar alone at 1440×900 and 1100×700, the main view at 900×640 and the
+ * workspace chat at 1440×900, and writes the terminal's cols × rows to <tag>-<theme>-grid.json.
  */
 const DIR = process.env['NETAIRA_REFRESH_SHOTS']
 const TAG = process.env['NETAIRA_REFRESH_TAG'] ?? 'shot'
@@ -16,7 +17,7 @@ async function settle(page: Page) {
   await page.waitForTimeout(400)
 }
 
-for (const theme of ['dark', 'light'] as const) {
+for (const theme of ['dark', 'light', 'contrast'] as const) {
   test(`visual capture: ${theme}`, async ({ hop }: { hop: Netaira }) => {
     test.skip(!DIR)
     test.setTimeout(120_000)

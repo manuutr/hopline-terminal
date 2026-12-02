@@ -193,18 +193,18 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       {blind && <p role="status" data-testid="image-blind" className="mt-1 px-1.5 text-xs text-warn">{blind}</p>}
       {imageNote && <p role="status" data-testid="image-note" className="mt-1 px-1.5 text-xs text-fg-muted">{imageNote}</p>}
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      {/* The attach row: icon and label; icons only (the name and a tooltip stay) when the panel is narrow. */}
+      {/* The attach row: icon and label; icons only when the panel is narrow (the label stays for screen readers, a tooltip for the pointer). */}
       <div className="@container/attach mt-1 flex min-w-0 items-center gap-1">
         <Tooltip label={attachment ? 'Replace attached output' : 'Attach command output'} side="top">
-          <button type="button" aria-label={attachment ? 'Replace attached output' : 'Attach command output'} className={attachButton} onClick={attach}>
-            <Paperclip aria-hidden className="size-4" /><span aria-hidden className="hidden @min-[400px]/attach:inline">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
+          <button type="button" className={attachButton} onClick={attach}>
+            <Paperclip aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
           </button>
         </Tooltip>
         {!locks.assistantImagesDisabled && (
           <>
             <Tooltip label="Attach image" side="top">
-              <button type="button" aria-label="Attach image" disabled={images.length >= IMAGE_LIMITS.perMessage} className={attachButton} onClick={() => imageFile.current?.click()}>
-                <ImagePlus aria-hidden className="size-4" /><span aria-hidden className="hidden @min-[400px]/attach:inline">Attach image</span>
+              <button type="button" disabled={images.length >= IMAGE_LIMITS.perMessage} className={attachButton} onClick={() => imageFile.current?.click()}>
+                <ImagePlus aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">Attach image</span>
               </button>
             </Tooltip>
             <input ref={imageFile} data-testid="image-file" type="file" multiple accept={IMAGE_MEDIA_TYPES.join(',')} className="hidden" onChange={(e) => {

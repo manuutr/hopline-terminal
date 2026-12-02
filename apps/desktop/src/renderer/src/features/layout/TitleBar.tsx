@@ -22,7 +22,7 @@ export function TitleBar(): React.JSX.Element {
     <header
       data-titlebar=""
       // Empty title-bar space drags the window. Controls opt out.
-      className="relative flex h-[var(--titlebar-h)] shrink-0 select-none items-stretch bg-base [-webkit-app-region:drag]"
+      className="relative flex h-[var(--titlebar-h)] shrink-0 select-none items-stretch bg-app [-webkit-app-region:drag]"
       // Double-click on empty bar space maximises. Windows and macOS do it themselves (the page never
       // sees that double-click); Linux window managers may not, so it is done here there.
       onDoubleClick={(e) => {

@@ -9,7 +9,7 @@ export const AI_INSET = 'px-3'
 
 /** A header pill (model, read-only / changes allowed): the same height, radius and type. */
 export const headerPill =
-  'flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-2xs font-medium transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active'
+  'flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-2xs font-medium transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active'
 
 /** The composer field: rounded, the send button inside it. */
 export const composerField =

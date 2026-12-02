@@ -118,7 +118,7 @@
    * a small gap apart. The base is the title bar, the status bar and the gaps; it sits one step below
    * every panel. The edge is a soft inset ring drawn over the card, so it takes no pixels from the grid.
    */
-  --c-base: #ebebee;
+  --c-app: #ebebee;
   --c-panel-edge: rgb(20 22 26 / 0.07);
   --panel-gap: 4px;
   --panel-radius: 8px;
@@ -162,7 +162,7 @@
   --shadow-dialog: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.22), 0 20px 48px -12px rgb(0 0 0 / 0.45), 0 0 0 1px var(--c-line-strong);
   --shadow-toast: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 8px rgb(0 0 0 / 0.2), 0 12px 32px -8px rgb(0 0 0 / 0.38), 0 0 0 1px var(--c-line-strong);
 
-  --c-base: #08090a;
+  --c-app: #08090a;
   --c-panel-edge: rgb(255 255 255 / 0.06);
 
   --term-bg: #0d0e10;
@@ -177,7 +177,7 @@
   --c-raised: #18191c;
   --c-overlay: #212226;
   --c-float: #2a2b2f;
-  --c-base: #000000;
+  --c-app: #000000;
   --c-panel-edge: #89949e;
   --c-line: #89949e;
   --c-line-strong: #b6c0cb;
@@ -265,7 +265,7 @@
   --color-surface-4: var(--c-float);
   --color-info: var(--c-info);
   --color-canvas: var(--c-canvas);
-  --color-base: var(--c-base);
+  --color-app: var(--c-app);
   --color-surface: var(--c-surface);
   --color-raised: var(--c-raised);
   --color-overlay: var(--c-overlay);

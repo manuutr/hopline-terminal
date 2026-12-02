@@ -199,7 +199,7 @@ export function StatusBar(): React.JSX.Element {
   }
   const model = settings?.aiConfigured ? providerLabel(settings) : null
   return (
-    <div className="status-bar flex h-6 shrink-0 items-center gap-3 bg-base px-2 text-2xs text-fg-subtle">
+    <div className="status-bar flex h-6 shrink-0 items-center gap-3 bg-app px-2 text-2xs text-fg-subtle">
       {tab && session ? (
         <span className="flex items-center gap-1.5">
           <ConnectionDetails tab={tab} name={session.name} />

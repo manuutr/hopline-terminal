@@ -6,8 +6,8 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 
 ## Principles
 
-1. **The terminal is the hero.** It runs edge to edge under the title bar, with no card, border or rounded corner around it. The only inset is 8 px of inner padding. Chrome is the same colour as the terminal, so the window reads as one surface.
-2. **Chrome recedes.** The title bar holds the tabs. The sidebar is hidden while a tab is open and comes back with a shortcut. The status bar is 22 px of quiet text. Panels are separated by 1 px low-contrast lines or a single background step, never both.
+1. **The terminal is the hero.** It is the largest of three inset panels (see "Inset panels (1.8)"): a rounded card on the app base, with no border that takes pixels and no padding beyond its 8 px. The gaps between panels may cost the grid a couple of columns, never a row at the reference sizes.
+2. **Chrome recedes.** The title bar and the status bar sit on the app base, the darkest step. The status bar is 24 px of quiet text in groups. Panels are separated by a 4 px gap on the base, not by lines; inside a panel, rows are separated by 1 px low-contrast lines or a single background step, never both.
 3. **Colour means something.** There is one accent, a calm teal, for focus, selection and the active tab line. Red, amber and green mean danger, caution and healthy, and they are never used for decoration. The one exception is AI presence (see "AI colour and glass (1.4)").
 4. **Dense and aligned.** Rows are 28 to 32 px, labels align on one column, and every control has the same height (28 px). Information sits in rows, not in cards inside cards.
 5. **Terse copy.** Copy is sentence case, says what happens, and has no marketing voice. For example: "No sessions. Press Ctrl+Shift+P to connect."
@@ -19,7 +19,8 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `canvas` / `term` | `#0d0e10` | `#fcfcfc` | Window, title bar, terminal, status bar |
+| `app` | `#08090a` | `#ebebee` | App base: title bar, status bar and the gaps between panels (high contrast `#000000`) |
+| `canvas` / `term` | `#0d0e10` | `#fcfcfc` | Terminal panel |
 | `surface` | `#131416` | `#f4f4f5` | Side panels (sessions, assistant), one step off the terminal |
 | `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
 | `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
@@ -29,6 +30,7 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
 | `line` / `line-strong` | white 7 % / 12 % | black 8 % / 14 % | Hairlines; `line-strong` is the 1 px ring on floating layers |
+| `panel-edge` | white 6 % | black 7 % | The inset ring of a panel card (high contrast: the `line` grey) |
 | `accent` | `#5ec9b6` | `#0a6c60` | Focus, selection, active tab line, primary button |
 | `ok` / `warn` / `danger` | `#62cb8c` / `#e3ad57` / `#f17a78` | `#17733f` / `#875700` / `#b42d33` | State only |
 
@@ -38,15 +40,15 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 ### Type
 
-- **UI:** Inter (bundled, `@fontsource-variable/inter`), so it renders the same on every OS. Use weights 400 and 500, and 600 only for dialog titles.
+- **UI:** Inter (bundled, `@fontsource-variable/inter`), so it renders the same on every OS. Use weights 400 and 500, and 600 only for dialog titles, the sidebar's section headers and the persona name in the assistant header.
 - **Mono:** JetBrains Mono (bundled), for the terminal, commands, hosts and code. It is never used as decoration for labels.
-- **Scale:** 11 / 12 / 13 / 14 px (`text-2xs` / `xs` / `sm` / `base`). The UI body is 13 px. Dialog titles are 14 px semibold. There is no larger size.
-- Section labels are sentence case at 12 px medium in `fg-muted`. Do not use uppercase or tracked-out labels.
+- **Scale:** 11 / 12 / 13 / 14 px (`text-2xs` / `xs` / `sm` / `base`). The UI body is 13 px. Dialog titles are 14 px semibold. The assistant's empty-state titles ("Ask about core-sw1.") are 14 px regular. There is no larger size.
+- Section labels are sentence case at 12 px medium in `fg-muted`. The sidebar's two section headers (Open connections, Sessions) are 13 px semibold in `fg` with a 16 px icon (`PanelHeader` with `icon`). Counts beside them and beside tree sections use one `CountBadge`. Do not use uppercase or tracked-out labels.
 
 ### Spacing, size, radius
 
 - Spacing uses a 4 px grid. Rows are 28 px dense or 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
-- The title bar is 36 px and the status bar 22 px. The terminal's inner padding is 8 px.
+- The title bar is 36 px and the status bar 24 px. The terminal's inner padding is 8 px.
 - Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12. Persona avatars are the exception: a rounded square at 22 % of their size (`rounded-[22%]`), the mascot tiles' own corner, at every size (see "Mascots").
 - Floating layers get their edge from the shadow ring, never from a `border` on top of it:
 
@@ -82,7 +84,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Keep safety surfaces loud: the approval card's danger/warn frame, the typed hostname, the read-only and "Platform unknown" indicators | Quieten safety UX along with everything else |
 | Show AI messages as a transcript: a "You" label or the persona's name, then text. A persona avatar appears only in the assistant header and the persona menu, dialog, templates gallery and settings list (amended for personas) | Use chat bubbles, avatars in the transcript, or sparkles |
 | Show commands as monospace rows | Put each command in its own card |
-| Use one line icon set (lucide), 1.75 stroke, 14 px, only where it adds meaning | Use oversized icons, emoji, or icons in empty states |
+| Use one line icon set (lucide), 1.5 stroke: 16 px in panel chrome (headers, title bar, composer controls), 14 px inline in rows and chips, 12 px in the 11 px status bar; only where it adds meaning | Use oversized icons, emoji, or illustrations in empty states (a suggestion chip's small icon is fine: it is an action) |
 | Write empty states as one line of text plus the shortcut (`EmptyState` with `title`, `hint` and `shortcut`, an action id whose current key it shows) | Use hero empty states with illustrations or centred marketing copy, or a button where a key does the same |
 | Give every hint on chrome the themed `Tooltip` (with its shortcut). A disabled control gets the tooltip on a wrapper so it still says why | Use a native `title` as a hint, or both at once. `title` is only the overflow reveal on truncated names, paths and commands |
 | Give each icon one meaning (a paperclip attaches output to the message; `FileUp` brings in a capture file) | Reuse an icon for a different action |
@@ -92,6 +94,15 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Put lists inside a dialog directly on the dialog, with hairline or row-hover rows. Only editors, terminals and output wells get a frame | Use boxed lists or a card per item inside a dialog |
 | Size titled tabs to their label (min 96 px, max the plan's width) | Stretch a short tab to the maximum width |
 | Use the `scrim` token behind modals (faint in light, deeper in dark) | Use a fixed black scrim, which turns the light theme grey |
+
+## Inset panels (1.8)
+
+The owner asked for a more premium, finished window. The sidebar, the terminal area and the assistant are cards on the app base.
+
+- **Geometry.** `--panel-gap` is 4 px: the space above the panels (under the title bar) and at the window's left and right. The resize handles are the gaps between panels: transparent, with a 2 px line in the middle on hover (after 200 ms), while dragging and on keyboard focus. A collapsed side panel takes its handle to zero width, so the window edge keeps one gap. There is no gap above the status bar: its 24 px already leave room. `--panel-radius` is 8 px.
+- **Edge.** `.panel-card` clips its contents to the radius and draws `--c-panel-edge` as an inset ring on a pseudo-element above them, so it takes no pixels from the terminal grid. Split panes, the files and device splits, pane zoom and the focus frame live inside the terminal card unchanged.
+- **Cost.** Measured with `e2e/refresh-capture.spec.ts`: 112 × 40 → 110 × 40 at 1440 × 900 and 85 × 30 → 83 × 30 at 1100 × 700.
+- **Inside the panels.** The connection strip shows the protocol and session name as quiet pills (`bg-hover`, `bg-active`), the uptime, the wrap control and an info button that opens the session details. The assistant puts every row on one 12 px column (`AI_INSET`), shows the persona avatar at 28 px, the model and the mode as matching `headerPill`s, suggestions as `suggestionChip`s with a 14 px icon, and the composer as a 12 px-radius field with the send button inside (`features/ai/look.ts`). The status bar groups its items with a 12 px hairline (`.status-group`) and shows "N needs you" as an accent-soft pill.
 
 ## AI colour and glass (1.4)
 

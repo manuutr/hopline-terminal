@@ -164,7 +164,7 @@ export function AppShell(): React.JSX.Element {
   }, [])
 
   return (
-    <div className="flex h-full flex-col bg-base">
+    <div className="flex h-full flex-col bg-app">
       {/* Landmarks (axe region / landmark-one-main): title bar, sessions, terminals, assistant, status bar. */}
       <TitleBar />
       {/* The panels sit as inset cards on the app base, one gap from each other and the window edge. */}

@@ -285,8 +285,16 @@ export function OpenConnections(): React.JSX.Element | null {
 
   const keys = workspaces.map((ws) => ws.id).join('|')
   useListMotion(list, 'data-ws-id', keys)
+  // Keep the active row in view. From layout offsets, not scrollIntoView: a row that just arrived is
+  // still mid-slide (useListMotion), and its drawn box would leave it a few pixels short.
   useLayoutEffect(() => {
-    if (activeWsId && sidebarOpen) list.current?.querySelector<HTMLElement>('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    const el = list.current
+    const row = activeWsId && sidebarOpen ? el?.querySelector<HTMLElement>('[aria-selected=true]') : null
+    if (!el || !row) return
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (top < el.scrollTop) el.scrollTop = top
+    else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight
   }, [activeWsId, sidebarOpen, keys])
 
   useEffect(() => {
