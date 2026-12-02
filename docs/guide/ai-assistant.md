@@ -109,8 +109,26 @@ With no model connected, `@ai` and Explain open the panel at setup and keep the 
 The assistant has a persona: a name, an avatar and a few lines on who it is and what it does. The default is **Aira**, a calm senior network engineer: concise, plain-spoken, shows the exact commands and says what it is unsure of. Three more come built in: **Change reviewer** (cautious, writes changes like a method of procedure: pre-checks, change, verification, rollback), **Teacher** (explains for junior engineers at CCNA level) and **Terse** (as few words as possible).
 
 - **Switch** from the persona's name at the top of the assistant panel. The answers in the transcript are labelled with its name; an answer keeps the name of the persona that wrote it after you switch.
-- **New persona:** the same menu, or **New persona** in Settings › Assistant › Persona. Click the avatar to pick a built-in one or upload a picture (it is cropped to a square and kept at up to 96 px and 24 KB). The name is up to 40 characters, the description up to 1,500. **Template** fills the description from a built-in. `Ctrl+Enter` (`⌘↩` on macOS) creates it.
+- **New persona:** the same menu, or **New persona** in Settings › Assistant › Persona. Click the avatar to pick a built-in one or upload a picture (it is cropped to a square and kept at up to 96 px and 24 KB). The name is up to 40 characters, the description up to 1,500. **Templates…** opens the gallery below and fills the form from the template you pick. `Ctrl+Enter` (`⌘↩` on macOS) creates it.
 - **Edit, duplicate, delete** in Settings › Assistant › Persona. Built-ins can be edited but not deleted; **Reset** puts an edited built-in back. Changes there save at once.
+
+### Persona templates
+
+**Browse templates…** in the persona menu, **Browse templates** in Settings › Assistant › Persona, or **Browse persona templates** in the command palette opens a gallery of personas made for one job. Search by name, description or category, or narrow the list with the category chips. The right side shows the selected template: an example exchange in its voice, what it does first, and what it **comes with**: the Netaira features it leans on (read-only show commands, config changes with your approval, packet captures, the workspace chat, fleet investigations), each with whether you can use it right now ("Connected device", "Needs a device", "Read-only on"). A template adds no feature and lifts no limit.
+
+- **Use template…** opens New persona filled with the template's name, avatar and text, so you can change them before **Create**. The new persona is your own: it counts toward your 12 and can be edited or deleted. If you already made one from that template (or it is a built-in), the button is **Switch to it**.
+- **From a file** reads a persona JSON (`name`, `avatar`, `about`) and opens it in New persona. Netaira checks it with the same rules as Settings and gives it a new id; nothing is saved until you create it. **Blank persona** opens New persona empty.
+- **Keyboard:** the search field has focus; `↑` `↓` move, `Enter` uses the selected template, `/` or `Ctrl+F` (`⌘F` on macOS) goes back to search, `Esc` closes.
+- **Starter question:** a template can come with a first question. While that persona is active, an empty device chat offers it under the suggested questions; a click puts it in the message box, and you send it.
+
+| Category | Templates |
+| --- | --- |
+| Troubleshooting | **BGP doctor** (neighbor states, missing prefixes), **Link & interface medic** (errors, drops, flaps, duplex, optics), **Wireless RF helper** (controller-side APs, clients, channels), **VPN & IPsec fixer** (phase 1 and 2, selectors, NAT-T), **Capture analyst** (reads a capture you attach) |
+| Changes | **Change reviewer**, **MOP writer** (a method of procedure under fixed headings), **Rollback planner** (the exact undo and the platform's safety net) |
+| Security | **Hardening auditor** (management-plane findings by risk), **Firewall rule reviewer** (shadowed, broad and unused rules) |
+| Docs & ops | **Network documenter** (a wiki page from what the device shows), **Shift handover** (changed, open, watch) |
+| Learning | **Teacher**, **Vendor translator** (IOS, Junos, EOS, NX-OS and others, with what does not map one to one) |
+| Style | **Aira** (the default), **Terse** |
 
 A persona changes tone, name and focus only. It is added to the model's instructions after all of Netaira's own rules, and it can't change them: read-only mode, approvals, the typed hostname, the command guard and redaction are enforced by the app, not by the prompt. It applies to the device chat, the workspace chat and the capture chat, not to fleet investigations. Personas stay on this machine: they are not part of a `.netaira` export or folder sync, and a team policy does not set them.
 

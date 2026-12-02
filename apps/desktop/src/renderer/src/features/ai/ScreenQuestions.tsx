@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { visibleText } from '../../lib/announce'
 import { terminals } from '../../lib/terminals'
+import { StarterPrompt } from './StarterPrompt'
 import { useAi } from './store'
 
 /** Only recognized observations can become question text. Device-provided prose stays in the terminal. */
@@ -45,5 +46,6 @@ export function ScreenQuestions({ tabId, name }: { tabId: string; name: string }
     <Activity aria-hidden className="assistant-signal size-5 text-accent" />
     <p className="text-sm text-fg">Ask about <strong className="font-medium">{name}</strong>.</p>
     <div className="flex flex-wrap gap-1.5">{items.map((q) => <button className="rounded-md px-2 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" key={q} onClick={() => void useAi.getState().ask(tabId, q)}>{q}</button>)}</div>
+    <StarterPrompt tabId={tabId} />
   </section>
 }

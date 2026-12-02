@@ -80,7 +80,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Show a session's colour as a short dash under its tab (bottom edge), never on the active marker | Tint whole tabs by session colour |
 | Show a risk label as a small outlined word in its colour (`Badge` / `RiskLabel`) | Use big badges, filled pills or stacked badges |
 | Keep safety surfaces loud: the approval card's danger/warn frame, the typed hostname, the read-only and "Platform unknown" indicators | Quieten safety UX along with everything else |
-| Show AI messages as a transcript: a "You" label or the persona's name, then text. A persona avatar appears only in the assistant header and the persona menu, dialog and settings list (amended for personas) | Use chat bubbles, avatars in the transcript, or sparkles |
+| Show AI messages as a transcript: a "You" label or the persona's name, then text. A persona avatar appears only in the assistant header and the persona menu, dialog, templates gallery and settings list (amended for personas) | Use chat bubbles, avatars in the transcript, or sparkles |
 | Show commands as monospace rows | Put each command in its own card |
 | Use one line icon set (lucide), 1.75 stroke, 14 px, only where it adds meaning | Use oversized icons, emoji, or icons in empty states |
 | Write empty states as one line of text plus the shortcut | Use hero empty states with illustrations or centred marketing copy |

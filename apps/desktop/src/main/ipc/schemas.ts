@@ -197,7 +197,8 @@ export const PersonaSchema = z
     id: z.string().max(48).regex(/^(?:builtin:[a-z]{1,20}|user:[0-9a-f-]{36})$/),
     name: z.string().trim().min(1).max(PERSONA_LIMITS.name),
     avatar: z.string().max(64 + Math.ceil((PERSONA_LIMITS.avatarBytes * 4) / 3)).refine(validAvatar, 'must be a built-in avatar or a PNG of at most 96×96 px and 24 KB'),
-    about: z.string().max(PERSONA_LIMITS.about)
+    about: z.string().max(PERSONA_LIMITS.about),
+    templateId: z.string().max(28).regex(/^builtin:[a-z]{1,20}$/).optional()
   })
   .strict()
   .superRefine((p, ctx) => {

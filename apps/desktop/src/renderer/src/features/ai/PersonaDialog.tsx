@@ -1,11 +1,10 @@
-import { DropdownMenu as DM } from 'radix-ui'
-import { ChevronDown, ImageUp } from 'lucide-react'
+import { ImageUp, LayoutGrid } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { BUILTIN_AVATARS, BUILTIN_PERSONAS, PERSONA_LIMITS, personaProblem, type Persona } from '@shared/persona'
-import { Button, cn, Dialog, Input, Kbd, Label, menuContent, menuItem, menuSurface, Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../design'
+import { BUILTIN_AVATARS, isBuiltinPersona, PERSONA_LIMITS, personaProblem, type Persona } from '@shared/persona'
+import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../design'
 import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
-import { newPersonaId, savePersona, usePersonaDialog } from './personas'
+import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
 
 /** A persona's avatar: always an <img> (an SVG is never inlined), round, decorative next to its name. */
 export function PersonaAvatar({ avatar, size = 20, className }: { avatar: string | undefined; size?: number; className?: string }): React.JSX.Element {
@@ -33,12 +32,14 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
   const [name, setName] = useState(initial?.name ?? '')
   const [about, setAbout] = useState(initial?.about ?? '')
   const [avatar, setAvatar] = useState(initial?.avatar ?? 'builtin:aira')
+  // The template a persona of your own came from (the gallery offers "Switch to it" for it).
+  const [templateId, setTemplateId] = useState(initial?.templateId)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const nameId = useId()
   const aboutId = useId()
 
-  const persona: Persona = { id, name: name.trim(), avatar, about: about.trim() }
+  const persona: Persona = { id, name: name.trim(), avatar, about: about.trim(), ...(templateId && !isBuiltinPersona(id) ? { templateId } : {}) }
   const problem = personaProblem(persona)
   const submit = async () => {
     if (problem) {
@@ -53,12 +54,15 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
 
   const footer = (
     <>
-      <TemplateMenu onPick={(t) => {
+      <Button variant="ghost" data-testid="persona-template" onClick={() => usePersonaGallery.getState().show((t) => {
         setAbout(t.about)
         if (!name.trim()) setName(t.name)
         if (!avatar.startsWith('data:')) setAvatar(t.avatar)
+        setTemplateId(t.templateId)
         setError(null)
-      }} />
+      })}>
+        <LayoutGrid /> Templates…
+      </Button>
       <span className="mr-auto" />
       <Button variant="ghost" onClick={onDone}>Cancel</Button>
       <Button variant="primary" data-testid="persona-save" disabled={busy || !name.trim()} onClick={() => void submit()}>
@@ -109,27 +113,6 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
     </Dialog>
-  )
-}
-
-/** Fill the form from a built-in persona. */
-function TemplateMenu({ onPick }: { onPick: (t: Persona) => void }): React.JSX.Element {
-  return (
-    <DM.Root>
-      <DM.Trigger asChild>
-        <Button variant="ghost" data-testid="persona-template">Template <ChevronDown /></Button>
-      </DM.Trigger>
-      <DM.Portal>
-        <DM.Content {...menuSurface} align="start" sideOffset={4} className={menuContent}>
-          {BUILTIN_PERSONAS.map((t) => (
-            <DM.Item key={t.id} className={menuItem} onSelect={() => onPick(t)}>
-              <PersonaAvatar avatar={t.avatar} size={16} />
-              <span className="min-w-0 flex-1 truncate">{t.name}</span>
-            </DM.Item>
-          ))}
-        </DM.Content>
-      </DM.Portal>
-    </DM.Root>
   )
 }
 

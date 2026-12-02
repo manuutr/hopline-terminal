@@ -665,6 +665,10 @@ if (primary) void app.whenReady().then(async () => {
     saveRules: async (name) => {
       const r = await dialog.showSaveDialog({ title: 'Export highlight rules', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Highlight rules', extensions: ['json'] }] })
       return r.canceled ? null : (r.filePath ?? null)
+    },
+    openPersona: async () => {
+      const r = await dialog.showOpenDialog({ title: 'Import a persona', filters: [{ name: 'Persona', extensions: ['json'] }], properties: ['openFile'] })
+      return r.canceled ? null : (r.filePaths[0] ?? null)
     }
   }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values

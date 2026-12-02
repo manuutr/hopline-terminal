@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { menuContent, menuItem, menuLabel, menuSeparator, menuSurface, MenuCheck } from '../../design'
 import { openSettings } from '../../lib/settings-nav'
 import { PersonaAvatar } from './PersonaDialog'
-import { activatePersona, duplicatePersona, usePersonaDialog, usePersonas } from './personas'
+import { activatePersona, duplicatePersona, openPersonaGallery, usePersonaDialog, usePersonas } from './personas'
 
 /**
  * The assistant panel's title: the active persona's avatar and name. Opens a menu to switch
@@ -47,6 +47,9 @@ export function PersonaMenu(): React.JSX.Element {
           </DM.Item>
           <DM.Item className={menuItem} onSelect={() => dialog.set({ mode: 'new' })}>
             New persona…
+          </DM.Item>
+          <DM.Item className={menuItem} onSelect={openPersonaGallery}>
+            Browse templates…
           </DM.Item>
           <DM.Separator className={menuSeparator} />
           <DM.Item className={menuItem} onSelect={() => openSettings('assistantPersonas')}>

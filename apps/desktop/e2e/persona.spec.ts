@@ -47,7 +47,10 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   const dlg = page.getByRole('dialog', { name: 'New persona' })
   await expect(dlg.getByTestId('persona-name')).toBeFocused()
   await dlg.getByTestId('persona-template').click()
-  await page.getByRole('menuitem', { name: 'Change reviewer' }).click()
+  const gallery = page.getByRole('dialog', { name: 'Persona templates' })
+  await gallery.getByTestId('persona-gallery-search').fill('change reviewer')
+  await gallery.getByTestId('persona-gallery-use').click()
+  await expect(gallery).toBeHidden()
   await expect(dlg.getByTestId('persona-about')).toHaveValue(/maintenance window/)
   await dlg.getByTestId('persona-name').fill('Nightshift')
   // A built-in avatar first, then an uploaded picture.
