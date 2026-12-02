@@ -96,7 +96,7 @@ Use images for what the terminal can't show: a device's web GUI, a topology diag
 - **Prepared on this machine.** An image is scaled so its long side is at most 1,568 px and re-encoded (PNG, or JPEG when that is much smaller, for photos), which also removes EXIF and location data. At most 2 MB each after that.
 - **Models that read images:** Anthropic, OpenAI and Gemini models, and Ollama models whose server lists "vision" (the model picker shows it). ChatGPT and GitHub Copilot sign-in don't take images. With any other model the question is refused before anything is sent ("… can't read images. Pick a model that can, or remove the image."); the message box says so before you send when it can tell. A conversation that already has images is refused the same way after you switch to such a model; start a new conversation to go on without them.
 - **History.** Images stay in the tab's conversation, so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
-- **Budgets** count an image by its size in pixels (about one token per 28×28 px, at most 4,784), never by its file size.
+- **Budgets** count an image by its size in pixels (one token per 28×28 px patch, so at most 3,136 at the 1,568 px limit), never by its file size.
 - **What left this machine** stores a placeholder for each image (type, size, bytes, SHA-256), never the image.
 - A team policy can turn images off (`assistantImages: false`). Images aren't available in the workspace and capture chats yet.
 

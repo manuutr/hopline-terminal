@@ -313,6 +313,21 @@ describe('the agent loop and images', () => {
   })
 })
 
+describe('a real Ollama model without vision', () => {
+  it('is refused before /api/chat is called', async () => {
+    const o = await fakeOllama({ models: ['qwen3:8b'], script: [{ text: 'never' }] })
+    try {
+      const ai = new AiService(fakeSettings({ aiProvider: 'ollama', ollamaEndpoint: o.url, ollamaModel: 'qwen3:8b' }))
+      const conv: Conversation = { messages: [] }
+      const done = await new AgentLoop(conv, { provider: () => ai.provider(), system: () => 's', tools, emit: noop }).run({ text: 'rack?', images: [part()] }, { runId: 'o', signal: new AbortController().signal })
+      expect(done.error).toBe("qwen3:8b can't read images. Pick a model that can, or remove the image.")
+      expect(o.requests.filter((r) => r.path === '/api/chat')).toEqual([])
+    } finally {
+      await o.close()
+    }
+  })
+})
+
 describe('the team policy lock', () => {
   it('`assistantImages: false` sets the lock; an invalid policy fails closed with it on', () => {
     const on = parsePolicy(JSON.stringify({ version: 1, assistantImages: false }), '/p.json')

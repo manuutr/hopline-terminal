@@ -145,6 +145,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
           }}
           onSelect={(e) => syncCaret(e.currentTarget)}
           onPaste={(e) => {
+            // Text with an image beside it (cells from a spreadsheet, a word processor): the text is what was meant.
+            if (e.clipboardData.types.includes('text/plain')) return
             const files = [...e.clipboardData.items].flatMap((it) => (it.kind === 'file' && isImageFile(it) ? [it.getAsFile()].filter((f): f is File => !!f) : []))
             if (!files.length) return
             e.preventDefault()

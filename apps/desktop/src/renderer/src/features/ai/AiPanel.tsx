@@ -83,6 +83,8 @@ export function AiPanel(): React.JSX.Element {
   const silence = useSilence(tab?.tabId)
   /** What a drag would do: attach images to this tab's question, or open a packet capture. */
   const [dragging, setDragging] = useState<'capture' | 'images' | null>(null)
+  /** Why dropped images were not attached (no device conversation). Cleared by the next drag. */
+  const [dropNote, setDropNote] = useState<string | null>(null)
   const captureChat = usePackets((s) => s.chat)
   const captureBusy = usePackets((s) => s.busy)
   const captureId = usePackets((s) => s.view?.id)
@@ -127,6 +129,7 @@ export function AiPanel(): React.JSX.Element {
       const busy = !images && captureBusy
       e.dataTransfer.dropEffect = busy ? 'none' : 'copy'
       setDragging(busy ? null : images ? 'images' : 'capture')
+      setDropNote(null)
     }} onDragLeave={(e) => {
       if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(null)
     }} onDrop={(e) => {
@@ -140,9 +143,12 @@ export function AiPanel(): React.JSX.Element {
         usePackets.setState({ chat: false })
         selectDeviceChat()
         void attachImages(tab.tabId, images)
-        if (images.length === all.length) return
+      } else if (images.length) {
+        // No device conversation to attach them to: say so rather than treat a screenshot as a capture.
+        setDropNote('Images can be attached in a device conversation. Open a session, then drop them again.')
       }
-      const rest = images.length && tab && session ? all.filter((f) => !isImageFile(f)) : all
+      if (images.length === all.length) return
+      const rest = all.filter((f) => !isImageFile(f))
       if (captureBusy || !rest.length) return
       if (rest.length !== 1) { usePackets.setState({ chat: true, error: 'Attach one PCAP or PCAPNG at a time.' }); return }
       if (rest[0]) void attachCapture(rest[0])
@@ -182,6 +188,7 @@ export function AiPanel(): React.JSX.Element {
           </Tooltip>
         )}
       </PanelHeader>
+      {dropNote && <p role="status" data-testid="drop-note" className="border-b border-line px-3 py-1.5 text-xs text-fg-muted">{dropNote}</p>}
       {(session || captureId || captureChat) && <div className="flex min-w-0 border-b border-line px-3 py-1.5">
         <Segmented<'workspace' | 'device' | 'capture'>
           label="Assistant conversation scope" size="sm" value={conversation}

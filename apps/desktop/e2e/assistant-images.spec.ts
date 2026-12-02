@@ -91,6 +91,39 @@ test('a pasted image: chip and notice, sent as an image block before the questio
   expect(logged.messages.at(-1)!.content[0]!.source!.data).toEqual({ image: { mediaType: image.media_type, width: expect.any(Number), height: expect.any(Number), bytes: expect.any(Number), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) } })
 })
 
+test('dropped on the panel and chosen with Attach image; pasted text with an image stays text; at most 4', async ({ hop }) => {
+  const { page, dir } = hop
+  await hop.connect('core-sw1')
+  await connectAnthropic(page)
+  const composer = page.getByPlaceholder(/Ask about core-sw1/)
+  // A drop on the panel (bubbling from the message box), as a file manager sends it.
+  await composer.evaluate((el, b64) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'diagram.png', { type: 'image/png' }))
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  }, noisePng(120, 80).toString('base64'))
+  await expect(page.getByTestId('image-chip')).toHaveCount(1)
+  // The Attach image control's file input (set directly: no native dialog opens).
+  const files = [1, 2, 3, 4].map((n) => {
+    const p = join(dir, `rack-${n}.png`)
+    writeFileSync(p, noisePng(64, 64))
+    return p
+  })
+  await page.getByTestId('image-file').setInputFiles(files)
+  await expect(page.getByTestId('image-chip')).toHaveCount(4)
+  await expect(page.getByTestId('image-note')).toHaveText('At most 4 images per message: one was not attached.')
+  await expect(page.getByRole('button', { name: 'Attach image' })).toBeDisabled()
+  // Cells copied from a spreadsheet carry text and a picture of them: the text is pasted, no image is attached.
+  await page.getByRole('button', { name: 'Remove image 4' }).click()
+  await composer.evaluate((el, b64) => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', 'Gi1/0/1\tup')
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'cells.png', { type: 'image/png' }))
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  }, noisePng(40, 20).toString('base64'))
+  await expect(page.getByTestId('image-chip')).toHaveCount(3)
+})
+
 test.describe('team policy: no images', () => {
   const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-images-policy-'))
   const file = join(dir, 'no-images.json')
