@@ -529,16 +529,17 @@ export class JsonlProgress {
 }
 
 /** The listed models of `codex debug models` (visibility "list"), with the effort levels Hopline Terminal offers. */
-export function codexModels(out: string): { id: string; label: string; efforts?: Effort[] }[] {
+export function codexModels(out: string): { id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[] {
   let data: unknown
   try { data = JSON.parse(out) } catch { return [] }
   const models = (data as { models?: unknown })?.models
   if (!Array.isArray(models)) return []
-  return models.flatMap((m: { slug?: unknown; display_name?: unknown; visibility?: unknown; supported_reasoning_levels?: unknown }) => {
+  return models.flatMap((m: { slug?: unknown; display_name?: unknown; visibility?: unknown; supported_reasoning_levels?: unknown; default_reasoning_summary?: unknown }) => {
     if (typeof m?.slug !== 'string' || !isModelId(m.slug) || m.visibility !== 'list') return []
     const levels: unknown[] = Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels.map((l: { effort?: unknown }) => l?.effort) : []
     const efforts = EFFORTS.filter(e => levels.includes(e))
-    return [{ id: m.slug, label: typeof m.display_name === 'string' ? m.display_name : m.slug, ...(levels.length ? { efforts } : {}) }]
+    const quiet = m.default_reasoning_summary === 'none'
+    return [{ id: m.slug, label: typeof m.display_name === 'string' ? m.display_name : m.slug, ...(levels.length ? { efforts } : {}), ...(quiet ? { quietThinking: true } : {}) }]
   }).slice(0, 100)
 }
 
@@ -800,7 +801,7 @@ export class AccountClients {
    * installed client, read offline in a throwaway profile, so it never waits behind a question or
    * touches the saved sign-in. Ids that fail MODEL_ID_RE are dropped. Copilot CLI has no list command.
    */
-  async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
+  async models(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[]> {
     if (id !== 'chatgpt' || this.closed) return []
     // One client process at a time, and the list reused for a minute: the renderer can ask often
     // (the model menu, Settings), and each ask would otherwise start Codex.
@@ -818,9 +819,9 @@ export class AccountClients {
     }
   }
 
-  private modelList?: { at: number; value: { id: string; label: string; efforts?: Effort[] }[]; pending?: Promise<{ id: string; label: string; efforts?: Effort[] }[]> }
+  private modelList?: { at: number; value: { id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[]; pending?: Promise<{ id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[]> }
 
-  private async readModels(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[] }[]> {
+  private async readModels(id: AccountProvider): Promise<{ id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[]> {
     await this.cleanup
     const bin = await this.locate(id)
     await mkdir(this.root, { recursive: true, mode: 0o700 })
