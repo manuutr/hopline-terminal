@@ -1,10 +1,31 @@
+import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { expect, MOD, test } from './fixtures'
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 /** A valid 1×1 PNG: the renderer scales it to 96×96. */
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+/** A 400×300 PNG of random noise: too detailed for 24 KB at 96 px, so the renderer steps down. */
+function noisePng(w = 400, h = 300): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([len, body, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const rows = Buffer.concat(Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), randomBytes(w * 3)])))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
 
 type Persona = { id: string; name: string; avatar: string; about: string }
 const settings = (page: import('@playwright/test').Page) =>
@@ -29,6 +50,10 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   await page.getByRole('menuitem', { name: 'Change reviewer' }).click()
   await expect(dlg.getByTestId('persona-about')).toHaveValue(/maintenance window/)
   await dlg.getByTestId('persona-name').fill('Nightshift')
+  // A built-in avatar first, then an uploaded picture.
+  await dlg.getByTestId('persona-avatar').click()
+  await page.getByRole('button', { name: 'Teacher avatar' }).click()
+  await expect(dlg.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /teacher|^data:image\/svg/)
   await dlg.getByTestId('persona-avatar').click()
   const file = join(dir, 'avatar.png')
   writeFileSync(file, PNG)
@@ -83,4 +108,21 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   await page.getByRole('alertdialog', { name: /Delete Nightshift/ }).or(page.getByRole('dialog', { name: /Delete Nightshift/ })).getByRole('button', { name: 'Delete' }).click()
   await expect(row.locator(`[data-persona="${mine.id}"]`)).toHaveCount(0)
   expect((await settings(page)).assistantPersonas).toEqual([])
+
+  // A detailed photo does not fit 24 KB at 96 px: it is stored smaller, and main accepts it.
+  await row.getByTestId('persona-new').click()
+  const noisy = page.getByRole('dialog', { name: 'New persona' })
+  await noisy.getByTestId('persona-name').fill('Noisy')
+  await noisy.getByTestId('persona-avatar').click()
+  const photo = join(dir, 'noise.png')
+  writeFileSync(photo, noisePng())
+  await page.getByTestId('persona-avatar-file').setInputFiles(photo)
+  await expect(noisy.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await noisy.getByTestId('persona-save').click()
+  await expect(noisy).toBeHidden()
+  const stored = (await settings(page)).assistantPersonas.find((p) => p.name === 'Noisy')!
+  const bytes = Buffer.from(stored.avatar.split(',')[1]!, 'base64')
+  expect(bytes.length).toBeLessThanOrEqual(24 * 1024)
+  expect(bytes.readUInt32BE(16)).toBeLessThan(96)
+  expect(bytes.readUInt32BE(16)).toBe(bytes.readUInt32BE(20))
 })

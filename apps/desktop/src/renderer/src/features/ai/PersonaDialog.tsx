@@ -166,7 +166,7 @@ function AvatarPicker({ avatar, onChange, onError }: { avatar: string; onChange:
         <Button size="sm" variant="ghost" className="mt-2 w-full justify-start" onClick={() => file.current?.click()}>
           <ImageUp /> Upload image…
         </Button>
-        <p className="px-2 pt-0.5 text-2xs text-fg-subtle">Square crop, saved at 96 px.</p>
+        <p className="px-2 pt-0.5 text-2xs text-fg-subtle">Square crop, up to 96 px.</p>
         <input
           ref={file}
           type="file"
