@@ -8,6 +8,7 @@ import { AiSetup } from './AiSetup'
 import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
 import { Markdown } from './Markdown'
+import { usePersonas } from './personas'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
@@ -64,6 +65,7 @@ export function WorkspaceChat() {
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   const sessions = useUi((s) => s.sessions)
   const aiOpen = useUi((s) => s.aiOpen)
+  const persona = usePersonas().active
   const [modelSetup, setModelSetup] = useState(false)
   const setup = !configured && (modelSetup || waitingForModel || setupRequest)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -98,7 +100,7 @@ export function WorkspaceChat() {
         <div className="text-2xs font-medium text-fg-subtle">You</div>
         <p className="selectable whitespace-pre-wrap break-words text-sm text-fg">{turn.question}</p>
         {turn.reply && <div className="space-y-2 pt-1">
-          <div className="text-2xs font-medium text-fg-subtle">Assistant</div>
+          <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{persona.name}</div>
           <Markdown text={turn.reply.text} />
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}

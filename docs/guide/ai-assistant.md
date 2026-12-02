@@ -81,7 +81,7 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 
 ## Asking
 
-- **The side panel:** `Mod+I`. Conversations read as a transcript ("You", "Assistant"), with each command the assistant ran shown as a monospace row. **New conversation** starts over. Each terminal has its own conversation and unsent draft, including split panes. Closing the terminal discards its draft.
+- **The side panel:** `Mod+I`. Conversations read as a transcript ("You", then the persona's name, Aira by default), with each command the assistant ran shown as a monospace row. **New conversation** starts over. Each terminal has its own conversation and unsent draft, including split panes. Closing the terminal discards its draft.
 - **`@ai` at the prompt:** type `@ai why is bgp to 10.0.0.2 down?` at the device prompt and press Enter. The line never reaches the device; the question goes to this tab's assistant. `@ai` is recognised after Ctrl-Z, arrows or leading spaces. Add `@device` mentions to ask about several devices at once: see [Fleet investigations](fleet.md).
 - **Explain output:** select text in the terminal, right-click › **Explain this output**. Netaira sends whole lines (so a selection that starts after a secret's keyword is still redacted), with terminal escapes removed.
 - **Ask your own question about output.** Choose **Attach command output** below the message box. It captures the command selected with prompt navigation, or the most recent completed command. Review the command name, type your question and choose **Send**. You can remove or replace the attachment before sending.
@@ -90,6 +90,16 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 With no model connected, `@ai` and Explain open the panel at setup and keep the question; it is sent once a model is connected.
 
 ![The assistant investigating](img/ai-panel.png)
+
+## Persona
+
+The assistant has a persona: a name, an avatar and a few lines on who it is and what it does. The default is **Aira**, a calm senior network engineer: concise, plain-spoken, shows the exact commands and says what it is unsure of. Three more come built in: **Change reviewer** (cautious, writes changes like a method of procedure: pre-checks, change, verification, rollback), **Teacher** (explains for junior engineers at CCNA level) and **Terse** (as few words as possible).
+
+- **Switch** from the persona's name at the top of the assistant panel. The answers in the transcript are labelled with its name.
+- **New persona:** the same menu, or **New persona** in Settings › Assistant › Persona. Click the avatar to pick a built-in one or upload a picture (it is cropped to a square and kept at 96 px, at most 24 KB). The name is up to 40 characters, the description up to 1,500. **Template** fills the description from a built-in. `Ctrl+Enter` (`⌘↩` on macOS) creates it.
+- **Edit, duplicate, delete** in Settings › Assistant › Persona. Built-ins can be edited but not deleted; **Reset** puts an edited built-in back. Changes there save at once.
+
+A persona changes tone, name and focus only. It is added to the model's instructions after all of Netaira's own rules, and it can't change them: read-only mode, approvals, the typed hostname, the command guard and redaction are enforced by the app, not by the prompt. It applies to the device chat, the workspace chat and the capture chat, not to fleet investigations. Personas stay on this machine: they are not part of a `.netaira` export or folder sync, and a team policy does not set them.
 
 ## Read-only investigation
 

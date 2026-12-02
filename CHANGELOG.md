@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The assistant has a persona.** It is called Aira by default: a calm senior network engineer who answers briefly, shows the commands and says what it is unsure of. Pick another from the name at the top of the assistant panel (Change reviewer, Teacher or Terse), or make your own with a name, an avatar (a built-in one or your own picture) and a few lines on who it is and what it does. Its name labels the answers, and Settings › Assistant › Persona lists, edits, duplicates and resets them. A persona changes tone and focus only: read-only mode, approvals, the command guard and redaction work exactly as before. Personas stay on this machine; they are not exported or synced.
+
 ## 1.7.0 · 2026-12-02
 
 - **Hopline Terminal is now Netaira.** A name that says what the app is: a network workbench with an AI assistant built in (Net + AI), easier to find and to remember. It comes with a new mark: a lowercase n drawn as a network path that ends in a node with the assistant's spark, in cyan-to-violet. The installers, the app's windows, menus, docs and the repository (`manuutr/netaira`) carry the new name. Nothing you have changes:

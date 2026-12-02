@@ -47,6 +47,7 @@ const DEFAULTS: Record<string, string> = {
   aiModel: '`claude-opus-5-5` (Claude Opus 5.5); ChatGPT and GitHub Copilot: the account default',
   aiEffort: 'Model default (Anthropic: medium)',
   ollamaEndpoint: '`http://127.0.0.1:11434`',
+  assistantPersonas: 'Aira (built-in)',
   aiReadOnly: 'On',
   aiRunTokenBudget: '200,000 tokens',
   egressLog: 'On',

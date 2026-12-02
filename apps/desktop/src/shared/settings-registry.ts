@@ -64,6 +64,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'aiEffort', section: 'assistant', label: 'Effort', keywords: 'reasoning thinking effort budget fast slow low medium high think' },
   { key: 'ollamaEndpoint', section: 'assistant', label: 'Ollama server', keywords: 'endpoint url local air-gapped' },
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
+  { key: 'assistantPersonas', section: 'assistant', label: 'Persona', keywords: 'aira name avatar personality tone bot character style teacher reviewer terse' },
   { key: 'aiReadOnly', section: 'assistant', label: 'Read-only mode', keywords: 'safety changes config write allow' },
   { key: 'aiLocalOnly', section: 'assistant', label: 'Keep the assistant on this machine', keywords: 'local only on-device offline ollama localhost air-gapped cloud privacy' },
   { key: 'summonDoubleTap', section: 'assistant', label: 'Double-tap Ctrl to ask', keywords: 'summon ask netaira shortcut modifier command key cmd quick' },
