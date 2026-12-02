@@ -30,6 +30,7 @@ import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { useLocks } from '../trust/store'
 import { attachImages, isImageFile } from './images'
+import { AI_INSET, headerPill } from './look'
 
 /**
  * GitHub Copilot CLI streams no reasoning in prompt mode on most models: until anything arrives the
@@ -154,7 +155,7 @@ export function AiPanel(): React.JSX.Element {
       if (rest[0]) void attachCapture(rest[0])
     }}>
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
-      <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className="@container gap-1 px-2">
+      <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-1', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
         {settings?.aiConfigured && <ModelChip settings={settings} />}
         {settings && conversation === 'device' && (
@@ -164,10 +165,7 @@ export function AiPanel(): React.JSX.Element {
               aria-label={settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}
               aria-disabled={locks.readOnly || undefined}
               onClick={() => void toggleReadOnly()}
-              className={cn(
-                'flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-2xs font-medium transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active',
-                settings.aiReadOnly ? 'border-accent/35 text-accent' : 'border-warn/45 text-warn'
-              )}
+              className={cn(headerPill, settings.aiReadOnly ? 'border-accent/35 text-accent' : 'border-warn/45 text-warn')}
             >
               {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
               {/* Narrow (900 px): "Changes", so the model name beside it is not cut (review P1-7). */}
@@ -188,8 +186,8 @@ export function AiPanel(): React.JSX.Element {
           </Tooltip>
         )}
       </PanelHeader>
-      {dropNote && <p role="status" data-testid="drop-note" className="border-b border-line px-3 py-1.5 text-xs text-fg-muted">{dropNote}</p>}
-      {(session || captureId || captureChat) && <div className="flex min-w-0 border-b border-line px-3 py-1.5">
+      {dropNote && <p role="status" data-testid="drop-note" className={cn('border-b border-line py-1.5 text-xs text-fg-muted', AI_INSET)}>{dropNote}</p>}
+      {(session || captureId || captureChat) && <div className={cn('flex min-w-0 border-b border-line py-1.5', AI_INSET)}>
         <Segmented<'workspace' | 'device' | 'capture'>
           label="Assistant conversation scope" size="sm" value={conversation}
           className="max-w-full [&>button]:block [&>button]:min-w-0 [&>button]:truncate"
@@ -214,7 +212,7 @@ export function AiPanel(): React.JSX.Element {
         <WorkspaceChat />
       ) : (
         <>
-          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
                 {aiOpen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
@@ -285,7 +283,7 @@ export function AiPanel(): React.JSX.Element {
           </div>
           {running && (
             <LiveStatus
-              className="border-t border-line px-4"
+              className={cn('border-t border-line', AI_INSET)}
               verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
               since={phaseSince}
               hint={applying ? undefined : 'Esc to stop'}
@@ -295,7 +293,7 @@ export function AiPanel(): React.JSX.Element {
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
-          <div className="border-t border-line p-2">
+          <div className={cn('border-t border-line py-2', AI_INSET)}>
             {notConfigured ? (
               <AiSetup pendingQuestion={waiting} />
             ) : (

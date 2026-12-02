@@ -1,9 +1,17 @@
-import { Activity } from 'lucide-react'
+import { Activity, CircleHelp, MessageSquareText, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { visibleText } from '../../lib/announce'
 import { terminals } from '../../lib/terminals'
 import { StarterPrompt } from './StarterPrompt'
 import { useAi } from './store'
+import { suggestionChip } from './look'
+
+/** A small icon that says what kind of question a chip asks. */
+function chipIcon(q: string): LucideIcon {
+  if (/^Explain/.test(q)) return SquareTerminal
+  if (/^Summarize/.test(q)) return MessageSquareText
+  return CircleHelp
+}
 
 /** Only recognized observations can become question text. Device-provided prose stays in the terminal. */
 function questions(screen: string, name: string): string[] {
@@ -44,8 +52,11 @@ export function ScreenQuestions({ tabId, name }: { tabId: string; name: string }
   }, [tabId, name])
   return <section className="space-y-3" aria-label="Suggested questions">
     <Activity aria-hidden className="assistant-signal size-5 text-accent" />
-    <p className="text-sm text-fg">Ask about <strong className="font-medium">{name}</strong>.</p>
-    <div className="flex flex-wrap gap-1.5">{items.map((q) => <button className="rounded-md px-2 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" key={q} onClick={() => void useAi.getState().ask(tabId, q)}>{q}</button>)}</div>
+    <p className="text-base text-fg">Ask about <strong className="font-semibold">{name}</strong>.</p>
+    <div className="flex flex-wrap gap-1.5">{items.map((q) => {
+      const Icon = chipIcon(q)
+      return <button className={suggestionChip} key={q} onClick={() => void useAi.getState().ask(tabId, q)}><Icon aria-hidden className="size-3.5 shrink-0" />{q}</button>
+    })}</div>
     <StarterPrompt tabId={tabId} />
   </section>
 }

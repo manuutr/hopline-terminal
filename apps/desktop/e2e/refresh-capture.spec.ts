@@ -65,6 +65,15 @@ for (const theme of ['dark', 'light'] as const) {
       await page.screenshot({ path: name('main', w, h) })
       await page.locator('footer[data-statusbar]').screenshot({ path: name('statusbar', w, h) })
     }
+    // Narrow window: the assistant header, pills and attach row at their tightest.
+    await sizeWindow(app, page, 900, 640)
+    await settle(page)
+    await page.screenshot({ path: name('main', 900, 640) })
+    // The workspace conversation's empty state and composer.
+    await sizeWindow(app, page, 1440, 900)
+    await page.getByRole('radiogroup', { name: 'Assistant conversation scope' }).getByRole('radio', { name: 'Workspace' }).click()
+    await settle(page)
+    await page.screenshot({ path: name('workspace', 1440, 900) })
     const { writeFileSync } = await import('node:fs')
     writeFileSync(`${DIR}/${TAG}-${theme}-grid.json`, JSON.stringify(grid, null, 2))
   })

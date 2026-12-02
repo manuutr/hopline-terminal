@@ -8,6 +8,7 @@ import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { elapsed, useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
+import { ConnectionDetails } from '../layout/ConnectionDetails'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
@@ -90,7 +91,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     : tab.detail?.split('; retry in')[0]
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
-  return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface px-3 text-2xs text-fg-muted">
+  return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     <StatusDot state={tab.state} />
     {lost ? <>
       <span className="min-w-0 flex-1 truncate" title={detail}><strong className="font-medium text-fg">{retry !== null ? 'Connection lost' : 'Disconnected'}</strong> · {detail}</span>
@@ -99,12 +100,14 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
       <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
     </> : <>
-      <span className="shrink-0 font-mono uppercase text-fg-subtle">{session?.protocol}</span>
+      {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane. */}
+      {session && <span className="flex h-5 shrink-0 items-center rounded-md bg-hover px-1.5 font-mono uppercase text-fg-muted">{session.protocol}</span>}
+      {session && <span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
-      </> : <Tooltip label={steps.join(' → ')}><span className="min-w-0 truncate" role="status">{status}</span></Tooltip>}
+      </> : <Tooltip label={steps.join(' → ')}><span className="hidden min-w-0 truncate @min-[300px]/strip:block" role="status">{status}</span></Tooltip>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
@@ -116,6 +119,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         )}
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
         <Tooltip label="Session uptime"><span className="shrink-0 font-mono tabular-nums">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span></Tooltip>
+        {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>
     </>}
     {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}

@@ -1,4 +1,5 @@
-import { Popover, PopoverContent, PopoverTrigger, StatusDot } from '../../design'
+import { Info } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger, StatusDot, Tooltip } from '../../design'
 import type { Tab } from '../../store'
 import { elapsed, useSignals } from '../terminal/liveness'
 import { RttSparkline } from '../liveness/Sparkline'
@@ -13,15 +14,30 @@ function Details({ tab }: { tab: Tab }) {
     <dt>Encoding</dt><dd>UTF-8</dd>
   </dl>
 }
-export function ConnectionDetails({ tab, name }: { tab: Tab; name: string }) {
-  return <Popover>
+/**
+ * The connection details popover: from the status bar (the dot and name) or, with `info`, the
+ * pane's connection strip (an info button; its own name, so the two never share one).
+ */
+export function ConnectionDetails({ tab, name, info }: { tab: Tab; name: string; info?: boolean }) {
+  const label = (info ? 'Session details for ' : 'Connection details for ') + name
+  const trigger = info ? (
+    <PopoverTrigger
+      className="flex size-5 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg"
+      aria-label={label}
+    >
+      <Info aria-hidden className="size-3.5" />
+    </PopoverTrigger>
+  ) : (
     <PopoverTrigger
       className="-mx-1 inline-flex shrink-0 items-center gap-1.5 rounded-sm px-1 text-fg-muted transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg"
-      aria-label={'Connection details for ' + name}
+      aria-label={label}
     >
       <StatusDot state={tab.state} />{name}
     </PopoverTrigger>
-    <PopoverContent side="top" align="start" sideOffset={8} aria-label={'Connection details for ' + name}
+  )
+  return <Popover>
+    {info ? <Tooltip label="Session details" side="bottom">{trigger}</Tooltip> : trigger}
+    <PopoverContent side={info ? 'bottom' : 'top'} align={info ? 'end' : 'start'} sideOffset={8} aria-label={label}
       onCloseAutoFocus={(event) => {
         // A keyboard shortcut can open another dialog while this popover is unmounting.
         const active = document.activeElement

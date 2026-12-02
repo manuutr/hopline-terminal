@@ -793,6 +793,25 @@
 [data-sonner-toast].toast-timed [data-content]::after { content: ''; position: absolute; bottom: 0; left: 4px; right: 4px; height: 2px; background: var(--c-accent); opacity: .6; transform-origin: left; animation: toast-clock var(--toast-time) linear forwards; }
 [data-sonner-toast][data-expanded=true] [data-content]::after { animation-play-state: paused; }
 @keyframes toast-clock { to { transform: scaleX(0); } }
+/* Status bar groups: a short hairline before every group that follows a shown one; empty groups take
+   no room. In the components layer, so a utility (max-[1000px]:hidden) can still hide a group. */
+@layer components {
+  .status-group { display: flex; align-items: center; gap: 12px; }
+  .status-group:empty { display: none; }
+  .status-group:not(:empty) ~ .status-group:not(:empty)::before {
+    content: '';
+    flex: none;
+    width: 1px;
+    height: 12px;
+    margin-left: 10px;
+    margin-right: -2px;
+    background: var(--c-line-strong);
+  }
+  @media (max-width: 1050px) {
+    .status-group { gap: 8px; }
+    .status-group:not(:empty) ~ .status-group:not(:empty)::before { margin-left: 6px; margin-right: 0; }
+  }
+}
 @media (max-width: 1050px) { .status-bar { gap: 8px; } }
 
 .table-drawer { height: clamp(min(140px, 96%), var(--table-height, 58%), 96%); }

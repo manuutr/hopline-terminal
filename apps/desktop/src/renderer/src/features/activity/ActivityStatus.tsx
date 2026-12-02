@@ -72,7 +72,7 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
         <button
           data-testid="activity-status"
           aria-label={summary ? `Activity: ${summary}` : 'Activity'}
-          className={cn(className, list.needs.length ? 'text-accent hover:text-accent' : 'text-fg-muted', 'data-[state=open]:bg-active')}
+          className={cn(className, list.needs.length ? 'rounded-full bg-accent-soft px-2 text-accent hover:bg-accent-soft hover:text-accent data-[state=open]:bg-accent-soft' : 'text-fg-muted data-[state=open]:bg-active')}
         >
           {list.needs.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
           <span className="tabular-nums">{summary || 'No activity'}</span>

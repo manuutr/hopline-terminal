@@ -44,8 +44,9 @@ describe('design tokens meet WCAG AA', () => {
     ['dark', dark],
     ['high contrast', { ...dark, ...block('.dark.contrast') }]
   ] as const) {
-    it(`${name}: text tokens >= 4.5:1 on canvas, surface, raised and overlay`, () => {
-      for (const s of ['c-canvas', 'c-surface', 'c-raised', 'c-overlay', 'c-float', 'term-bg']) {
+    it(`${name}: text tokens >= 4.5:1 on canvas, base, surface, raised and overlay`, () => {
+      // c-base: the app base the title bar and status bar sit on (1.8 inset panels).
+      for (const s of ['c-canvas', 'c-base', 'c-surface', 'c-raised', 'c-overlay', 'c-float', 'term-bg']) {
         const bg = parse(t[s]!, [0, 0, 0])
         for (const f of ['c-fg', 'c-fg-muted', 'c-fg-subtle', 'c-accent', 'c-ok', 'c-warn', 'c-danger', 'c-info', 'term-fg']) {
           expect(ratio(parse(t[f]!, bg), bg), `${f} on ${s}`).toBeGreaterThanOrEqual(4.5)
@@ -59,6 +60,9 @@ describe('design tokens meet WCAG AA', () => {
         expect(ratio(parse(t[`c-${k}`]!, tint), tint), `${k} on ${k}-soft`).toBeGreaterThanOrEqual(4.5)
       }
       expect(ratio(parse(t['c-accent-fg']!, [0, 0, 0]), parse(t['c-accent']!, [0, 0, 0]))).toBeGreaterThanOrEqual(4.5)
+      // The status bar's "N needs you" pill: accent on its soft tint over the app base.
+      const pill = parse(t['c-accent-soft']!, parse(t['c-base']!, [0, 0, 0]))
+      expect(ratio(parse(t['c-accent']!, pill), pill), 'accent on accent-soft over base').toBeGreaterThanOrEqual(4.5)
     })
   }
 
