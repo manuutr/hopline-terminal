@@ -390,6 +390,7 @@ describe('M4: app:// renderer, strict CSP, file:// fused off', () => {
     mkdirSync(join(r, 'assets'), { recursive: true })
     writeFileSync(join(r, 'index.html'), '<!doctype html>')
     writeFileSync(join(r, 'assets', 'a.js'), 'export {}')
+    writeFileSync(join(r, 'assets', 'aira.webp'), 'RIFF')
     writeFileSync(join(base, 'secret.txt'), 'SECRET')
     symlinkSync(join(base, 'secret.txt'), join(r, 'assets', 'link.js'))
     serveApp(r)
@@ -399,6 +400,8 @@ describe('M4: app:// renderer, strict CSP, file:// fused off', () => {
     expect(page.headers.get('content-type')).toMatch(/^text\/html/)
     expect(page.headers.get('content-security-policy')).toBe(RENDERER_CSP)
     expect((await get('app://hopline/assets/a.js')).headers.get('content-type')).toMatch(/^text\/javascript/)
+    // The persona mascots are WebP files; nosniff means they must carry their real type.
+    expect((await get('app://hopline/assets/aira.webp')).headers.get('content-type')).toBe('image/webp')
     expect((await get('app://hopline/assets/link.js')).status).toBe(404)
     expect((await get('app://hopline/assets/nope.js')).status).toBe(404)
     expect((await get('app://hopline/%2e%2e/secret.txt')).status).toBe(404)

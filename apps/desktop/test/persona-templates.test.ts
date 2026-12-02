@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -51,6 +51,22 @@ describe('persona templates: data', () => {
       expect(avatarSrc(t.avatar), t.id).not.toBe(t.avatar === 'builtin:aira' ? '' : AVATARS['builtin:aira'].src)
     }
     expect(Object.keys(AVATARS).sort()).toEqual([...BUILTIN_AVATARS].sort())
+    // Each built-in is its own mascot tile: a WebP named after its id, no two sharing a file.
+    for (const id of BUILTIN_AVATARS) expect(AVATARS[id].src, id).toMatch(new RegExp(`/${id.slice('builtin:'.length)}(?:-[\\w-]+)?\\.webp$`))
+    expect(new Set(Object.values(AVATARS).map((a) => a.src)).size).toBe(BUILTIN_AVATARS.length)
+  })
+
+  it('the mascot tiles are 256 px WebPs, small enough to ship as files', () => {
+    const dir = join(__dirname, '../src/renderer/src/assets/avatars')
+    expect(readdirSync(dir).sort()).toEqual(BUILTIN_AVATARS.map((id) => `${id.slice('builtin:'.length)}.webp`).sort())
+    for (const f of readdirSync(dir)) {
+      const b = readFileSync(join(dir, f))
+      expect(b.subarray(0, 4).toString('latin1') + b.subarray(8, 16).toString('latin1'), f).toBe('RIFFWEBPVP8X')
+      // VP8X: alpha flag (the corners are transparent), then canvas width-1 and height-1 as 24-bit LE.
+      expect(b[20]! & 0x10, f).toBe(0x10)
+      expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1], f).toEqual([256, 256])
+      expect(b.length, f).toBeLessThan(24_000)
+    }
   })
 
   it('every category and capability is known, and each category has a template', () => {

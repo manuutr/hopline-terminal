@@ -52,6 +52,11 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   await expect(search).toBeFocused()
   await expect(list.getByRole('option')).toHaveCount(16)
   await expect(list.getByRole('option', { selected: true })).toContainText('Aira')
+  // Every mascot tile loads from the built renderer (WebP under the CSP's 'self') and is drawn as a rounded square.
+  const tiles = list.getByRole('option').locator('img')
+  await expect(tiles).toHaveCount(16)
+  await expect.poll(() => tiles.evaluateAll((imgs: HTMLImageElement[]) => imgs.filter((i) => i.complete && i.naturalWidth === 256).length)).toBe(16)
+  expect(await tiles.evaluateAll((imgs: HTMLImageElement[]) => [...new Set(imgs.map((i) => getComputedStyle(i).borderTopLeftRadius))])).toEqual(['22%'])
   await expect(detail.getByTestId('persona-gallery-use')).toHaveText('Active now')
   await expect(detail.getByTestId('persona-gallery-use')).toBeDisabled()
   // The active row: its badge only, no button beside it.

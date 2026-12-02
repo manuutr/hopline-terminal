@@ -56,7 +56,7 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   // A built-in avatar first, then an uploaded picture.
   await dlg.getByTestId('persona-avatar').click()
   await page.getByRole('button', { name: 'Teacher avatar' }).click()
-  await expect(dlg.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /teacher|^data:image\/svg/)
+  await expect(dlg.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /teacher[^/]*\.webp$/)
   await dlg.getByTestId('persona-avatar').click()
   const file = join(dir, 'avatar.png')
   writeFileSync(file, PNG)
