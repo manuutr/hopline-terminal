@@ -443,6 +443,8 @@ export interface ModelChoice {
   id: string
   label: string
   efforts?: Effort[]
+  /** The provider says the model shares no reasoning summary unless asked to think harder (Codex: default summary "none"). */
+  quietThinking?: boolean
 }
 /** `live`: the provider's own list; `curated`: Hopline Terminal's (no list, or it could not be read: `note` says why). */
 export type ModelList = { source: 'live' | 'curated'; models: ModelChoice[]; note?: string }

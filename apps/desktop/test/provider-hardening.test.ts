@@ -134,7 +134,8 @@ describe('the client process reader', () => {
     const proc = serve(process.execPath, ['-e', script], { cwd: tmpdir(), env: { PATH: process.env['PATH'] } })
     const lines: string[] = []
     proc.onLine((l) => lines.push(l))
-    expect(await proc.exited).toBeNull()
+    // Killed, not exited: POSIX reports no code (a signal), Windows reports exit code 1.
+    expect(await proc.exited).toBe(process.platform === 'win32' ? 1 : null)
     expect(lines).toEqual([])
   }, 15_000)
 })

@@ -147,6 +147,17 @@ describe('JSONL progress', () => {
     ])
     expect(codexModels('not json')).toEqual([])
   })
+
+  it('marks a Codex model whose default reasoning summary is "none" as quiet', () => {
+    const out = JSON.stringify({ models: [
+      { slug: 'gpt-6.2-astra', display_name: 'GPT-6.2-Astra', visibility: 'list', default_reasoning_summary: 'none', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }] },
+      { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', visibility: 'list', default_reasoning_summary: 'auto', supported_reasoning_levels: [{ effort: 'low' }] }
+    ] })
+    expect(codexModels(out)).toEqual([
+      { id: 'gpt-6.2-astra', label: 'GPT-6.2-Astra', efforts: ['low', 'high'], quietThinking: true },
+      { id: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', efforts: ['low'] }
+    ])
+  })
 })
 
 describe('subscription turns stream progress', () => {
