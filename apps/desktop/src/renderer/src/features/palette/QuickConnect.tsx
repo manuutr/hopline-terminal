@@ -1,4 +1,4 @@
-import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@hopline/guard'
+import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import { Check, CornerDownLeft, Loader2, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'

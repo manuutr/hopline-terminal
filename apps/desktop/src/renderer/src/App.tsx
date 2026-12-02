@@ -57,14 +57,14 @@ export function App(): React.JSX.Element {
     void useOverrides.getState().load()
     void useThemes.getState().load()
     void useHighlightRules.getState().load()
-    // hopline://settings/<section>/<key> (validated in main against the registry).
+    // netaira://settings/<section>/<key> (validated in main against the registry).
     // A link only navigates: it never focuses a control (openSettings › via: 'link').
-    const offLink = window.hopline.ux.onDeepLink((link) => openSettings(link.key ? `${link.section}/${link.key}` : link.section, { via: 'link' }))
+    const offLink = window.netaira.ux.onDeepLink((link) => openSettings(link.key ? `${link.section}/${link.key}` : link.section, { via: 'link' }))
     const offVault = wireVault()
     const offSync = wireSync()
     const offPrivacy = wirePrivacy()
     const offMenu = wireMenu()
-    const offPackets = window.hopline.packets.onStage((stage, canFinish) => usePackets.setState({ stage, canFinish }))
+    const offPackets = window.netaira.packets.onStage((stage, canFinish) => usePackets.setState({ stage, canFinish }))
     void refreshNetBoxSource()
     void useUi
       .getState()
@@ -76,7 +76,7 @@ export function App(): React.JSX.Element {
           applyTheme(s.theme, false)
         }
         // Startup benchmark (bench/): the first frame with sessions and settings loaded.
-        requestAnimationFrame(() => performance.mark('hopline:ready'))
+        requestAnimationFrame(() => performance.mark('netaira:ready'))
         // Deep link: #/open/<session name> opens a tab (used by dev screenshots and future CLI launch).
         const m = /^#\/open\/(.+)$/.exec(location.hash)
         if (m) {
@@ -87,7 +87,7 @@ export function App(): React.JSX.Element {
         }
         if (location.hash === '#/audit' || location.hash.startsWith('#/settings')) {
           if (location.hash === '#/audit') useUi.getState().set({ auditOpen: true })
-          // #/settings or #/settings/<section>/<key>, like hopline://settings/… (dev screenshots).
+          // #/settings or #/settings/<section>/<key>, like netaira://settings/… (dev screenshots).
           else openSettings(location.hash.slice('#/settings/'.length) || undefined)
           history.replaceState(null, '', location.pathname)
           setHash('')

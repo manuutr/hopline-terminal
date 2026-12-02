@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { classify, detectMode, type GuardPlatform } from '@hopline/guard'
+import { classify, detectMode, type GuardPlatform } from '@netaira/guard'
 import { policyBlocked } from '@shared/policy-deny'
 import { hostRefusal } from '../src/session-host/guard-check'
 import { reachRefusal } from '../src/main/fleet/reach'

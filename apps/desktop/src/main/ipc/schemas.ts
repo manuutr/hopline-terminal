@@ -1,5 +1,5 @@
 import { PROVIDERS, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, EFFORTS, MODEL_ID_RE } from '@shared/providers'
-import { SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORMS } from '@netaira/guard'
 import { z } from 'zod'
 import { parseOrigin } from '@shared/ollama'
 import { parseDsn } from '@shared/privacy'
@@ -323,7 +323,7 @@ const stamp = z.number().int().min(0).optional()
 
 /** An export file is untrusted input: every record is validated like an IPC payload. */
 export const ImportPayload = z.object({
-  format: z.literal('hopline-data'),
+  format: z.literal('netaira-data'),
   version: z.literal(1),
   exportedAt: z.number(),
   includesSecrets: z.boolean(),

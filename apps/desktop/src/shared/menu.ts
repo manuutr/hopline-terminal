@@ -43,7 +43,7 @@ const sep = (only?: MenuOnly): MenuNode => (only ? { type: 'separator', only } :
 export const MENU: readonly MenuTop[] = [
   {
     id: 'app',
-    label: 'Hopline Terminal',
+    label: 'Netaira',
     only: 'mac',
     items: [
       cmd('app.about'),
@@ -53,11 +53,11 @@ export const MENU: readonly MenuTop[] = [
       sep(),
       { type: 'role', role: 'services', label: 'Services' },
       sep(),
-      { type: 'role', role: 'hide', label: 'Hide Hopline Terminal' },
+      { type: 'role', role: 'hide', label: 'Hide Netaira' },
       { type: 'role', role: 'hideOthers', label: 'Hide others' },
       { type: 'role', role: 'unhide', label: 'Show all' },
       sep(),
-      { type: 'role', role: 'quit', label: 'Quit Hopline Terminal' }
+      { type: 'role', role: 'quit', label: 'Quit Netaira' }
     ]
   },
   {
@@ -250,7 +250,7 @@ export const MAIN_COMMANDS = [
 ] as const
 export type MainCommand = (typeof MAIN_COMMANDS)[number]
 
-const REPO = 'https://github.com/manuutr/hopline-terminal'
+const REPO = 'https://github.com/manuutr/netaira'
 export const HELP_URLS: Record<'help.guide' | 'help.releaseNotes' | 'help.reportIssue', string> = {
   'help.guide': `${REPO}/tree/main/docs/guide`,
   'help.releaseNotes': `${REPO}/blob/main/CHANGELOG.md`,

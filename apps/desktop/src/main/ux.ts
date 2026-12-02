@@ -92,7 +92,7 @@ export const ExportRuleSets = z
 
 /** An exported rules file (shared/highlight-rules.ts RulesFile). */
 export const RulesFileSchema = z.strictObject({
-  hoplineHighlightRules: z.literal(1),
+  netairaHighlightRules: z.literal(1),
   sets: z
     .array(z.strictObject({ name: RuleSetName, rules: z.array(RuleBody.superRefine(validPattern)).max(LIMITS.rules) }))
     .min(1)
@@ -121,7 +121,7 @@ export function parseRulesFile(text: string, newId: () => string): HighlightRule
       const name = typeof raw.sets[si]?.name === 'string' ? raw.sets[si].name : `set ${si + 1}`
       throw new Error(`Rule ${ri + 1} in ${name}: ${issue.message}`)
     }
-    throw new Error('That file is not a Hopline Terminal highlight rules file.')
+    throw new Error('That file is not a Netaira highlight rules file.')
   }
   return r.data.sets.map((s) => ({ id: `set-${newId()}`, name: s.name, rules: s.rules.map((x) => ({ id: newId(), ...x })) }))
 }

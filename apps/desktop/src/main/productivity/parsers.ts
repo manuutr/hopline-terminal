@@ -4,7 +4,7 @@ import type { ParsedTable } from '@shared/productivity'
  * ntc-templates, run in a vm with a time budget, because device output is untrusted); tests register
  * fakes. Without a parser the Table tab is disabled. This module calls whatever is registered,
  * guards it with a try/catch, and drops results that are not table-shaped. The types match
- * `@hopline/parsers`' `parseOutput`, so this module needs no import of it.
+ * `@netaira/parsers`' `parseOutput`, so this module needs no import of it.
  */
 export type Cell = string | string[]
 export interface ParseResult {

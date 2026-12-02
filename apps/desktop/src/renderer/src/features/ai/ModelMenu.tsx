@@ -65,7 +65,7 @@ function useLists(providers: AiProviderId[], s: Settings, enabled: boolean): { l
     let live = true
     for (const p of providers) {
       if (p === 'ollama') {
-        window.hopline.ai
+        window.netaira.ai
           .ollamaModels(normalizeEndpoint(s.ollamaEndpoint))
           .then((r) => live && setOllama(r.ok ? r.models : []))
           .catch(() => live && setOllama([]))
@@ -139,7 +139,7 @@ function ModelMenuBody({ settings, onDone }: { settings: Settings; onDone: () =>
   const save = async (patch: ModelPatch & { aiProvider?: AiProviderId }) => {
     setError('')
     try {
-      useUi.getState().setSettings(await window.hopline.settings.update(patch))
+      useUi.getState().setSettings(await window.netaira.settings.update(patch))
       return true
     } catch (e) {
       setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))

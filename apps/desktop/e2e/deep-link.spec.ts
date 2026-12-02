@@ -1,22 +1,22 @@
 import { MOD, expect, test } from './fixtures'
 
 /**
- * Review M7: a hopline:// link may only navigate. It opens Settings on the row, but focus goes to
+ * Review M7: a netaira:// link may only navigate. It opens Settings on the row, but focus goes to
  * the section heading, so a stray Space after the link (the user was typing in a terminal) can
  * never flip a switch that saves at once (crash reports, update checks).
  */
 const deliver = (app: import('@playwright/test').ElectronApplication, url: string) =>
-  app.evaluate((_e, u) => (globalThis as { __hoplineDeepLink?: (x: string) => void }).__hoplineDeepLink!(u), url)
+  app.evaluate((_e, u) => (globalThis as { __netairaDeepLink?: (x: string) => void }).__netairaDeepLink!(u), url)
 
 test('a deep link followed by Space changes no setting; focus is on the section heading', async ({ hop }) => {
   const { page, app } = hop
-  const before = await page.evaluate(() => window.hopline.settings.get())
+  const before = await page.evaluate(() => window.netaira.settings.get())
   const dlg = page.getByRole('dialog', { name: 'Settings' })
 
   for (const [url, section, key] of [
-    ['hopline://settings/crash/crashReports', 'crash', 'crashReports'],
-    ['hopline://settings/updates/updateAutoCheck', 'updates', 'updateAutoCheck'],
-    ['hopline://settings/updates/updateChannel', 'updates', 'updateChannel']
+    ['netaira://settings/crash/crashReports', 'crash', 'crashReports'],
+    ['netaira://settings/updates/updateAutoCheck', 'updates', 'updateAutoCheck'],
+    ['netaira://settings/updates/updateChannel', 'updates', 'updateChannel']
   ] as const) {
     await deliver(app, url)
     await expect(dlg).toBeVisible()
@@ -32,7 +32,7 @@ test('a deep link followed by Space changes no setting; focus is on the section 
     await expect(dlg).toBeHidden()
   }
 
-  const after = await page.evaluate(() => window.hopline.settings.get())
+  const after = await page.evaluate(() => window.netaira.settings.get())
   expect({ crashReports: after.crashReports, updateAutoCheck: after.updateAutoCheck, updateChannel: after.updateChannel }).toEqual({
     crashReports: before.crashReports,
     updateAutoCheck: before.updateAutoCheck,

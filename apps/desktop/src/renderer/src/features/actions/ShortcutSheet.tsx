@@ -5,7 +5,7 @@ import { allActions, CATEGORY_ORDER, keysOf, titleOf, useActionsVersion, useKeym
 import { useUi } from '../../store'
 import { openSettings } from '../../lib/settings-nav'
 
-/** Keys Hopline never takes: they always reach the device. Shown so users trust the terminal. */
+/** Keys Netaira never takes: they always reach the device. Shown so users trust the terminal. */
 export const DEVICE_KEYS: [keys: string, what: string][] = [
   ['Ctrl+C', 'Interrupt'],
   ['Ctrl+Z', 'End configuration mode'],
@@ -31,7 +31,7 @@ function group(actions: Action[], q: string): [string, Action[]][] {
   return CATEGORY_ORDER.map((c) => [c, actions.filter((a) => a.category === c && hit(a))] as [string, Action[]]).filter(([, l]) => l.length > 0)
 }
 
-/** Mod+/: every shortcut, from the action registry, plus the device keys Hopline leaves alone. */
+/** Mod+/: every shortcut, from the action registry, plus the device keys Netaira leaves alone. */
 export function ShortcutSheet(): React.JSX.Element {
   const open = useUi((s) => s.shortcutsOpen)
   const overrides = useKeymap((s) => s.overrides)

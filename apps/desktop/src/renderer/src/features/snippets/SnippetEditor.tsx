@@ -1,4 +1,4 @@
-import { PLATFORMS, PLATFORM_LABELS, type SessionPlatform } from '@hopline/guard'
+import { PLATFORMS, PLATFORM_LABELS, type SessionPlatform } from '@netaira/guard'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'

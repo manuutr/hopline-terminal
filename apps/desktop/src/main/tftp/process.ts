@@ -9,7 +9,7 @@ import type { TftpHostToMain } from '@shared/tftp'
 import type { TftpHostHandle } from './service'
 
 export function spawnTftpHost(env: Record<string, string>): TftpHostHandle {
-  const child = utilityProcess.fork(join(__dirname, 'tftp-host.js'), [], { serviceName: 'Hopline Terminal TFTP Server', stdio: 'ignore', env })
+  const child = utilityProcess.fork(join(__dirname, 'tftp-host.js'), [], { serviceName: 'Netaira TFTP Server', stdio: 'ignore', env })
   const { port1, port2 } = new MessageChannelMain()
   child.postMessage(null, [port2])
   port1.start()

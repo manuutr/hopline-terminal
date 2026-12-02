@@ -63,7 +63,7 @@ function NetBoxForm({ busy, run }: { busy: boolean; run: (f: () => Promise<Sessi
   }, [saved])
   const sameServer = !!saved && url.trim().replace(/\/+$/, '').replace(/\/api$/i, '') === saved.url
   const canUseSaved = sameServer && saved.hasToken
-  const fetchNow = () => run(() => window.hopline.importer.fetchNetBox({ url: url.trim(), flavor, filter, ...(token.trim() ? { token: token.trim() } : {}) }))
+  const fetchNow = () => run(() => window.netaira.importer.fetchNetBox({ url: url.trim(), flavor, filter, ...(token.trim() ? { token: token.trim() } : {}) }))
   return (
     <form
       className="space-y-3"
@@ -129,7 +129,7 @@ function SourceStep(): React.JSX.Element {
       .catch((e: unknown) => setError(errorText(e)))
       .finally(() => setBusy(null))
   }
-  const pick = (mode: 'file' | 'dir' | 'default', key: string = mode) => run(key)(() => window.hopline.importer.pick(source as Exclude<SessionImportSource, 'netbox'>, mode))
+  const pick = (mode: 'file' | 'dir' | 'default', key: string = mode) => run(key)(() => window.netaira.importer.pick(source as Exclude<SessionImportSource, 'netbox'>, mode))
   const spin = (key: string, icon: ReactNode) => (busy === key ? <LoaderCircle className="animate-spin" /> : icon)
   const meta = SOURCES.find((s) => s.id === source)!
 

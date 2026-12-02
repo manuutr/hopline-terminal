@@ -19,7 +19,7 @@ import { fakeAnthropic, fakeOllama } from './fake-llm'
 const KEY = 'sk-ant-api03-EGRESS-CANARY-KEY-7c1d'
 const noop = () => {}
 const req = (text: string, over: Partial<TurnRequest> = {}): TurnRequest => ({
-  system: 'You are Hopline Terminal.',
+  system: 'You are Netaira.',
   messages: [{ role: 'user', parts: [{ type: 'text', text }] }],
   tools: [{ name: 'run_show_command', description: 'd', inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'], additionalProperties: false } }],
   signal: new AbortController().signal,
@@ -42,7 +42,7 @@ function fakeSettings(p: Partial<Settings>): SettingsService {
 
 describe('EgressLog store', () => {
   it('records, lists, opens, searches and exports; the payload is encrypted at rest', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-egress-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-egress-'))
     const db = openDb(join(dir, 'h.db'))
     const log = new EgressLog(db, unlocked())
     const { id } = await log.record({ provider: 'ollama', model: 'qwen3:8b', destination: '127.0.0.1:11434', source: 'agent', sessionName: 'r1', runId: 'run-1', body: { messages: [{ role: 'user', content: 'BGP-PEER-MARKER-10.0.0.2' }] } })
@@ -81,7 +81,7 @@ describe('EgressLog store', () => {
 describe('what left this machine is exactly what was sent', () => {
   it('Anthropic: the logged payload deep-equals the body the API received; the key is in neither the log nor the export', async () => {
     const api = await fakeAnthropic({ answer: 'ok' })
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-egress-a-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-egress-a-'))
     const db = openDb(join(dir, 'h.db'))
     const log = new EgressLog(db, unlocked())
     const ai = new AiService(fakeSettings({}), { anthropicBaseURL: api.url, egress: log })

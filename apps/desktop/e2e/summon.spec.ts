@@ -1,15 +1,15 @@
 import { axeCheck } from './support/axe'
-import { expect, MOD, test, type Hopline } from './fixtures'
+import { expect, MOD, test, type Netaira } from './fixtures'
 
 /**
- * Ask Hopline (docs/design/SUMMON.md): the summon bar over the focused pane, its context chips, the
+ * Ask Netaira (docs/design/SUMMON.md): the summon bar over the focused pane, its context chips, the
  * answer streaming in place (the panel stays closed), Insert typing a command at the prompt without
  * running it, Esc, and the same thread in the panel afterwards.
  */
 
-async function useModel(hop: Hopline): Promise<void> {
+async function useModel(hop: Netaira): Promise<void> {
   await hop.page.evaluate(
-    (url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: false }),
+    (url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: false }),
     hop.llm.ollama.url
   )
   await hop.page.reload()
@@ -26,9 +26,9 @@ test('summon: shortcut, chips, answer in place, Insert without running, Esc, sam
 
   // Opens with the shortcut, over the pane, with the input focused.
   await page.keyboard.press(`${MOD}+L`)
-  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  const bar = page.getByRole('region', { name: 'Ask Netaira' })
   await expect(bar).toBeVisible()
-  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
+  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
   await expect(input).toBeFocused()
   await expect(input).toHaveAttribute('placeholder', 'Ask about core-sw1…')
   // The edge ring listens on the focused pane; it never takes a pointer event.
@@ -87,7 +87,7 @@ test('summon: shortcut, chips, answer in place, Insert without running, Esc, sam
 
 test('summon: without a model, Connect a model opens the setup, with a tab and without', async ({ hop }) => {
   const { page } = hop
-  const bar = page.getByRole('region', { name: 'Ask Hopline' })
+  const bar = page.getByRole('region', { name: 'Ask Netaira' })
   const setup = page.getByRole('form', { name: 'Connect a model' })
 
   // No tab: the workspace chat's setup.
@@ -115,9 +115,9 @@ test('summon: without a tab it answers general questions; a click elsewhere clos
   const { page } = hop
   await useModel(hop)
   await page.keyboard.press(`${MOD}+L`)
-  const bar = page.getByRole('region', { name: 'Ask Hopline' })
-  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
-  await expect(input).toHaveAttribute('placeholder', 'Ask Hopline…')
+  const bar = page.getByRole('region', { name: 'Ask Netaira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
+  await expect(input).toHaveAttribute('placeholder', 'Ask Netaira…')
   await expect(bar.getByRole('list', { name: 'Context' })).toHaveCount(0)
   await page.mouse.click(5, 300)
   await expect(input).toBeHidden()
@@ -127,14 +127,14 @@ test('summon: opens from the palette and the AI menu; Run keeps the keyboard in 
   const { page } = hop
   await useModel(hop)
   await hop.connect('core-sw1')
-  const bar = page.getByRole('region', { name: 'Ask Hopline' })
-  const input = bar.getByRole('textbox', { name: 'Ask Hopline' })
+  const bar = page.getByRole('region', { name: 'Ask Netaira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
 
   // The palette: the question goes to the bar, never to the device.
   await page.keyboard.press(`${MOD}+K`)
   const palette = page.getByRole('combobox', { name: 'Command palette' })
-  await palette.fill('>Ask Hopline')
-  await expect(page.getByRole('option', { name: /^Ask Hopline/ }).first()).toBeVisible()
+  await palette.fill('>Ask Netaira')
+  await expect(page.getByRole('option', { name: /^Ask Netaira/ }).first()).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(input).toBeFocused()
 

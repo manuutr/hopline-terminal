@@ -1,5 +1,5 @@
 /**
- * XMODEM/YMODEM on a terminal tab (the protocol itself is @hopline/transports xmodem.ts).
+ * XMODEM/YMODEM on a terminal tab (the protocol itself is @netaira/transports xmodem.ts).
  *
  * While a transfer runs the tab is in raw mode: device bytes go to the protocol engine only (not
  * the terminal, the log, auto-detect, the assistant or any tap), the user's keystrokes are dropped
@@ -7,7 +7,7 @@
  * in (xfer-data, under its ack window) and writes a download's bytes out (xfer-data from here);
  * local files never reach this process.
  */
-import { ByteQueue, MODEM_LABEL, ModemError, receiveFile, sendFile, type ModemProgress, type ModemSource } from '@hopline/transports'
+import { ByteQueue, MODEM_LABEL, ModemError, receiveFile, sendFile, type ModemProgress, type ModemSource } from '@netaira/transports'
 import type { HostToMain, ModemSpec, ModemResult } from '@shared/host-protocol'
 
 /** What a transfer needs from its tab. */

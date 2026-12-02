@@ -6,8 +6,8 @@
  *   npx playwright test -c e2e/capture/playwright.capture.config.ts guide.capture
  *   node ../../scripts/docs/optimize-png.mjs
  *
- * Raw PNGs go to HOPLINE_GUIDE_RAW (default: <tmp>/hopline-guide-raw); the optimiser quantises
- * them into docs/guide/img/. Electron runs hidden (HOPLINE_HIDDEN via e2e/fixtures.ts) against the
+ * Raw PNGs go to NETAIRA_GUIDE_RAW (default: <tmp>/netaira-guide-raw); the optimiser quantises
+ * them into docs/guide/img/. Electron runs hidden (NETAIRA_HIDDEN via e2e/fixtures.ts) against the
  * simulator and the fake LLM servers; dialogs and the clipboard are stubbed. Most shots are dark
  * only; `light: true` also writes `<name>-light.png`. A failing step is logged and skipped.
  *
@@ -21,11 +21,11 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { makeEosDevice, startSim } from '../../../../packages/simulator/src/index.ts'
 import type { OllamaChatBody, OllamaTurn } from '../../test/fake-llm'
-import { treeRow, MOD, expect, launchHopline, showSessions, stubDialogs, test, type Hopline } from '../fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, stubDialogs, test, type Netaira } from '../fixtures'
 import { sizeTo } from './narrow'
 import { neutralUser } from './operator'
 
-const RAW = process.env['HOPLINE_GUIDE_RAW'] ?? join(tmpdir(), 'hopline-guide-raw')
+const RAW = process.env['NETAIRA_GUIDE_RAW'] ?? join(tmpdir(), 'netaira-guide-raw')
 mkdirSync(RAW, { recursive: true })
 const FIX = join(__dirname, '../fixtures')
 
@@ -34,7 +34,7 @@ async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
     localStorage.setItem('hopline.theme', t)
     document.documentElement.classList.toggle('dark', t === 'dark')
     document.documentElement.style.colorScheme = t
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
   }, theme)
 }
 
@@ -70,12 +70,12 @@ async function step(page: Page, name: string, fn: () => Promise<void>, cleanup =
 }
 
 
-async function prep(hop: Hopline): Promise<void> {
+async function prep(hop: Netaira): Promise<void> {
   await neutralUser(hop.app)
   await sizeTo(hop.app, hop.page, 1440, 900)
 }
 
-async function login(hop: Hopline, re: RegExp): Promise<void> {
+async function login(hop: Netaira, re: RegExp): Promise<void> {
   const pw = hop.page.locator('[role=dialog] input[type=password]')
   await expect.poll(async () => (await pw.isVisible()) || re.test(await hop.termText())).toBe(true)
   if (await pw.isVisible()) {
@@ -85,7 +85,7 @@ async function login(hop: Hopline, re: RegExp): Promise<void> {
   await expect.poll(hop.termText).toMatch(re)
 }
 
-const reload = async (hop: Hopline) => {
+const reload = async (hop: Netaira) => {
   await hop.page.reload()
   await hop.page.waitForSelector('text=Lab (simulator)')
   await sizeTo(hop.app, hop.page, 1440, 900)
@@ -98,8 +98,8 @@ const openPanel = async (page: Page, placeholder: RegExp) => {
   return composer
 }
 
-const useOllama = (hop: Hopline, model = 'qwen3:8b') =>
-  hop.page.evaluate((a) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: a.url, ollamaModel: a.model } as never), { url: hop.llm.ollama.url, model })
+const useOllama = (hop: Netaira, model = 'qwen3:8b') =>
+  hop.page.evaluate((a) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: a.url, ollamaModel: a.model } as never), { url: hop.llm.ollama.url, model })
 
 const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })
 const roleOf = (b: OllamaChatBody) => {
@@ -115,7 +115,7 @@ const lineOf = (text: string, re: RegExp) => text.split('\n').find((l) => re.tes
 /** A realistic tree: nested folders, tags, colours, favourites, a jump host. Dead hosts use port 1. */
 async function seedTree(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const h = window.hopline
+    const h = window.netaira
     const { sessions } = await h.sessions.list()
     const cred = sessions.find((s) => s.name === 'core-sw1')?.credentialId ?? null
     const dc1 = await h.sessions.saveFolder({ name: 'DC1 Frankfurt', parentId: null } as never)
@@ -147,7 +147,7 @@ async function seedTree(page: Page): Promise<void> {
 // ------------------------------------------------------------------------------------------------
 
 test('guide: first run and the privacy step', async () => {
-  const { app, page, dir } = await launchHopline({ env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+  const { app, page, dir } = await launchNetaira({ env: { NETAIRA_E2E_FIRST_RUN: '1' } })
   try {
     await neutralUser(app)
     await sizeTo(app, page, 1440, 900)
@@ -370,7 +370,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
   })
   await step(page, 'import-review', async () => {
     // The review names the file; show it as ~/.ssh/config under a throwaway home, not this checkout.
-    const home = mkdtempSync(join(tmpdir(), 'hopline-guide-home-'))
+    const home = mkdtempSync(join(tmpdir(), 'netaira-guide-home-'))
     mkdirSync(join(home, '.ssh'))
     copyFileSync(join(FIX, 'ssh_config'), join(home, '.ssh', 'config'))
     await app.evaluate((_e, h) => {
@@ -395,7 +395,7 @@ test('guide: button bar and multi-device runs', async ({ hop }) => {
   const { page } = hop
   await prep(hop)
   const save = (s: Record<string, unknown>) =>
-    page.evaluate((x) => (window as unknown as { hopline: { snippets: { save: (s: unknown) => Promise<unknown> } } }).hopline.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
+    page.evaluate((x) => (window as unknown as { netaira: { snippets: { save: (s: unknown) => Promise<unknown> } } }).netaira.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
   await save({ name: 'IP brief', body: 'show ip interface brief' })
   await save({ name: 'BGP summary', body: 'show ip bgp summary' })
   await save({ name: 'Describe port', body: 'interface {{interface}}\n description {{text}}' })
@@ -466,7 +466,7 @@ test('guide: neighbors and change check', async ({ hop }) => {
     await shot(page, 'watch-panel')
   }, false)
   await step(page, 'paste-preflight', async () => {
-    await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set('configure terminal\ninterface GigabitEthernet1/0/4\n description spare\n shutdown\nend\n'))
+    await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('configure terminal\ninterface GigabitEthernet1/0/4\n description spare\n shutdown\nend\n'))
     await page.locator('.xterm').first().click()
     await page.keyboard.press('Control+Shift+V')
     await expect(page.getByRole('dialog', { name: /^Paste 5 lines/ })).toBeVisible()
@@ -481,19 +481,19 @@ test('guide: files and port forwards', async ({ hop }) => {
   const eos = await startSim({ device: makeEosDevice(), port: 0, files: { sftp: true }, forwarding: true, remoteForwarding: true })
   const echo = createServer((s) => s.pipe(s))
   await new Promise<void>((r) => echo.listen(0, '127.0.0.1', () => r()))
-  const local = mkdtempSync(join(tmpdir(), 'hopline-guide-files-'))
+  const local = mkdtempSync(join(tmpdir(), 'netaira-guide-files-'))
   const img = join(local, 'EOS-4.32.2F.swi')
   writeFileSync(img, Buffer.alloc(3_000_000, 9))
   try {
     await page.evaluate(
       async (p) => {
         const base = { folderId: null, host: '127.0.0.1', protocol: 'ssh', username: 'admin', credentialId: null, logToFile: false, notes: '' }
-        await window.hopline.sessions.save({ ...base, name: 'leaf-files', port: p.eos, platform: 'eos', options: { ssh: { forwards: [{ id: 'f1', kind: 'L', bindHost: '127.0.0.1', bindPort: 0, destHost: '127.0.0.1', destPort: p.echo, label: 'mgmt web' }, { id: 'f2', kind: 'D', bindHost: '127.0.0.1', bindPort: 0 }] } } } as never)
+        await window.netaira.sessions.save({ ...base, name: 'leaf-files', port: p.eos, platform: 'eos', options: { ssh: { forwards: [{ id: 'f1', kind: 'L', bindHost: '127.0.0.1', bindPort: 0, destHost: '127.0.0.1', destPort: p.echo, label: 'mgmt web' }, { id: 'f2', kind: 'D', bindHost: '127.0.0.1', bindPort: 0 }] } } } as never)
       },
       { eos: eos.port, echo: (echo.address() as { port: number }).port }
     )
     await reload(hop)
-    await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+    await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
     await showSessions(page)
     await page.getByText('leaf-files', { exact: true }).first().dblclick()
     await login(hop, /dist-eos1[#>]\s*$/)
@@ -518,7 +518,7 @@ test('guide: files and port forwards', async ({ hop }) => {
       await shot(page, 'port-forwards')
     })
   } finally {
-    await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: true })).catch(() => {})
+    await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: true })).catch(() => {})
     await eos.close()
     echo.close()
     rmSync(local, { recursive: true, force: true })
@@ -560,7 +560,7 @@ test('guide: assistant, proposal, safety net, audit and egress logs', async ({ h
   }, false)
 
   // Changes allowed, then a config proposal with rollback, verify and the IOS-XE archive net.
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await reload(hop)
   await hop.connect('core-sw1')
   await page.keyboard.type('show ip interface brief\r')
@@ -620,7 +620,7 @@ test('guide: assistant, proposal, safety net, audit and egress logs', async ({ h
     await expect(dlg.getByTestId('egress-payload')).not.toHaveText('Decrypting…')
     await shot(page, 'egress-log')
   })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: true }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: true }))
 })
 
 test('guide: suggest mode (local model without tools)', async ({ hop }) => {

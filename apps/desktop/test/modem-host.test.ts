@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import { ByteQueue, CAN, receiveFile, sendFile, type ModemIO, type Transport } from '@hopline/transports'
+import { ByteQueue, CAN, receiveFile, sendFile, type ModemIO, type Transport } from '@netaira/transports'
 import type { HostToMain, OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
 import { HostTab, type TabPort } from '../src/session-host/tab'
 
@@ -97,7 +97,7 @@ describe('XMODEM on a tab', () => {
     expect(r).toMatchObject({ bytes: FILE.length, retries: 0 })
     expect(dev.raw).toEqual([true, false])
     expect(tab.transferring).toBe(false)
-    // Main got its upload window back and progress; the terminal got only Hopline's status lines.
+    // Main got its upload window back and progress; the terminal got only Netaira's status lines.
     expect(posted.filter((m) => m.t === 'xfer-ack').reduce((n, m) => n + (m as { n: number }).n, 0)).toBe(FILE.length)
     expect(posted.some((m) => m.t === 'xfer-progress')).toBe(true)
     await new Promise((r) => setTimeout(r, 20))

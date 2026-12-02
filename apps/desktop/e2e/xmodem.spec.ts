@@ -26,7 +26,7 @@ let work = ''
 const preload = hostileFile(1777)
 test.beforeEach(async () => {
   sim = await startTelnetSim({ device: makeIosDevice(), port: 0, rommon: { files: new Map([['config.text', new Uint8Array(preload)]]) } })
-  work = mkdtempSync(join(tmpdir(), 'hopline-xmodem-'))
+  work = mkdtempSync(join(tmpdir(), 'netaira-xmodem-'))
 })
 test.afterEach(async () => {
   await sim.close()
@@ -36,7 +36,7 @@ test.afterEach(async () => {
 test('ROMMON over Telnet: send with YMODEM, receive with XMODEM, abort', async ({ hop }) => {
   const { page, app } = hop
   await page.evaluate(async (port) => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<unknown> } } }).netaira
     await h.sessions.save({ name: 'rommon-1', folderId: null, host: '127.0.0.1', port, protocol: 'telnet', platform: 'ios', username: '', credentialId: null, logToFile: false, notes: '', options: {} })
   }, sim.port)
   await page.reload()
@@ -61,7 +61,7 @@ test('ROMMON over Telnet: send with YMODEM, receive with XMODEM, abort', async (
   await palette('Send file with YMODEM')
   await expect(page.getByText(/Upload refused: read-only mode is on/)).toBeVisible()
   await expect(strip).toHaveCount(0)
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.locator('.xterm').first().click()
   await palette('Send file with YMODEM')
   await expect(strip).toContainText('YMODEM')

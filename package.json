@@ -1,5 +1,5 @@
 {
-  "name": "hopline",
+  "name": "netaira",
   "private": true,
   "version": "1.6.0",
   "workspaces": [
@@ -7,12 +7,12 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @hopline/desktop",
-    "build": "npm run build -w @hopline/desktop",
-    "sim": "npm run start -w @hopline/simulator",
+    "dev": "npm run dev -w @netaira/desktop",
+    "build": "npm run build -w @netaira/desktop",
+    "sim": "npm run start -w @netaira/simulator",
     "test": "vitest run",
     "typecheck": "tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cli-model/tsconfig.json --noEmit && tsc -p packages/guard/tsconfig.json --noEmit && tsc -p packages/simulator/tsconfig.json --noEmit && tsc -p packages/transports/tsconfig.json --noEmit && tsc -p packages/importers/tsconfig.json --noEmit && tsc -p packages/parsers/tsconfig.json --noEmit && tsc -p bench/tsconfig.json",
-    "e2e": "npm run build && npm run e2e -w @hopline/desktop",
+    "e2e": "npm run build && npm run e2e -w @netaira/desktop",
     "eval": "vitest run --config vitest.eval.config.mts",
     "bench": "node bench/run.mjs",
     "bench:compare": "node bench/compare.mjs",

@@ -1,7 +1,7 @@
 /**
  * Liveness and inline AI review (docs/design/LIVENESS-AI.md): the error chip, the selection chip,
  * the status bar vitals, and the assistant's run in flight (orb, rail) and its answer summary, dark and light, 1440×900.
- *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts liveness.capture
+ *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts liveness.capture
  */
 import type { Page } from '@playwright/test'
 import { join } from 'node:path'
@@ -26,7 +26,7 @@ test('liveness and inline AI surfaces', async ({ hop }) => {
     // Slow enough to see the run in flight: the step row, the live orb and the rail at the wheel.
     { text: 'Gi1/0/2, the uplink to isp-r2, is **administratively down**. The rest of the interfaces are up.', delayMs: 7000 }
   )
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.type('show interfaces status\r')

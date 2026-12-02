@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
-const dir = mkdtempSync(join(tmpdir(), 'hopline-bench-compare-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-bench-compare-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 function resultFile(name: string, value: number): string {

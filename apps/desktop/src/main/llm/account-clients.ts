@@ -154,7 +154,7 @@ async function findClient(id: AccountProvider): Promise<string> {
     try { await access(file, constants.X_OK); return file } catch { /* Try the next installed location. */ }
   }
   const alt = id === 'copilot' ? ' (or run `gh copilot` once)' : ''
-  throw new Error(`Install ${ACCOUNTS[id].client}${alt} and make its executable available to Hopline Terminal.`)
+  throw new Error(`Install ${ACCOUNTS[id].client}${alt} and make its executable available to Netaira.`)
 }
 
 function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
@@ -192,8 +192,8 @@ function environment(id: AccountProvider, profile: string): NodeJS.ProcessEnv {
  * Device commands only ever run through the fenced protocol below, in main, through the guard.
  */
 const codexLockdown = [
-  '-c', 'default_permissions="hopline"', '-c', 'permissions.hopline.filesystem={":root"="deny"}',
-  '-c', 'permissions.hopline.network.enabled=false', '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
+  '-c', 'default_permissions="netaira"', '-c', 'permissions.netaira.filesystem={":root"="deny"}',
+  '-c', 'permissions.netaira.network.enabled=false', '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
   '-c', 'tools.experimental_request_user_input.enabled=false', '-c', 'include_environment_context=false',
   '-c', 'cli_auth_credentials_store="file"', '-c', 'project_doc_max_bytes=0', '-c', 'forced_login_method="chatgpt"',
   ...['shell_tool','unified_exec','plugins','hooks','browser_use','image_generation','view_image','goals','multi_agent','multi_agent_v2',
@@ -213,7 +213,7 @@ export const codexFlags = ['exec', '--skip-git-repo-check', '--ignore-user-confi
  * "never" (codexTurn); there is no git check; and `--ignore-user-config` / `--ignore-rules` only
  * skip `config.toml` and `rules/` in CODEX_HOME, which the throwaway profile never contains (only
  * `auth.json` is written there). The sandbox is never passed per thread: that would replace the
- * hopline permission profile. "detailed" asks for a reasoning summary (auto|concise|detailed|none);
+ * netaira permission profile. "detailed" asks for a reasoning summary (auto|concise|detailed|none);
  * the catalog's default for most models is none.
  */
 export const codexServerFlags = ['app-server', '--listen', 'stdio://', ...codexLockdown, '-c', 'model_reasoning_summary="detailed"']
@@ -224,7 +224,7 @@ const CODEX_TEXT_ITEMS = new Set(['agent_message', 'reasoning', 'error', 'todo_l
 /**
  * The final agent message and usage of Codex CLI's JSONL output (`exec --json`). A turn in which
  * Codex ran a tool of its own (a command, a file change, an MCP or app call, a web search, a
- * sub-agent) is discarded: device work only goes through Hopline Terminal's tools.
+ * sub-agent) is discarded: device work only goes through Netaira's tools.
  */
 export function codexAnswer(out: string): { answer: string; usage?: TurnResult['usage'] } {
   let answer = '', usage: TurnResult['usage'], complete = false
@@ -234,7 +234,7 @@ export function codexAnswer(out: string): { answer: string; usage?: TurnResult['
     try { event = JSON.parse(line) } catch { throw new Error('Codex returned an unreadable response.') }
     if (typeof event?.type === 'string' && event.type.startsWith('item.')) {
       const kind = event.item?.type
-      if (typeof kind !== 'string' || !CODEX_TEXT_ITEMS.has(kind)) throw new Error('Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.')
+      if (typeof kind !== 'string' || !CODEX_TEXT_ITEMS.has(kind)) throw new Error('Codex tried to use one of its own tools, which Netaira switches off. The answer was discarded. Update Codex CLI, or ask again.')
     }
     if (event?.type === 'item.completed' && event.item?.type === 'agent_message' && typeof event.item.text === 'string') answer = event.item.text
     if (event?.type === 'turn.completed') {
@@ -256,10 +256,10 @@ const CODEX_SERVER_TEXT_ITEMS = new Set(['userMessage', 'agentMessage', 'reasoni
  * failing closed on any type not listed here.
  */
 const CODEX_RAW_TEXT_ITEMS = new Set(['message', 'additional_tools', 'agent_message', 'reasoning', 'compaction', 'compaction_trigger', 'context_compaction', 'configuration_update'])
-const CODEX_OWN_TOOL = 'Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.'
+const CODEX_OWN_TOOL = 'Codex tried to use one of its own tools, which Netaira switches off. The answer was discarded. Update Codex CLI, or ask again.'
 
 /**
- * The answer as it streams, up to the tool block: text before a `hopline-tool-calls` fence is shown
+ * The answer as it streams, up to the tool block: text before a `netaira-tool-calls` fence is shown
  * as it arrives, the block never is. A tail that could still become the fence, and surrounding
  * whitespace, wait for the next delta, so what was shown is always a prefix of the trimmed text
  * parseToolReply keeps (the adapter then sends only the rest).
@@ -306,7 +306,7 @@ export function codexError(message: unknown): string {
  * summary. Reasoning summary deltas go to `thinking`, answer deltas to `answer` (up to the tool
  * block), every event counts as activity. A tool item of Codex's own, or any request from the
  * server (approvals, user input, dynamic tools), ends the turn: device work only goes through
- * Hopline Terminal's tools. Returns the joined answer, usage and the model the server named.
+ * Netaira's tools. Returns the joined answer, usage and the model the server named.
  */
 export function codexTurn(proc: ClientProcess, o: {
   cwd: string; prompt: string; selection: AccountSelection; signal: AbortSignal
@@ -357,8 +357,8 @@ export function codexTurn(proc: ClientProcess, o: {
       }
       if (m.id !== undefined) {
         // A request from the server, whatever its name: nothing is approved or answered here, and
-        // the turn ends (fail closed: a request Hopline does not know of may be Codex acting).
-        proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Hopline Terminal.' } }))
+        // the turn ends (fail closed: a request Netaira does not know of may be Codex acting).
+        proc.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Not available in Netaira.' } }))
         return finish(new Error(CODEX_OWN_TOOL))
       }
       // Codex's own tools end the turn on any thread (a sub-agent's included), so these checks
@@ -412,7 +412,7 @@ export function codexTurn(proc: ClientProcess, o: {
       : 'The provider client did not complete the request. Check your sign-in, subscription, and CLI version.')))
 
     void (async () => {
-      await request('initialize', { clientInfo: { name: 'hopline_terminal', title: 'Hopline Terminal', version: '1' }, capabilities: { experimentalApi: true } })
+      await request('initialize', { clientInfo: { name: 'netaira', title: 'Netaira', version: '1' }, capabilities: { experimentalApi: true } })
       proc.write(JSON.stringify({ method: 'initialized' }))
       const started = await request('thread/start', {
         // Raw Responses items (an experimental opt-in) show a tool call Codex refuses silently.
@@ -528,7 +528,7 @@ export class JsonlProgress {
   }
 }
 
-/** The listed models of `codex debug models` (visibility "list"), with the effort levels Hopline Terminal offers. */
+/** The listed models of `codex debug models` (visibility "list"), with the effort levels Netaira offers. */
 export function codexModels(out: string): { id: string; label: string; efforts?: Effort[]; quietThinking?: boolean }[] {
   let data: unknown
   try { data = JSON.parse(out) } catch { return [] }
@@ -581,13 +581,13 @@ async function copilotUsage(file: string): Promise<TurnResult['usage']> {
 
 /**
  * Tool calls for the subscription clients. The official CLI runs with every tool of its own denied
- * (copilotFlags, codexFlags), so it cannot reach a device or this machine. Instead the model asks Hopline
+ * (copilotFlags, codexFlags), so it cannot reach a device or this machine. Instead the model asks Netaira
  * Terminal to run a tool by answering with one fenced block in a fixed format; the adapter turns
  * that block into ordinary tool calls, and the agent loop runs them exactly like an API model's:
  * through the guard, the audit log, the approval cards and the per-turn limits. The next turn sends
  * the results back. Nothing in the block runs unless it names one of the tools this request offered.
  */
-export const TOOL_FENCE = 'hopline-tool-calls'
+export const TOOL_FENCE = 'netaira-tool-calls'
 
 /**
  * What the client reads on stdin. Without tools: the instructions and conversation as JSON, as
@@ -601,8 +601,8 @@ export function clientPrompt(system: string, tools: ToolSpec[], messages: TurnRe
   if (!tools.length) return JSON.stringify({ instructions: system, conversation })
   const example = '```' + TOOL_FENCE + '\n[{"name": "run_show_command", "input": {"command": "show version", "reason": "Identify the software release"}}]\n```'
   return [
-    'You are running inside Hopline Terminal, not as a coding agent. Ignore the working directory and your usual tools; they are switched off on purpose.',
-    'Hopline Terminal gives you the tools listed under TOOLS. They are real and available now: they run on the user\'s network device, and each result is added to the conversation.',
+    'You are running inside Netaira, not as a coding agent. Ignore the working directory and your usual tools; they are switched off on purpose.',
+    'Netaira gives you the tools listed under TOOLS. They are real and available now: they run on the user\'s network device, and each result is added to the conversation.',
     '',
     'HOW TO CALL TOOLS',
     `End your reply with exactly one fenced code block with the info string ${TOOL_FENCE}, holding a JSON array of {"name": <tool name>, "input": <object matching the tool's input_schema>}. Nothing may follow the block. One short sentence before it may say what you are checking. Example:`,
@@ -839,7 +839,7 @@ export class AccountClients {
       capabilities: { tools: ACCOUNTS[id].tools, maxContext: ACCOUNTS[id].tools ? 64_000 : 32_000, fleet: false },
       turn: (req: TurnRequest): Promise<TurnResult> => this.exclusive(id, async () => {
         req.signal.throwIfAborted()
-        if (this.closed) throw new Error('Hopline Terminal is closing.')
+        if (this.closed) throw new Error('Netaira is closing.')
         if (this.disconnecting.has(id) || !this.settings.get().connectedAccounts?.[id]) throw new Error('Sign in to the provider in Assistant settings.')
         const abort = new AbortController()
         const active = this.running.get(id) ?? new Set<AbortController>()

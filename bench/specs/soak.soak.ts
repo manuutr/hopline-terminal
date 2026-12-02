@@ -47,13 +47,13 @@ function slope(xs: number[], ys: number[]): number {
   return den ? num / den : 0
 }
 
-const write = (page: Page, tab: string, d: string) => page.evaluate(([id, data]) => (window as unknown as { hopline: { term: { write: (t: string, d: string) => void } } }).hopline.term.write(id, data), [tab, d] as const)
+const write = (page: Page, tab: string, d: string) => page.evaluate(([id, data]) => (window as unknown as { netaira: { term: { write: (t: string, d: string) => void } } }).netaira.term.write(id, data), [tab, d] as const)
 
 async function installWatch(l: Lab): Promise<void> {
   await l.page.evaluate(() => {
     const st = { state: {} as Record<string, string>, count: {} as Record<string, number> }
     ;(window as unknown as { __soak: typeof st }).__soak = st
-    ;(window as unknown as { hopline: { term: { onState: (cb: (i: { tabId: string; state: string }) => void) => void } } }).hopline.term.onState((i) => {
+    ;(window as unknown as { netaira: { term: { onState: (cb: (i: { tabId: string; state: string }) => void) => void } } }).netaira.term.onState((i) => {
       st.state[i.tabId] = i.state
       st.count[i.state] = (st.count[i.state] ?? 0) + 1
     })
@@ -72,10 +72,10 @@ async function answers(page: Page, tab: string, ms = 5000): Promise<boolean> {
   // absolute row of the cursor no longer moves.
   await page.evaluate((id) => {
     type T = { onLineFeed: (fn: () => void) => { dispose: () => void } }
-    const w = window as unknown as { __hoplineTest: { raw: (id: string) => T }; __soakLf?: { n: number; d: { dispose: () => void } } }
+    const w = window as unknown as { __netairaTest: { raw: (id: string) => T }; __soakLf?: { n: number; d: { dispose: () => void } } }
     w.__soakLf?.d.dispose()
     const st = { n: 0, d: { dispose: () => {} } }
-    st.d = w.__hoplineTest.raw(id).onLineFeed(() => st.n++)
+    st.d = w.__netairaTest.raw(id).onLineFeed(() => st.n++)
     w.__soakLf = st
   }, tab)
   await write(page, tab, '\r')
@@ -84,8 +84,8 @@ async function answers(page: Page, tab: string, ms = 5000): Promise<boolean> {
     while (Date.now() < deadline) {
       const ok = await page.evaluate((id) => {
         type B = { baseY: number; cursorY: number; getLine: (y: number) => { translateToString: (t: boolean) => string } | undefined }
-        const w = window as unknown as { __hoplineTest: { raw: (id: string) => { buffer: { active: B } } }; __soakLf: { n: number } }
-        const b = w.__hoplineTest.raw(id).buffer.active
+        const w = window as unknown as { __netairaTest: { raw: (id: string) => { buffer: { active: B } } }; __soakLf: { n: number } }
+        const b = w.__netairaTest.raw(id).buffer.active
         return w.__soakLf.n > 0 && /[\w-]+(\([\w-]+\))?[#>]\s*$/.test(b.getLine(b.baseY + b.cursorY)?.translateToString(true) ?? '')
       }, tab)
       if (ok) return true

@@ -49,7 +49,7 @@ export const useMulti = create<MultiState>((set, get) => ({
     // A run in progress keeps its results: reopening shows them.
     if (get().running) return set({ open: true })
     set({ open: true, mode, step: 'compose', preview: null, runId: null, results: {}, ...(picked ? { picked: { ...empty(), ...picked } } : {}) })
-    if (!get().info) void window.hopline.multi.info().then((info) => set({ info }))
+    if (!get().info) void window.netaira.multi.info().then((info) => set({ info }))
   },
   close: () => set({ open: false })
 }))
@@ -74,7 +74,7 @@ function apply(e: MultiEvent): void {
 export function subscribeMulti(): void {
   if (subscribed) return
   subscribed = true
-  window.hopline.multi.onEvent((e) => {
+  window.netaira.multi.onEvent((e) => {
     const s = useMulti.getState()
     // Started but the id is not known yet: hold the event until attachRun.
     if (s.running && s.runId === null) {

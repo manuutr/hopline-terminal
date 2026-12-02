@@ -13,7 +13,7 @@ interface OverridesState {
 /** Per-session and per-folder overrides (Settings that a scope changes for everything below it). */
 export const useOverrides = create<OverridesState>((set, get) => ({
   store: OVERRIDES_DEFAULT,
-  load: async () => set({ store: await window.hopline.ux.overrides.get() }),
+  load: async () => set({ store: await window.netaira.ux.overrides.get() }),
   set: async (scope, id, o) => {
     const cur = get().store
     const key = scope === 'session' ? 'sessions' : 'folders'
@@ -21,7 +21,7 @@ export const useOverrides = create<OverridesState>((set, get) => ({
     const ui = useUi.getState()
     // Deleted sessions and folders lose their overrides the next time anything is saved.
     const pruned = pruneOverrides(next, { sessions: ui.sessions.map((s) => s.id), folders: ui.folders.map((f) => f.id) })
-    set({ store: await window.hopline.ux.overrides.set(pruned) })
+    set({ store: await window.netaira.ux.overrides.set(pruned) })
   }
 }))
 

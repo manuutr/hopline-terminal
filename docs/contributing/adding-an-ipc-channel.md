@@ -9,7 +9,7 @@ The renderer is untrusted: assume a compromised page will call your channel with
 | `apps/desktop/src/main/ipc/<namespace>.ts` | The handler map: `'<namespace>:<verb>': h(Schema, fn)` |
 | `apps/desktop/src/main/ipc/schemas.ts` (or the namespace file) | The zod schema of the input |
 | `apps/desktop/src/main/index.ts` | Registers the map (`registerXxxIpc(...)` → `registerAll(map)`) |
-| `apps/desktop/src/shared/types.ts` | The typed `HoplineApi` the renderer sees |
+| `apps/desktop/src/shared/types.ts` | The typed `NetairaApi` the renderer sees |
 | `apps/desktop/src/preload/index.ts` | `inv('<namespace>:<verb>', arg)`, or `on('<namespace>:event', cb)` for events |
 | `apps/desktop/test/ipc-shapes.test.ts` | Mounts the map and checks inputs and outputs |
 
@@ -25,7 +25,7 @@ Channels are request/response (`ipcRenderer.invoke` → `ipcMain.handle`). The p
 2. **Ownership.** If the channel names a tab, check that the asking window owns it: `owns(tabId, e.sender)` (`SessionHostClient.ownedBy`), and throw `This session is not open in this window` otherwise. See `ipc/agent.ts` (`mine`) for the pattern. Results and events go back to `e.sender` only.
 3. **Handler.** Keep it thin: validate, check ownership, call a service. Anything that sends a command to a device goes through the guard (`GuardedRunner`, the agent's `DeviceTools`/`Proposals`, or the safety-net flow), never straight to the session host. Anything security-relevant writes an audit row.
 4. **Return no secrets.** Results carry metadata (`hasSecret: true`), never a password, key, passphrase, token or unredacted device output. Errors are plain messages; don't put a secret into an error string.
-5. **Register** the map in `src/main/index.ts`, add the method to `HoplineApi` in `src/shared/types.ts`, and expose it in `src/preload/index.ts`.
+5. **Register** the map in `src/main/index.ts`, add the method to `NetairaApi` in `src/shared/types.ts`, and expose it in `src/preload/index.ts`.
 6. **Test** in `test/ipc-shapes.test.ts`:
    - add your handler map to the `handlers` object in `beforeAll`, with stub services where needed;
    - call the channel with valid input (through `call`, which records every result);

@@ -1,5 +1,5 @@
 import { ViewerGrip } from '../../design/ViewerGrip'
-import { isIpv4 } from '@hopline/cli-model'
+import { isIpv4 } from '@netaira/cli-model'
 import { ArrowLeft, Ban, Check, CircleSlash, Cloud, Folder as FolderIcon, Loader2, OctagonAlert, Play, Search, Server, Square, Tag, TerminalSquare, X } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -149,7 +149,7 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
   useEffect(() => {
     let live = true
     if (!total(picked)) return void useMulti.setState({ resolved: [] })
-    window.hopline.multi.resolve(picked).then((r) => live && useMulti.setState({ resolved: r }), (e) => notifyError('Could not list the devices', e))
+    window.netaira.multi.resolve(picked).then((r) => live && useMulti.setState({ resolved: r }), (e) => notifyError('Could not list the devices', e))
     return () => void (live = false)
   }, [picked])
   const excluded = resolved.filter((t) => t.excluded)
@@ -577,7 +577,7 @@ export function MultiDialog(): React.JSX.Element {
   // Leaving a preview that was never started tells main, which audits a declined configuration change.
   const dropPreview = () => {
     const { step: at, preview: p } = useMulti.getState()
-    if (at === 'preview' && p) void window.hopline.multi.decline(p.previewId).catch(() => {})
+    if (at === 'preview' && p) void window.netaira.multi.decline(p.previewId).catch(() => {})
   }
   const close = () => {
     dropPreview()
@@ -588,7 +588,7 @@ export function MultiDialog(): React.JSX.Element {
     if (!command.trim() || !runnable) return
     setBusy(true)
     try {
-      const p = await window.hopline.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
+      const p = await window.netaira.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
       useMulti.setState({ preview: p, step: 'preview' })
     } catch (e) {
       notifyError('Could not preview', e)
@@ -601,7 +601,7 @@ export function MultiDialog(): React.JSX.Element {
     setBusy(true)
     try {
       useMulti.setState({ results: {}, running: true, step: 'results', runId: null })
-      const { runId } = await window.hopline.multi.start({ previewId: preview.previewId, confirmConfig: confirm, concurrency })
+      const { runId } = await window.netaira.multi.start({ previewId: preview.previewId, confirmConfig: confirm, concurrency })
       // Events that arrived before the id (a fast device) are replayed, not dropped.
       attachRun(runId)
     } catch (e) {
@@ -613,7 +613,7 @@ export function MultiDialog(): React.JSX.Element {
   }
   const stop = () => {
     const id = useMulti.getState().runId
-    if (id) void window.hopline.multi.cancel(id)
+    if (id) void window.netaira.multi.cancel(id)
   }
   const copyReport = async () => {
     if (!preview) return

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import type { AnyPlatform } from './cli'
 
 /**

@@ -67,9 +67,9 @@ export const useFiles = create<FilesState>((set) => ({
 let subscribed = false
 /** Listen to transfer events once per window. */
 export function subscribeTransfers(): void {
-  if (subscribed || !window.hopline?.transfer) return
+  if (subscribed || !window.netaira?.transfer) return
   subscribed = true
-  const api = window.hopline.transfer
+  const api = window.netaira.transfer
   void api.list().then((items) => useFiles.setState({ items }))
   void api.downloadDir().then((downloadDir) => useFiles.setState({ downloadDir }))
   api.onEvent((e) => {
@@ -145,7 +145,7 @@ export async function ensureInfo(tabId: string, force = false): Promise<FilesInf
   const cur = useFiles.getState().byTab[tabId]
   if (cur?.info && !force) return cur.info
   try {
-    const info = await window.hopline.transfer.open(tabId)
+    const info = await window.netaira.transfer.open(tabId)
     useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { ...s.byTab[tabId], info, cwd: s.byTab[tabId]?.cwd ?? info.home, error: undefined } } }))
     return info
   } catch (e) {
@@ -170,7 +170,7 @@ export function handleQueue(r: QueueResult | null): void {
 export async function answerConflict(c: TransferConflict, choice: ConflictChoice): Promise<void> {
   useFiles.setState((s) => ({ conflicts: s.conflicts.filter((x) => x.token !== c.token) }))
   try {
-    const r = await window.hopline.transfer.resolve(c.token, choice)
+    const r = await window.netaira.transfer.resolve(c.token, choice)
     // The user just chose Skip: no toast to say so.
     handleQueue(choice === 'skip' ? { ...r, skipped: [] } : r)
   } catch (e) {

@@ -1,5 +1,5 @@
 import { createHash, createHmac, hkdfSync } from 'node:crypto'
-import { redact, REDACT_RULESET_VERSION } from '@hopline/guard'
+import { redact, REDACT_RULESET_VERSION } from '@netaira/guard'
 import type { AuditChainGenesis, AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
 import type { DataKey } from '../vault/datakey'
 import type { DB } from '.'
@@ -325,7 +325,7 @@ export async function verifyAuditChain(db: DB, o: VerifyOptions = {}): Promise<A
     if (!list.length) break
     for (const r of list) {
       let problem: string | null = null
-      if (r.row_hash === null || r.prev_hash === null) problem = 'the row has no hash: it was written outside Hopline Terminal'
+      if (r.row_hash === null || r.prev_hash === null) problem = 'the row has no hash: it was written outside Netaira'
       else if (r.prev_hash !== prev) problem = rows === 0 ? 'the first row does not start the chain: earlier rows were deleted' : 'the row does not follow the one before it: a row was deleted or changed'
       else if (chainHash(prev, r) !== r.row_hash) problem = 'the row does not match its hash: it was changed'
       if (problem) return { ok: false, rows, brokenId: r.id, problem, genesis }
@@ -401,10 +401,10 @@ export async function exportAuditLog(db: DB, format: AuditExportFormat, o: { now
   const verdict = verify.ok ? 'Chain intact' : `Chain broken at row ${verify.brokenId}: ${verify.problem}`
   async function* chunks(): AsyncGenerator<string> {
     if (format === 'md') {
-      yield `# Hopline Terminal audit log\n\nExported ${exportedAt}. ${rows.toLocaleString('en-US')} row${rows === 1 ? '' : 's'}. ${verdict}.\n\n`
+      yield `# Netaira audit log\n\nExported ${exportedAt}. ${rows.toLocaleString('en-US')} row${rows === 1 ? '' : 's'}. ${verdict}.\n\n`
       yield `Head hash${lastId !== null ? ` (row ${lastId})` : ''}: \`${head}\`\n\n`
       yield 'Keep the head hash somewhere other than this machine (a ticket, an email). The chain shows that the log was not partly edited or cut in the middle; only a head hash kept elsewhere shows that it was not rewritten as a whole. Commands and reasons are stored redacted and are not covered by the chain.\n\n'
-      if (verify.genesis) yield `Rows up to ${verify.genesis.lastId} were written before the chain existed and were chained when Hopline Terminal was upgraded, on ${iso(verify.genesis.at)}.\n\n`
+      if (verify.genesis) yield `Rows up to ${verify.genesis.lastId} were written before the chain existed and were chained when Netaira was upgraded, on ${iso(verify.genesis.at)}.\n\n`
       yield '| Row | Time (UTC) | Device | Host | Source | Command | Kind | Decision | Approver | Reason | Redacted | Row hash |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n'
     }
     let last = 0

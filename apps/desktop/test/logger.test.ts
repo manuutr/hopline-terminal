@@ -79,7 +79,7 @@ describe('log hardening (review #1, #2)', () => {
     expect(resolveLogPath('/home/u', '.bashrc', ctx, d)).toBe(['', 'home', 'u', '_bashrc.log'].join(sep))
     expect(resolveLogPath('/home/u', '.ssh/authorized_keys', ctx, d)).toBe(['', 'home', 'u', '_ssh', 'authorized_keys.log'].join(sep))
   })
-  it('does not append to a file Hopline Terminal did not create', async () => {
+  it('does not append to a file Netaira did not create', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'notes.log'), 'my own notes\n')
     const l = new SessionLogger({ dir, template: 'notes.log', timestamps: false, rotateDaily: false }, ctx, () => d)
@@ -87,7 +87,7 @@ describe('log hardening (review #1, #2)', () => {
     await l.close()
     expect(readFileSync(join(dir, 'notes.log'), 'utf8')).toBe('my own notes\n')
     expect(l.path).toBe(join(dir, 'notes-1.log'))
-    // A Hopline log is appended to as before.
+    // A Netaira log is appended to as before.
     const l2 = new SessionLogger({ dir, template: 'notes.log', timestamps: false, rotateDaily: false }, ctx, () => d)
     await l2.close()
     expect(l2.path).toBe(join(dir, 'notes-1.log'))

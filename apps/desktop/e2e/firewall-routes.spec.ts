@@ -71,7 +71,7 @@ test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route
   await expect(table.locator('tbody tr')).toHaveCount(2)
   await expect(table.getByRole('row').filter({ hasText: 'fgt-edge1' })).toContainText('vlan100')
   await dlg.getByRole('button', { name: 'CSV' }).click()
-  const clipboard = () => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get(): string } } }).__hoplineTest.clipboard.get())
+  const clipboard = () => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get(): string } } }).__netairaTest.clipboard.get())
   await expect.poll(clipboard).toContain('fgt-edge1,FortiOS,20,10.100.0.0/24')
   await expect.poll(clipboard).toContain('fw1,PAN-OS,default,10.100.0.0/24')
   expect(await clipboard()).not.toContain('0.0.0.0/0')
@@ -87,7 +87,7 @@ test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route
   }
   expect(report.match(/Result: ok/g)).toHaveLength(2)
 
-  const attempts = await page.evaluate(() => window.hopline.audit.list(100))
+  const attempts = await page.evaluate(() => window.netaira.audit.list(100))
   expect(attempts.filter((r) => r.source === 'multi').map((r) => [r.sessionName, r.command, r.decision]).sort()).toEqual([
     ['fgt-edge1', 'get router info routing-table all', 'executed'],
     ['fgt-edge1', 'get vpn ipsec tunnel summary', 'executed'],

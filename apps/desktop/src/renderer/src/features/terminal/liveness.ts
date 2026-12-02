@@ -36,12 +36,12 @@ function flushVitals() {
 }
 /** Session vitals and paced-paste progress, per tab. */
 export function wireVitals() {
-  const offVitals = window.hopline.term.onVitals((id, vitals) => {
+  const offVitals = window.netaira.term.onVitals((id, vitals) => {
     pendingVitals.set(id, vitals)
     if (!vitalsFrame) vitalsFrame = requestAnimationFrame(flushVitals)
   })
   // One message per line sent: few enough to set the store directly.
-  const offPaste = window.hopline.term.onPaste((id, p) =>
+  const offPaste = window.netaira.term.onPaste((id, p) =>
     useSignals.setState((s) => (p.done ? { [id]: { ...s[id], paste: undefined } } : { [id]: { ...s[id], paste: p } }))
   )
   return () => {

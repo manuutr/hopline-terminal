@@ -1,4 +1,4 @@
-# Arista EOS CLI reference for Hopline
+# Arista EOS CLI reference for Netaira
 
 > **Scope:** Arista EOS 4.2x to 4.3x on fixed and modular DCS switches, cEOS and vEOS. The reference box is the simulator fixture `dist-eos1` (DCS-7050SX3-48YC8, EOS 4.31.2F, AS 65010). Researched 2026-11.
 >

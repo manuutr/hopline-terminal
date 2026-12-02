@@ -20,9 +20,9 @@ const STEPS: { title: string; body: string }[] = [
 /** Start the bundled lab and open its first device. */
 export async function openLab(): Promise<void> {
   try {
-    if (!window.hopline.lab) return
-    const info = await window.hopline.lab.start()
-    const { sessions, folders } = await window.hopline.sessions.list()
+    if (!window.netaira.lab) return
+    const info = await window.netaira.lab.start()
+    const { sessions, folders } = await window.netaira.sessions.list()
     useUi.getState().set({ sessions, folders })
     const first = sessions.find((s) => s.id === info.sessionIds[0])
     if (first) openSession(first)
@@ -84,7 +84,7 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
 
   if (!loaded || state.stepsDone) return null
 
-  const target = added.find((s) => s.protocol !== 'serial') ?? added[0] ?? (!__HOPLINE_DEV_LAB__ ? sessions[0] : undefined)
+  const target = added.find((s) => s.protocol !== 'serial') ?? added[0] ?? (!__NETAIRA_DEV_LAB__ ? sessions[0] : undefined)
   const action = (i: Step) => {
     if (i === 0) return <Button size="sm" onClick={() => openImport()}>Import…</Button>
     if (i === 1) return <Button size="sm" onClick={() => useUi.getState().set({ editing: { open: true } })}>Add host…</Button>
@@ -95,8 +95,8 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
             Connect to {target.name}
           </Button>
         )}
-        {!target && !__HOPLINE_DEV_LAB__ && <Button size="sm" variant="primary" onClick={() => useUi.getState().set({ editing: { open: true } })}>Add host…</Button>}
-        {__HOPLINE_DEV_LAB__ && <Button size="sm" variant={target ? 'secondary' : 'primary'} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
+        {!target && !__NETAIRA_DEV_LAB__ && <Button size="sm" variant="primary" onClick={() => useUi.getState().set({ editing: { open: true } })}>Add host…</Button>}
+        {__NETAIRA_DEV_LAB__ && <Button size="sm" variant={target ? 'secondary' : 'primary'} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
           {busy ? 'Starting the lab…' : 'Open the simulator lab'}
         </Button>}
       </div>

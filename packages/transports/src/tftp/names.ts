@@ -9,10 +9,10 @@
 export const RESERVED_NAME = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$|clock\$)$/i
 
 /** The suffix of an unfinished download or TFTP upload (case-insensitive: NTFS and APFS fold case; review B3). */
-export const PART_SUFFIX_RE = /\.hopline-part$/i
+export const PART_SUFFIX_RE = /\.netaira-part$/i
 
-/** A TFTP upload's part file: hidden, random, and never the SFTP pattern `name.hopline-part` (review B5). */
-export const TFTP_PART_RE = /^\.hopline-tftp-[0-9a-f]{32}\.hopline-part$/
+/** A TFTP upload's part file: hidden, random, and never the SFTP pattern `name.netaira-part` (review B5). */
+export const TFTP_PART_RE = /^\.netaira-tftp-[0-9a-f]{32}\.netaira-part$/
 
 /** Longest accepted name, in bytes (ASCII only, so also in characters). */
 export const MAX_NAME = 128

@@ -1,6 +1,6 @@
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import type { AuthSpec, ExecResultMsg, HostToMain, MainToHost, ObservedEvidence, OpenSpec, PromptInfo, PromptMode } from '@shared/host-protocol'
 import type { SerialPortInfo, Session, TabInfo } from '@shared/types'
 import { newKey, sign } from '@shared/verdict'
@@ -65,7 +65,7 @@ let bgSeq = 0
 /**
  * The session host's environment: main's, minus the cloud provider credentials. The host parses
  * untrusted network input and never talks to a model, so it has no use for an API key or a base URL.
- * Everything else (SSH_AUTH_SOCK for the agent, HOPLINE_* test switches, PATH) is kept: `env`
+ * Everything else (SSH_AUTH_SOCK for the agent, NETAIRA_* test switches, PATH) is kept: `env`
  * replaces the child's environment rather than adding to it.
  */
 export function hostEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
@@ -138,7 +138,7 @@ export class SessionHostClient implements TabControl {
   start(): void {
     this.generation++
     this.key = newKey()
-    const proc = utilityProcess.fork(join(__dirname, 'session-host.js'), [], { serviceName: 'Hopline Terminal Session Host', stdio: 'inherit', env: hostEnv() })
+    const proc = utilityProcess.fork(join(__dirname, 'session-host.js'), [], { serviceName: 'Netaira Session Host', stdio: 'inherit', env: hostEnv() })
     this.proc = proc
     this.ready = new Promise((resolve) => {
       const onReady = (m: HostToMain) => {
@@ -272,7 +272,7 @@ export class SessionHostClient implements TabControl {
     this.crashes = this.crashes.filter((t) => now - t < 60_000)
     this.crashes.push(now)
     if (this.crashes.length > 3) {
-      console.error(`[hopline] session host exited (${code}) ${this.crashes.length} times in a minute; not reconnecting`)
+      console.error(`[netaira] session host exited (${code}) ${this.crashes.length} times in a minute; not reconnecting`)
       this.start()
       // Tabs come back disconnected: the user decides when to try again (Enter).
       this.dropBackground()
@@ -280,7 +280,7 @@ export class SessionHostClient implements TabControl {
       return
     }
     const delay = 500 * 2 ** (this.crashes.length - 1)
-    console.error(`[hopline] session host exited (${code}); restarting in ${delay} ms and reconnecting ${this.tabs.size} tab(s)`)
+    console.error(`[netaira] session host exited (${code}); restarting in ${delay} ms and reconnecting ${this.tabs.size} tab(s)`)
     this.dropBackground()
     this.start()
     setTimeout(() => this.reopenAll(), delay)
@@ -430,7 +430,7 @@ export class SessionHostClient implements TabControl {
     const session = this.repo.getSession(sessionId) ?? this.ephemeral.get(sessionId)
     if (!session) throw new Error('unknown session')
     // Review L1: once "Restart and install" is accepted, no new connection may start under the installer.
-    if (this.installingUpdate) throw new Error('Hopline Terminal is restarting to install an update')
+    if (this.installingUpdate) throw new Error('Netaira is restarting to install an update')
     this.remember(session)
     const tab: OpenTab = { tabId, session, cols, rows, password, wc, generation: 0 }
     this.tabs.set(tabId, tab)
@@ -444,7 +444,7 @@ export class SessionHostClient implements TabControl {
   async openBackground(sessionId: string, signal?: AbortSignal): Promise<AgentTab> {
     const session = this.repo.getSession(sessionId)
     if (!session) throw new Error('unknown session')
-    if (this.installingUpdate) throw new Error('Hopline Terminal is restarting to install an update')
+    if (this.installingUpdate) throw new Error('Netaira is restarting to install an update')
     const tabId = `bg-${Date.now().toString(36)}-${++bgSeq}`
     const tab: OpenTab = { tabId, session, cols: 200, rows: 50, wc: null, generation: 0 }
     this.tabs.set(tabId, tab)

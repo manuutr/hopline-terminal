@@ -17,9 +17,9 @@ export function PacketsDialog() {
   return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" offset="tall" className="w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3"
     footer={<>
       <div role="status" className="mr-auto self-center text-xs text-fg-muted">{busy ? stage : trace ? 'Decoded locally' : ''}</div>
-      {busy && canFinish && <Button variant="primary" onClick={() => void window.hopline.packets.finish()}>Stop and analyze</Button>}
-      {busy && <Button onClick={() => void window.hopline.packets.cancel()}>Cancel operation</Button>}
-      {trace && <Button disabled={busy} onClick={() => void packetTask('Saving capture…', async () => { if (await window.hopline.packets.save(trace.id)) toast.success('Capture saved') })}>Save capture as…</Button>}
+      {busy && canFinish && <Button variant="primary" onClick={() => void window.netaira.packets.finish()}>Stop and analyze</Button>}
+      {busy && <Button onClick={() => void window.netaira.packets.cancel()}>Cancel operation</Button>}
+      {trace && <Button disabled={busy} onClick={() => void packetTask('Saving capture…', async () => { if (await window.netaira.packets.save(trace.id)) toast.success('Capture saved') })}>Save capture as…</Button>}
       {view && <Button disabled={busy} onClick={() => usePackets.setState({ acquire: !acquire, answer: '', error: '' })}>{acquire ? 'Back to frames' : 'New capture…'}</Button>}
     </>}>
     {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</div>}
@@ -42,7 +42,7 @@ function CaptureAssistant({ trace }: { trace: PacketView | null }) {
       if (!configured || busy) return
       const prompt = question.trim() || (trace ? 'What stands out in these frames and what should I check next?' : 'Help me choose a capture point and filter for a connectivity problem.')
       void packetTask('Waiting for the assistant…', async () => {
-        const answer = await window.hopline.packets.ask({ ...(trace ? { id: trace.id, page: trace.page, frame: selectedFrame } : {}), question: prompt })
+        const answer = await window.netaira.packets.ask({ ...(trace ? { id: trace.id, page: trace.page, frame: selectedFrame } : {}), question: prompt })
         usePackets.setState({ answer })
       })
     }}>

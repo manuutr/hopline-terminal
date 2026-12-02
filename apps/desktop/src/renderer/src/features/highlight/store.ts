@@ -12,8 +12,8 @@ interface RulesState {
 /** The engineer's highlight rule sets, stored in main under their own key (like custom themes). */
 export const useHighlightRules = create<RulesState>((set) => ({
   list: DEFAULT_SETS,
-  load: async () => set({ list: await window.hopline.ux.rules.get() }),
-  save: async (list) => set({ list: await window.hopline.ux.rules.set(list) })
+  load: async () => set({ list: await window.netaira.ux.rules.get() }),
+  save: async (list) => set({ list: await window.netaira.ux.rules.set(list) })
 }))
 
 // Compiled rules per selection, dropped whenever the stored list changes. The terminal asks on

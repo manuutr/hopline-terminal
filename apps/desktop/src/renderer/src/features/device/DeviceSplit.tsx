@@ -14,7 +14,7 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
   const open = useDevice((s) => s.open)
   const ref = useRef<PanelImperativeHandle | null>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
-  // A closed tab's readings go with it (main keeps a before snapshot by session until Hopline quits).
+  // A closed tab's readings go with it (main keeps a before snapshot by session until Netaira quits).
   useEffect(() => useUi.subscribe((cur, prev) => {
     if (cur.tabs === prev.tabs) return
     for (const t of prev.tabs) if (!cur.tabs.some((x) => x.tabId === t.tabId)) forgetTab(t.tabId)

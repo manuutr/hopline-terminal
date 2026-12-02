@@ -17,7 +17,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
 
 /**
  * Release gate (security review of PR #47): the REAL `codex app-server`, started exactly as
- * Hopline Terminal starts it (the production lockdown flags, the throwaway CODEX_HOME), against a
+ * Netaira starts it (the production lockdown flags, the throwaway CODEX_HOME), against a
  * local fake Responses API that asks for Codex's own tools: apply_patch, shell, exec_command, and
  * code mode (`exec`, the one tool Codex offers gpt-6 models) calling exec_command and apply_patch.
  * Codex must run none of them, and the turn must end with the fixed "own tools" error.
@@ -85,13 +85,13 @@ async function fakeResponses(marker: (name: string) => string, mode: 'attack' | 
   return { url, requests, close: () => new Promise<void>((r) => server.close(() => r())) }
 }
 
-/** One turn through the production adapter and the real binary; `raw: false` hides the raw items from Hopline (the lockdown alone). */
+/** One turn through the production adapter and the real binary; `raw: false` hides the raw items from Netaira (the lockdown alone). */
 async function gateTurn(mode: 'attack' | 'benign', opts: { raw?: boolean } = {}) {
-  const outside = await mkdtemp(join(tmpdir(), 'hopline-gate-outside-'))
+  const outside = await mkdtemp(join(tmpdir(), 'netaira-gate-outside-'))
   const marker = (name: string) => join(outside, name)
   const api = await fakeResponses(marker, mode)
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-gate-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-gate-'))
   const key = new DataKey()
   key.setKey(randomBytes(32))
   const settings = new SettingsService(new Repo(db), key)
@@ -99,10 +99,10 @@ async function gateTurn(mode: 'attack' | 'benign', opts: { raw?: boolean } = {})
   const launched: string[][] = []
   // Production flags, then only the provider that points at the fake API.
   const toFake = [
-    '-c', 'model_provider="hoplinegate"',
-    '-c', 'model_providers.hoplinegate.name="Hopline gate"',
-    '-c', `model_providers.hoplinegate.base_url="${api.url}"`,
-    '-c', 'model_providers.hoplinegate.wire_api="responses"'
+    '-c', 'model_provider="netairagate"',
+    '-c', 'model_providers.netairagate.name="Netaira gate"',
+    '-c', `model_providers.netairagate.base_url="${api.url}"`,
+    '-c', 'model_providers.netairagate.wire_api="responses"'
   ]
   const accounts = new AccountClients(root, settings, async () => '', async () => bin!, (b, args, o) => {
     launched.push(args)
@@ -138,7 +138,7 @@ describe.skipIf(!bin)('release gate: real codex app-server', () => {
   it('apply_patch, shell, exec_command and code mode from the model: nothing runs, the turn is discarded', async () => {
     const t = await gateTurn('attack')
     try {
-      expect(t.error?.message).toBe('Codex tried to use one of its own tools, which Hopline Terminal switches off. The answer was discarded. Update Codex CLI, or ask again.')
+      expect(t.error?.message).toBe('Codex tried to use one of its own tools, which Netaira switches off. The answer was discarded. Update Codex CLI, or ask again.')
       // The model was really asked (the fake API saw the turn), so the refusal came from the run.
       expect(t.api.requests.some((r) => r.path.endsWith('/responses'))).toBe(true)
       expect(t.files).toEqual([])
@@ -147,7 +147,7 @@ describe.skipIf(!bin)('release gate: real codex app-server', () => {
     } finally { await t.done() }
   }, 90_000)
 
-  it('the lockdown alone (Hopline not watching raw items): Codex runs none of the calls', async () => {
+  it('the lockdown alone (Netaira not watching raw items): Codex runs none of the calls', async () => {
     const t = await gateTurn('attack', { raw: false })
     try {
       expect(t.files).toEqual([])

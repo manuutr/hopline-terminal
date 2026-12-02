@@ -15,7 +15,7 @@ async function snap(page: Page, name: string): Promise<void> {
       localStorage.setItem('hopline.theme', theme)
       document.documentElement.classList.toggle('dark', theme === 'dark')
       document.documentElement.style.colorScheme = theme
-      window.dispatchEvent(new CustomEvent('hopline:theme', { detail: theme }))
+      window.dispatchEvent(new CustomEvent('netaira:theme', { detail: theme }))
     }, t)
     await page.waitForTimeout(250)
     await page.screenshot({ path: join(OUT, `${name}-${t}.png`) })

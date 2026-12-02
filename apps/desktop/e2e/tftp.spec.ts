@@ -13,7 +13,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control+Shift'
  */
 test('TFTP server: native confirmation, a device fetches and sends a file, then stop', async ({ hop }) => {
   const { app, page } = hop
-  const folder = mkdtempSync(join(tmpdir(), 'hopline-e2e-tftp-'))
+  const folder = mkdtempSync(join(tmpdir(), 'netaira-e2e-tftp-'))
   const image = Buffer.alloc(5000, 0x5a)
   writeFileSync(join(folder, 'image.bin'), image)
   try {
@@ -50,7 +50,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await expect.poll(() => app.evaluate(() => (globalThis as { tftpCancelled?: number }).tftpCancelled ?? 0)).toBe(1)
     await expect(dlg.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
     await expect(page.getByTestId('tftp-status-item')).toHaveCount(0)
-    expect(await page.evaluate(() => window.hopline.tftp.status())).toEqual({ state: 'idle' })
+    expect(await page.evaluate(() => window.netaira.tftp.status())).toEqual({ state: 'idle' })
 
     // Now the box answers "Start server".
     await stubDialogs(app, { dir: folder })
@@ -58,13 +58,13 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     const item = page.getByTestId('tftp-status-item')
     await expect(item).toBeVisible()
     await expect(item).toHaveText(/^TFTP 127\.0\.0\.1:\d+ · 1[45]:\d\d$/)
-    const status = await page.evaluate(() => window.hopline.tftp.status())
+    const status = await page.evaluate(() => window.netaira.tftp.status())
     if (status.state === 'idle') throw new Error('not running')
     const port = status.port
     // A second start is refused while one runs.
-    expect(await page.evaluate((p) => window.hopline.tftp.start({ iface: 'lo', address: '127.0.0.1', port: 0, allow: ['127.0.0.1'], receive: false, minutes: 5 }), port)).toMatchObject({ ok: false, error: 'A TFTP server is already running.' })
+    expect(await page.evaluate((p) => window.netaira.tftp.start({ iface: 'lo', address: '127.0.0.1', port: 0, allow: ['127.0.0.1'], receive: false, minutes: 5 }), port)).toMatchObject({ ok: false, error: 'A TFTP server is already running.' })
 
-    // The device fetches the image (the user types the copy: Hopline never sends it).
+    // The device fetches the image (the user types the copy: Netaira never sends it).
     await page.keyboard.press('Escape')
     await page.locator('.xterm').first().click()
     await page.keyboard.type(`copy tftp://127.0.0.1:${port}/image.bin flash:\n`)
@@ -90,7 +90,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await expect(item).toHaveCount(0)
 
     // Audited: start, both transfers, stop.
-    const rows = await page.evaluate(() => window.hopline.audit.list(200))
+    const rows = await page.evaluate(() => window.netaira.audit.list(200))
     const tftp = (rows as { source: string; command: string; decision: string }[]).filter((r) => r.source === 'tftp').map((r) => `${r.command} ${r.decision}`)
     expect(tftp).toEqual(expect.arrayContaining([expect.stringMatching(/^tftp start 127\.0\.0\.1:\d+ executed$/), 'tftp get image.bin executed', 'tftp put core-sw1.cfg executed', 'tftp stop executed']))
   } finally {

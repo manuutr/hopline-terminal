@@ -1,10 +1,10 @@
 /**
- * The renderer's only way to the clipboard. In an e2e run (dev build, `hopline.testMode`) it is an
+ * The renderer's only way to the clipboard. In an e2e run (dev build, `netaira.testMode`) it is an
  * in-memory stand-in, so tests never read or overwrite the user's real clipboard (on WSLg it is
- * shared with Windows). Tests set and read it through `__hoplineTest.clipboard`.
+ * shared with Windows). Tests set and read it through `__netairaTest.clipboard`.
  */
 let mem: string | null = null
-const testMode = (): boolean => !!(window as { hopline?: { testMode?: boolean } }).hopline?.testMode
+const testMode = (): boolean => !!(window as { netaira?: { testMode?: boolean } }).netaira?.testMode
 
 export function readClipboard(): Promise<string> {
   if (testMode()) return Promise.resolve(mem ?? '')

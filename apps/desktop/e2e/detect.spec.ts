@@ -2,17 +2,17 @@ import { createServer, type AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 import { makeDevice, startSim, type SimPlatform } from '../../../packages/simulator/src/index.ts'
 import type { AuditRow } from '../src/shared/types'
-import { MOD, expect, test, type Hopline } from './fixtures'
+import { MOD, expect, test, type Netaira } from './fixtures'
 
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
-const audit = (page: Page) => page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).hopline.audit.list(50))
+const audit = (page: Page) => page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).netaira.audit.list(50))
 
 /** Quick connect (Auto-detect by default) to a local port and answer the password prompt. */
-async function quick(hop: Hopline, port: number, ready: RegExp) {
+async function quick(hop: Netaira, port: number, ready: RegExp) {
   const { page } = hop
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press(`${MOD}+O`)
@@ -79,7 +79,7 @@ test('auto-detect: an unmodelled device stays unknown and the AI is blocked on i
     // No autocomplete on an unknown platform.
     await page.keyboard.type('sh')
     await expect.poll(hop.termText).toMatch(/\] >\s*sh$/)
-    expect(await page.evaluate(() => (window as unknown as { __hoplineTest: { ghost: () => { text: string } } }).__hoplineTest.ghost().text)).toBe('')
+    expect(await page.evaluate(() => (window as unknown as { __netairaTest: { ghost: () => { text: string } } }).__netairaTest.ghost().text)).toBe('')
     await page.keyboard.press('Control+U')
     await shot(page, 'detect-unknown')
     await notice.click()
@@ -111,7 +111,7 @@ test('auto-detect: a new saved session defaults to Auto-detect and keeps what wa
   // Stored in the database: a reload reads it back.
   await page.reload()
   await expect(row()).toContainText('EOS')
-  const s = await page.evaluate(async () => (await window.hopline.sessions.list()).sessions.find((x) => x.name === 'edge-eos-auto'))
+  const s = await page.evaluate(async () => (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'edge-eos-auto'))
   expect(s).toMatchObject({ platform: 'eos', detected: { confidence: expect.any(Number) } })
 })
 

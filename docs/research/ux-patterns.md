@@ -1,4 +1,4 @@
-# UX patterns for Hopline: Orca, Warp, Linear, Zed
+# UX patterns for Netaira: Orca, Warp, Linear, Zed
 
 Research date: 2026-11-24. Scope: layout, keyboard, AI surfaces, onboarding, settings, motion,
 accessibility and density. This document records patterns and numbers only. No code or branding is
@@ -6,9 +6,9 @@ taken from the studied products.
 
 **How to read the numbers**
 - **Observed**: the value comes from a cited doc page or source file. Orca values come from its MIT repo at commit `c146a111` ([stablyai/orca][orca]).
-- **Proposal**: a Hopline value with no source behind it. Treat it as a starting point and tune it.
+- **Proposal**: a Netaira value with no source behind it. Treat it as a starting point and tune it.
 
-**Hopline constraints that every recommendation must respect** (from `README.md` and
+**Netaira constraints that every recommendation must respect** (from `README.md` and
 `apps/desktop/src/renderer/src/lib/keys.ts`)
 - Plain `Ctrl+<letter>` always goes to the device. Cisco, Arista and Junos CLIs use `Ctrl+A/E/B/F/P/N/R/U/W/K/Z/C`.
 - App shortcuts use `Ctrl+Shift+<key>` on Linux and Windows and `⌘` on macOS ("Mod").
@@ -53,11 +53,11 @@ taken from the studied products.
 - Split: `ctrl-k <arrow>` (Linux) and `cmd-k <arrow>` (macOS). Focus: `ctrl-k ctrl-<arrow>`.
 - Zoom pane: `shift-escape`.
 - Vim mode: `ctrl-w h/j/k/l` focus, `ctrl-w v` and `ctrl-w s` split, `ctrl-w =` reset sizes, `ctrl-w q` close, `ctrl-w o` close the others.
-- **Hopline cannot adopt these chords.** `Ctrl+K` and `Ctrl+W` are line-kill and word-delete on every network CLI.
+- **Netaira cannot adopt these chords.** `Ctrl+K` and `Ctrl+W` are line-kill and word-delete on every network CLI.
 
 **VS Code (observed)** ([accessibility][vsc-a11y]): `accessibility.dimUnfocused.opacity` defaults to 0.75 (range 0.2 to 1).
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 | Item | Value |
 |---|---|
 | Split right / down | `Ctrl+Shift+D` / `Ctrl+Shift+E` (Warp Linux parity); `⌘D` / `⌘⇧D` |
@@ -97,7 +97,7 @@ Ship the fallback binding and detect the collision in onboarding.
 **Linear (observed)** ([design refresh][l-refresh]): desktop tabs became compact and rounded,
 no longer span the full width, and use smaller icons and text.
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 | Item | Value |
 |---|---|
 | Strip | 34 px tall. Tab 120–240 px titled, 80 px floor, then Orca-style icon fold (32 px) and a "+N" chip that opens a searchable list |
@@ -117,7 +117,7 @@ no longer span the full width, and use smaller icons and text.
 - **Zed (observed)**: three docks (left, right, bottom). Linux: `ctrl-b`, `ctrl-alt-b`, `ctrl-j`. macOS: `cmd-b`, `cmd-alt-b` or `cmd-r`, `cmd-j` ([default-linux][z-linux]).
 - **Linear (observed)**: the sidebar is "a few notches dimmer" so content wins. The stated principle is "Don't compete for attention you haven't earned" ([design refresh][l-refresh]).
 
-**Hopline spec (proposal)**, using `react-resizable-panels`
+**Netaira spec (proposal)**, using `react-resizable-panels`
 | Panel | Default | Min | Max | Collapse | Toggle |
 |---|---|---|---|---|---|
 | Session tree | 248 px | 180 px | 420 px | snap closed below 140 px | `Ctrl+Shift+B` / `⌘B` |
@@ -141,7 +141,7 @@ no longer span the full width, and use smaller icons and text.
 - **Linear**: `Cmd/Ctrl+K` runs any command. It is contextual, offering the actions for the current view or selection, and it can open anchored to the element that invoked it ([contextual command menu][l-ctx], [navigating Linear][l-nav]).
 - **Superhuman** ([command palette guide][superhuman]): one shortcut everywhere, pressed again to close and restore focus. Every command has a palette entry. Fuzzy matching with a threshold. Aliases shown in parentheses, for example "Mark Done (Archive)". Default ranking boosts, context boosts, recency. Each row shows its shortcut to teach it. The last visible row is cut off to hint at more.
 
-**Hopline palette spec (proposal)**
+**Netaira palette spec (proposal)**
 | Item | Value |
 |---|---|
 | Size | 640 px wide (max calc(100vw − 48px)), top offset 12vh, results max-height min(440px, 60vh) |
@@ -161,7 +161,7 @@ no longer span the full width, and use smaller icons and text.
 - **Zed**: `ctrl-tab` opens the tab switcher and `ctrl-p` the file finder ([default-linux][z-linux]).
 - **Warp**: the session navigator searches by prompt, running command, last command and status text ("Running…", "Completed 10 minutes ago", "Empty Session") ([session navigation][w-sessions]).
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 - `Ctrl+Tab` / `Ctrl+Shift+Tab` (both platforms; the binding already exists): hold-to-cycle MRU across tabs *and* panes. The overlay appears only if `Ctrl` is held longer than 150 ms. A quick tap switches to the previous session with no flash.
 - `Ctrl+Shift+P` / `⌘P`: "Go to session or host" opens the palette in `@` mode, fuzzy over open sessions first and then saved hosts. Each row shows a status glyph, `user@host`, the folder path and the time since last output. `Enter` focuses an open session or connects a saved host. `Alt+Enter` opens it in a split to the right.
 
@@ -171,9 +171,9 @@ no longer span the full width, and use smaller icons and text.
 - **Linear**: `?` opens a searchable shortcuts window ([changelog][l-shortcuts]). Navigation uses `G`-prefixed chords, for example `G` then `I` for Inbox ([navigating Linear][l-nav]).
 - **Zed** ([key bindings][z-keys]): a status-bar indicator shows pending chord keystrokes, and hovering it lists the possible completions (also `alt-/`). A which-key popup has a configurable delay. The keymap editor (`ctrl-k ctrl-s`) shows a pencil on row hover, edits on `Enter` or double-click, and writes to `keymap.json`. Base keymap presets exist. A "key context view" debugs why a key did or did not fire.
 - **Orca** ([keybinding types][o-kbtypes]): every action has search keywords and per-platform defaults. Flags say whether it may fire while the terminal or a text field has focus (`allowInTerminal`). A keybindings file has diagnostics and conflict detection.
-- **Zed terminal context** ([default-linux][z-linux]): `ctrl-b/c/e/o/q/w/r` are explicitly forwarded to the shell (`SendKeystroke`) to override app bindings. This is the pattern Hopline already follows.
+- **Zed terminal context** ([default-linux][z-linux]): `ctrl-b/c/e/o/q/w/r` are explicitly forwarded to the shell (`SendKeystroke`) to override app bindings. This is the pattern Netaira already follows.
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 - Shortcut sheet on `Ctrl+Shift+/` / `⌘/` (a bare `?` is impossible because the terminal is always a text field). A searchable modal grouped by Sessions, Panes, Tabs, Terminal, Assistant and App.
 - Every tooltip and menu item shows its `Kbd`. Tooltips open after 500 ms, and after 0 ms when moving between adjacent tooltips.
 - An action registry, one source for the palette, menus, tooltips, the sheet and the settings keymap editor. Fields: `id, title, aliases[], keywords[], defaults{linux,win,mac}, scope: 'global'|'terminal'|'ui', passToDevice?: boolean`.
@@ -192,7 +192,7 @@ no longer span the full width, and use smaller icons and text.
 ### 2.5 Vim-like navigation
 
 - **Observed**: Zed terminal vi mode `ctrl-shift-space` (scrollback navigation), vim `ctrl-w` pane chords ([vim keymap][z-vim]), and Warp vim bindings for its input editor ([Warp vim][w-vim]).
-- **Hopline (proposal)**, behind an opt-in "Vim navigation" setting:
+- **Netaira (proposal)**, behind an opt-in "Vim navigation" setting:
   - **Scrollback copy mode**: `Ctrl+Shift+Space`. Then `h/j/k/l`, `w/b`, `gg/G`, `Ctrl+U/D` (allowed only because copy mode is modal and no key reaches the device while it is on), `/` and `?` search,
     `n/N`, `v`/`V` select, `y` yank, `Esc` exits. A 20 px "COPY" pill in the pane header shows the mode.
     Live output keeps arriving while the viewport stays still. Show "N new lines" and let `G` jump to them.
@@ -213,7 +213,7 @@ no longer span the full width, and use smaller icons and text.
 - When a block's output is cut off, a sticky header pins the command at the top. Clicking it scrolls to the start of the block.
 - The block menu copies the command, the output or both. Blocks can be attached to the agent as context.
 
-**Hopline spec (proposal)**. Network CLIs have no shell integration, so infer blocks from prompt detection
+**Netaira spec (proposal)**. Network CLIs have no shell integration, so infer blocks from prompt detection
 (`hostname#`, `hostname(config-if)#`, `user@host>`) and record them as xterm markers.
 - Block gutter: a 3 px left rail. Neutral by default. Red when output matches error patterns (`% Invalid input`, `% Incomplete command`, `error:`), since devices give no exit code. Amber for config-mode commands.
 - Select the previous or next block with `Ctrl+Shift+↑/↓` (plain `Ctrl+↑` would reach the device). The selection is a 1 px teal outline plus a 6% teal fill.
@@ -228,7 +228,7 @@ no longer span the full width, and use smaller icons and text.
 - **Warp prompt queueing** ([prompt queueing][w-queue]): follow-ups typed while the agent works go into a reorderable queue above the input. `Enter` on an empty input sends the next one. Shell commands are never queued.
 - **Orca** ([main.css][o-css]): settled quiet turns fade their rows in 300 ms, then collapse the space in 280 ms.
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 - The assistant turn is a vertical timeline. Each step is a 28 px row: status glyph (○ ● ✓ ✕ ■ ⏸ awaiting approval), a verb phrase ("Ran `show ip bgp summary` on core-sw1"), the duration ("0.4 s") and a chevron.
 - An expanded row shows the raw device output (monospace, max 240 px tall with internal scroll) and "Open in terminal", which jumps to that block in the scrollback.
 - Read-only show commands run by the assistant render collapsed by default.
@@ -243,7 +243,7 @@ no longer span the full width, and use smaller icons and text.
 - **Zed** ([tool permissions][z-perms]): Allow once / Deny once / "Always for <tool>" / "Always for <pattern>" (offered only when a safe pattern can be extracted). Precedence: built-in security rules > `always_deny` > `always_confirm` > `always_allow` > tool default > global default. Chained commands (`&&`) are split and each part is checked. Built-in rules block recursive deletion of root or home and cannot be overridden.
 - **Orca** ([NativeChatApprovalCard][o-approval]): the first option is primary. The first `Tab` from the card reaches the default action, not Cancel. `Esc` cancels. Routine tool prompts render as quiet transcript rows, and high-stakes prompts keep the full card.
 
-**Hopline approval card spec (proposal)**. Hopline's rule is that config changes run only after explicit approval of exact lines.
+**Netaira approval card spec (proposal)**. Netaira's rule is that config changes run only after explicit approval of exact lines.
 | Element | Spec |
 |---|---|
 | Placement | Docked above the AI input, replacing it while pending (Warp). The tab and tree row get the "needs approval" badge |
@@ -262,7 +262,7 @@ no longer span the full width, and use smaller icons and text.
 - **Warp** ([terminal and agent modes][w-modes]): the terminal mode stays clean, with a hint bar. Agent mode is a separate, visually distinct conversation view. Terminal blocks can be attached as context. Rich input opens with `Ctrl-G` ([rich input][w-rich]).
 - **Zed** ([inline assistant][z-inline]): `ctrl-enter` opens the inline assistant in editors *and the terminal panel*. It uses the selection or the current line as context and can cycle between models' outputs.
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 - Keep `@ai <question>` at the prompt (exists today). Add `Ctrl+Shift+A` / `⌘⇧A` for "Ask about selection or last block". `Ctrl+Shift+Enter` is not used here because it is pane zoom. The shortcut opens a one-line, 40 px prompt docked to the bottom of the active pane, with the context chip "core-sw1 · last block (32 lines)".
 - The answer streams into the AI panel, not over the terminal. Suggested commands appear as chips: `Insert` (types the text without Enter) or `Run` (only for show commands in read-only mode).
 - Use a 24 px hint strip at the pane bottom only during the first 3 sessions: "Ctrl+Shift+A asks about the output above".
@@ -274,7 +274,7 @@ no longer span the full width, and use smaller icons and text.
 - **Zed** ([agent panel][z-agent]): a changed-files accordion above the input. "Review Changes" (`ctrl-shift-r`) opens a multibuffer with keep or reject per hunk (`alt-y` keep, `ctrl-alt-z` reject, `shift-alt-y` / `shift-alt-z` all) ([default-linux][z-linux]).
 - **Orca** ([README][orca-readme]): leave notes on exact changed lines and send them back to the agent as focused feedback.
 
-The Hopline diff spec is in §7.2.
+The Netaira diff spec is in §7.2.
 
 ---
 
@@ -286,7 +286,7 @@ The Hopline diff spec is in §7.2.
 - **Orca** ([OnboardingFlow][o-onboard]): a stepped flow (agent, theme look, notifications, integrations). 4 px stepper bars with larger invisible hit areas, each with a tooltip. "Set up later" on every step except the required one. Skipping asks for confirmation. Inline terminal demos and a theme-look gallery.
 - **Linear** ([first-time UX][l-ftux]): the intro teaches the command menu. It can be rerun from the palette ("welcome tutorial"). `?` lists every shortcut.
 
-**Hopline spec (proposal)**: three steps, under 60 s, every step skippable.
+**Netaira spec (proposal)**: three steps, under 60 s, every step skippable.
 1. **Look**: dark, light or system, plus terminal font size with a live preview of a fake `show ip int brief`. The theme picker from §4.5.
 2. **First host**: import `~/.ssh/config`, a PuTTY or SecureCRT export, or CSV. Or "Try the lab" (the simulator folder). Or add a host manually.
 3. **Assistant**: paste an API key or skip. Explain read-only mode in two lines, with a "What can it do?" link.
@@ -313,7 +313,7 @@ Rerun from the palette: "Welcome tour".
 - **Zed** ([agent panel][z-agent]): desktop notification and/or sound when the app is in the background and the agent is waiting or done.
 - **Orca** (sonner, [osc52-clipboard-toast][o-osc52]): a close button on every toast. Durations: 8 s for undo-style notices, 12 s for errors, 30 s for an action that retries. Toast actions deep-link to the exact setting. Some warnings latch so they show once per session.
 
-**Hopline spec (proposal)**, with `sonner`
+**Netaira spec (proposal)**, with `sonner`
 | Kind | Duration | Example |
 |---|---|---|
 | Info | 4 s | "Copied 42 lines" |
@@ -333,7 +333,7 @@ Rerun from the palette: "Welcome tour".
 - **Linear** ([settings pages changelog][l-settings]): settings are split into Account (personal settings, notifications, preferences), Features (workspace-level) and Your teams, plus an Administration section only admins see. Users can reorder and hide sidebar items and choose a count or a dot for unread notifications.
 - **Warp** ([profiles and permissions][w-perms]): agent behaviour lives in named *profiles* ("Safe & cautious", "YOLO") with per-action autonomy.
 
-**Hopline structure (proposal)**: modal sheet 880 × 640 px, left nav 200 px, search field at the top of the nav (`Ctrl+F` inside settings).
+**Netaira structure (proposal)**: modal sheet 880 × 640 px, left nav 200 px, search field at the top of the nav (`Ctrl+F` inside settings).
 1. General: startup, updates, language
 2. Appearance: theme, accent intensity, UI font size, density (compact 28 px rows / comfortable 32 px)
 3. Terminal: font, size, line height, cursor, scrollback, bell, copy on select, minimum contrast, screen reader mode
@@ -355,7 +355,7 @@ Rerun from the palette: "Welcome tour".
 - **Orca** ([default-global-settings][o-defaults]): terminal font 14, block cursor, blink on, scrollback 5,000 rows. When the theme swaps, all transitions are disabled so the palette changes in one frame ([main.css][o-css]).
 - **Linear** ([redesign][l-redesign]): themes are generated from three inputs (base, accent, contrast) in LCH, down from 98 variables.
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 - Theme picker: a palette-style list (`>Theme`). `↑/↓` previews live in all panes, `Enter` keeps, `Esc` reverts. Light and dark slots when "Follow system" is on.
 - Generate the theme from base, accent (teal) and contrast in OKLCH (Tailwind 4 uses OKLCH natively). Contrast 0–100 drives the border and muted-text steps.
 - Font picker: monospace fonts only for the terminal (detect via a width check of `i` versus `M`), each previewed in its own face with `Gi1/0/1  10.0.0.1  up  up` and `0O 1lI` disambiguation.
@@ -382,7 +382,7 @@ Rerun from the palette: "Welcome tour".
 
 Reduced motion in Orca: spinners and pulses stop, transitions and animations drop to 0 ms, and animations in off-screen rows are paused.
 
-**Hopline motion tokens (proposal)**
+**Netaira motion tokens (proposal)**
 ```
 --dur-instant: 0ms;   --dur-fast: 120ms;  --dur-base: 180ms;  --dur-slow: 260ms;
 --ease-out: cubic-bezier(0.16, 1, 0.3, 1);   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
@@ -418,7 +418,7 @@ Reduced motion in Orca: spinners and pulses stop, transitions and animations dro
 - **Warp** ([accessibility][w-a11y]): announces events through VoiceOver itself and supports keyboard block navigation. It says plainly that this is a work in progress.
 - **Zed**: `terminal.minimum_contrast` 45 by default, described as the minimum for large fluent text ([configuring Zed][z-config]).
 
-**Hopline spec (proposal)**
+**Netaira spec (proposal)**
 | Area | Spec |
 |---|---|
 | Screen reader mode | A setting with Auto (follows the OS), On and Off, plus a palette toggle. Sets `term.options.screenReaderMode` at runtime. Announce "Screen reader mode on" |
@@ -473,7 +473,7 @@ Trigger: a block whose command matches a parser (`show ip int brief`, `show inte
 
 ---
 
-## 8. Hopline recommendations (prioritized)
+## 8. Netaira recommendations (prioritized)
 
 **P0: safety and core keyboard flow (build first)**
 1. **Action registry with device-reserved keys** (§2.3). One registry feeds the palette, menus, tooltips, the shortcut sheet and the keymap editor.
@@ -597,5 +597,5 @@ Orca (MIT, commit `c146a111bfc80cb048d96c0eb6253190404720c2`). Numbers and behav
 Notes on sources
 - Read through search-result summaries, not full page fetches: Linear's `[l-ctx]`, `[l-nav]`, `[l-shortcuts]` and `[l-settings]`, and Warp's `[w-changelog]` and `[w-cli]`. Third-party Linear shortcut lists disagree with each other, so no specific Linear letters are cited beyond `?` and `G`, `I`.
 - Linear publishes no pixel values. Its entries here are principles only.
-- Warp's toast timing is documented only as "a few seconds", so the Hopline durations in §4.3 are proposals.
+- Warp's toast timing is documented only as "a few seconds", so the Netaira durations in §4.3 are proposals.
 - Zed keymap links point at `main`, which moves. The bindings were read on 2026-11-24.

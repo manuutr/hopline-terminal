@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import ssh2 from 'ssh2'
 import { generateEd25519, makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { MOD, expect, launchHopline, stubDialogs, termTextOf, test, waitForWorkspace } from './fixtures'
+import { MOD, expect, launchNetaira, stubDialogs, termTextOf, test, waitForWorkspace } from './fixtures'
 
 /** A device whose password appears nowhere else: if it shows up in the renderer, it leaked. */
 const SECRET = 'Sim-Canary-Pw-4242'
@@ -24,7 +24,7 @@ async function openSettingsTab(page: Page, tab: string) {
 /** Everything the renderer can see or has stored: page text, inputs, storage and IPC results. */
 async function rendererState(page: Page): Promise<string> {
   return page.evaluate(async () => {
-    const h = (window as unknown as { hopline: { credentials: { list(): Promise<unknown> }; sessions: { list(): Promise<unknown> }; settings: { get(): Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { credentials: { list(): Promise<unknown> }; sessions: { list(): Promise<unknown> }; settings: { get(): Promise<unknown> } } }).netaira
     const inputs = [...document.querySelectorAll('input')].map((i) => i.value)
     return JSON.stringify([document.body.innerText, inputs, { ...localStorage }, await h.credentials.list(), await h.sessions.list(), await h.settings.get()])
   })
@@ -74,7 +74,7 @@ test('a password profile made in Settings → Credentials signs a session in; th
 
 test('a key file picked through main shows its fingerprint; an encrypted key asks for its passphrase at connect', async ({ hop }) => {
   const { page, app } = hop
-  const keyDir = mkdtempSync(join(tmpdir(), 'hopline-key-'))
+  const keyDir = mkdtempSync(join(tmpdir(), 'netaira-key-'))
   const key = generateEd25519({ passphrase: 'key-pass-77' }) // retries around an ssh2 keygen bug
   writeFileSync(join(keyDir, 'id_ed25519'), key.private, { mode: 0o600 })
   const parsed = ssh2.utils.parseKey(key.public)
@@ -115,8 +115,8 @@ test('a key file picked through main shows its fingerprint; an encrypted key ask
 
 test('export with secrets, then import into a fresh profile and connect with the imported credential', async ({ hop }) => {
   const { page, app } = hop
-  const out = mkdtempSync(join(tmpdir(), 'hopline-export-'))
-  const file = join(out, 'backup.hopline')
+  const out = mkdtempSync(join(tmpdir(), 'netaira-export-'))
+  const file = join(out, 'backup.netaira')
   try {
     await addPasswordProfile(page, 'Canary admin')
     await addSession(page, 'canary-sw', 'Canary admin')
@@ -129,12 +129,12 @@ test('export with secrets, then import into a fresh profile and connect with the
     await expect(page.getByText('Exported', { exact: true })).toBeVisible()
 
     // A second, fresh profile imports it.
-    const other = await launchHopline()
+    const other = await launchNetaira()
     try {
       await stubDialogs(other.app, { open: file })
       await openSettingsTab(other.page, 'Sync & export')
       await other.page.getByRole('button', { name: 'Import…' }).click()
-      const ask = other.page.getByRole('dialog', { name: 'Import Hopline Terminal data' })
+      const ask = other.page.getByRole('dialog', { name: 'Import Netaira data' })
       await ask.getByLabel('Passphrase').fill('wrong-passphrase')
       await ask.getByRole('button', { name: 'Continue' }).click()
       await expect(ask.getByRole('alert')).toContainText('Wrong passphrase')
@@ -167,7 +167,7 @@ test('replace two saved password profiles together and leave the third independe
   const { page } = hop
   await page.evaluate(async () => {
     for (const name of ['Branch east', 'Branch west', 'Datacenter']) {
-      await window.hopline.credentials.save({ name, username: 'operator', kind: 'password', secret: 'fixture-original' })
+      await window.netaira.credentials.save({ name, username: 'operator', kind: 'password', secret: 'fixture-original' })
     }
   })
   await page.reload()
@@ -176,7 +176,7 @@ test('replace two saved password profiles together and leave the third independe
   const dlg = page.getByRole('dialog', { name: 'Update saved passwords' })
   for (const name of ['Branch east','Branch west']) await dlg.getByRole('checkbox', { name: new RegExp(name) }).check()
   await expect(dlg.getByText(/2 profiles selected/)).toBeVisible()
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['HOPLINE_SHOTS'], 'saved-passwords.png') })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'saved-passwords.png') })
   await dlg.getByLabel('New password', { exact: true }).fill('fixture-replacement')
   const apply = dlg.getByRole('button', { name: 'Update 2 profiles' })
   await expect(apply).toBeDisabled()

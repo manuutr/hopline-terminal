@@ -1,6 +1,6 @@
 /**
  * Bind-address checks for port forwards. Pure (no Node APIs), so the renderer can use it too
- * (`@hopline/transports/src/bind.ts`).
+ * (`@netaira/transports/src/bind.ts`).
  *
  * The OS resolver accepts many spellings of "every interface" (`0`, `0.0`, `0x0`, `::0`,
  * `0:0:0:0:0:0:0:0`, `0000::`) and of other hosts, so a forward is treated as local-only only when

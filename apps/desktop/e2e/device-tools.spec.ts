@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-const clip = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())
-const setClip = (page: Page, t: string) => page.evaluate((x) => (window as unknown as { __hoplineTest: { clipboard: { set: (t: string) => void } } }).__hoplineTest.clipboard.set(x), t)
+const clip = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())
+const setClip = (page: Page, t: string) => page.evaluate((x) => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set(x), t)
 
 test('paste pre-flight: each line marked, a disruptive block keeps Cancel focused, nothing sent on Escape', async ({ hop }) => {
   const { page } = hop
@@ -42,7 +42,7 @@ test('watch: a show command read again, the change since the last read shown and
   expect(await clip(page)).toMatch(/Gi1\/0\/3.*disabled/)
   await panel.getByRole('button', { name: 'Stop' }).click()
   await expect(panel.getByRole('status').filter({ hasText: 'Stopped' })).toBeVisible()
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; kind: string }[]> } } }).hopline.audit.list(100))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; kind: string }[]> } } }).netaira.audit.list(100))
   const rows = audit.filter((a) => a.source === 'watch')
   expect(rows.length).toBeGreaterThanOrEqual(2)
   expect(rows.every((r) => r.kind === 'read')).toBe(true)
@@ -56,7 +56,7 @@ test('notes beside the terminal are saved with the session; the change check cop
   await panel.getByRole('radio', { name: 'Notes' }).click()
   await panel.getByRole('textbox', { name: /Notes for this session/ }).fill('Uplink Gi1/0/48 to dist-eos1. Circuit CKT-2231.')
   await expect(panel.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible()
-  const saved = await page.evaluate(() => (window as unknown as { hopline: { sessions: { list: () => Promise<{ sessions: { name: string; notes: string }[] }> } } }).hopline.sessions.list())
+  const saved = await page.evaluate(() => (window as unknown as { netaira: { sessions: { list: () => Promise<{ sessions: { name: string; notes: string }[] }> } } }).netaira.sessions.list())
   expect(saved.sessions.find((s) => s.name === 'core-sw1')?.notes).toBe('Uplink Gi1/0/48 to dist-eos1. Circuit CKT-2231.')
 
   await panel.getByRole('radio', { name: 'Check' }).click()

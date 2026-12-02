@@ -29,7 +29,7 @@ export function privacyHandlers(d: PrivacyDeps): Record<string, Handler> {
     'update:restart': h(none, () => d.updates.restart()),
     // The Update button (notify mode): no arguments; main picks the file and the release.
     'update:fetch': h(none, () => d.updates.fetchInstaller()),
-    // Refused in main while any session is open when the installer closes Hopline (UpdateService.install).
+    // Refused in main while any session is open when the installer closes Netaira (UpdateService.install).
     'update:install': h(none, () => d.updates.install()),
     'crash:status': h(none, () => d.crash.status()),
     'crash:test': h(none, () => d.crash.sendTest()),

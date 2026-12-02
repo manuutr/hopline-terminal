@@ -5,7 +5,7 @@ import { deriveChips, LAST_MAX, removeLastChip, type ChipInput } from '../src/re
 import { DOUBLE_TAP_MS, TAP_IDLE, tapStep, type TapEvent, type TapKey, type TapState } from '../src/renderer/src/features/summon/doubletap'
 import { cardCommands, MAX_ROWS, withoutCliFences } from '../src/renderer/src/features/summon/commands'
 
-/** docs/design/SUMMON.md: Ask Hopline's context chips, its double-tap trigger and its command rows. */
+/** docs/design/SUMMON.md: Ask Netaira's context chips, its double-tap trigger and its command rows. */
 
 const base: ChipInput = {
   device: { name: 'core-sw1', mode: 'priv', platform: 'Cisco IOS' },

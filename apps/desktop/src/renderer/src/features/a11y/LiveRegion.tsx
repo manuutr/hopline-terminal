@@ -42,7 +42,7 @@ export function LiveRegion(): React.JSX.Element {
 
 /** Turn screen reader mode on or off (saved at once, like the theme). */
 export async function setScreenReaderMode(on: boolean): Promise<void> {
-  const next = await window.hopline.settings.update({ termScreenReader: on, a11yOfferAnswered: true })
+  const next = await window.netaira.settings.update({ termScreenReader: on, a11yOfferAnswered: true })
   useUi.getState().setSettings(next)
   clearAnnouncer()
   announce(on ? 'Screen reader mode on' : 'Screen reader mode off')
@@ -66,17 +66,17 @@ export function useScreenReaderOffer(): void {
         action: { label: 'Turn on', onClick: () => void setScreenReaderMode(true) },
         cancel: {
           label: 'Not now',
-          onClick: () => void window.hopline.settings.update({ a11yOfferAnswered: true }).then((n) => useUi.getState().setSettings(n))
+          onClick: () => void window.netaira.settings.update({ a11yOfferAnswered: true }).then((n) => useUi.getState().setSettings(n))
         }
       })
     }
-    const check = () => void window.hopline.a11y.screenReader().then(offer).catch(() => {})
+    const check = () => void window.netaira.a11y.screenReader().then(offer).catch(() => {})
     // Settings arrive after the shell mounts: check once they are there.
     if (useUi.getState().settings) check()
     const unsub = useUi.subscribe((st, prev) => {
       if (st.settings && !prev.settings) check()
     })
-    const off = window.hopline.a11y.onScreenReader(offer)
+    const off = window.netaira.a11y.onScreenReader(offer)
     return () => {
       unsub()
       off()

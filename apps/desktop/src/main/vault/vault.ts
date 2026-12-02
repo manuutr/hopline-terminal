@@ -153,7 +153,7 @@ export class Vault extends EventEmitter {
           this.adopt(await this.deps.keychain.unseal(Buffer.from(sealed, 'base64')))
         } catch (e) {
           // The keyring answers but won't unseal (denied, reset, wrong login): locked, never wiped.
-          console.warn('[hopline] the OS keychain could not unseal the data key:', (e as Error).message)
+          console.warn('[netaira] the OS keychain could not unseal the data key:', (e as Error).message)
           this.brokenKeychain = true
         }
       } else {

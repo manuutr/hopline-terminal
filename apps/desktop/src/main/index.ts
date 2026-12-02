@@ -1,3 +1,5 @@
+// First: decides the storage identity before anything reads the app's name or profile (legacy-identity.ts).
+import './legacy-identity'
 import { AccountClients } from './llm/account-clients'
 import { setProviderEventLog } from './llm/cloud-http'
 import { app, BrowserWindow, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
@@ -78,15 +80,15 @@ const putSetting = (db: DB, k: string, v: string | null): void => {
 }
 
 /** True only in the benchmark's own local build (electron.vite.config.ts); never in a release. */
-declare const __HOPLINE_BENCH_BUILD__: boolean
-const benchBuild = typeof __HOPLINE_BENCH_BUILD__ === 'boolean' && __HOPLINE_BENCH_BUILD__
+declare const __NETAIRA_BENCH_BUILD__: boolean
+const benchBuild = typeof __NETAIRA_BENCH_BUILD__ === 'boolean' && __NETAIRA_BENCH_BUILD__
 
 // P8 I4: a packaged build refuses to run with a remote-debugging switch. Electron has no fuse for
 // it, and over CDP a same-user process could drive the renderer and its bridge. (`--inspect` on
 // main is fused off.) The benchmark's own unfused build is the one exception.
 const debugRefused = app.isPackaged && !benchBuild && ['remote-debugging-port', 'remote-debugging-pipe'].some((s) => app.commandLine.hasSwitch(s))
 if (debugRefused) {
-  console.error('[hopline] refusing to start with a remote-debugging switch')
+  console.error('[netaira] refusing to start with a remote-debugging switch')
   app.exit(1)
 }
 
@@ -149,7 +151,7 @@ function lockPermissions(): void {
 }
 
 if (process.platform === 'linux' && /microsoft/i.test(release())) {
-  if (process.env['HOPLINE_GPU'] === '1') {
+  if (process.env['NETAIRA_GPU'] === '1') {
     // WSLg can stall the GPU thread rasterizing new UI tiles. Keep WebGL and GPU
     // compositing for xterm while Chromium rasterizes the surrounding UI on the CPU.
     app.commandLine.appendSwitch('disable-gpu-rasterization')
@@ -173,7 +175,7 @@ let quitting = false
 function createWindow(host?: SessionHostClient): void {
   // Honoured in packaged builds too (window placement only, nothing else): the startup benchmark
   // runs the packaged app and must not pop a window over the user's desktop (docs/PERFORMANCE.md).
-  const hidden = process.env['HOPLINE_HIDDEN'] === '1'
+  const hidden = process.env['NETAIRA_HIDDEN'] === '1'
   // Where the window was last time on these displays (never under test: tests place it themselves).
   const placed = hidden ? null : savedPlacement({ width: 900, height: 560 })
   const win = new BrowserWindow({
@@ -199,15 +201,15 @@ function createWindow(host?: SessionHostClient): void {
       // Hidden test windows must keep rendering and running timers at full speed.
       ...(hidden ? { backgroundThrottling: false } : {}),
       // e2e (dev builds only): the renderer keeps its clipboard in memory, never the user's real one.
-      ...(process.env['HOPLINE_E2E'] && !app.isPackaged ? { additionalArguments: ['--hopline-e2e'] } : {})
+      ...(process.env['NETAIRA_E2E'] && !app.isPackaged ? { additionalArguments: ['--netaira-e2e'] } : {})
     },
     // Off-screen, out of the taskbar and never focusable: the user's desktop is untouched, but the
     // page still counts as visible, so rendering and animation frames run at full speed.
     ...(hidden ? { x: -32000, y: -32000, skipTaskbar: true, focusable: false } : {})
   })
-  // Tests run with HOPLINE_HIDDEN=1: the window renders and takes input but stays off-screen and never steals focus.
+  // Tests run with NETAIRA_HIDDEN=1: the window renders and takes input but stays off-screen and never steals focus.
   win.once('ready-to-show', () => {
-    performance.mark('hopline:main:readyToShow')
+    performance.mark('netaira:main:readyToShow')
     if (hidden) {
       // Off-screen at the full test size, whatever the display: an OS may fit a new window to a
       // small screen (a CI runner's 1024x768), which would wrap device output and move drag targets.
@@ -236,7 +238,7 @@ function createWindow(host?: SessionHostClient): void {
     if (flushed) return
     const n = host?.openCount(win.webContents) ?? 0
     // e2e (dev builds only) skips the prompt; a packaged build always asks.
-    if (n > 0 && !(process.env['HOPLINE_E2E'] && !app.isPackaged)) {
+    if (n > 0 && !(process.env['NETAIRA_E2E'] && !app.isPackaged)) {
       const r = dialog.showMessageBoxSync(win, {
         type: 'question',
         buttons: ['Close sessions and quit', 'Cancel'],
@@ -257,11 +259,11 @@ function createWindow(host?: SessionHostClient): void {
     })
   })
 
-  // Dev-only: HOPLINE_SCREENSHOT=out.png [HOPLINE_HASH=#/design] captures the window and quits.
-  const shot = process.env['HOPLINE_SCREENSHOT']
-  const typing = process.env['HOPLINE_TYPE']
-  const reply = process.env['HOPLINE_PROMPT_REPLY']
-  const keys = process.env['HOPLINE_KEYS']
+  // Dev-only: NETAIRA_SCREENSHOT=out.png [NETAIRA_HASH=#/design] captures the window and quits.
+  const shot = process.env['NETAIRA_SCREENSHOT']
+  const typing = process.env['NETAIRA_TYPE']
+  const reply = process.env['NETAIRA_PROMPT_REPLY']
+  const keys = process.env['NETAIRA_KEYS']
   const sendKeys = (text: string) => {
     for (const ch of text.replace(/\\r/g, '\r')) {
       if (ch === '\r') {
@@ -275,8 +277,8 @@ function createWindow(host?: SessionHostClient): void {
       }
     }
   }
-  // Dev-only: type HOPLINE_KEYS as real key events (exercises xterm's input path, e.g. "@ai").
-  const typeKeys = () => keys && setTimeout(() => sendKeys(keys), Number(process.env['HOPLINE_KEYS_DELAY'] ?? 2500))
+  // Dev-only: type NETAIRA_KEYS as real key events (exercises xterm's input path, e.g. "@ai").
+  const typeKeys = () => keys && setTimeout(() => sendKeys(keys), Number(process.env['NETAIRA_KEYS_DELAY'] ?? 2500))
   if (reply && !app.isPackaged) {
     // Dev-only: answer the first password prompt for scripted screenshots, once it has focus.
     const poll = async (tries: number): Promise<void> => {
@@ -292,7 +294,7 @@ function createWindow(host?: SessionHostClient): void {
     // Dev-only: type into the focused terminal once it is connected (\r separated lines).
     const lines = typing.replace(/\\r/g, '\r').split(/(?<=\r)/)
     const next = (i: number) => i < lines.length && (sendKeys(lines[i]!), setTimeout(() => next(i + 1), 700))
-    setTimeout(() => next(0), Number(process.env['HOPLINE_TYPE_DELAY'] ?? 2500))
+    setTimeout(() => next(0), Number(process.env['NETAIRA_TYPE_DELAY'] ?? 2500))
   }
   if (shot && !app.isPackaged) {
     win.webContents.once('did-finish-load', () => {
@@ -300,11 +302,11 @@ function createWindow(host?: SessionHostClient): void {
         const img = await win.webContents.capturePage()
         writeFileSync(shot, img.toPNG())
         app.quit()
-      }, Number(process.env['HOPLINE_SHOT_DELAY'] ?? 1500))
+      }, Number(process.env['NETAIRA_SHOT_DELAY'] ?? 1500))
     })
   }
 
-  const hash = process.env['HOPLINE_HASH']?.replace(/^#/, '')
+  const hash = process.env['NETAIRA_HASH']?.replace(/^#/, '')
   // Every finished load (the first one, a reload) delivers a deep link that waited for the page.
   wc.on('did-finish-load', () => {
     if (!pendingLink || BrowserWindow.getAllWindows()[0] !== win) return
@@ -319,8 +321,8 @@ function createWindow(host?: SessionHostClient): void {
 }
 
 // Isolated profile for tests and side-by-side dev instances (ignored in packaged builds).
-if (process.env['HOPLINE_USER_DATA'] && !app.isPackaged) app.setPath('userData', process.env['HOPLINE_USER_DATA'])
-else if (__HOPLINE_DEV_LAB__ && !app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'Hopline Development'))
+if (process.env['NETAIRA_USER_DATA'] && !app.isPackaged) app.setPath('userData', process.env['NETAIRA_USER_DATA'])
+else if (__NETAIRA_DEV_LAB__ && !app.isPackaged) app.setPath('userData', join(app.getPath('appData'), 'Netaira Development'))
 
 /**
  * The application menu lives in app-menu.ts (tree: shared/menu.ts). Windows and Linux get no native
@@ -338,11 +340,11 @@ const pickers: Pickers = {
     return r.canceled ? null : (r.filePaths[0] ?? null)
   },
   saveExport: async (name) => {
-    const r = await dialog.showSaveDialog({ title: 'Export Hopline Terminal data', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Hopline Terminal export', extensions: ['hopline'] }] })
+    const r = await dialog.showSaveDialog({ title: 'Export Netaira data', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Netaira export', extensions: ['netaira'] }] })
     return r.canceled ? null : (r.filePath ?? null)
   },
   openExport: async () => {
-    const r = await dialog.showOpenDialog({ title: 'Import Hopline Terminal data', filters: [{ name: 'Hopline Terminal export', extensions: ['hopline'] }], properties: ['openFile'] })
+    const r = await dialog.showOpenDialog({ title: 'Import Netaira data', filters: [{ name: 'Netaira export', extensions: ['netaira', 'hopline'] }], properties: ['openFile'] })
     return r.canceled ? null : (r.filePaths[0] ?? null)
   },
   pickDir: async () => {
@@ -371,10 +373,12 @@ const pickers: Pickers = {
 }
 
 /**
- * hopline:// deep links (shared/settings-registry.ts). Registered with the OS only in packaged
+ * netaira:// deep links (shared/settings-registry.ts). Registered with the OS only in packaged
  * builds, so dev runs and tests never claim the scheme on the developer's machine. The URL is
  * untrusted: parseDeepLink allow-lists it, and it only ever navigates inside Settings.
  */
+const DEEP_LINK_SCHEMES = ['netaira', 'hopline'] as const
+const isDeepLinkArg = (a: string): boolean => DEEP_LINK_SCHEMES.some((s) => a.startsWith(`${s}://`))
 let pendingLink: DeepLink | null = null
 function deliverLink(url: string): void {
   const link = parseDeepLink(url)
@@ -393,21 +397,21 @@ app.on('open-url', (e, url) => {
 })
 /**
  * Startup gate. `--smoke` loads the native modules and exits (smoke.ts). A second instance (a
- * hopline:// link clicked while Hopline runs) hands its arguments to the first one and exits at
+ * netaira:// link clicked while Netaira runs) hands its arguments to the first one and exits at
  * once: `app.quit()` alone would still let `ready` fire, and the second process would open the
  * database, run migrations and initialise the vault on the same profile (review M4). Nothing
  * below runs unless this process is the primary instance.
- * e2e (dev builds only): HOPLINE_E2E_SINGLE_INSTANCE=1 takes the lock like a packaged build.
+ * e2e (dev builds only): NETAIRA_E2E_SINGLE_INSTANCE=1 takes the lock like a packaged build.
  */
 const smoke = isSmoke()
-const lockInstance = app.isPackaged || (!!process.env['HOPLINE_E2E'] && process.env['HOPLINE_E2E_SINGLE_INSTANCE'] === '1')
+const lockInstance = app.isPackaged || (!!process.env['NETAIRA_E2E'] && process.env['NETAIRA_E2E_SINGLE_INSTANCE'] === '1')
 const primary = !debugRefused && !smoke && (!lockInstance || app.requestSingleInstanceLock())
 if (smoke && !debugRefused) void runSmoke().then((code) => app.exit(code))
 else if (!primary && !debugRefused) app.exit(0)
 if (primary && lockInstance) {
   app.on('second-instance', (_e, argv) => {
-    if (!app.isPackaged) (globalThis as { __hoplineSecondInstance?: number }).__hoplineSecondInstance = ((globalThis as { __hoplineSecondInstance?: number }).__hoplineSecondInstance ?? 0) + 1
-    const url = argv.find((a) => a.startsWith('hopline://'))
+    if (!app.isPackaged) (globalThis as { __netairaSecondInstance?: number }).__netairaSecondInstance = ((globalThis as { __netairaSecondInstance?: number }).__netairaSecondInstance ?? 0) + 1
+    const url = argv.find(isDeepLinkArg)
     const win = BrowserWindow.getAllWindows()[0]
     if (win) (win.isMinimized() && win.restore(), win.focus())
     if (url) deliverLink(url)
@@ -417,38 +421,39 @@ if (primary && lockInstance) {
   })
 }
 if (primary && app.isPackaged) {
-  app.setAsDefaultProtocolClient('hopline')
-  const first = process.argv.find((a) => a.startsWith('hopline://'))
+  // hopline:// is the scheme from before the rename: links people saved keep working.
+  for (const scheme of DEEP_LINK_SCHEMES) app.setAsDefaultProtocolClient(scheme)
+  const first = process.argv.find(isDeepLinkArg)
   if (first) pendingLink = parseDeepLink(first)
 }
 // e2e (dev builds only): deliver a deep link the way the OS would.
-if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineDeepLink?: (url: string) => void }).__hoplineDeepLink = deliverLink
+if (process.env['NETAIRA_E2E'] && !app.isPackaged) (globalThis as { __netairaDeepLink?: (url: string) => void }).__netairaDeepLink = deliverLink
 
 /** e2e (dev builds only): desktop notifications are recorded here instead of shown. */
 const recordedNotes: DesktopNote[] = []
-if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineNotes?: DesktopNote[] }).__hoplineNotes = recordedNotes
+if (process.env['NETAIRA_E2E'] && !app.isPackaged) (globalThis as { __netairaNotes?: DesktopNote[] }).__netairaNotes = recordedNotes
 
 if (primary) void app.whenReady().then(async () => {
-  if (lockInstance && !app.isPackaged) console.log('[hopline-e2e] startup ran')
+  if (lockInstance && !app.isPackaged) console.log('[netaira-e2e] startup ran')
   // Startup benchmark marks (bench/specs/startup.bench.ts reads them; no effect otherwise).
-  performance.mark('hopline:main:whenReady')
+  performance.mark('netaira:main:whenReady')
   installMenu()
   // P8 M4 / C-L2 / C-L4: serve the renderer, allow only the clipboard, and take IPC only from the app's own page.
   serveApp(join(__dirname, '../renderer'))
   lockPermissions()
   setTrustedPage(ownPage)
   // e2e (dev builds only): the sender check, so a spec can feed it frames that aren't the app's page.
-  if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineIpcSender?: unknown }).__hoplineIpcSender = { trustedSender }
+  if (process.env['NETAIRA_E2E'] && !app.isPackaged) (globalThis as { __netairaIpcSender?: unknown }).__netairaIpcSender = { trustedSender }
   mkdirSync(app.getPath('userData'), { recursive: true })
   const db = openDb(join(app.getPath('userData'), 'hopline.db'))
   // e2e on machines without a keyring (CI, WSL): a stand-in keychain, dev builds only.
   // A master password set by a test still wins (the vault checks for it first).
-  const e2eKeys = !!process.env['HOPLINE_E2E'] && !app.isPackaged
+  const e2eKeys = !!process.env['NETAIRA_E2E'] && !app.isPackaged
   const rawSettings = { getSetting: (k: string) => peekSetting(db, k), setSetting: (k: string, v: string | null) => putSetting(db, k, v) }
   const vault = new Vault({
     settings: rawSettings,
-    // HOPLINE_E2E_NO_KEYCHAIN=1: the stand-in reports no keychain, like Linux without a keyring.
-    keychain: e2eKeys ? (process.env['HOPLINE_E2E_NO_KEYCHAIN'] ? noKeychain : testKeychain) : osKeychain,
+    // NETAIRA_E2E_NO_KEYCHAIN=1: the stand-in reports no keychain, like Linux without a keyring.
+    keychain: e2eKeys ? (process.env['NETAIRA_E2E_NO_KEYCHAIN'] ? noKeychain : testKeychain) : osKeychain,
     // Linux fires no lock-screen event; where the OS reports a locked screen, the auto-lock timer sees it.
     screenLocked: () => {
       try {
@@ -461,11 +466,11 @@ if (primary) void app.whenReady().then(async () => {
   const repo = new Repo(db, vault.key, legacyUnseal)
   // Team policy (docs/POLICY.md): loaded once, before anything reads a setting. Invalid fails closed.
   const policy = new PolicyService(loadPolicy())
-  if (policy.info.state === 'invalid') console.error(`[hopline] team policy ${policy.info.source} is invalid (${policy.info.error}): read-only on, AI off`)
-  else if (policy.info.state === 'active') console.log(`[hopline] team policy loaded from ${policy.info.source}`)
+  if (policy.info.state === 'invalid') console.error(`[netaira] team policy ${policy.info.source} is invalid (${policy.info.error}): read-only on, AI off`)
+  else if (policy.info.state === 'active') console.log(`[netaira] team policy loaded from ${policy.info.source}`)
   const settings = new SettingsService(repo, vault.key, legacyUnseal, () => policy.locks)
   // e2e (dev builds only): the first-run privacy screen is answered, unless a spec tests it.
-  if (e2eKeys && process.env['HOPLINE_E2E_FIRST_RUN'] !== '1' && !settings.get().privacyReviewed) settings.update({ privacyReviewed: true })
+  if (e2eKeys && process.env['NETAIRA_E2E_FIRST_RUN'] !== '1' && !settings.get().privacyReviewed) settings.update({ privacyReviewed: true })
   // "What left this machine": every model request as sent, encrypted under the data key.
   const egress = new EgressLog(db, vault.key)
   const netbox = new NetBoxStore(repo, vault.key)
@@ -478,17 +483,17 @@ if (primary) void app.whenReady().then(async () => {
     // Folder sync stays configured but asks for its passphrase again.
     repo.setSetting(SYNC_PASSPHRASE_SETTING, null)
   })
-  await vault.init().catch((e) => console.error('[hopline] vault init failed:', e))
+  await vault.init().catch((e) => console.error('[netaira] vault init failed:', e))
   if (vault.info().mode === 'keychain' && !vault.info().locked) {
     // One-time move of pre-DEK secrets (sealed one by one with safeStorage) under the data key.
-    await repo.migrateLegacySecrets().catch((e) => console.error('[hopline] legacy credential migration deferred:', e))
-    await settings.migrateLegacyApiKey().catch((e) => console.error('[hopline] legacy API key migration deferred:', e))
+    await repo.migrateLegacySecrets().catch((e) => console.error('[netaira] legacy credential migration deferred:', e))
+    await settings.migrateLegacyApiKey().catch((e) => console.error('[netaira] legacy API key migration deferred:', e))
   }
   // Defense in depth: a folder cycle (from an older version or a hand-edited database) would hide
   // every session below it.
   const cut = repo.repairFolderCycles()
-  if (cut) console.warn(`[hopline] moved ${cut} folder(s) out of a cycle to the top level`)
-  const development = __HOPLINE_DEV_LAB__ && !app.isPackaged ? await import('./lab') : undefined
+  if (cut) console.warn(`[netaira] moved ${cut} folder(s) out of a cycle to the top level`)
+  const development = __NETAIRA_DEV_LAB__ && !app.isPackaged ? await import('./lab') : undefined
   if (development) await development.seedDevelopmentSessions(repo)
   const devices = visibleDevices(repo, !!development)
   // Commands are stored redacted; the keyed hash of the original needs the data key (see db/audit.ts:
@@ -513,8 +518,8 @@ if (primary) void app.whenReady().then(async () => {
   powerMonitor.on('lock-screen', () => vault.lock())
   powerMonitor.on('shutdown', () => vault.lock())
   // 1Password CLI, for profiles that keep their password there. e2e (dev builds only) never runs the
-  // real `op`: only a fake in HOPLINE_E2E_OP_DIR, or none at all.
-  const e2eOp = process.env['HOPLINE_E2E_OP_DIR']
+  // real `op`: only a fake in NETAIRA_E2E_OP_DIR, or none at all.
+  const e2eOp = process.env['NETAIRA_E2E_OP_DIR']
   const onePassword = new OnePassword(e2eKeys ? { candidates: () => (e2eOp ? [join(e2eOp, process.platform === 'win32' ? 'op.exe' : 'op')] : []) } : {})
   registerCoreIpc({ repo, settings, audit, scrollback, vault, unlock, sync, pickers, netbox, onePassword, skipVaultConfirm: e2eKeys, developmentLab: !!development })
   void sync.start()
@@ -560,7 +565,7 @@ if (primary) void app.whenReady().then(async () => {
     spawn: spawnTftpHost,
     env: process.env,
     // e2e (dev builds only): a stand-in home inside the test profile, so a run never creates
-    // ~/Hopline TFTP on the real machine (CONTRIBUTING rule 8).
+    // ~/Netaira TFTP on the real machine (CONTRIBUTING rule 8).
     home: e2eKeys ? join(app.getPath('userData'), 'e2e-home') : app.getPath('home'),
     userData: app.getPath('userData'),
     allowPort0: e2eKeys,
@@ -594,7 +599,7 @@ if (primary) void app.whenReady().then(async () => {
   const backups = new BackupService({ host: term, repo: devices, audit, settings: () => settings.get(), store: backupStore, changed: () => broadcast('backups:changed', null) })
   // Older versions were encrypted with an AAD that did not bind the session: re-encrypt them once the
   // data key is available (now, or at the next unlock).
-  const migrateBackups = () => void backupStore.migrateAad().catch((e) => isLocked(e) || console.error('[hopline] backup AAD migration:', e))
+  const migrateBackups = () => void backupStore.migrateAad().catch((e) => isLocked(e) || console.error('[netaira] backup AAD migration:', e))
   vault.on('change', (info: VaultInfo) => (info.locked ? backupStore.forget() : migrateBackups()))
   migrateBackups()
   registerBackupIpc({
@@ -612,10 +617,10 @@ if (primary) void app.whenReady().then(async () => {
   // otherwise re-trigger the pending backup from inside its own capture.
   term.onConnected = (tab) => {
     if (!term.tabsOf(tab.session.id).some((t) => t.tabId === tab.tabId)) return
-    void backups.onConnected(tab.session.id).catch((e) => console.error('[hopline] scheduled backup on connect:', e))
+    void backups.onConnected(tab.session.id).catch((e) => console.error('[netaira] scheduled backup on connect:', e))
   }
   // e2e hook (dev builds only): lets tests crash the session host from the main process.
-  if (process.env['HOPLINE_E2E'] && !app.isPackaged) (globalThis as { __hoplineHost?: SessionHostClient }).__hoplineHost = term
+  if (process.env['NETAIRA_E2E'] && !app.isPackaged) (globalThis as { __netairaHost?: SessionHostClient }).__netairaHost = term
   // e2e (dev builds only): a local fake Anthropic API, so a key pasted in a test never leaves the machine.
   // Development builds log each client event's type (never its text): [provider-event] chatgpt|copilot.
   const accounts = new AccountClients(join(app.getPath('userData'), 'provider-accounts'), settings, undefined, undefined, undefined, app.isPackaged ? undefined : (line) => console.log(line))
@@ -623,7 +628,7 @@ if (primary) void app.whenReady().then(async () => {
   if (!app.isPackaged) setProviderEventLog((line) => console.log(line))
   vault.on('change', () => { if (vault.info().locked) accounts.interrupt() })
   app.once('will-quit', () => accounts.close())
-  const ai = new AiService(settings, { accounts, vaultLocked: () => vault.info().locked, anthropicBaseURL: e2eKeys ? (process.env['HOPLINE_E2E_ANTHROPIC_URL'] ?? 'http://127.0.0.1:9') : undefined, policy, egress })
+  const ai = new AiService(settings, { accounts, vaultLocked: () => vault.info().locked, anthropicBaseURL: e2eKeys ? (process.env['NETAIRA_E2E_ANTHROPIC_URL'] ?? 'http://127.0.0.1:9') : undefined, policy, egress })
   registerAiIpc(ai)
   registerTrustIpc({
     egress,
@@ -631,7 +636,7 @@ if (primary) void app.whenReady().then(async () => {
     audit,
     saveFile: async (name) => {
       // The egress log and the audit log (JSON Lines or Markdown) export through here.
-      const isAudit = name.startsWith('hopline-audit-')
+      const isAudit = name.startsWith('netaira-audit-')
       const md = name.endsWith('.md')
       const r = await dialog.showSaveDialog({ title: isAudit ? 'Export audit log' : 'Export what left this machine', defaultPath: join(app.getPath('documents'), name), filters: [md ? { name: 'Markdown', extensions: ['md'] } : { name: 'JSON Lines', extensions: ['jsonl'] }] })
       return r.canceled ? null : (r.filePath ?? null)
@@ -649,7 +654,7 @@ if (primary) void app.whenReady().then(async () => {
       return r.canceled ? null : (r.filePaths[0] ?? null)
     },
     saveTheme: async (name) => {
-      const r = await dialog.showSaveDialog({ title: 'Export theme', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Hopline Terminal theme', extensions: ['json'] }] })
+      const r = await dialog.showSaveDialog({ title: 'Export theme', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Netaira theme', extensions: ['json'] }] })
       return r.canceled ? null : (r.filePath ?? null)
     },
     openRules: async () => {
@@ -663,7 +668,7 @@ if (primary) void app.whenReady().then(async () => {
   }, { reopenLastLayout: () => settings.get().reopenLastLayout })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values
   ux.onOverridesChange = () => term.refreshPace()
-  const e2eNotes = !!process.env['HOPLINE_E2E'] && !app.isPackaged
+  const e2eNotes = !!process.env['NETAIRA_E2E'] && !app.isPackaged
   const notifier = new Notifier({
     settings: () => settings.get(),
     focused: () => BrowserWindow.getAllWindows().some((w) => w.isFocused()),
@@ -836,14 +841,14 @@ if (primary) void app.whenReady().then(async () => {
     // Fleet runs first: their lanes send Ctrl-C and close their background tabs while the host is up.
     fleet?.cancelAll()
     agent.dispose()
-    tftp.stop('Hopline Terminal quit')
+    tftp.stop('Netaira quit')
     term.shutdown()
     backups.stop()
     sync.stop()
     vault.stop()
     void lab?.stop()
   })
-  performance.mark('hopline:main:createWindow')
+  performance.mark('netaira:main:createWindow')
   createWindow(term)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(term)

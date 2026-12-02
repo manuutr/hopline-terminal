@@ -59,7 +59,7 @@ test(`memory: ${TABS} tabs × ${LINES} lines`, async () => {
       const b = (window as unknown as { __bench: { start: () => void; stop: () => { frames: number[]; long: number[] } } }).__bench
       b.start()
       const t0 = performance.now()
-      window.dispatchEvent(new Event('hopline:bench:save-scrollback'))
+      window.dispatchEvent(new Event('netaira:bench:save-scrollback'))
       // Long enough for a queued save of every tab (lib/save-queue runs one per idle period).
       await new Promise((r) => setTimeout(r, 8000))
       return { ms: performance.now() - t0, raw: b.stop() }

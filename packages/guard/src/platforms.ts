@@ -1,4 +1,4 @@
-import { PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
+import { PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 
 /**
  * Platforms the desktop app offers for sessions (pickers, IPC schema, importers, executor prompt

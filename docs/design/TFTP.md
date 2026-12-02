@@ -15,13 +15,13 @@ Protocols: RFC 1350 (TFTP), RFC 2347 (option extension), RFC 2348 (`blksize`), R
 | T1 | A dedicated `utilityProcess` (`tftp-host`), spawned at start and killed at stop. It has a minimal environment and holds no secrets. Main is the policy point and runs a watchdog (B7, B9). |
 | T2 | One server at a time. It starts only after a **main-owned native confirmation** that lists everything the run will do (B1). It runs for a time box measured with a monotonic clock, shown as a countdown in the status bar. It stops on: quit, the last window closing, sleep, resume, screen lock, vault lock, process exit and the deadline. Nothing restores it. |
 | T3 | **IPv4 only** (cut: IPv6). It binds one address that the user picks from the machine's live interface list. Main matches the choice against that list, so a wildcard is impossible by construction. The single exception is a main-derived macOS fallback for port 69, serve-only (§ 4.4, B2, OP2). |
-| T4 | Port 69 by default. Hopline never escalates privileges. When 69 is refused, the dialog says why and points to the guide, which has the per-OS fixes (cut: in-dialog snippets). |
+| T4 | Port 69 by default. Netaira never escalates privileges. When 69 is refused, the dialog says why and points to the guide, which has the per-OS fixes (cut: in-dialog snippets). |
 | T5 | A per-run allowlist of IPv4 addresses, fixed for the run (cut: mid-run changes). The default is the active tab's peer address when the connection is direct. The gate compares canonical address bytes before any byte of the datagram is parsed (B6). Everything else is dropped silently and counted. |
 | T6 | One flat folder per run, chosen in main's OS dialog and re-checked on every start (B2). Names are served only if they match a directory listing byte for byte (B3). Receiving is per-run opt-in: new files only, fixed caps, mode 0600, and never served back in the same run (B8). |
 | T7 | Team policy keys `disableTftpServer` and `disableTftpReceive` (booleans, like `disableUpdates`). An invalid policy sets both (B9). Read-only mode does not gate the TFTP server (OP1). |
 | T8 | Audit source `tftp`: start, stop, extensions, each transfer, and capped refusals. Drops are counted into the stop row. No migration (§ 7.3). |
 | T9 | `blksize` up to 1468, `tsize`; nothing else is negotiated. Block numbers roll over to 0. At most one packet per request before the peer is verified. Duplicate ACKs never trigger a send (Sorcerer's Apprentice). Each transfer socket is `connect()`ed to its peer (B6). |
-| T10 | Neither the assistant nor fleet has a tool for it. The device-side `copy … tftp:` stays deny-listed for anything Hopline sends; the engineer types it. Entry points are the palette and the status bar only (cut: File menu, Files panel, keybinding, notifications). |
+| T10 | Neither the assistant nor fleet has a tool for it. The device-side `copy … tftp:` stays deny-listed for anything Netaira sends; the engineer types it. Entry points are the palette and the status bar only (cut: File menu, Files panel, keybinding, notifications). |
 
 ## 2. Process placement
 
@@ -40,9 +40,9 @@ Protocols: RFC 1350 (TFTP), RFC 2347 (option extension), RFC 2348 (`blksize`), R
   - every OS: `PATH`;
   - Windows: `SystemRoot`, `SYSTEMDRIVE`, `WINDIR`, `TEMP`, `TMP` (Winsock and PowerShell need them);
   - every OS: `LANG`;
-  - in e2e builds only: `HOPLINE_E2E`.
+  - in e2e builds only: `NETAIRA_E2E`.
 
-  Nothing else passes: no `SSH_AUTH_SOCK`, no provider keys, no `HOPLINE_*` switches. A test asserts this.
+  Nothing else passes: no `SSH_AUTH_SOCK`, no provider keys, no `NETAIRA_*` switches. A test asserts this.
 
 ### 2.2 Who opens files
 
@@ -54,7 +54,7 @@ ARCHITECTURE § 2.4 says "main owns every local file". TFTP is an exception, on 
 
 Bounds on the exception:
 
-- Main resolves the folder (`realpath`) on every start. The § 6.1 refusals compare real paths, so a symlinked ancestor can't disguise home or Hopline's data folder; home and the data folder are realpath'ed too and also compared by identity. It sends the resolved path and its identity (`dev`, `ino` as decimal strings from a `{ bigint: true }` stat, B4).
+- Main resolves the folder (`realpath`) on every start. The § 6.1 refusals compare real paths, so a symlinked ancestor can't disguise home or Netaira's data folder; home and the data folder are realpath'ed too and also compared by identity. It sends the resolved path and its identity (`dev`, `ino` as decimal strings from a `{ bigint: true }` stat, B4).
 - `tftp-host` opens only `join(folder, name)`, where `name` is a byte-exact entry of its own listing of that folder (§ 6.2). It re-checks the folder's identity before each open.
 - The host receives no other path, and no message type carries one after `start`.
 
@@ -186,14 +186,14 @@ The common Cisco and Fortinet case needs port 69, so "use 6969" is a fallback on
 
 ### 4.4 When the bind fails
 
-The port field accepts 1–65535. It also accepts 0, but only when `HOPLINE_E2E` is set and the app is not packaged.
+The port field accepts 1–65535. It also accepts 0, but only when `NETAIRA_E2E` is set and the app is not packaged.
 
 - **`EACCES` on Linux.** The run does not start. The dialog says: "Linux only lets privileged programs use port 69. Use a port above 1023 for devices that accept one (AOS-CX), or see the user guide (Connections › TFTP server) for the one-time fix." The guide has three ways out:
   - the `sysctl` line, with its trade-off: any program can then use ports 69–1023;
   - an `nftables` redirect from 69 to a high port, on the chosen address;
   - ufw or firewalld rules scoped to the device.
 
-  Hopline never runs `sudo`, `pkexec`, `setcap`, `nft` or a firewall tool.
+  Netaira never runs `sudo`, `pkexec`, `setcap`, `nft` or a firewall tool.
 - **`EACCES` on macOS, port below 1024 (B2, OP2).** Main remembers that **it saw `EACCES` for this exact address and port in this attempt**: a single-use token, valid for 2 minutes. The dialog then offers **Listen on all addresses**, with the warning "macOS only allows port 69 on all network interfaces. Only the allowed addresses are answered. Receiving is turned off." Starting with it sends the token back. Main accepts it only if all of these hold:
   - `process.platform` is `darwin`;
   - the port is below 1024;
@@ -203,7 +203,7 @@ The port field accepts 1–65535. It also accepts 0, but only when `HOPLINE_E2E`
   The confirmation box says "on all network interfaces". The request socket binds `0.0.0.0`, and every transfer socket binds the chosen address. The choice is never remembered.
 
   Node's `dgram` cannot read a datagram's destination address. A request that arrived on another interface therefore gets replies from the chosen address, which a strict client drops. This is accepted: the allowlist, not the bind, bounds exposure.
-- **Windows.** Port 69 binds. Until the first request arrives, the running view says: "If the device times out, allow Hopline Terminal through Windows Defender Firewall for this network."
+- **Windows.** Port 69 binds. Until the first request arrives, the running view says: "If the device times out, allow Netaira through Windows Defender Firewall for this network."
 - **`EADDRINUSE`.** "Another program is using port 69 on this address (another TFTP server?)." Node's `dgram` can't set `SO_EXCLUSIVEADDRUSE`, so on Windows a program running as the same user could share the port. That is a local attacker, out of scope.
 
 **Still to verify on real systems:**
@@ -255,11 +255,11 @@ The guide says so plainly: "Don't put anything in the served folder you wouldn't
 ### 6.1 The folder (B2)
 
 - It is chosen with main's OS dialog. The renderer never sends a path.
-- Main remembers the last chosen folder **in memory only** for the app's lifetime. It is not a setting, so it is not in the settings patch schema (B2). The first suggestion is `~/Hopline TFTP`, created by main when the chooser opens for the first time.
+- Main remembers the last chosen folder **in memory only** for the app's lifetime. It is not a setting, so it is not in the settings patch schema (B2). The first suggestion is `~/Netaira TFTP`, created by main when the chooser opens for the first time.
 - On **every** start, main re-runs these refusals:
   - the filesystem root;
   - the home folder;
-  - Hopline's `userData`, anything inside it, and any of its ancestors;
+  - Netaira's `userData`, anything inside it, and any of its ancestors;
   - a path whose `lstat` is a symlink or junction;
   - a folder whose `ino` is 0 (the identity pin would mean nothing).
 - The served list is shown in the dialog and summarised in the confirmation box.
@@ -281,7 +281,7 @@ An entry is in the listing only if all of these hold:
   - it does not start with `.` and does not contain `..`;
   - it does not end with a space or a dot;
   - its stem is not a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0-9`, `LPT0-9`, `COM¹²³`, `LPT¹²³`, `CONIN$`, `CONOUT$`, `CLOCK$`), in any case and with any extension;
-  - it does not end in `.hopline-part` in any case (B3).
+  - it does not end in `.netaira-part` in any case (B3).
 
 The request's filename may carry **one** leading `/`, which is stripped (`tftp://host//file`). Anything else that is not a listed entry gets `ERROR 1` (file not found). No name is ever rewritten.
 
@@ -311,19 +311,19 @@ A local attacker who can write to the served folder and race these checks is out
   If the probe fails, receiving is unavailable for that folder: "This folder's drive can't receive files safely (FAT, exFAT and many network shares). Choose a folder on a local disk, or turn receiving off." FAT, exFAT and many SMB shares fail it.
 - **New files only.**
   - The name must not exist (`lstat` gives `ENOENT`). Otherwise the reply is `ERROR 6`.
-  - Data goes to `.hopline-tftp-<32 hex>.hopline-part`, opened `O_CREAT | O_EXCL | O_WRONLY` (plus `O_NOFOLLOW` on POSIX) with mode `0600`.
+  - Data goes to `.netaira-tftp-<32 hex>.netaira-part`, opened `O_CREAT | O_EXCL | O_WRONLY` (plus `O_NOFOLLOW` on POSIX) with mode `0600`.
   - On the last block: `fsync`, then `link(part, final)`, which fails if `final` appeared. Then the part file is unlinked.
   - Nothing is renamed over, truncated or appended.
-- **Cleanup (B5).** The part file is deleted on error, timeout, stop or cap. At start, main deletes only names matching `^\.hopline-tftp-[0-9a-f]{32}\.hopline-part$`. SFTP's `name.hopline-part` files are never touched, and a test checks that.
+- **Cleanup (B5).** The part file is deleted on error, timeout, stop or cap. At start, main deletes only names matching `^\.netaira-tftp-[0-9a-f]{32}\.netaira-part$`. SFTP's `name.netaira-part` files are never touched, and a test checks that.
 - **Caps** are fixed (cut: adjustable): 256 MB per file, 1 GB per run, and 1 GB of free disk left.
   - A WRQ `tsize` above the cap is refused (`ERROR 3`) before ACK 0.
   - A `tsize` that lies is no help to the sender: the byte count is enforced as data arrives, and crossing a cap aborts with `ERROR 3` and deletes the part file.
 - **Never served back in the same run (B8).** Names received in this run are excluded from the listing.
-- Received files are never read by Hopline. The window gets the name, the size and a SHA-256.
+- Received files are never read by Netaira. The window gets the name, the size and a SHA-256.
 
 ### 6.5 Windows attributes (B3, B4)
 
-Node exposes no file attributes. On Windows, the host lists hidden, system and reparse-point entries with PowerShell (`powershell.exe -NoProfile -NonInteractive`). The folder path is passed in an environment variable, never in the command text. The script is `Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force` filtered on those three attributes.
+Node exposes no file attributes. On Windows, the host lists hidden, system and reparse-point entries with PowerShell (`powershell.exe -NoProfile -NonInteractive`). The folder path is passed in an environment variable, never in the command text. The script is `Get-ChildItem -LiteralPath $env:NETAIRA_TFTP_DIR -Force` filtered on those three attributes.
 
 If PowerShell fails, the listing is empty: fail closed, nothing is served. The script sets `$ErrorActionPreference='Stop'` (a partial listing is an error) and writes UTF-8 without a BOM; output that starts with a BOM anyway is treated as a failure. These checks run only on Windows, and their tests are marked to run there.
 
@@ -346,9 +346,9 @@ These keys follow the `disable…` convention (`disableUpdates`, `disableCrashRe
 
 Read-only mode does not gate the TFTP server; the policy keys do.
 
-- Read-only mode is "Hopline Terminal sends only read-only commands for you", and it "does not affect what you type yourself, or port forwards".
-- A TFTP server sends no command and writes nothing to a device. The device fetches a file only because the engineer typed `copy tftp: …`, which Hopline's guard blocks for anything Hopline sends.
-- The counter-case is SFTP upload, which read-only mode refuses. That is Hopline writing to the device.
+- Read-only mode is "Netaira sends only read-only commands for you", and it "does not affect what you type yourself, or port forwards".
+- A TFTP server sends no command and writes nothing to a device. The device fetches a file only because the engineer typed `copy tftp: …`, which Netaira's guard blocks for anything Netaira sends.
+- The counter-case is SFTP upload, which read-only mode refuses. That is Netaira writing to the device.
 
 Gating TFTP on read-only mode would make the main use case need a mode switch. It would also make TFTP impossible under any `readOnly: true` policy, merging two separate controls into one.
 
@@ -421,7 +421,7 @@ It is restrained and terminal-first (VISUAL-DIRECTION.md), built from existing c
 4. **Allowed devices.** A comma-separated input, prefilled from the active tab.
 5. **Let devices send files to this folder**, off. When on, it shows "New files only, up to 256 MB each".
 6. **Stop after.** 5, 15 or 30 minutes, or 1 hour.
-7. A copyable example for the active tab's platform (IOS, NX-OS, FortiOS, AOS-CX). Hopline cannot type it: `copy` is deny-listed for anything Hopline sends. For Junos, the note says it does not support TFTP and to use the Files panel.
+7. A copyable example for the active tab's platform (IOS, NX-OS, FortiOS, AOS-CX). Netaira cannot type it: `copy` is deny-listed for anything Netaira sends. For Junos, the note says it does not support TFTP and to use the Files panel.
 
 The footer has **Cancel** and **Start**. A bind error shows inline, with the macOS option when main offers it.
 

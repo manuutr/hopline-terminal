@@ -10,4 +10,4 @@ bin=$(node -p "require('electron')")
 # Grant that permission to this checkout's Electron binary on the disposable runner.
 "$(dirname "$0")/allow-electron-userns.sh" "$bin"
 
-exec xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run e2e -w @hopline/desktop
+exec xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run e2e -w @netaira/desktop

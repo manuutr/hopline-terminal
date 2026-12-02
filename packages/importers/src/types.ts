@@ -5,7 +5,7 @@
  * `test/types.test.ts` keeps them in sync) so this package stays free of any
  * dependency on the desktop app. `Platform` comes from the guard, which owns it.
  */
-import type { Platform, SessionPlatform } from '@hopline/guard'
+import type { Platform, SessionPlatform } from '@netaira/guard'
 
 export type { Platform, SessionPlatform }
 export type Protocol = 'ssh' | 'telnet' | 'raw' | 'serial'

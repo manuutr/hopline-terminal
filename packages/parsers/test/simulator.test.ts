@@ -4,7 +4,7 @@
  * command (no device error), its output must parse into rows. The table at the end documents the
  * coverage; EXPECTED pins it so a regression (in the engine, a template or the simulator) fails.
  */
-import { PROFILES, type PlatformId } from '@hopline/cli-model'
+import { PROFILES, type PlatformId } from '@netaira/cli-model'
 import { describe, expect, it } from 'vitest'
 import { ManualClock, makeDevice, platforms, setClock, Shell, type SimPlatform } from '../../simulator/src/index.ts'
 import { listTemplates, parseOutput, PLATFORM_MAP } from '../src'

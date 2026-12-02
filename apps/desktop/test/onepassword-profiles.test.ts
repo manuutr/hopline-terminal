@@ -14,7 +14,7 @@ vi.mock('electron', () => ({ MessageChannelMain: class {}, utilityProcess: {}, a
 const FAST = { N: 2 ** 10, r: 8, p: 1 }
 const REF = 'op://Network/Core switch/password'
 const VALUE = 'Op-Resolved-Canary-5521'
-const dir = mkdtempSync(join(tmpdir(), 'hopline-1p-'))
+const dir = mkdtempSync(join(tmpdir(), 'netaira-1p-'))
 const dbs: ReturnType<typeof openDb>[] = []
 afterAll(() => {
   for (const db of dbs) db.close()
@@ -74,7 +74,7 @@ describe('a password profile that reads from 1Password', () => {
     await applyPayload(synced.repo, payload, 'merge', { sync: true })
     expect(synced.repo.getCredential(c.id)).toMatchObject({ from1Password: true })
     expect((await synced.repo.resolveCredential(c.id))?.secretRef).toBe(REF)
-    // A hostile .hopline file could otherwise point a new profile at any 1Password item.
+    // A hostile .netaira file could otherwise point a new profile at any 1Password item.
     for (const mode of ['merge', 'replace'] as const) {
       const picked = await profile()
       await applyPayload(picked.repo, payload, mode)

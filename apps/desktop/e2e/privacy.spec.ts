@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { gunzipSync } from 'node:zlib'
 import { makeIosDevice, startSim } from '../../../packages/simulator/src/index.ts'
-import { treeRow, MOD, expect, launchHopline, showSessions, stubDialogs, test, sizeWindow } from './fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, stubDialogs, test, sizeWindow } from './fixtures'
 
 /**
  * Phase 7: the first-run privacy screen, auto-update against a local fake update server (nothing
@@ -28,9 +28,9 @@ async function listen(handler: Parameters<typeof createServer>[1]): Promise<{ se
 
 test.describe('first-run privacy screen', () => {
   test('the first onboarding step: shown once, saves the choices, never again', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
     try {
-      let { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+      let { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
       // Phase 6: on a first run it leads the onboarding steps (no modal on top). It is "before you
       // start", not a numbered step: the three steps are "of 3" whether or not it was shown (review P2).
       const steps = page.locator('[data-first-run]')
@@ -54,9 +54,9 @@ test.describe('first-run privacy screen', () => {
       // Answered: the import step is current, the privacy step is ticked.
       await expect(steps).toContainText('Step 1 of 3')
       await expect(dlg.getByTestId('privacy-continue')).toHaveCount(0)
-      await expect.poll(() => page.evaluate(() => window.hopline.settings.get())).toMatchObject({ privacyReviewed: true, updateAutoCheck: false, crashReports: false })
+      await expect.poll(() => page.evaluate(() => window.netaira.settings.get())).toMatchObject({ privacyReviewed: true, updateAutoCheck: false, crashReports: false })
       await app.close()
-      ;({ app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_FIRST_RUN: '1' } }))
+      ;({ app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } }))
       await expect(page.getByRole('dialog', { name: 'What leaves this machine' })).toHaveCount(0)
       await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
       await app.close()
@@ -66,9 +66,9 @@ test.describe('first-run privacy screen', () => {
   })
 
   test('at 1100×700 the consent and its Continue are on screen without scrolling: the step leads the launcher (review P1)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
     try {
-      const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+      const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
       await sizeWindow(app, page, 1100, 700)
       const step = page.locator('[data-first-run] [data-step="privacy"]')
       await expect(step).toBeVisible()
@@ -92,16 +92,16 @@ test.describe('first-run privacy screen', () => {
   })
 
   test('skipping setup does not skip it: it comes back as a dialog, and Esc keeps the switches as shown', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
     try {
-      const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_FIRST_RUN: '1' } })
+      const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
       await page.locator('[data-first-run]').getByRole('button', { name: 'Skip setup' }).click()
       const dlg = page.getByRole('dialog', { name: 'What leaves this machine' })
       await expect(dlg).toBeVisible()
       await dlg.getByRole('switch', { name: 'Check for updates' }).click()
       await page.keyboard.press('Escape')
       await expect(dlg).toHaveCount(0)
-      await expect.poll(() => page.evaluate(() => window.hopline.settings.get())).toMatchObject({ privacyReviewed: true, updateAutoCheck: false })
+      await expect.poll(() => page.evaluate(() => window.netaira.settings.get())).toMatchObject({ privacyReviewed: true, updateAutoCheck: false })
       await app.close()
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -111,14 +111,14 @@ test.describe('first-run privacy screen', () => {
 
 // ------------------------------------------------------------------ updates
 
-const work = mkdtempSync(join(tmpdir(), 'hopline-update-'))
+const work = mkdtempSync(join(tmpdir(), 'netaira-update-'))
 // What the app pretends to be running (electron-updater replaces this file on install: it must not change).
-const installed = join(work, 'Hopline-current.AppImage')
+const installed = join(work, 'Netaira-current.AppImage')
 writeFileSync(installed, 'the installed AppImage')
-const payload = Buffer.from('#!/bin/sh\necho fake Hopline Terminal 99\n')
+const payload = Buffer.from('#!/bin/sh\necho fake Netaira 99\n')
 const sha512 = createHash('sha512').update(payload).digest('base64')
 const sha256 = createHash('sha256').update(payload).digest('hex')
-const releaseFile = 'Hopline-Terminal-99.0.0-linux-x86_64.AppImage'
+const releaseFile = 'Netaira-99.0.0-linux-x86_64.AppImage'
 let manualDownloads = 0
 let staging = 0
 let downloads = 0
@@ -134,11 +134,11 @@ test.describe('auto-update against a local server', () => {
         rolloutHeaders.push(String(req.headers['x-user-staging-id'] ?? ''))
         res.setHeader('content-type', 'text/yaml')
         return res.end(
-          `version: 99.0.0\nfiles:\n  - url: Hopline-99.0.0-linux-x86_64.AppImage\n    sha512: ${sha512}\n    size: ${payload.length}\npath: Hopline-99.0.0-linux-x86_64.AppImage\nsha512: ${sha512}\nreleaseDate: '2026-11-25T00:00:00.000Z'\nstagingPercentage: ${staging}\n`
+          `version: 99.0.0\nfiles:\n  - url: Netaira-99.0.0-linux-x86_64.AppImage\n    sha512: ${sha512}\n    size: ${payload.length}\npath: Netaira-99.0.0-linux-x86_64.AppImage\nsha512: ${sha512}\nreleaseDate: '2026-11-25T00:00:00.000Z'\nstagingPercentage: ${staging}\n`
         )
       }
-      if (path === '/Hopline-99.0.0-linux-x86_64.AppImage') return (downloads++, res.end(payload))
-      // The release itself, as the Update button reads it (HOPLINE_E2E_RELEASES_URL).
+      if (path === '/Netaira-99.0.0-linux-x86_64.AppImage') return (downloads++, res.end(payload))
+      // The release itself, as the Update button reads it (NETAIRA_E2E_RELEASES_URL).
       if (path === '/download/v99.0.0/SHA256SUMS.txt') return res.end(`${sha256}  ${releaseFile}\n`)
       if (path === `/download/v99.0.0/${releaseFile}`) return (manualDownloads++, res.end(payload))
       res.statusCode = 404
@@ -153,31 +153,31 @@ test.describe('auto-update against a local server', () => {
   })
 
   test('an AppImage (nothing checks its signature) is notify-only: it downloads only on Update, checks the release checksum, never installs', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-    const { app, page } = await launchHopline({ dir, env: { HOPLINE_E2E_UPDATE_URL: feed.url, HOPLINE_E2E_RELEASES_URL: feed.url, APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache-notify') } })
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+    const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_UPDATE_URL: feed.url, NETAIRA_E2E_RELEASES_URL: feed.url, APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache-notify') } })
     try {
       staging = 100
       const before = downloads
       const dlg = await settingsTab(page)
       await dlg.getByRole('button', { name: 'Check now' }).click()
-      await expect(dlg.getByTestId('update-status')).toContainText('Hopline Terminal 99.0.0 is available')
+      await expect(dlg.getByTestId('update-status')).toContainText('Netaira 99.0.0 is available')
       expect(rolloutHeaders.length).toBeGreaterThan(0)
       expect(rolloutHeaders.every((value) => value === '')).toBe(true)
-      expect(await page.evaluate(() => window.hopline.updates.status())).toMatchObject({ mode: 'notify', state: { kind: 'available', version: '99.0.0' } })
+      expect(await page.evaluate(() => window.netaira.updates.status())).toMatchObject({ mode: 'notify', state: { kind: 'available', version: '99.0.0' } })
       await expect(page.getByTestId('update-ready')).toHaveCount(0)
       expect(downloads).toBe(before)
-      expect(await page.evaluate(() => window.hopline.updates.restart())).toEqual({ ok: false, reason: 'not-ready' })
+      expect(await page.evaluate(() => window.netaira.updates.restart())).toEqual({ ok: false, reason: 'not-ready' })
       expect(manualDownloads).toBe(0)
 
       // The Update button: the release's AppImage, checked against SHA256SUMS.txt, then shown (never run).
       await dlg.getByRole('button', { name: 'Update', exact: true }).click()
-      await expect(dlg.getByTestId('update-status')).toContainText('Hopline Terminal 99.0.0 is downloaded and matches the release checksum')
+      await expect(dlg.getByTestId('update-status')).toContainText('Netaira 99.0.0 is downloaded and matches the release checksum')
       expect(manualDownloads).toBe(1)
       expect(downloads).toBe(before)
       await dlg.getByRole('button', { name: 'Show in folder' }).click()
       type Opened = { path: string; action: string } | undefined
-      await expect.poll(() => app.evaluate(() => (globalThis as { __hoplineInstallerOpened?: Opened }).__hoplineInstallerOpened)).toMatchObject({ action: 'show' })
-      const opened = await app.evaluate(() => (globalThis as { __hoplineInstallerOpened?: Opened }).__hoplineInstallerOpened)
+      await expect.poll(() => app.evaluate(() => (globalThis as { __netairaInstallerOpened?: Opened }).__netairaInstallerOpened)).toMatchObject({ action: 'show' })
+      const opened = await app.evaluate(() => (globalThis as { __netairaInstallerOpened?: Opened }).__netairaInstallerOpened)
       expect(opened!.path.endsWith(releaseFile)).toBe(true)
       expect(readFileSync(opened!.path)).toEqual(payload)
     } finally {
@@ -190,9 +190,9 @@ test.describe('auto-update against a local server', () => {
   test('staged rollout, background download, "Update ready", never a restart with sessions open', async () => {
     // The feed's port is only known now, so this test starts its own app and simulator.
     const ios = await startSim({ device: makeIosDevice(), port: 0 })
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-'))
-    // A build that can verify what it downloads (signed Windows or macOS): stood in for by HOPLINE_E2E_UPDATE_MODE.
-    const { app, page } = await launchHopline({ dir, seedPorts: `${ios.port},1,1`, env: { HOPLINE_E2E_UPDATE_URL: feed.url, HOPLINE_E2E_UPDATE_MODE: 'auto', APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache') } })
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+    // A build that can verify what it downloads (signed Windows or macOS): stood in for by NETAIRA_E2E_UPDATE_MODE.
+    const { app, page } = await launchNetaira({ dir, seedPorts: `${ios.port},1,1`, env: { NETAIRA_E2E_UPDATE_URL: feed.url, NETAIRA_E2E_UPDATE_MODE: 'auto', APPIMAGE: installed, XDG_CACHE_HOME: join(work, 'cache') } })
     try {
       let dlg = await settingsTab(page)
       // Outside the rollout (stagingPercentage 0): nothing to do.
@@ -204,7 +204,7 @@ test.describe('auto-update against a local server', () => {
       staging = 100
       await dlg.getByRole('button', { name: 'Check now' }).click()
       await expect(page.getByTestId('update-ready')).toHaveText('Update ready — restart when you’re done', { timeout: 20_000 })
-      await expect(dlg.getByTestId('update-status')).toContainText('Hopline Terminal 99.0.0 is ready')
+      await expect(dlg.getByTestId('update-status')).toContainText('Netaira 99.0.0 is ready')
       await dlg.getByRole('button', { name: 'Close', exact: true }).last().click()
       await expect(dlg).toHaveCount(0)
 
@@ -212,13 +212,13 @@ test.describe('auto-update against a local server', () => {
       await showSessions(page)
       await treeRow(page, 'core-sw1').or(page.getByText('core-sw1', { exact: true })).first().dblclick()
       const pw = page.locator('[role=dialog] input[type=password]')
-      await expect.poll(async () => (await pw.isVisible()) || /core-sw1[#>]\s*$/.test(await page.evaluate(() => (window as unknown as { __hoplineTest: { text: () => string } }).__hoplineTest.text()))).toBe(true)
+      await expect.poll(async () => (await pw.isVisible()) || /core-sw1[#>]\s*$/.test(await page.evaluate(() => (window as unknown as { __netairaTest: { text: () => string } }).__netairaTest.text()))).toBe(true)
       if (await pw.isVisible()) (await pw.fill('admin'), await pw.press('Enter'))
-      await expect.poll(() => page.evaluate(() => window.hopline.updates.restart())).toEqual({ ok: false, reason: 'sessions', open: 1 })
+      await expect.poll(() => page.evaluate(() => window.netaira.updates.restart())).toEqual({ ok: false, reason: 'sessions', open: 1 })
       dlg = await settingsTab(page)
       await dlg.getByRole('button', { name: 'Restart and install' }).click()
       await expect(page.getByText('1 session is open')).toBeVisible()
-      expect(await app.evaluate(() => (globalThis as { __hoplineInstallRequested?: number }).__hoplineInstallRequested ?? 0)).toBe(0)
+      expect(await app.evaluate(() => (globalThis as { __netairaInstallRequested?: number }).__netairaInstallRequested ?? 0)).toBe(0)
     } finally {
       await app.close()
       await ios.close()
@@ -230,9 +230,9 @@ test.describe('auto-update against a local server', () => {
 })
 
 test.describe('auto-update: the team policy turns it off', () => {
-  const pol = join(mkdtempSync(join(tmpdir(), 'hopline-pol-')), 'policy.json')
+  const pol = join(mkdtempSync(join(tmpdir(), 'netaira-pol-')), 'policy.json')
   writeFileSync(pol, JSON.stringify({ version: 1, name: 'Air gap', disableUpdates: true, disableCrashReports: true }))
-  test.use({ hopEnv: { HOPLINE_POLICY: pol, HOPLINE_E2E_UPDATE_URL: 'http://127.0.0.1:9' } })
+  test.use({ hopEnv: { NETAIRA_POLICY: pol, NETAIRA_E2E_UPDATE_URL: 'http://127.0.0.1:9' } })
 
   test('no checks, "Check now" disabled, crash reports locked off', async ({ hop }) => {
     const dlg = await settingsTab(hop.page)
@@ -241,8 +241,8 @@ test.describe('auto-update: the team policy turns it off', () => {
     await expect(dlg.getByRole('switch', { name: 'Automatic checks' })).toBeDisabled()
     await expect(dlg.getByRole('switch', { name: 'Send crash reports' })).toBeDisabled()
     // A crafted call is refused in main too.
-    expect(await hop.page.evaluate(() => window.hopline.updates.check())).toMatchObject({ state: { kind: 'off', reason: 'policy' } })
-    await expect(hop.page.evaluate(() => window.hopline.settings.update({ crashReports: true }))).rejects.toThrow(/managed by the team policy/)
+    expect(await hop.page.evaluate(() => window.netaira.updates.check())).toMatchObject({ state: { kind: 'off', reason: 'policy' } })
+    await expect(hop.page.evaluate(() => window.netaira.settings.update({ crashReports: true }))).rejects.toThrow(/managed by the team policy/)
   })
 })
 
@@ -271,7 +271,7 @@ test.describe('crash reports against a local fake Sentry', () => {
       await dlg.getByRole('switch', { name: 'Send crash reports' }).click()
       await dlg.getByRole('button', { name: 'Send a test crash' }).click()
       await expect(page.getByText('Test crash report sent')).toBeVisible()
-      await expect.poll(() => got.join('\n')).toContain('HoplineTestCrash')
+      await expect.poll(() => got.join('\n')).toContain('NetairaTestCrash')
       // A renderer error carrying the user's own values (a seeded session, its host and user).
       await page.evaluate(() => setTimeout(() => { throw new Error('lost core-sw1 at 10.20.30.40 as admin: dist-eos1#show running-config') }, 0))
       await expect.poll(() => got.join('\n')).toContain('lost <redacted>')
@@ -302,7 +302,7 @@ test.describe('crash reports against a local fake Sentry', () => {
       await expect(dlg.getByText('None.')).toBeVisible()
 
       // Review L5: each report and the dump left a metadata-only row in "What left this machine".
-      const rows = await page.evaluate(() => window.hopline.egress.list())
+      const rows = await page.evaluate(() => window.netaira.egress.list())
       const crashRows = rows.filter((r) => r.source === 'crash')
       expect(crashRows.map((r) => r.model)).toContain('crash dump')
       expect(crashRows.map((r) => r.model)).toContain('crash report')

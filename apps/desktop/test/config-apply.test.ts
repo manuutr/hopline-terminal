@@ -1,9 +1,9 @@
-import { CONFIG_SESSIONS, PLATFORM_IDS, type PlatformId } from '@hopline/cli-model'
+import { CONFIG_SESSIONS, PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 import { describe, expect, it } from 'vitest'
 import { configPlan, deviceError, hostBound, hostnamesSetBy, modeChangeLine, promptState } from '@shared/cli'
 import type { ExecResultMsg, PromptInfo } from '@shared/host-protocol'
 import { checkProposal, configHint, runConfig, type LineKind } from '../src/main/agent/config-apply'
-import { answerConfirmation, classify, detectMode, isConfirmationPrompt } from '@hopline/guard'
+import { answerConfirmation, classify, detectMode, isConfirmationPrompt } from '@netaira/guard'
 import { newKey, sign, verify } from '@shared/verdict'
 import { bindingRefusal, hostRefusal } from '../src/session-host/guard-check'
 
@@ -441,7 +441,7 @@ describe('Linux pipe filters on the read path of the session host (review C1)', 
 describe('FortiOS read hint in the system prompt', () => {
   it('names only commands the guard reads, and only for FortiOS', async () => {
     const { readHint } = await import('../src/main/agent/system-prompt')
-    const { classify } = await import('@hopline/guard')
+    const { classify } = await import('@netaira/guard')
     const cmds = [...readHint('fortios').matchAll(/"([a-z][^"]+)"/g)].map((m) => m[1]!).filter((c) => !/^(filter|\| )/.test(c))
     expect(cmds.length).toBeGreaterThan(10)
     expect(cmds.filter((c) => classify(c, 'fortios').kind !== 'read')).toEqual([])

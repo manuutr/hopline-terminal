@@ -51,7 +51,7 @@ const lists = new Map<AiProviderId, Promise<ModelList>>()
 export function loadModelList(p: AiProviderId): Promise<ModelList> {
   let pending = lists.get(p)
   if (!pending) {
-    pending = window.hopline.ai.models(p).catch((): ModelList => ({ source: 'curated', models: [], note: 'The model list could not be read.' }))
+    pending = window.netaira.ai.models(p).catch((): ModelList => ({ source: 'curated', models: [], note: 'The model list could not be read.' }))
     lists.set(p, pending)
     // Not cached when it fell back: a key saved later should get the live list.
     void pending.then((r) => r.source === 'curated' && lists.delete(p))
@@ -59,7 +59,7 @@ export function loadModelList(p: AiProviderId): Promise<ModelList> {
   return pending
 }
 
-/** The models Hopline Terminal knows for a provider, shown until (or without) a live list. */
+/** The models Netaira knows for a provider, shown until (or without) a live list. */
 export function curatedChoices(p: AiProviderId): ModelChoice[] {
   if (p === 'ollama') return []
   return p === 'anthropic' ? ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label })) : [...CURATED_MODELS[p]]
@@ -120,7 +120,7 @@ export function ModelField({
     )
   }
 
-  // Until the list arrives (or without one): the models Hopline Terminal knows.
+  // Until the list arrives (or without one): the models Netaira knows.
   const choices: ModelChoice[] = list?.models ?? curatedChoices(provider)
   const options: SelectOption<string>[] = [
     ...(isAccount(provider) ? [{ value: '', label: 'Default model', hint: 'the model your plan picks' }] : []),

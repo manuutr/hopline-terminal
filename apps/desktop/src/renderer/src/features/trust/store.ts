@@ -20,7 +20,7 @@ export const useTrust = create<TrustState>((set, get) => ({
   egressOpen: false,
   loadPolicy: async () => {
     try {
-      set({ policy: await window.hopline.policy.info() })
+      set({ policy: await window.netaira.policy.info() })
     } catch {
       /* keep "none": main enforces regardless of what the window shows */
     }
@@ -29,7 +29,7 @@ export const useTrust = create<TrustState>((set, get) => ({
     if (get().checking) return
     set({ checking: true })
     try {
-      set({ health: await window.hopline.ai.health() })
+      set({ health: await window.netaira.ai.health() })
     } catch {
       set({ health: null })
     } finally {

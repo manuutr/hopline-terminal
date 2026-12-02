@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { CLOUD, CLOUD_PROVIDERS, isAccount, providerAllowed, providerName, type AccountProvider, type CloudProvider } from '@shared/providers'
 import { app } from 'electron'
 import { join } from 'node:path'
@@ -9,6 +10,12 @@ import { DEFAULT_LOG_TEMPLATE } from '../session-host/logger'
 import type { Repo, SecretCipher } from './db/repo'
 import type { PolicyLocks } from '@shared/policy'
 import { clampRunBudget, DEFAULT_RUN_TOKEN_BUDGET } from './agent/run-budget'
+
+/** Session logs go to Documents/Netaira/logs; an install from before the rename keeps Documents/Hopline/logs. */
+function defaultLogDir(): string {
+  const legacy = join(app.getPath('documents'), 'Hopline', 'logs')
+  return existsSync(legacy) ? legacy : join(app.getPath('documents'), 'Netaira', 'logs')
+}
 
 const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   theme: 'dark',
@@ -120,7 +127,7 @@ export class SettingsService {
     }
     const cloudKeys = { anthropic: summary('anthropic'), openai: summary('openai'), gemini: summary('gemini') }
     const connectedAccounts = { chatgpt: !!this.repo.getSetting('account_chatgpt_dek'), copilot: !!this.repo.getSetting('account_copilot_dek') }
-    const base = this.overlay({ ...DEFAULTS, logDir: join(app.getPath('documents'), 'Hopline', 'logs'), ...stored })
+    const base = this.overlay({ ...DEFAULTS, logDir: defaultLogDir(), ...stored })
     const l = this.locks()
     return {
       ...base,
@@ -184,7 +191,7 @@ export class SettingsService {
 
   /** Defaults with the log directory, without the overlay. */
   private getDefaults(): Settings {
-    return { ...DEFAULTS, logDir: join(app.getPath('documents'), 'Hopline', 'logs'), hasApiKey: false, apiKeyLast4: null, aiConfigured: false }
+    return { ...DEFAULTS, logDir: defaultLogDir(), hasApiKey: false, apiKeyLast4: null, aiConfigured: false }
   }
 
   /** Opaque account state from the official CLI. Only main can unseal it. */

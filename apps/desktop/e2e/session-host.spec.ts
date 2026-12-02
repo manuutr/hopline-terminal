@@ -23,7 +23,7 @@ test('a real show tech flood keeps the UI responsive (flow control end to end)',
     w.__lag = []
     return s[Math.floor(s.length * 0.95)] ?? 0
   })
-  const tail = () => hop.page.evaluate(() => (window as unknown as { __hoplineTest: { tail: (n: number) => string } }).__hoplineTest.tail(3))
+  const tail = () => hop.page.evaluate(() => (window as unknown as { __netairaTest: { tail: (n: number) => string } }).__netairaTest.tail(3))
   const t0 = Date.now()
   await hop.page.keyboard.type('show tech-support\r')
   // Output has started (the prompt is no longer last), then it ends back at the prompt.
@@ -44,7 +44,7 @@ test('a real show tech flood keeps the UI responsive (flow control end to end)',
   // The budget is for what the flood adds: the timer's own idle lag (other processes) comes on top.
   // Measured here: 18-65 ms under software compositing; 167-200 ms only with every core saturated
   // by other processes, which no budget can absorb (docs/BACKLOG.md › e2e hardening).
-  const budget = Number(process.env['HOPLINE_LAG_BUDGET_MS'] ?? (process.env['HOPLINE_GPU'] === '1' ? 50 : 150))
+  const budget = Number(process.env['NETAIRA_LAG_BUDGET_MS'] ?? (process.env['NETAIRA_GPU'] === '1' ? 50 : 150))
   expect(lag.p95).toBeLessThan(budget + idle)
   // Typing still works right after the flood.
   await hop.page.keyboard.type('show clock\r')
@@ -53,7 +53,7 @@ test('a real show tech flood keeps the UI responsive (flow control end to end)',
 
 test('session host crash: tabs reconnect on their own', async ({ hop }) => {
   await hop.connect('core-sw1')
-  await hop.app.evaluate(() => (globalThis as unknown as { __hoplineHost: { crashForTest(): void } }).__hoplineHost.crashForTest())
+  await hop.app.evaluate(() => (globalThis as unknown as { __netairaHost: { crashForTest(): void } }).__netairaHost.crashForTest())
   // The same xterm gets a fresh connection: a second login banner/prompt appears after the restart.
   await expect.poll(async () => ((await hop.termText()).match(/core-sw1#/g) ?? []).length, { timeout: 20_000 }).toBeGreaterThan(1)
   await hop.page.keyboard.type('show version\r')

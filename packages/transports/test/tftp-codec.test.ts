@@ -64,7 +64,7 @@ describe('TFTP names', () => {
   const refuse = [
     '', '..', '.', '../x', 'a/../b', '/x/y', 'x/y', '\\x', 'a\\b', 'x:stream', 'C:x', 'C:', 'CON', 'con.txt', 'LPT1.tar.gz', 'COM¹', 'CON.', 'con .txt', 'Nul', 'conin$',
     '.hidden', '.bashrc', 'trailing ', 'trailing.', ' leading', 'x'.repeat(129), 'caf\u00e9.bin', 'evil\u202e.bin', 'tab\there', 'nul\x00byte', 'new\nline',
-    'img.bin.hopline-part', 'IMG.BIN.HOPLINE-PART', '.hopline-tftp-0123456789abcdef0123456789abcdef.hopline-part', 'a<b', 'a>b', 'a"b', 'a|b', 'a?b', 'a*b', 'x..y'
+    'img.bin.netaira-part', 'IMG.BIN.NETAIRA-PART', '.netaira-tftp-0123456789abcdef0123456789abcdef.netaira-part', 'a<b', 'a>b', 'a"b', 'a|b', 'a?b', 'a*b', 'x..y'
   ]
   it('accepts plain names and refuses everything else', () => {
     for (const n of accept) expect(nameRefusal(n), n).toBeNull()
@@ -81,7 +81,7 @@ describe('TFTP names', () => {
     const alphabet = ['a', 'Z', '0', '.', '/', '\\', ':', ' ', '~', '$', '%', '-', '_', '*', '?', '"', '<', '>', '|', '\x00', '\x1f', '\u00e9', 'C', 'O', 'N']
     let seed = 7
     const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
-    const cases: [typeof posix, string][] = [[posix, '/srv/tftp'], [win32, 'C:\\Users\\me\\Hopline TFTP']]
+    const cases: [typeof posix, string][] = [[posix, '/srv/tftp'], [win32, 'C:\\Users\\me\\Netaira TFTP']]
     let accepted = 0
     for (let i = 0; i < 50_000; i++) {
       const len = 1 + Math.floor(rnd() * 12)
@@ -98,9 +98,9 @@ describe('TFTP names', () => {
   })
 
   it('recognises only its own part files', () => {
-    expect(TFTP_PART_RE.test('.hopline-tftp-0123456789abcdef0123456789abcdef.hopline-part')).toBe(true)
-    expect(TFTP_PART_RE.test('image.bin.hopline-part')).toBe(false)
-    expect(TFTP_PART_RE.test('.hopline-tftp-0123.hopline-part')).toBe(false)
+    expect(TFTP_PART_RE.test('.netaira-tftp-0123456789abcdef0123456789abcdef.netaira-part')).toBe(true)
+    expect(TFTP_PART_RE.test('image.bin.netaira-part')).toBe(false)
+    expect(TFTP_PART_RE.test('.netaira-tftp-0123.netaira-part')).toBe(false)
   })
 })
 

@@ -7,7 +7,7 @@ import { fitContext } from './context'
 import type { ChatMessage, LlmProvider, OnCheckSend, Part, TurnRequest, TurnResult } from './types'
 
 const HOST = CLOUD.gemini.host
-/** Ids Hopline Terminal made up for a call Gemini sent without one: never sent back as Gemini's own. */
+/** Ids Netaira made up for a call Gemini sent without one: never sent back as Gemini's own. */
 const LOCAL_ID = 'hop_'
 
 /** The JSON-schema keys Gemini's function `parameters` (an OpenAPI subset) accepts. */

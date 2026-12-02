@@ -4,7 +4,7 @@
 #   GPG_PRIVATE_KEY="$(gpg --armor --export-secret-keys <fpr>)" bash scripts/release/gpg-sign.sh <dir>
 #
 # Creates SHA256SUMS.txt.asc, one .asc per AppImage/deb/rpm, and exports the
-# public key as hopline-release-key.asc. Without GPG_PRIVATE_KEY it does nothing.
+# public key as netaira-release-key.asc. Without GPG_PRIVATE_KEY it does nothing.
 # The key goes into a throwaway GNUPGHOME that is removed on exit; it is never
 # echoed and never touches the caller's keyring. GPG_PASSPHRASE is optional.
 set -euo pipefail
@@ -47,5 +47,5 @@ for f in "$dir"/*.AppImage "$dir"/*.deb "$dir"/*.rpm; do
   sign "$f"
 done
 
-gpg --batch --armor --export "$fpr" >"$dir/hopline-release-key.asc"
-echo "exported hopline-release-key.asc (fingerprint $fpr)"
+gpg --batch --armor --export "$fpr" >"$dir/netaira-release-key.asc"
+echo "exported netaira-release-key.asc (fingerprint $fpr)"

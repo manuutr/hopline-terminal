@@ -109,9 +109,9 @@ function setup(o: { platform?: NodeJS.Platform; locks?: Partial<PolicyLocks>; co
       hosts.push(h)
       return h
     },
-    env: { PATH: '/usr/bin', HOME: '/home/me', ANTHROPIC_API_KEY: 'sk-ant-secret', OPENAI_API_KEY: 'sk-x', SSH_AUTH_SOCK: '/tmp/agent', LANG: 'C.UTF-8', HOPLINE_E2E: '1' },
+    env: { PATH: '/usr/bin', HOME: '/home/me', ANTHROPIC_API_KEY: 'sk-ant-secret', OPENAI_API_KEY: 'sk-x', SSH_AUTH_SOCK: '/tmp/agent', LANG: 'C.UTF-8', NETAIRA_E2E: '1' },
     home: join(root, 'home'),
-    userData: join(root, 'home', '.config', 'Hopline'),
+    userData: join(root, 'home', '.config', 'Netaira'),
     allowPort0: false,
     broadcast: (s) => void statuses.push(s),
     screenLocked: () => !!o.screenLocked,
@@ -147,9 +147,9 @@ async function spawned(n: number): Promise<FakeHost> {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'hopline-tftp-svc-'))
-  mkdirSync(join(root, 'home', '.config', 'Hopline'), { recursive: true })
-  folder = join(root, 'home', 'Hopline TFTP')
+  root = mkdtempSync(join(tmpdir(), 'netaira-tftp-svc-'))
+  mkdirSync(join(root, 'home', '.config', 'Netaira'), { recursive: true })
+  folder = join(root, 'home', 'Netaira TFTP')
   mkdirSync(folder)
   writeFileSync(join(folder, 'image.bin'), 'x')
 })
@@ -293,21 +293,21 @@ describe('TFTP start', () => {
   })
 
   it('probes links and cleans only its own part files when receiving', async () => {
-    writeFileSync(join(folder, '.hopline-tftp-0123456789abcdef0123456789abcdef.hopline-part'), 'x')
-    writeFileSync(join(folder, 'img.bin.hopline-part'), 'sftp')
+    writeFileSync(join(folder, '.netaira-tftp-0123456789abcdef0123456789abcdef.netaira-part'), 'x')
+    writeFileSync(join(folder, 'img.bin.netaira-part'), 'sftp')
     await started({}, { receive: true })
-    expect((await fs.readdir(folder)).sort()).toEqual(['image.bin', 'img.bin.hopline-part'])
+    expect((await fs.readdir(folder)).sort()).toEqual(['image.bin', 'img.bin.netaira-part'])
     expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', receive: true })
   })
 })
 
 describe('TFTP folder refusals (rerun on every start)', () => {
-  const o = () => ({ home: join(root, 'home'), userData: join(root, 'home', '.config', 'Hopline'), platform: 'linux' as const })
-  it('refuses the root, home, Hopline’s data and its ancestors, links and missing folders', async () => {
+  const o = () => ({ home: join(root, 'home'), userData: join(root, 'home', '.config', 'Netaira'), platform: 'linux' as const })
+  it('refuses the root, home, Netaira’s data and its ancestors, links and missing folders', async () => {
     expect(await checkFolder('/', o())).toHaveProperty('refusal')
     expect(await checkFolder(join(root, 'home'), o())).toHaveProperty('refusal')
     expect(await checkFolder(join(root, 'home', '.config'), o())).toHaveProperty('refusal')
-    expect(await checkFolder(join(root, 'home', '.config', 'Hopline', 'x'), o())).toHaveProperty('refusal')
+    expect(await checkFolder(join(root, 'home', '.config', 'Netaira', 'x'), o())).toHaveProperty('refusal')
     symlinkSync(folder, join(root, 'link'))
     expect(await checkFolder(join(root, 'link'), o())).toHaveProperty('refusal')
     expect(await checkFolder(join(root, 'nope'), o())).toHaveProperty('refusal')
@@ -315,26 +315,26 @@ describe('TFTP folder refusals (rerun on every start)', () => {
     expect(await checkFolder(folder, o())).toHaveProperty('spec')
   })
 
-  it('resolves links in ancestors: home or Hopline data reached through a symlinked ancestor is refused', async () => {
+  it('resolves links in ancestors: home or Netaira data reached through a symlinked ancestor is refused', async () => {
     symlinkSync(root, join(root, 'up'))
     // Lexically none of these is home or the data folder; their real paths are.
     expect(await checkFolder(join(root, 'up', 'home'), o())).toEqual({ refusal: 'Choose a folder, not your home folder.' })
-    expect(await checkFolder(join(root, 'up', 'home', '.config'), o())).toEqual({ refusal: "Hopline Terminal's own data folder can't be served." })
-    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Hopline'), o())).toEqual({ refusal: "Hopline Terminal's own data folder can't be served." })
-    mkdirSync(join(root, 'home', '.config', 'Hopline', 'inner'))
-    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Hopline', 'inner'), o())).toHaveProperty('refusal')
+    expect(await checkFolder(join(root, 'up', 'home', '.config'), o())).toEqual({ refusal: "Netaira's own data folder can't be served." })
+    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Netaira'), o())).toEqual({ refusal: "Netaira's own data folder can't be served." })
+    mkdirSync(join(root, 'home', '.config', 'Netaira', 'inner'))
+    expect(await checkFolder(join(root, 'up', 'home', '.config', 'Netaira', 'inner'), o())).toHaveProperty('refusal')
     // And the other way round: home given through a link is resolved too.
     expect(await checkFolder(join(root, 'home'), { ...o(), home: join(root, 'up', 'home') })).toHaveProperty('refusal')
     // A fine folder behind a linked ancestor is pinned and sent by its real path.
-    const ok = await checkFolder(join(root, 'up', 'home', 'Hopline TFTP'), o())
+    const ok = await checkFolder(join(root, 'up', 'home', 'Netaira TFTP'), o())
     expect(ok).toEqual({ spec: expect.objectContaining({ path: realpathSync.native(folder) }) })
   })
 
   it('the host is sent the real path', async () => {
     symlinkSync(root, join(root, 'up'))
-    folder = join(root, 'up', 'home', 'Hopline TFTP')
+    folder = join(root, 'up', 'home', 'Netaira TFTP')
     await started()
-    expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', folder: { path: realpathSync.native(join(root, 'home', 'Hopline TFTP')) } })
+    expect(t.hosts[0]!.posts[0]).toMatchObject({ t: 'start', folder: { path: realpathSync.native(join(root, 'home', 'Netaira TFTP')) } })
   })
 
   it.runIf(process.platform === 'win32')('Windows: a junction as the folder is refused', async () => {
@@ -538,9 +538,9 @@ describe('TFTP audit', () => {
 
 describe('TFTP host environment and policy', () => {
   it('the tftp-host gets a minimal environment with no secrets', () => {
-    const env = { PATH: '/usr/bin', HOME: '/home/me', ANTHROPIC_API_KEY: 'sk-ant-x', OPENAI_API_KEY: 'sk', AWS_SECRET_ACCESS_KEY: 'a', SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 'g', LANG: 'C', HOPLINE_E2E: '1', SystemRoot: 'C:\\Windows', TEMP: 'C:\\T' }
+    const env = { PATH: '/usr/bin', HOME: '/home/me', ANTHROPIC_API_KEY: 'sk-ant-x', OPENAI_API_KEY: 'sk', AWS_SECRET_ACCESS_KEY: 'a', SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 'g', LANG: 'C', NETAIRA_E2E: '1', SystemRoot: 'C:\\Windows', TEMP: 'C:\\T' }
     expect(tftpHostEnv(env, 'linux', false)).toEqual({ PATH: '/usr/bin', LANG: 'C' })
-    expect(tftpHostEnv(env, 'linux', true)).toEqual({ PATH: '/usr/bin', LANG: 'C', HOPLINE_E2E: '1' })
+    expect(tftpHostEnv(env, 'linux', true)).toEqual({ PATH: '/usr/bin', LANG: 'C', NETAIRA_E2E: '1' })
     expect(tftpHostEnv({ Path: 'C:\\bin', SystemRoot: 'C:\\Windows', TEMP: 'C:\\T', USERPROFILE: 'C:\\u', OPENAI_API_KEY: 'x' }, 'win32', false)).toEqual({ PATH: 'C:\\bin', SystemRoot: 'C:\\Windows', TEMP: 'C:\\T' })
   })
 

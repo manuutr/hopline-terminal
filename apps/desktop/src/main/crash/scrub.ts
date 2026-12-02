@@ -1,5 +1,5 @@
 import type { Event, Exception, StackFrame } from '@sentry/core'
-import { redact, SECRET_KEYWORDS } from '@hopline/guard'
+import { redact, SECRET_KEYWORDS } from '@netaira/guard'
 
 /**
  * Crash-report scrubbing (D7). Pure: no Electron, no Sentry client, so the tests feed it nasty
@@ -14,7 +14,7 @@ import { redact, SECRET_KEYWORDS } from '@hopline/guard'
  *    `path`, `syscall`, `cause`…).
  * 2. **Text scrubbing.** Messages are the one free-text field left, so `scrubText` keeps only the
  *    first line, removes everything shaped like an address, a host, a path, a key or a prompt,
- *    removes the values Hopline knows are the user's (session names, hosts, usernames, folder
+ *    removes the values Netaira knows are the user's (session names, hosts, usernames, folder
  *    names, the OS user and machine name), blanks quoted strings that are not plain identifiers,
  *    and caps the length.
  *
@@ -79,7 +79,7 @@ const R = {
 const IDENT = /^[A-Za-z_$][\w$]{0,40}$/
 
 /** `Object.keys`, `JSON.parse`, `this.state.tabs`: code in a message, not a host. A real TLD always counts as a host. */
-const CODE_ROOTS = new Set(['Object', 'JSON', 'Math', 'Array', 'Promise', 'Reflect', 'Symbol', 'Number', 'String', 'Buffer', 'process', 'window', 'document', 'globalThis', 'console', 'this', 'e', 'err', 'error', 'ev', 'event', 'props', 'state', 'self', 'crypto', 'ipcRenderer', 'ipcMain', 'require', 'module', 'exports', 'navigator', 'location', 'history', 'localStorage', 'Intl', 'Date', 'RegExp', 'Error', 'Map', 'Set', 'WeakMap', 'URL', 'React', 'hopline'])
+const CODE_ROOTS = new Set(['Object', 'JSON', 'Math', 'Array', 'Promise', 'Reflect', 'Symbol', 'Number', 'String', 'Buffer', 'process', 'window', 'document', 'globalThis', 'console', 'this', 'e', 'err', 'error', 'ev', 'event', 'props', 'state', 'self', 'crypto', 'ipcRenderer', 'ipcMain', 'require', 'module', 'exports', 'navigator', 'location', 'history', 'localStorage', 'Intl', 'Date', 'RegExp', 'Error', 'Map', 'Set', 'WeakMap', 'URL', 'React', 'netaira'])
 const TLDS = /\.(com|net|org|io|local|localdomain|lan|corp|internal|intra|intranet|home|arpa|edu|gov|int|mil|co|uk|de|fr|es|it|nl|be|ch|at|pl|cz|se|no|dk|fi|ru|cn|jp|kr|in|br|au|ca|us|eu|info|biz|site|cloud|dev|app|lab|test|example)$/i
 const codeMember = (m: string): boolean => {
   const parts = m.split('.')
@@ -200,7 +200,7 @@ function scrubException(e: Exception, ctx: ScrubContext): Exception {
   return out
 }
 
-/** Tag keys and values a report may carry, all set by Hopline itself. */
+/** Tag keys and values a report may carry, all set by Netaira itself. */
 const TAGS: Record<string, RegExp> = {
   process: /^(main|renderer|session-host|gpu|utility|unknown)$/,
   kind: /^(exception|rejection|render|process-gone|test)$/,
@@ -227,12 +227,12 @@ export function scrubEvent(ev: Event, ctx: ScrubContext): Event | null {
       ...(ev.timestamp ? { timestamp: ev.timestamp } : {}),
       platform: 'node',
       level: ev.level === 'fatal' || ev.level === 'warning' || ev.level === 'info' ? ev.level : 'error',
-      ...(ev.release && /^hopline@[\w.+-]{1,40}$/.test(ev.release) ? { release: ev.release } : {}),
+      ...(ev.release && /^netaira@[\w.+-]{1,40}$/.test(ev.release) ? { release: ev.release } : {}),
       ...(ev.environment && /^(production|beta|development)$/.test(ev.environment) ? { environment: ev.environment } : {}),
       ...(values.length ? { exception: { values } } : {}),
       ...(message ? { message } : {}),
       tags,
-      ...(ev.sdk ? { sdk: { name: String(ev.sdk.name ?? 'hopline').slice(0, 60), version: String(ev.sdk.version ?? '').slice(0, 20) } } : {})
+      ...(ev.sdk ? { sdk: { name: String(ev.sdk.name ?? 'netaira').slice(0, 60), version: String(ev.sdk.version ?? '').slice(0, 20) } } : {})
     }
     return out
   } catch {

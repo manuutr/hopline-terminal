@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:net'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import { afterAll, describe, expect, it } from 'vitest'
 import { makeDevice, startSim, type RunningSim, type SimPlatform } from '../../../packages/simulator/src/index.ts'
 import type { ExecResultMsg } from '@shared/host-protocol'

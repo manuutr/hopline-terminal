@@ -9,7 +9,7 @@ import { useWorkspaceChat } from '../ai/workspace-chat'
 import type { ChipId } from './chips'
 
 /**
- * The summon bar (docs/design/SUMMON.md): "Ask Hopline" over the focused pane. It asks through the
+ * The summon bar (docs/design/SUMMON.md): "Ask Netaira" over the focused pane. It asks through the
  * same `ask` as the panel, on the same per-tab thread; this store only holds where the bar is, what
  * context it attaches, and which part of the thread its card shows.
  */

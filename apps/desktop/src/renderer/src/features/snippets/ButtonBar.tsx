@@ -80,7 +80,7 @@ export function ButtonBar(): React.JSX.Element | null {
                   }}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move'
-                    e.dataTransfer.setData('text/x-hopline-snippet', s.id)
+                    e.dataTransfer.setData('text/x-netaira-snippet', s.id)
                     setDrag({ id: s.id, over: null })
                   }}
                   onDragOver={over(s.id)}

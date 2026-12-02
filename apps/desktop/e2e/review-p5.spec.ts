@@ -3,26 +3,26 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import type { OllamaChatBody, OllamaTurn } from '../test/fake-llm'
 import { makeIosDevice, startSim } from '../../../packages/simulator/src/index.ts'
 import type { CredentialInfo, Folder, Session, SessionInput } from '../src/shared/types'
-import { MOD, expect, test, type Hopline, sizeWindow } from './fixtures'
+import { MOD, expect, test, type Netaira, sizeWindow } from './fixtures'
 
 /**
  * Regression tests for the Phase 5 trust/UX review, Part B (P1 1–9 and the P2s that need the real
  * window): keyboard and focus paths, and geometry at the review's narrow widths. With
- * HOPLINE_P5_SHOTS=<dir> each surface is also captured in both themes (the review's screenshots).
+ * NETAIRA_P5_SHOTS=<dir> each surface is also captured in both themes (the review's screenshots).
  */
 
-const SHOTS = process.env['HOPLINE_P5_SHOTS']
+const SHOTS = process.env['NETAIRA_P5_SHOTS']
 
 async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await page.evaluate((t) => {
     localStorage.setItem('hopline.theme', t)
     document.documentElement.classList.toggle('dark', t === 'dark')
     document.documentElement.style.colorScheme = t
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
   }, theme)
 }
 
-/** `<name>-<w>x<h>-<theme>.png` in both themes, when HOPLINE_P5_SHOTS is set; leaves the app dark. */
+/** `<name>-<w>x<h>-<theme>.png` in both themes, when NETAIRA_P5_SHOTS is set; leaves the app dark. */
 async function snap(page: Page, name: string): Promise<void> {
   if (!SHOTS) return
   const size = await page.evaluate(() => `${innerWidth}x${innerHeight}`)
@@ -61,9 +61,9 @@ async function headerWhole(page: Page): Promise<void> {
   await notTruncated(page.locator('[data-panel-title]').filter({ hasText: 'Assistant' }))
 }
 
-async function connectModel(hop: Hopline, model = 'qwen3:8b', readOnly = false): Promise<Locator> {
+async function connectModel(hop: Netaira, model = 'qwen3:8b', readOnly = false): Promise<Locator> {
   const { page } = hop
-  await page.evaluate((ro) => window.hopline.settings.update({ aiReadOnly: ro }), readOnly)
+  await page.evaluate((ro) => window.netaira.settings.update({ aiReadOnly: ro }), readOnly)
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+I`)
@@ -281,7 +281,7 @@ test.afterEach(async () => {
   for (const s of extraSims.splice(0)) await s.close()
 })
 
-type W = { hopline: { credentials: { list: () => Promise<CredentialInfo[]> }; sessions: { list: () => Promise<{ folders: Folder[]; sessions: Session[] }>; save: (s: SessionInput) => Promise<Session> } } }
+type W = { netaira: { credentials: { list: () => Promise<CredentialInfo[]> }; sessions: { list: () => Promise<{ folders: Folder[]; sessions: Session[] }>; save: (s: SessionInput) => Promise<Session> } } }
 
 test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop run asks with Cancel focused; lanes at 1100 and 900 px', async ({ hop }) => {
   const { page } = hop
@@ -291,7 +291,7 @@ test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop r
   const edge = await startSim({ device: d, port: 0 })
   extraSims.push(edge)
   await page.evaluate(async (port) => {
-    const h = (window as unknown as W).hopline
+    const h = (window as unknown as W).netaira
     const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
     const lab = (await h.sessions.list()).folders.find((f) => f.name === 'Lab (simulator)')!
     await h.sessions.save({ folderId: lab.id, host: '127.0.0.1', protocol: 'ssh', username: 'admin', credentialId: cred.id, logToFile: false, notes: '', options: {}, tags: [], name: 'edge-r1', port, platform: 'iosxe' } as unknown as SessionInput)
@@ -305,7 +305,7 @@ test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop r
     // Every lane stays busy until it is stopped.
     return { text: 'still thinking', delayMs: 60_000 }
   }
-  await page.evaluate((url) => window.hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await sizeWindow(hop.app, page, 1100, 700)

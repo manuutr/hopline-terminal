@@ -31,13 +31,13 @@ export function layoutMotionOptions(element: HTMLElement, easing: '--ease-spring
   const css = getComputedStyle(element)
   const duration = css.getPropertyValue('--dur-base').trim()
   const ms = parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000)
-  return { id: 'hopline-layout', duration: ms, easing: css.getPropertyValue(easing).trim() }
+  return { id: 'netaira-layout', duration: ms, easing: css.getPropertyValue(easing).trim() }
 }
 
 /** CSS follows the media query live. Finish any in-flight Web Animations layout effect as well. */
 function finishLayoutMotion(): void {
   for (const animation of document.getAnimations?.() ?? []) {
-    if (animation.id === 'hopline-layout') animation.finish()
+    if (animation.id === 'netaira-layout') animation.finish()
   }
 }
 
@@ -65,7 +65,7 @@ export function applyTheme(pref: ThemePref, animate = true): void {
     root.classList.toggle('contrast', theme === 'contrast')
     root.dataset.theme = theme
     root.style.colorScheme = theme === 'light' ? 'light' : 'dark'
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: theme }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: theme }))
   }
   if (animate && root.dataset.theme && root.dataset.theme !== theme) revealTheme(paint)
   else paint()

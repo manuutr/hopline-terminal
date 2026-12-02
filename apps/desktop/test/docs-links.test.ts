@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 /**
  * Relative links in the repository's Markdown (README, CONTRIBUTING, SECURITY, CHANGELOG, docs/)
  * must point at a file that exists, and a `#fragment` into a Markdown file at a heading it has.
- * External links (http, mailto, hopline://) are not fetched.
+ * External links (http, mailto, netaira://) are not fetched.
  */
 const REPO = resolve(__dirname, '../../..')
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'release', 'test-results', 'research', 'results'])

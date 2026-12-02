@@ -28,14 +28,14 @@ export async function packetTask(stage: string, fn: () => Promise<void>) {
 
 export function openTrace(source: CaptureSource) {
   showPackets()
-  return loadTrace(() => window.hopline.packets.open(source), false)
+  return loadTrace(() => window.netaira.packets.open(source), false)
 }
 
 export function attachCapture(file?: File) {
   if (usePackets.getState().busy) return
   const wasChat = usePackets.getState().chat
   usePackets.setState({ chat: true })
-  return loadTrace(() => file ? window.hopline.packets.openDropped(file) : window.hopline.packets.open({ kind: 'file' }), true, wasChat)
+  return loadTrace(() => file ? window.netaira.packets.openDropped(file) : window.netaira.packets.open({ kind: 'file' }), true, wasChat)
 }
 
 function loadTrace(read: () => Promise<PacketView | null>, chat: boolean, wasChat = false) {
@@ -48,14 +48,14 @@ function loadTrace(read: () => Promise<PacketView | null>, chat: boolean, wasCha
 
 export function detachCapture() {
   return packetTask('Removing attachment…', async () => {
-    await window.hopline.packets.close()
+    await window.netaira.packets.close()
     usePackets.setState({ chat: false, view: null, acquire: true, chatTurns: [], answer: '', selectedFrame: undefined })
   })
 }
 
 export function inspect(view: PacketView, filter: string, page = 0) {
   return packetTask('Filtering frames…', async () => {
-    const next = await window.hopline.packets.view({ id: view.id, filter: filter.trim(), page })
+    const next = await window.netaira.packets.view({ id: view.id, filter: filter.trim(), page })
     usePackets.setState({ view: next, selectedFrame: next.rows[0]?.frame, answer: '' })
   })
 }

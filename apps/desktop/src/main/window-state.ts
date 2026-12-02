@@ -5,7 +5,7 @@ import { z } from 'zod'
 /**
  * Window size, position, maximised state and zoom, remembered per display setup: a laptop on its
  * own and the same laptop docked to two monitors each get their own placement back. Never read or
- * written under HOPLINE_HIDDEN (tests place the window off-screen on purpose).
+ * written under NETAIRA_HIDDEN (tests place the window off-screen on purpose).
  */
 export interface Rect {
   x: number

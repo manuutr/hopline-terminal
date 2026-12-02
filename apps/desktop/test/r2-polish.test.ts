@@ -3,7 +3,7 @@ import { sentence } from '../src/renderer/src/lib/sentence'
 import { draftOf, forwardErrors } from '../src/renderer/src/features/forwards/ForwardFields'
 import { forwardsProblem } from '../src/renderer/src/features/forwards/ForwardsEditor'
 
-vi.stubGlobal('window', { hopline: {}, addEventListener: () => {}, removeEventListener: () => {} })
+vi.stubGlobal('window', { netaira: {}, addEventListener: () => {}, removeEventListener: () => {} })
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { guardHint } = await import('../src/renderer/src/features/snippets/store')
 const { folderLabel } = await import('../src/renderer/src/features/palette/CommandPalette')

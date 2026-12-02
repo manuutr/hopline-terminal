@@ -23,7 +23,7 @@ test.afterEach(() => {
 test('serial console session: open the port, log in, run a command', async ({ hop }) => {
   // Create the session through the same API the session dialog uses.
   await hop.page.evaluate(async (p) => {
-    const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<unknown> } } }).hopline
+    const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<unknown> } } }).netaira
     await h.sessions.save({
       name: 'console-1',
       folderId: null,
@@ -55,9 +55,9 @@ test('serial console session: open the port, log in, run a command', async ({ ho
   await expect(rts).toHaveAttribute('aria-pressed', 'true')
   // Every line report from the session host, in order.
   await page.evaluate(() => {
-    const w = window as unknown as { __lines: unknown[]; hopline: { term: { onSignals: (cb: (tabId: string, l: unknown) => void) => void } } }
+    const w = window as unknown as { __lines: unknown[]; netaira: { term: { onSignals: (cb: (tabId: string, l: unknown) => void) => void } } }
     w.__lines = []
-    w.hopline.term.onSignals((_t, l) => w.__lines.push(l))
+    w.netaira.term.onSignals((_t, l) => w.__lines.push(l))
   })
   const reports = () => page.evaluate(() => (window as unknown as { __lines: { dtr: boolean; rts: boolean; brk: boolean; error?: string }[] }).__lines)
   const palette = async (title: string) => {

@@ -2,18 +2,18 @@ import type { ITerminalOptions, ITheme } from '@xterm/xterm'
 import type { Settings } from '@shared/types'
 import type { CustomTheme, TermColors } from '@shared/ux'
 import { reducedMotion, cssVar } from '../../design/theme'
-import { HOPLINE_PRESETS } from './presets'
+import { NETAIRA_PRESETS } from './presets'
 import { useThemes } from '../themes/store'
 
 type Palette = Required<Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan' | 'white' | 'brightBlack' | 'brightRed' | 'brightGreen' | 'brightYellow' | 'brightBlue' | 'brightMagenta' | 'brightCyan' | 'brightWhite'>>
 
 // Tuned for the app's #0d0e10 / #fcfcfc terminal: every colour but black is >= 4.5:1 (most >= 7:1)
 // on its background (test/design-tokens.test.ts), and hues stay apart for highlighting.
-export const hoplineDark: Palette = {
+export const netairaDark: Palette = {
   black: '#2a2c31', red: '#f07a78', green: '#6ccf8f', yellow: '#e6bd6a', blue: '#73a9f5', magenta: '#c89af0', cyan: '#5ec9b6', white: '#c6c9cf',
   brightBlack: '#7b808a', brightRed: '#ff9895', brightGreen: '#8fe0ab', brightYellow: '#f5d390', brightBlue: '#9cc3ff', brightMagenta: '#dcb9fa', brightCyan: '#86ddcd', brightWhite: '#f2f3f5'
 }
-export const hoplineLight: Palette = {
+export const netairaLight: Palette = {
   black: '#1d1f23', red: '#b42d33', green: '#1d7440', yellow: '#865a00', blue: '#1f5bb8', magenta: '#8338ad', cyan: '#0a6c60', white: '#555a62',
   brightBlack: '#666b73', brightRed: '#c2393e', brightGreen: '#1f7f47', brightYellow: '#946300', brightBlue: '#2a66c4', brightMagenta: '#9142bd', brightCyan: '#0b766a', brightWhite: '#17181b'
 }
@@ -21,7 +21,7 @@ export const hoplineLight: Palette = {
 export interface TermThemeDef {
   id: string
   label: string
-  /** Fixed colors; null means "follow the app theme" (Hopline tokens). */
+  /** Fixed colors; null means "follow the app theme" (Netaira tokens). */
   colors: TermColors | null
 }
 
@@ -30,7 +30,7 @@ export interface TermThemeDef {
  * Third-party palettes are their published, permissively licensed color values.
  */
 export const TERM_THEMES: TermThemeDef[] = [
-  { id: 'auto', label: 'Hopline Terminal (follows app theme)', colors: null },
+  { id: 'auto', label: 'Netaira (follows app theme)', colors: null },
   {
     id: 'moba-classic',
     label: 'MobaXterm style',
@@ -52,7 +52,7 @@ export const TERM_THEMES: TermThemeDef[] = [
   {
     id: 'midnight',
     label: 'Midnight (high contrast)',
-    colors: { background: '#000000', foreground: '#e6e6e6', cursor: '#ffcc00', cursorAccent: '#000000', selectionBackground: '#264f78', ...hoplineDark, white: '#e6e6e6' }
+    colors: { background: '#000000', foreground: '#e6e6e6', cursor: '#ffcc00', cursorAccent: '#000000', selectionBackground: '#264f78', ...netairaDark, white: '#e6e6e6' }
   },
   {
     id: 'graphite',
@@ -93,9 +93,9 @@ export const TERM_THEMES: TermThemeDef[] = [
   {
     id: 'paper',
     label: 'Paper (light)',
-    colors: { background: '#fbfaf7', foreground: '#1b2129', cursor: '#1f5fbf', cursorAccent: '#fbfaf7', selectionBackground: '#cfe0f7', ...hoplineLight }
+    colors: { background: '#fbfaf7', foreground: '#1b2129', cursor: '#1f5fbf', cursorAccent: '#fbfaf7', selectionBackground: '#cfe0f7', ...netairaLight }
   },
-  ...HOPLINE_PRESETS
+  ...NETAIRA_PRESETS
 ]
 
 /** Built-in themes, then the user's own (theme generator and imports). */
@@ -114,7 +114,7 @@ export function terminalTheme(id = 'auto'): TermColors {
     cursor: cssVar('--term-cursor'),
     cursorAccent: cssVar('--term-bg'),
     selectionBackground: cssVar('--term-selection'),
-    ...(isDark ? hoplineDark : hoplineLight)
+    ...(isDark ? netairaDark : netairaLight)
   }
 }
 

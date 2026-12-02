@@ -1,4 +1,4 @@
-import { classify, classifyConfigLines, isPlatform, type Platform } from '@hopline/guard'
+import { classify, classifyConfigLines, isPlatform, type Platform } from '@netaira/guard'
 import { toast } from '../../lib/notify'
 import { create } from 'zustand'
 import type { CommandPlan, Snippet, SnippetInput } from '@shared/productivity'
@@ -44,17 +44,17 @@ export const useSnippets = create<SnippetState>((set, get) => ({
   vars: null,
   confirm: null,
   load: async () => {
-    const list = await window.hopline.snippets.list()
+    const list = await window.netaira.snippets.list()
     set({ list, loaded: true })
   },
   save: async (s) => {
-    const saved = await window.hopline.snippets.save(s)
+    const saved = await window.netaira.snippets.save(s)
     const list = get().list
     set({ list: list.some((x) => x.id === saved.id) ? list.map((x) => (x.id === saved.id ? saved : x)) : [...list, saved] })
     return saved
   },
   remove: async (id) => {
-    await window.hopline.snippets.remove(id)
+    await window.netaira.snippets.remove(id)
     set({ list: get().list.filter((x) => x.id !== id) })
   },
   reorder: async (ids) => {
@@ -62,7 +62,7 @@ export const useSnippets = create<SnippetState>((set, get) => ({
     const pos = new Map(ids.map((id, i) => [id, i]))
     const list = get().list
     set({ list: [...list].sort((a, b) => (pos.get(a.id) ?? ids.length + list.indexOf(a)) - (pos.get(b.id) ?? ids.length + list.indexOf(b))) })
-    set({ list: await window.hopline.snippets.reorder(ids) })
+    set({ list: await window.netaira.snippets.reorder(ids) })
   },
   setBar: (on) => {
     try {
@@ -109,17 +109,17 @@ export async function applySnippet(snippet: Snippet, tabId: string | null = useU
   const v = values ?? {}
   try {
     if (snippet.mode === 'insert') {
-      const r = await window.hopline.snippets.insert(snippet.id, tabId, v)
+      const r = await window.netaira.snippets.insert(snippet.id, tabId, v)
       terminals.get(tabId)?.blocks?.sent(r.text)
-      window.hopline.term.write(tabId, r.text)
+      window.netaira.term.write(tabId, r.text)
       terminals.get(tabId)?.focus()
       return
     }
-    const plan = await window.hopline.snippets.prepare(snippet.id, tabId, v)
+    const plan = await window.netaira.snippets.prepare(snippet.id, tabId, v)
     if (plan.kind === 'read') return void (await finish(snippet, tabId, plan.planId, true))
     if (plan.kind === 'blocked' || plan.kind === 'refused') {
       // Recorded in the audit log as an attempt; nothing reaches the device.
-      await window.hopline.snippets.run(plan.planId, false).catch(() => {})
+      await window.netaira.snippets.run(plan.planId, false).catch(() => {})
       return void toast.error(`${plan.kind === 'blocked' ? 'Blocked' : 'Not run'}: ${snippet.name}`, { description: sentence(plan.reason) })
     }
     useSnippets.setState({ confirm: { plan, snippet, tabId } })
@@ -132,7 +132,7 @@ export async function applySnippet(snippet: Snippet, tabId: string | null = useU
 export async function finish(snippet: Snippet, tabId: string, planId: string, approve: boolean, ack?: string): Promise<void> {
   terminals.get(tabId)?.focus()
   try {
-    const r = await window.hopline.snippets.run(planId, approve, ack)
+    const r = await window.netaira.snippets.run(planId, approve, ack)
     if (r.status === 'ok') return
     // Declined by the user: they know, and a toast here would sit over the next dialog's buttons.
     if (r.status === 'rejected') return

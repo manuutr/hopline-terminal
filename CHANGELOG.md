@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Hopline Terminal is now Netaira.** Another network-engineer terminal with an AI integration already used the Hopline name, so the app has a new name and a new mark: an A drawn as three linked nodes. The installers, the app's windows, menus, docs and the repository (`manuutr/netaira`) carry the new name. Nothing you have changes:
+  - Your sessions, vault, settings and scrollback stay where they are. An install from before the rename keeps its profile folder and its keychain entry, so saved passwords still unlock.
+  - `hopline://settings/…` links, `.hopline` exports and the sync folder file keep working alongside `netaira://` and `.netaira`.
+  - A team policy at the old location (`/etc/hopline/policy.json`, `/Library/Application Support/Hopline/`, `%ProgramData%\Hopline\`) or in `HOPLINE_POLICY` is still enforced. The new locations use `Netaira`, and a file there wins.
+  - Session logs keep going to `Documents/Hopline/logs` if that folder exists; new installs use `Documents/Netaira/logs`.
+  - On Linux the `netaira` deb and rpm replace the `hopline-terminal` package. The Update button of 1.6 and older still finds its installer: releases also carry copies under the old `Hopline-Terminal-…` names for now.
+
 ## 1.6.0 · 2026-12-01
 
 - **Model and effort for every provider, with live thinking.** Pick the model and reasoning effort for Anthropic, OpenAI, Gemini, Ollama, ChatGPT and GitHub Copilot from a model button beside the message box (or the header chip, or "Switch model…" in the palette): one click lists every connected provider's models, type to filter. The model's reasoning streams into a folding Thinking block as it is written, the status line shows the phase with a timer, a quiet model is flagged after 45 s with "Esc to stop", and each answer names the model and effort. The workspace and capture chats show the same progress. ChatGPT now runs through Codex's streaming mode with the same lockdown; OpenAI uses the Responses API and Gemini its streaming API. Local only still applies. On WSL, links open in the Windows browser, and sign-in links have a Copy button. When a model often answers without showing its thinking at the chosen effort, the effort control says so.

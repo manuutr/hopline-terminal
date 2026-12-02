@@ -21,7 +21,7 @@ const fakeUrls = { chatgpt: 'https://auth.openai.com/codex/device', copilot: 'ht
 
 it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted client state, and passes only masked evidence to the CLI', async id => {
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-account-test-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-account-test-'))
   const key = new DataKey()
   key.setKey(randomBytes(32))
   const repo = new Repo(db)
@@ -86,7 +86,7 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
       expect(call.env.OPENAI_API_KEY).toBeUndefined()
       expect(call.env.GITHUB_TOKEN).toBeUndefined()
       expect(codexAuth).toBe(secret)
-      // An ephemeral thread with approval "never", and never a sandbox of its own (the hopline profile stays).
+      // An ephemeral thread with approval "never", and never a sandbox of its own (the netaira profile stays).
       const start = call.sent.find(m => m['method'] === 'thread/start')!['params'] as Record<string, unknown>
       expect(start).toMatchObject({ ephemeral: true, approvalPolicy: 'never' })
       expect(start).not.toHaveProperty('sandbox')
@@ -105,7 +105,7 @@ it.each(['chatgpt','copilot'] as const)('%s authorizes, restores encrypted clien
 
 it('blocks sign-in under team policy and cancels pending consent without retaining credentials', async () => {
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-account-cancel-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-account-cancel-'))
   const settings = new SettingsService(new Repo(db))
   const bin = vi.fn(async () => 'fixture')
   const accounts = new AccountClients(root, settings, async (_, __, { signal, onOutput }) => {
@@ -181,7 +181,7 @@ it('needs the block at line start, alone, and parses in linear time', () => {
 
 it('Copilot: offers the device tools, returns the calls, and sends results back paired with their call', async () => {
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-account-tools-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-account-tools-'))
   const key = new DataKey()
   key.setKey(randomBytes(32))
   const settings = new SettingsService(new Repo(db), key)
@@ -222,7 +222,7 @@ it('Copilot: offers the device tools, returns the calls, and sends results back 
 
 it('ChatGPT: Codex runs locked down, offers the device tools through the protocol, and sends results back', async () => {
   const db = openDb(':memory:')
-  const root = await mkdtemp(join(tmpdir(), 'hopline-account-codex-tools-'))
+  const root = await mkdtemp(join(tmpdir(), 'netaira-account-codex-tools-'))
   const key = new DataKey()
   key.setKey(randomBytes(32))
   const settings = new SettingsService(new Repo(db), key)
@@ -251,7 +251,7 @@ it('ChatGPT: Codex runs locked down, offers the device tools through the protoco
     expect(call).toMatchObject({ name: 'run_show_command', input: { command: 'show version' } })
     expect(call.invalid).toBeUndefined()
     // The brief comes first in plain text: the device tools, and an explicit "your own tools are off".
-    expect(prompts[0]).toMatch(/^You are running inside Hopline Terminal, not as a coding agent\./)
+    expect(prompts[0]).toMatch(/^You are running inside Netaira, not as a coding agent\./)
     expect(prompts[0]).toContain('TOOLS (JSON)')
     const second = await provider.turn({ ...base, onText: () => {}, messages: [
       { role: 'user', parts: [{ type: 'text', text: 'What does it run?' }] },
@@ -266,7 +266,7 @@ it('ChatGPT: Codex runs locked down, offers the device tools through the protoco
 it.each([['exec', codexFlags], ['app-server', codexServerFlags]] as const)('ChatGPT: Codex %s starts with its own shell, files, network, browsers, apps and agents switched off', (mode, flags) => {
   const disabled = flags.flatMap((f, i) => flags[i - 1] === '--disable' ? [f] : [])
   for (const f of ['shell_tool', 'unified_exec', 'plugins', 'hooks', 'browser_use', 'browser_use_external', 'computer_use', 'apps', 'image_generation', 'view_image', 'goals', 'multi_agent', 'multi_agent_v2']) expect(disabled).toContain(f)
-  for (const c of ['default_permissions="hopline"', 'permissions.hopline.filesystem={":root"="deny"}', 'permissions.hopline.network.enabled=false', 'approval_policy="never"', 'web_search="disabled"', 'forced_login_method="chatgpt"']) {
+  for (const c of ['default_permissions="netaira"', 'permissions.netaira.filesystem={":root"="deny"}', 'permissions.netaira.network.enabled=false', 'approval_policy="never"', 'web_search="disabled"', 'forced_login_method="chatgpt"']) {
     expect(flags[flags.indexOf(c) - 1]).toBe('-c')
   }
   expect(flags).not.toContain('--dangerously-bypass-approvals-and-sandbox')

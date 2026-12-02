@@ -1,4 +1,4 @@
-import { PLATFORM_LABELS } from '@hopline/guard'
+import { PLATFORM_LABELS } from '@netaira/guard'
 import { useEffect, useState } from 'react'
 import { toast } from '../../lib/notify'
 import { create } from 'zustand'
@@ -40,7 +40,7 @@ let wired = false
 export function wirePlatformEvents(): void {
   if (wired) return
   wired = true
-  window.hopline.term.onPlatform((e: PlatformEvent) => {
+  window.netaira.term.onPlatform((e: PlatformEvent) => {
     useDetect.setState((s) => {
       const detecting = { ...s.detecting }
       if (e.state === 'detecting') detecting[e.tabId] = true
@@ -97,7 +97,7 @@ export function SetPlatformDialog(): React.JSX.Element {
     if (!session) return
     setBusy(true)
     try {
-      putSession(await window.hopline.sessions.setPlatform(session.id, value))
+      putSession(await window.netaira.sessions.setPlatform(session.id, value))
       close()
     } catch (e) {
       notifyError('Could not set the platform', e)
@@ -110,7 +110,7 @@ export function SetPlatformDialog(): React.JSX.Element {
       open={!!session}
       onOpenChange={(o) => !o && close()}
       title="Set platform"
-      description={session ? `How Hopline Terminal reads ${session.name}: prompts, the guard's command model and autocomplete. AI commands stay blocked while it is unknown.` : undefined}
+      description={session ? `How Netaira reads ${session.name}: prompts, the guard's command model and autocomplete. AI commands stay blocked while it is unknown.` : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={close}>

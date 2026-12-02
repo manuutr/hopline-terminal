@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { makeEosDevice, makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { MOD, expect, launchHopline, showSessions, treeRow, test } from './fixtures'
+import { MOD, expect, launchNetaira, showSessions, treeRow, test } from './fixtures'
 
 /**
  * Saved layouts (docs/guide/terminal.md#layouts): save a split tab, reopen it on launch with a
@@ -21,11 +21,11 @@ test.afterAll(async () => {
   await eos.close()
 })
 
-type HopWindow = Window & { __hoplineTest: { text: (tabId?: string) => string } }
-const textOf = (page: Page, tabId: string) => page.evaluate((id) => (window as unknown as HopWindow).__hoplineTest.text(id), tabId)
+type HopWindow = Window & { __netairaTest: { text: (tabId?: string) => string } }
+const textOf = (page: Page, tabId: string) => page.evaluate((id) => (window as unknown as HopWindow).__netairaTest.text(id), tabId)
 const panes = (page: Page) => page.locator('[data-terminal-area] [data-pane-id]')
 const tabIdOf = async (page: Page, nth: number) => (await panes(page).nth(nth).getAttribute('data-tab-id'))!
-const unlockDialog = (page: Page) => page.getByRole('dialog', { name: 'Unlock Hopline Terminal' })
+const unlockDialog = (page: Page) => page.getByRole('dialog', { name: 'Unlock Netaira' })
 /** The device's password prompt (PromptDialog), not the vault's unlock dialog. */
 const devicePassword = (page: Page) => page.locator('[role=dialog]').filter({ hasNot: page.getByText('Master password', { exact: true }) }).locator('input[type=password]')
 const seedPorts = () => `${ios.port},${eos.port},1`
@@ -49,7 +49,7 @@ async function runCommand(page: Page, title: string) {
 
 test('layouts: save a split tab, reopen it on launch with one unlock prompt, skip a deleted session', async () => {
   test.setTimeout(180_000)
-  const first = await launchHopline({ seedPorts: seedPorts() })
+  const first = await launchNetaira({ seedPorts: seedPorts() })
   const dir = first.dir
   try {
     const { page } = first
@@ -106,14 +106,14 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await expect(panes(page)).toHaveCount(2)
     expect(await textOf(page, core)).toMatch(/core-sw1#\s*$/)
 
-    await page.evaluate(() => window.hopline.settings.update({ reopenLastLayout: true }))
+    await page.evaluate(() => window.netaira.settings.update({ reopenLastLayout: true }))
   } finally {
     await first.app.close()
   }
 
   // Launch: locked vault, the layout reopens. One unlock prompt, then both panes log in with the
   // stored credential; the focused pane is the one that was focused when saved.
-  const again = await launchHopline({ dir, seedPorts: seedPorts() })
+  const again = await launchNetaira({ dir, seedPorts: seedPorts() })
   try {
     const { page } = again
     await expect(panes(page)).toHaveCount(2)
@@ -136,7 +136,7 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
 
   // Launch again and decline the unlock: neither pane asks for the master password again; each
   // device prompts for its own password instead.
-  const third = await launchHopline({ dir, seedPorts: seedPorts() })
+  const third = await launchNetaira({ dir, seedPorts: seedPorts() })
   try {
     const { page } = third
     await expect(panes(page)).toHaveCount(2)
@@ -159,14 +159,14 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
 
     // Delete dist-eos1; the next launch skips it and says so.
     await page.evaluate(async () => {
-      const { sessions } = await window.hopline.sessions.list()
-      await window.hopline.sessions.remove(sessions.find((s) => s.name === 'dist-eos1')!.id)
+      const { sessions } = await window.netaira.sessions.list()
+      await window.netaira.sessions.remove(sessions.find((s) => s.name === 'dist-eos1')!.id)
     })
   } finally {
     await third.app.close()
   }
 
-  const fourth = await launchHopline({ dir, seedPorts: seedPorts() })
+  const fourth = await launchNetaira({ dir, seedPorts: seedPorts() })
   try {
     const { page } = fourth
     await expect(toast(page, 'Skipped dist-eos1')).toBeVisible()

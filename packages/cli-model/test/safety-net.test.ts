@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { classify } from '@hopline/guard'
+import { classify } from '@netaira/guard'
 import { ARCHIVE_FILE_RE, NET_NAME_RE, PLATFORM_IDS, archiveSucceeds, eosNetState, SAFETY_NETS, netLineAllowed, safetyNet, type PlatformId } from '../src/index'
 
-const NAME = 'hopline-0a1b2c3d'
+const NAME = 'netaira-0a1b2c3d'
 
 describe('platform safety nets (cli-model safety-net.ts)', () => {
   it('covers exactly Junos, EOS, NX-OS and IOS-XE; every other platform relies on rollback lines', () => {
@@ -101,7 +101,7 @@ describe('platform safety nets (cli-model safety-net.ts)', () => {
     expect(j.state(hist(['admin via cli', `${NAME}-undo`], oursDone), NAME)).toBe('rolled-back')
     expect(j.state(hist(['root via other'], oursDone), NAME)).toBe('rolled-back')
     // Another change's commit confirmed at index 0: not ours, so not pending (H1).
-    expect(j.state(hist(['admin via cli commit confirmed, rollback in 5mins', 'hopline-ffffffff'], oursDone), NAME)).toBe('unknown')
+    expect(j.state(hist(['admin via cli commit confirmed, rollback in 5mins', 'netaira-ffffffff'], oursDone), NAME)).toBe('unknown')
     // Another admin's plain commit after ours confirmed it: never "rolled back" (L3).
     expect(j.state(hist(['bob via cli'], oursDone), NAME)).toBe('unknown')
     // The timer fired, then our `rollback 1` loaded OUR commit again: it is live, not rolled back.

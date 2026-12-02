@@ -171,8 +171,8 @@ export interface ForwardEvent {
  * only for a loopback literal or `localhost`; anything else exposes the listener to the network
  * (`isExposedBind`). `isAnyAddressBind` is "every interface" in any spelling (`0`, `0x0`, `::0`…).
  */
-import { isLoopbackBind as isLoopbackBindFn } from '@hopline/transports/src/bind'
-export { isAnyAddressBind, isExposedBind, isLoopbackBind } from '@hopline/transports/src/bind'
+import { isLoopbackBind as isLoopbackBindFn } from '@netaira/transports/src/bind'
+export { isAnyAddressBind, isExposedBind, isLoopbackBind } from '@netaira/transports/src/bind'
 
 /**
  * A saved forward the session host starts by itself on connect: auto-start on, and a loopback bind
@@ -260,7 +260,7 @@ export const DEVICE_ROOTS: Record<string, string[]> = {
 export const rootsFor = (platform: string): string[] => DEVICE_ROOTS[platform] ?? []
 
 /**
- * The device command that checks an uploaded file's MD5, for the user to run (Hopline never runs
+ * The device command that checks an uploaded file's MD5, for the user to run (Netaira never runs
  * it). EOS maps `/mnt/flash/x` to `flash:x`. Unknown platforms get nothing.
  */
 export function verifyCommand(platform: string, remotePath: string, md5: string): string | undefined {

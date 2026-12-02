@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AgentEvent, FrameState, HoplineApi, PasteProgress, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
+import type { AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
@@ -61,13 +61,13 @@ function toHost(tabId: string, m: unknown): void {
   early.set(tabId, q)
 }
 
-const api: HoplineApi = {
-  testMode: process.argv.includes('--hopline-e2e'),
+const api: NetairaApi = {
+  testMode: process.argv.includes('--netaira-e2e'),
   scrollback: {
     save: (sessionId, data) => inv('scrollback:save', { sessionId, data }),
     load: (sessionId) => inv('scrollback:load', sessionId),
     clear: (sessionId) => inv('scrollback:clear', sessionId),
-    // Main asks before a window closes or Hopline quits (review L8); the answer says the saves went out.
+    // Main asks before a window closes or Netaira quits (review L8); the answer says the saves went out.
     onFlush: (cb) =>
       on<[string]>('scrollback:flush', (nonce) => {
         void Promise.resolve()
@@ -396,7 +396,7 @@ const api: HoplineApi = {
     },
     onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
   },
-  ...(__HOPLINE_DEV_LAB__ ? { lab: {
+  ...(__NETAIRA_DEV_LAB__ ? { lab: {
     info: () => inv<{ running: boolean; sessionIds: string[] }>('lab:info'),
     start: () => inv<{ running: boolean; sessionIds: string[] }>('lab:start')
   } } : {}),
@@ -411,4 +411,4 @@ const api: HoplineApi = {
   }
 }
 
-contextBridge.exposeInMainWorld('hopline', api)
+contextBridge.exposeInMainWorld('netaira', api)

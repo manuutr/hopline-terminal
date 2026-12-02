@@ -1,4 +1,4 @@
-import { PLATFORM_IDS, PROFILES } from '@hopline/cli-model'
+import { PLATFORM_IDS, PROFILES } from '@netaira/cli-model'
 import { describe, expect, it } from 'vitest'
 import { classify, isPlatform, PLATFORM_LABELS, PLATFORM_VENDORS, PLATFORMS, SESSION_PLATFORM_LABELS, SESSION_PLATFORMS, type GuardPlatform } from '../src'
 

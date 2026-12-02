@@ -80,10 +80,10 @@ export function cleanForLog(text: string): string {
   return t.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
 }
 
-const HEADER = '=== Hopline session log: '
+const HEADER = '=== Netaira session log: '
 
 /**
- * Appends to `path` only if it is a Hopline log (or new). Anything else gets a numbered sibling, so
+ * Appends to `path` only if it is a Netaira log (or new). Anything else gets a numbered sibling, so
  * a template that happens to match an existing file never writes into it.
  */
 function claimLogFile(path: string): string {

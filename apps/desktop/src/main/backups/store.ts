@@ -159,7 +159,7 @@ export class BackupStore {
 
   /**
    * The stored (unredacted) text. Main only. A v1 row is re-encrypted under the v2 AAD on the way
-   * (review B4: also one written after the sweep, by an older Hopline after a downgrade; that late
+   * (review B4: also one written after the sweep, by an older Netaira after a downgrade; that late
    * migration is audited, B5). A failed re-encryption never fails the read (B6).
    */
   async text(id: string): Promise<string> {
@@ -172,7 +172,7 @@ export class BackupStore {
       try {
         if (await this.reseal(id, r.session_id, plain)) this.lateMigration(id, r.session_id, r.session_name)
       } catch (e) {
-        if (!isLocked(e)) console.error('[hopline] backup re-encryption:', e)
+        if (!isLocked(e)) console.error('[netaira] backup re-encryption:', e)
       }
       return gunzipSync(plain).toString('utf8')
     }
@@ -202,7 +202,7 @@ export class BackupStore {
 
   /**
    * A v1 row re-encrypted after every row had been migrated once: it was written later (an older
-   * Hopline after a downgrade) or put there by someone with write access to the database. It is
+   * Netaira after a downgrade) or put there by someone with write access to the database. It is
    * bound to the session it sits in now, which is recorded (review B5).
    */
   private lateMigration(id: string, sessionId: string, sessionName: string): void {

@@ -1,10 +1,10 @@
-# Releasing Hopline Terminal
+# Releasing Netaira
 
 ## Versioning
 
 Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for example `1.1.0`.
 
-- Hopline Terminal 1.0.0 is the first stable release. Use a patch for compatible fixes, a minor version for compatible features and a major version for breaking changes. The 0.x tags preserve the development milestones.
+- Netaira 1.0.0 is the first stable release. Use a patch for compatible fixes, a minor version for compatible features and a major version for breaking changes. The 0.x tags preserve the development milestones.
 - Work in progress carries the version in the desktop manifest, which Settings displays.
 - Every package in the monorepo shares one version.
 
@@ -30,10 +30,10 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
    As @manuutr, review the files and their checksums in the draft, then choose **Publish release**. A workflow rerun cannot replace an existing release. If an upload was interrupted, inspect the draft and add the missing verified assets before publishing.
 
    Local builds, when CI is not available:
-   - Linux: `npm run dist:linux -w @hopline/desktop` produces `apps/desktop/release/Hopline-Terminal-<version>-linux-x86_64.AppImage` plus `latest-linux.yml`. `dist:linux:all` adds deb and rpm (needs `rpmbuild`).
-   - Windows: `npm run dist:win -w @hopline/desktop` (on Windows, or `scripts/win-local-build.cmd`).
+   - Linux: `npm run dist:linux -w @netaira/desktop` produces `apps/desktop/release/Netaira-<version>-linux-x86_64.AppImage` plus `latest-linux.yml`. `dist:linux:all` adds deb and rpm (needs `rpmbuild`).
+   - Windows: `npm run dist:win -w @netaira/desktop` (on Windows, or `scripts/win-local-build.cmd`).
    - Arm: `npm run dist:linux:all:arm64` on an arm64 Linux machine, `npm run dist:win:arm64` on Windows on Arm. Build each arch on its own CPU so `--smoke` means something.
-   - macOS: `npm run dist:mac -w @hopline/desktop` (on macOS: arm64 and x64).
+   - macOS: `npm run dist:mac -w @netaira/desktop` (on macOS: arm64 and x64).
 6. Start the next cycle: `npm version 1.3.0-dev.0 --workspaces --include-workspace-root --no-git-tag-version`.
 
 ## Staged rollout
@@ -57,21 +57,23 @@ To exercise packaging (the arm64 jobs in particular) before tagging, run the `Re
 
 | Platform | x64 | arm64 | Update feed |
 | --- | --- | --- | --- |
-| Windows | `Hopline-Terminal-<v>-win-x64.exe` | `Hopline-Terminal-<v>-win-arm64.exe` | `latest.yml` / `beta.yml`, both installers in `files:` |
+| Windows | `Netaira-<v>-win-x64.exe` | `Netaira-<v>-win-arm64.exe` | `latest.yml` / `beta.yml`, both installers in `files:` |
 | Linux | `-linux-x86_64.AppImage`, `-linux-amd64.deb`, `-linux-x86_64.rpm` | `-linux-arm64.AppImage`, `-linux-arm64.deb`, `-linux-aarch64.rpm` | `latest-linux.yml` / `latest-linux-arm64.yml` (and `beta-…`) |
 | macOS | `-mac-x64.dmg` (+ zip when signed) | `-mac-arm64.dmg` (+ zip when signed) | `latest-mac.yml`, both in `files:` |
 
 `SHA256SUMS.txt` lists every installer; the app's Update button looks up its own file there (`src/main/update/manual.ts`). Windows reads `latest.yml` whatever the arch, so the arm64 job uploads `latest.yml.arm64` and `beta.yml.arm64`, and `node scripts/release/cli.mjs merge <dir>` appends the arm64 installer to the x64 feed (x64 stays first and stays the top-level `path`). electron-updater then picks the `.exe` whose name contains the running app's arch. For a local release, run `merge` before `stage`, `refresh` and `sums`.
 
+Until every supported install is 1.7 or newer, `node scripts/release/cli.mjs legacy <dir>` (before `sums`) copies each installer under its name from before the rename, `Hopline-Terminal-<v>-…`: that is the file the Update button of 1.6 and older looks for. The workflow runs it.
+
 ## Channels
 
 - **Stable** reads `latest*.yml`.
 - **Beta** reads `beta*.yml`. A version like `0.8.0-beta.1` is published as a prerelease. For a stable local release, provide the stable feeds under their beta filenames as well. electron-builder writes only the current channel for the GitHub provider.
-- Hopline Terminal never downgrades. A user switching from beta to stable waits until stable passes their version.
+- Netaira never downgrades. A user switching from beta to stable waits until stable passes their version.
 
 ## Updates never restart a session
 
-- Downloaded updates install when Hopline Terminal quits.
+- Downloaded updates install when Netaira quits.
 - The status bar says "Update ready — restart when you're done". "Restart and install" in Settings is refused in main while any session is open.
 - Only builds that verify the update before it runs install it themselves: signed Windows builds (with a publisher name in `app-update.yml`) and signed macOS builds. Every Linux package (AppImage, deb, rpm) and unsigned Windows and macOS builds are told about a new version and link to the release page. docs/SIGNING.md › "Which builds install updates".
 
@@ -92,23 +94,23 @@ To exercise packaging (the arm64 jobs in particular) before tagging, run the `Re
 - Packaged builds flip Electron fuses in electron-builder's `afterPack` hook (`apps/desktop/scripts/fuses.cjs`), before signing:
   - off: `RunAsNode` (`ELECTRON_RUN_AS_NODE`), `EnableNodeOptionsEnvironmentVariable` (`NODE_OPTIONS`), `EnableNodeCliInspectArguments` (`--inspect`);
   - on: `OnlyLoadAppFromAsar`, `EnableCookieEncryption`, and `EnableEmbeddedAsarIntegrityValidation` on Windows and macOS (Electron does not check asar integrity on Linux).
-- Check a build's fuses: `node apps/desktop/scripts/check-fuses.mjs <binary> <linux|win32|darwin>`. The binary is `release/linux-unpacked/hopline`, `release/win-unpacked/hopline.exe` or `release/mac*/Hopline Terminal.app`. For the AppImage itself: `./Hopline-*.AppImage --appimage-extract` and check `squashfs-root/hopline`.
-- `ELECTRON_RUN_AS_NODE` no longer works on a packaged build, so the native-module smoke test is a hidden flag: `hopline --smoke` (on Linux without a display: `xvfb-run hopline --smoke`). It checks that the development simulator is absent, loads better-sqlite3, serialport and ssh2, and decodes one UDP frame with the bundled packet decoder. Each check prints a `smoke ok` line. It runs before the single-instance lock, the protocol registration and `ready`, with userData pointed at a throwaway folder, so it touches no user data and never opens a window or a connection. The release workflow runs both checks on every OS and arch, plus `node apps/desktop/scripts/check-arch.mjs <binary> <x64|arm64>` on Linux and Windows: Windows on Arm runs an x64 build under emulation, so `--smoke` alone would not catch a wrong-arch package.
+- Check a build's fuses: `node apps/desktop/scripts/check-fuses.mjs <binary> <linux|win32|darwin>`. The binary is `release/linux-unpacked/netaira`, `release/win-unpacked/netaira.exe` or `release/mac*/Netaira.app`. For the AppImage itself: `./Netaira-*.AppImage --appimage-extract` and check `squashfs-root/netaira`.
+- `ELECTRON_RUN_AS_NODE` no longer works on a packaged build, so the native-module smoke test is a hidden flag: `netaira --smoke` (on Linux without a display: `xvfb-run netaira --smoke`). It checks that the development simulator is absent, loads better-sqlite3, serialport and ssh2, and decodes one UDP frame with the bundled packet decoder. Each check prints a `smoke ok` line. It runs before the single-instance lock, the protocol registration and `ready`, with userData pointed at a throwaway folder, so it touches no user data and never opens a window or a connection. The release workflow runs both checks on every OS and arch, plus `node apps/desktop/scripts/check-arch.mjs <binary> <x64|arm64>` on Linux and Windows: Windows on Arm runs an x64 build under emulation, so `--smoke` alone would not catch a wrong-arch package.
 
 ## Fallback: local builds when GitHub Actions can't run
 
-Hopline Terminal used this process for v0.5.0 and the first stable release, v1.0.0, while hosted runners were unavailable. It produces native Windows and Linux packages. A macOS package requires a macOS runner.
+Netaira used this process for v0.5.0 and the first stable release, v1.0.0, while hosted runners were unavailable. It produces native Windows and Linux packages. A macOS package requires a macOS runner.
 
-1. Linux (WSL): `npm run build && npm run dist:linux -w @hopline/desktop` produces `apps/desktop/release/*.AppImage`.
+1. Linux (WSL): `npm run build && npm run dist:linux -w @netaira/desktop` produces `apps/desktop/release/*.AppImage`.
 2. Windows (from WSL, with Node and git installed on the Windows side):
-   - `git bundle create /mnt/c/Users/<you>/hopline.bundle vX.Y.Z main`
-   - `cmd.exe /c "%USERPROFILE%\path\to\scripts\win-local-build.cmd vX.Y.Z hopline.bundle"` (copy the script next to the bundle first)
+   - `git bundle create /mnt/c/Users/<you>/netaira.bundle vX.Y.Z main`
+   - `cmd.exe /c "%USERPROFILE%\path\to\scripts\win-local-build.cmd vX.Y.Z netaira.bundle"` (copy the script next to the bundle first)
    - Each run prints a new checkout location under the Windows temporary directory and the path to its verified installer. The script uses npm 11.6.2 and `--ignore-scripts`; electron-builder ships the N-API prebuilds for better-sqlite3 and serialport.
-3. Smoke the Windows build: `win-local-build.cmd` ends with `win-unpacked\hopline.exe --smoke` and `check-fuses.mjs` (see "Smoke test and fuses" above). Exit code 0 means both passed; pipe through `| more` to see the lines, since `hopline.exe` is a GUI program.
+3. Smoke the Windows build: `win-local-build.cmd` ends with `win-unpacked\netaira.exe --smoke` and `check-fuses.mjs` (see "Smoke test and fuses" above). Exit code 0 means both passed; pipe through `| more` to see the lines, since `netaira.exe` is a GUI program.
 4. Put the files in one folder:
    - the installers;
    - `latest*.yml` from each build. For a stable release, copy `latest.yml` to `beta.yml` and `latest-linux.yml` to `beta-linux.yml` if the builder omitted the beta feeds. From a Windows arm64 build, rename its `latest.yml` and `beta.yml` to `latest.yml.arm64` and `beta.yml.arm64`, then run `node scripts/release/cli.mjs merge <dir>`.
-5. Run `node scripts/release/cli.mjs sums <dir>` for `SHA256SUMS.txt`.
+5. Run `node scripts/release/cli.mjs legacy <dir>`, then `node scripts/release/cli.mjs sums <dir>` for `SHA256SUMS.txt`.
 6. With a release key, run `GPG_PRIVATE_KEY="$(gpg --armor --export-secret-keys <fpr>)" bash scripts/release/gpg-sign.sh <dir>`.
 7. Create the release: `gh release create vX.Y.Z --verify-tag --title X.Y.Z --draft --notes-file notes.md <dir>/*`.
 8. Review all uploaded assets before publishing. If a macOS build becomes available later, the owner can review and attach it manually.

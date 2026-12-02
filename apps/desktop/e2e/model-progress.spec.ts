@@ -9,7 +9,7 @@ import { MOD, expect, test } from './fixtures'
  * for Codex CLI lists its catalog, writes a reasoning item, waits, then answers.
  */
 test('ChatGPT: pick the model and effort, watch the thinking stream, see the model in the footer', async ({ hop }) => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-model-'))
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-model-'))
   const client = join(dir, 'codex' + (process.platform === 'win32' ? '.exe' : ''))
   const shim = join(dir, 'provider.cjs')
   const argsFile = join(dir, 'args.json')
@@ -72,7 +72,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await expect(setup.getByTestId('verification-url')).toHaveText('https://auth.openai.com/codex/device')
     await setup.getByRole('button', { name: 'Copy verification link' }).click()
     await expect(setup.getByRole('button', { name: 'Copy verification link' })).toHaveText('Copied')
-    expect(await page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toBe('https://auth.openai.com/codex/device')
+    expect(await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toBe('https://auth.openai.com/codex/device')
     writeFileSync(consent, 'approved in fixture')
     await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
 
@@ -101,8 +101,8 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await chip.click()
     await menu.getByRole('radio', { name: 'Low' }).click()
     await expect(pill).toHaveText('gpt-6.2-sol · Low')
-    expect((await page.evaluate(() => window.hopline.settings.get())).aiEffort?.chatgpt).toBe('low')
-    expect((await page.evaluate(() => window.hopline.settings.get())).accountModels?.chatgpt).toBe('gpt-6.2-sol')
+    expect((await page.evaluate(() => window.netaira.settings.get())).aiEffort?.chatgpt).toBe('low')
+    expect((await page.evaluate(() => window.netaira.settings.get())).accountModels?.chatgpt).toBe('gpt-6.2-sol')
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     // The palette's "Switch model…" opens the same menu.
@@ -150,7 +150,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     // The panel falls back to Connect a model (ChatGPT off), so the picker is gone, and main lists nothing.
     await expect(chip).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'ChatGPT' })).toBeDisabled()
-    await expect(page.evaluate(() => window.hopline.ai.models('chatgpt'))).resolves.toMatchObject({ source: 'curated', note: expect.stringMatching(/^Local only/) })
+    await expect(page.evaluate(() => window.netaira.ai.models('chatgpt'))).resolves.toMatchObject({ source: 'curated', note: expect.stringMatching(/^Local only/) })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

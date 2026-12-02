@@ -1,5 +1,5 @@
 /**
- * Cold start: process spawn → first paint, → sessions loaded ("hopline:ready" mark), → command
+ * Cold start: process spawn → first paint, → sessions loaded ("netaira:ready" mark), → command
  * palette open and listing. Measured on the packaged app (release/linux-unpacked, built by
  * `npm run bench`) and on the built `out/` app, each on a fresh profile (first launch) and on the
  * same profile again (returning user). Median of RUNS.
@@ -12,7 +12,7 @@ import { context, median, record } from '../lib'
 
 const RUNS = Number(process.env['BENCH_STARTUP_RUNS'] ?? 5)
 const DESKTOP = join(__dirname, '..', '..', 'apps', 'desktop')
-const PACKAGED = join(DESKTOP, 'release', 'linux-unpacked', process.platform === 'win32' ? 'Hopline.exe' : 'hopline')
+const PACKAGED = join(DESKTOP, 'release', 'linux-unpacked', process.platform === 'win32' ? 'Netaira.exe' : 'netaira')
 
 interface Sample {
   window: number
@@ -25,26 +25,26 @@ interface Sample {
 async function once(kind: 'packaged' | 'dev', profile: string): Promise<Sample> {
   const env: Record<string, string> = {
     ...(process.env as Record<string, string>),
-    HOPLINE_HIDDEN: '1',
+    NETAIRA_HIDDEN: '1',
     ANTHROPIC_API_KEY: '',
-    HOPLINE_POLICY: '',
-    // Packaged builds ignore HOPLINE_USER_DATA: isolate the profile through the XDG config dir.
+    NETAIRA_POLICY: '',
+    // Packaged builds ignore NETAIRA_USER_DATA: isolate the profile through the XDG config dir.
     XDG_CONFIG_HOME: profile,
-    HOPLINE_USER_DATA: join(profile, 'Hopline')
+    NETAIRA_USER_DATA: join(profile, 'Netaira')
   }
-  delete env['HOPLINE_E2E']
+  delete env['NETAIRA_E2E']
   const t0 = Date.now()
   const app: ElectronApplication =
     kind === 'packaged'
       ? await electron.launch({ executablePath: PACKAGED, args: [], env })
-      : await electron.launch({ args: ['.'], cwd: DESKTOP, env: { ...env, HOPLINE_E2E: '1' } })
+      : await electron.launch({ args: ['.'], cwd: DESKTOP, env: { ...env, NETAIRA_E2E: '1' } })
   try {
     const page = await app.firstWindow()
     const tWindow = Date.now() - t0
-    await page.waitForFunction(() => performance.getEntriesByName('hopline:ready').length > 0, null, { timeout: 30_000 })
+    await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0, null, { timeout: 30_000 })
     const marks = await page.evaluate(() => {
       const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.getEntriesByName('first-paint')[0]?.startTime ?? NaN
-      return { origin: performance.timeOrigin, fcp, ready: performance.getEntriesByName('hopline:ready')[0]!.startTime }
+      return { origin: performance.timeOrigin, fcp, ready: performance.getEntriesByName('netaira:ready')[0]!.startTime }
     })
     // A fresh profile shows the first-run privacy screen (0.7.0) and may ask to set up the vault (no
     // keyring): dismiss them the way a user can (Escape), so the palette is what gets timed. The
@@ -59,7 +59,7 @@ async function once(kind: 'packaged' | 'dev', profile: string): Promise<Sample> 
     const tPalette = Date.now() - t0
     const main = await app.evaluate(() => {
       const out: Record<string, number> = { origin: performance.timeOrigin }
-      for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('hopline:main:')) out[m.name.slice(13)] = m.startTime
+      for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('netaira:main:')) out[m.name.slice(13)] = m.startTime
       return out
     })
     const mainOrigin = main['origin']!
@@ -77,7 +77,7 @@ for (const kind of ['packaged', 'dev'] as const) {
     const first: Sample[] = []
     const again: Sample[] = []
     for (let i = 0; i < RUNS; i++) {
-      const profile = mkdtempSync(join(tmpdir(), 'hopline-bench-start-'))
+      const profile = mkdtempSync(join(tmpdir(), 'netaira-bench-start-'))
       try {
         first.push(await once(kind, profile))
         again.push(await once(kind, profile))

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { REDACT_RULESET_VERSION } from '@hopline/guard'
+import { REDACT_RULESET_VERSION } from '@netaira/guard'
 import Database from 'better-sqlite3'
 import { migrate, MIGRATIONS, openDb, type DB } from '../src/main/db'
 import {
@@ -138,7 +138,7 @@ describe('Verify integrity', () => {
     expect(await audit.verify()).toMatchObject({ ok: false, brokenId: 3 })
   })
 
-  it('a row inserted outside Hopline Terminal (no hash) is reported', async () => {
+  it('a row inserted outside Netaira (no hash) is reported', async () => {
     const { db, audit } = filled(2)
     db.prepare(`INSERT INTO audit (ts, session_name, host, source, command, kind, decision, reason) VALUES (1, 'x', 'h', 'agent', 'show clock', 'read', 'executed', 'ok')`).run()
     expect(await audit.verify()).toMatchObject({ ok: false, rows: 2, brokenId: 3, problem: expect.stringMatching(/no hash/) })
@@ -187,7 +187,7 @@ describe('the chain migration', () => {
   })
 
   it('chains a populated log from before 1.5 once, in id order, and restores the triggers exactly', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-chain-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-chain-'))
     const file = join(dir, 'hopline.db')
     const old = new Database(file)
     migrate(old, chainStep)
@@ -280,7 +280,7 @@ describe('export', () => {
     const out = await exportAuditLog(db, 'md')
     let text = ''
     for await (const c of out.chunks) text += c
-    expect(text).toContain('# Hopline Terminal audit log')
+    expect(text).toContain('# Netaira audit log')
     expect(text).toContain('Chain intact')
     expect(text).toContain(`\`${out.head}\``)
     expect(text).toContain('show run \\| include &lt;script&gt;')
@@ -291,11 +291,11 @@ describe('export', () => {
 
   it('audit:export saves through the save dialog (0o600), audits itself, and the new row continues the chain', async () => {
     const { db, audit } = filled(3)
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-audit-export-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-audit-export-'))
     let asked = ''
     const h = trustHandlers({ egress: {} as never, policy: PolicyService.none(), audit, saveFile: async (name) => ((asked = name), join(dir, name)) })
     const r = (await h['audit:export']!.fn('jsonl' as never, {} as never)) as AuditExportResult
-    expect(asked).toMatch(/^hopline-audit-\d{4}-\d{2}-\d{2}\.jsonl$/)
+    expect(asked).toMatch(/^netaira-audit-\d{4}-\d{2}-\d{2}\.jsonl$/)
     expect(r).toMatchObject({ file: join(dir, asked), rows: 3, verified: true })
     expect(readFileSync(r.file!, 'utf8').trimEnd().split('\n')).toHaveLength(4)
     if (process.platform !== 'win32') expect(statSync(r.file!).mode & 0o777).toBe(0o600)

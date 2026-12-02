@@ -22,7 +22,7 @@ export function CaptureChat() {
     if (!view || busy || !configured) return
     const question = draft.trim() || 'What stands out in this capture? Cite the frames that support your findings.'
     void packetTask('Analyzing capture…', async () => {
-      const answer = await window.hopline.packets.ask({ id: view.id, page: view.page, frame: selectedFrame, question })
+      const answer = await window.netaira.packets.ask({ id: view.id, page: view.page, frame: selectedFrame, question })
       usePackets.setState((s) => ({ chatTurns: [...s.chatTurns, { id: crypto.randomUUID(), question, answer }] }))
       setDraft('')
     })
@@ -31,7 +31,7 @@ export function CaptureChat() {
   return <section aria-label="Capture conversation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => {
     if (e.key !== 'Escape' || !busy || e.defaultPrevented) return
     e.preventDefault()
-    void window.hopline.packets.cancel()
+    void window.netaira.packets.cancel()
   }}>
     <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
       {view && <><div className="min-w-0 flex-1"><strong className="block truncate text-sm" title={view.name}>{view.name}</strong>
@@ -45,7 +45,7 @@ export function CaptureChat() {
         : 'Capture ready. Ask about a protocol, conversation or failure.'}</p>}
       {chatTurns.map((turn) => <div key={turn.id} className="space-y-2"><div className="whitespace-pre-wrap font-medium">{turn.question}</div><Markdown text={turn.answer} /></div>)}
       {error && <p role="alert" className="whitespace-pre-wrap text-danger">{error}</p>}
-      {busy && <ChatLiveProgress subscribe={window.hopline.packets.onProgress} model={asking} verb={asking ? 'Thinking' : stage.replace(/…$/, '') || 'Working'} hint="Esc to stop" />}
+      {busy && <ChatLiveProgress subscribe={window.netaira.packets.onProgress} model={asking} verb={asking ? 'Thinking' : stage.replace(/…$/, '') || 'Working'} hint="Esc to stop" />}
     </div>
     {latest && view && !busy && <WorkspaceFollowUp
       question="Given this capture finding, which saved device should I check next, and what should I look for?"
@@ -58,7 +58,7 @@ export function CaptureChat() {
       <Input aria-label="Question about attached capture" placeholder="Ask about this capture…" value={draft} maxLength={2000} disabled={!view || busy} onChange={(e) => setDraft(e.target.value)} />
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-fg-muted">Asking shares sampled frame metadata. Payloads stay local.</span>
-        {busy ? <Button size="sm" onClick={() => void window.hopline.packets.cancel()}>Cancel</Button> : configured
+        {busy ? <Button size="sm" onClick={() => void window.netaira.packets.cancel()}>Cancel</Button> : configured
           ? <Button type="submit" size="sm" variant="primary" disabled={!view}>{draft.trim() ? 'Send' : 'Analyze capture'}</Button>
           : <Button size="sm" onClick={() => openSettings('assistant')}>Connect AI…</Button>}
       </div>

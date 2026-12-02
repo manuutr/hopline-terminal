@@ -5,7 +5,7 @@ set -euo pipefail
 # Grant them to one Electron binary (by absolute path) on the disposable runner, so it runs with the
 # sandbox on: the e2e Electron, and the packaged app for the release smoke test.
 bin=$(realpath "$1")
-name=${2:-hopline-ci-electron}
+name=${2:-netaira-ci-electron}
 if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] &&
    [[ $(< /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
   sudo apparmor_parser --replace <<PROFILE

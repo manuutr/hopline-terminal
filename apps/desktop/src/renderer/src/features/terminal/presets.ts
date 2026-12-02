@@ -1,7 +1,7 @@
 import type { TermColors } from '@shared/ux'
 
-/** Fixed Hopline palettes in terminal ANSI order. */
-export const HOPLINE_PRESETS = [
+/** Fixed Netaira palettes in terminal ANSI order. */
+export const NETAIRA_PRESETS = [
   {
     id: 'cobalt', label: 'Cobalt',
     colors: {

@@ -6,7 +6,7 @@
  * go to main, both under an ack window so neither side buffers more than WINDOW bytes, however
  * large the file.
  */
-import { classify, isPlatform, redact } from '@hopline/guard'
+import { classify, isPlatform, redact } from '@netaira/guard'
 import { directoryCommand, parseScpDirectory, type ScpDirectoryEntry } from '@shared/scp-directory'
 import { policyRefusal } from './guard-check'
 import { cleanTerminalText } from '@shared/cli'
@@ -30,7 +30,7 @@ import {
   sftpStatMaybe,
   sftpUnlink,
   type SshTransport
-} from '@hopline/transports'
+} from '@netaira/transports'
 import type { FilesInfo, FilesOp, RemoteEntry } from '@shared/files'
 import { FILE_PREVIEW_LIMIT, remoteBase, type FilePreview } from '@shared/files'
 import type { HostToMain, XferSpec } from '@shared/host-protocol'

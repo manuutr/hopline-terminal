@@ -4,10 +4,10 @@ import { expect, test } from './fixtures'
 
 /**
  * Screen reader mode and the accessible buffer view (Phase 6, docs/ACCESSIBILITY.md). A screen
- * reader is faked with HOPLINE_E2E_SCREEN_READER=1 (dev e2e builds only): no desktop reports one.
+ * reader is faked with NETAIRA_E2E_SCREEN_READER=1 (dev e2e builds only): no desktop reports one.
  */
 
-const clip = (page: Page) => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())
+const clip = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control+Shift'
 
 /** Record every announcement of the polite region with its time. */
@@ -22,16 +22,16 @@ async function recordAnnouncements(page: Page): Promise<void> {
 const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: { t: number; text: string }[] }).__said)
 
 test.describe('with a screen reader running', () => {
-  test.use({ hopEnv: { HOPLINE_E2E_SCREEN_READER: '1' } })
+  test.use({ hopEnv: { NETAIRA_E2E_SCREEN_READER: '1' } })
 
   test('the mode is offered, never forced; output is announced politely, throttled, and a flood is summarised', async ({ hop }) => {
     const { page } = hop
     const offer = page.getByText('Screen reader detected')
     await expect(offer).toBeVisible()
     // Not on until the user says so.
-    expect((await page.evaluate(() => window.hopline.settings.get())).termScreenReader).toBe(false)
+    expect((await page.evaluate(() => window.netaira.settings.get())).termScreenReader).toBe(false)
     await page.getByRole('button', { name: 'Turn on' }).click()
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.settings.get())).termScreenReader).toBe(true)
+    await expect.poll(async () => (await page.evaluate(() => window.netaira.settings.get())).termScreenReader).toBe(true)
     await expect(page.getByTestId('sr-announcer')).toHaveAttribute('aria-live', 'polite')
 
     await hop.connect('core-sw1')
@@ -54,7 +54,7 @@ test.describe('with a screen reader running', () => {
     await page.keyboard.press(`${mod}+K`)
     await page.getByRole('combobox', { name: 'Command palette' }).fill('>Turn off screen reader')
     await page.keyboard.press('Enter')
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.settings.get())).termScreenReader).toBe(false)
+    await expect.poll(async () => (await page.evaluate(() => window.netaira.settings.get())).termScreenReader).toBe(false)
     await page.locator('.xterm').first().click()
     const n = (await said(page)).length
     await page.keyboard.type('show clock\r')
@@ -80,7 +80,7 @@ test('accessible buffer view: plain text, jump by command, find, copy a range an
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(hop.termText).toMatch(/GigabitEthernet1\/0\/2[\s\S]*core-sw1#\s*$/)
   const blocks = () =>
-    page.evaluate(() => (window as unknown as { __hoplineTest: { blocks: () => { command: string }[] } }).__hoplineTest.blocks().map((b) => b.command))
+    page.evaluate(() => (window as unknown as { __netairaTest: { blocks: () => { command: string }[] } }).__netairaTest.blocks().map((b) => b.command))
   // The tracker sees a prompt once output has been quiet for a moment; a person types the next
   // command after that, so the test does too (under a loaded run it would otherwise type first).
   await expect.poll(blocks).toEqual(expect.arrayContaining(['show ip interface brief']))

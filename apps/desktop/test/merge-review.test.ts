@@ -34,7 +34,7 @@ async function profile() {
 const base = { port: 22, protocol: 'ssh' as const, platform: 'iosxe' as const, username: 'admin', logToFile: false, notes: '', options: {}, folderId: null }
 const prefs = (r: Repo) => JSON.parse(r.getSetting('prefs') ?? '{}') as Record<string, unknown>
 
-describe('#2 a hostile .hopline cannot retarget a known session', () => {
+describe('#2 a hostile .netaira cannot retarget a known session', () => {
   it('detaches the credential, lists it, withholds the host key and ignores security settings', async () => {
     const a = await profile()
     const cred = await a.repo.saveCredential({ name: 'prod', username: 'admin', kind: 'password', secret: 'pw' })

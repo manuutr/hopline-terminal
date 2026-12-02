@@ -70,9 +70,9 @@ let subscribed = false
  * once, so closing or quitting never waits for main's timeout.
  */
 export function installFlushHandler(): void {
-  if (subscribed || typeof window === 'undefined' || !window.hopline?.scrollback?.onFlush) return
+  if (subscribed || typeof window === 'undefined' || !window.netaira?.scrollback?.onFlush) return
   subscribed = true
-  window.hopline.scrollback.onFlush(() => flushAll())
+  window.netaira.scrollback.onFlush(() => flushAll())
 }
 
 /** Register a tab's immediate save; returns the unregister function. */

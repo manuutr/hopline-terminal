@@ -13,7 +13,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Hopline design tokens.
+ * Netaira design tokens.
  * Raw values live on :root / .dark; Tailwind utilities map to them via @theme inline,
  * so every component reads semantic names (bg-surface, text-fg-muted, border-line).
  * One accent ("signal" teal). Status colors (ok/warn/danger) are reserved for state.
@@ -737,7 +737,7 @@
 }
 /*
  * Toasts: a floating card on the overlay surface, 8 px radius, the shadow ring as the only edge,
- * Hopline durations instead of Sonner's 400 ms. Higher specificity than Sonner's injected sheet.
+ * Netaira durations instead of Sonner's 400 ms. Higher specificity than Sonner's injected sheet.
  */
 [data-sonner-toaster] [data-sonner-toast][data-styled=true] {
   border: 0;

@@ -2,7 +2,7 @@ import { createContext, runInContext } from 'node:vm'
 import { z } from 'zod'
 
 /**
- * Client-side output filters (F5b). The device gets the plain command; Hopline filters what came
+ * Client-side output filters (F5b). The device gets the plain command; Netaira filters what came
  * back, the same way on every vendor (IOS has no `| tail`, many platforms have no `| count`).
  *
  * Order: grep (with before/after context, invert, ignoreCase) → count or head → tail.
@@ -35,7 +35,7 @@ export type OutputFilter = z.infer<typeof OutputFilter>
 export const FILTER_SCHEMA = {
   type: 'object',
   description:
-    'Optional. Filter the captured output locally in Hopline Terminal before you see it, on any vendor. The device receives only the plain command.',
+    'Optional. Filter the captured output locally in Netaira before you see it, on any vendor. The device receives only the plain command.',
   properties: {
     tail: { type: 'integer', description: 'Keep only the last N lines (after grep). 1 to 10000.' },
     head: { type: 'integer', description: 'Keep only the first N lines (after grep). 1 to 10000.' },

@@ -1,4 +1,4 @@
-/* summon: Ask Hopline (docs/design/SUMMON.md). Plain CSS on the design tokens. */
+/* summon: Ask Netaira (docs/design/SUMMON.md). Plain CSS on the design tokens. */
 
 /* Above the terminal and its hints, below the scrim and dialogs. */
 .summon-layer { z-index: 30; }

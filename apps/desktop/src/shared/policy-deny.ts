@@ -1,5 +1,5 @@
-import { isPlatform, type Platform } from '@hopline/guard'
-import { canonicalize, PROFILES, type ModeId } from '@hopline/cli-model'
+import { isPlatform, type Platform } from '@netaira/guard'
+import { canonicalize, PROFILES, type ModeId } from '@netaira/cli-model'
 
 /**
  * The team policy's extra blocked commands (docs/POLICY.md), merged into the deny-list in main
@@ -72,11 +72,11 @@ function matches(cand: Candidate, pat: string[]): boolean {
 
 /**
  * An invalid policy file fails closed (main/policy/policy.ts FAIL_CLOSED): this rule, under "all",
- * refuses every command Hopline sends, on every platform and on a device not identified yet. It
+ * refuses every command Netaira sends, on every platform and on a device not identified yet. It
  * cannot come from a policy file (patterns are printable ASCII).
  */
 export const POLICY_INVALID_RULE = '\u0000policy-invalid'
-const INVALID_REFUSAL = 'blocked by team policy (the policy file is invalid, so Hopline Terminal sends no commands; ask your administrator to fix it)'
+const INVALID_REFUSAL = 'blocked by team policy (the policy file is invalid, so Netaira sends no commands; ask your administrator to fix it)'
 
 /**
  * Commands that print the whole configuration (or a saved copy, a diff or a candidate of it), per

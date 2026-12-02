@@ -1,7 +1,7 @@
 import { connect } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import type { WebContents } from 'electron'
-import { Forwards, listenHost } from '@hopline/transports'
+import { Forwards, listenHost } from '@netaira/transports'
 import type { AuditEntry } from '../src/main/db/audit'
 import type { FilesHost } from '../src/main/files/service'
 import { ForwardService } from '../src/main/files/forwards'

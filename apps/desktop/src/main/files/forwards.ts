@@ -1,7 +1,7 @@
 /**
  * Port forwards, in main: which forwards a tab has (saved on the session, or added live from the
  * tab menu), validation, the audit, and status events to the window that owns the tab. The
- * listeners and channels themselves live in the session host (`Forwards` in @hopline/transports),
+ * listeners and channels themselves live in the session host (`Forwards` in @netaira/transports),
  * so they survive reconnects; live forwards are kept here too, so a session-host restart brings
  * them back.
  */

@@ -1,6 +1,6 @@
 # Liveness and inline AI (1.4)
 
-The owner wants Hopline to feel like 2027 software: alive, and with AI close to the work. This builds on [PREMIUM-POLISH.md](PREMIUM-POLISH.md). The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold. There is one teal accent. Nothing uses sparkles or emoji. Since 1.4 the AI presence surfaces here (the live orb, the inline chips, the composer focus ring and the "assistant at the wheel" rail) use the AI hues and liquid glass under the limits in [VISUAL-DIRECTION.md, "AI colour and glass (1.4)"](VISUAL-DIRECTION.md#ai-colour-and-glass-14). Safety surfaces are the loudest thing on screen. The terminal text never moves; chips and bars are chrome laid over it.
+The owner wants Netaira to feel like 2027 software: alive, and with AI close to the work. This builds on [PREMIUM-POLISH.md](PREMIUM-POLISH.md). The rules in [VISUAL-DIRECTION.md](VISUAL-DIRECTION.md) still hold. There is one teal accent. Nothing uses sparkles or emoji. Since 1.4 the AI presence surfaces here (the live orb, the inline chips, the composer focus ring and the "assistant at the wheel" rail) use the AI hues and liquid glass under the limits in [VISUAL-DIRECTION.md, "AI colour and glass (1.4)"](VISUAL-DIRECTION.md#ai-colour-and-glass-14). Safety surfaces are the loudest thing on screen. The terminal text never moves; chips and bars are chrome laid over it.
 
 ## What "alive" means here
 
@@ -23,7 +23,7 @@ The owner wants Hopline to feel like 2027 software: alive, and with AI close to 
 | 7 | **Error chip.** A block whose output has a CLI error gets an always-visible `Explain · Fix` chip at the error line (not only on hover). Explain asks why. Fix asks for a correction, which arrives as a normal proposal. | Inline AI |
 | 8 | **Selection chip.** Selecting one or more full lines and holding still for 300 ms shows `Ask · Explain` at the end of the selection, with the popover motion. | Inline AI |
 | 9 | **Suggestion governor and setting.** The rules above, shared by chips 5, 7 and 8. | Inline AI |
-| 10 | **Explain intents.** `hopline:explain` carries `intent: 'explain' \| 'why-error' \| 'fix' \| 'summarize'`. Each intent gets its own prompt, and the user's question is shown as typed. | Assistant |
+| 10 | **Explain intents.** `netaira:explain` carries `intent: 'explain' \| 'why-error' \| 'fix' \| 'summarize'`. Each intent gets its own prompt, and the user's question is shown as typed. | Assistant |
 | 11 | **Live status line.** The thinking dots are replaced by `● Reading show ip bgp summary on R1 · 4.2s · Esc to stop`. The verb comes from the current step, and the timer updates every 100 ms. | Assistant |
 | 12 | **Step timeline.** Each tool step is a 28 px row with ○ ● ✓ ✕ ⏸, the command, the device, the duration and the bytes. Read-only steps start collapsed. Proposals and blocked steps start expanded, with the guard's reason. Fleet uses the same rows and the same streaming answer as the panel. | Assistant |
 | 13 | **Watch that breathes.** A countdown to the next read, a one-shot mark when a read lands, numeric deltas with a sparkline, and **Ask AI** on Watch changes and the Change check report. | Device |

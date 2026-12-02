@@ -9,7 +9,7 @@
  *
  *   node scripts/docs/optimize-png.mjs [inDir] [outDir]
  *
- * Defaults: inDir = $HOPLINE_GUIDE_RAW or <tmp>/hopline-guide-raw (what
+ * Defaults: inDir = $NETAIRA_GUIDE_RAW or <tmp>/netaira-guide-raw (what
  * apps/desktop/e2e/capture/guide.capture.shots.ts writes), outDir = docs/guide/img.
  * Files whose name starts with "_" (failed capture steps) are skipped.
  *
@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const inDir = resolve(process.argv[2] ?? process.env['HOPLINE_GUIDE_RAW'] ?? join(tmpdir(), 'hopline-guide-raw'))
+const inDir = resolve(process.argv[2] ?? process.env['NETAIRA_GUIDE_RAW'] ?? join(tmpdir(), 'netaira-guide-raw'))
 const outDir = resolve(process.argv[3] ?? join(root, 'docs/guide/img'))
 const WIDTH = 1440
 const LIMIT = 300 * 1024

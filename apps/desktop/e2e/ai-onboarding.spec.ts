@@ -23,7 +23,7 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await setup.getByRole('button', { name: 'Connect' }).click()
   await expect(page.getByTestId('ai-connect-status')).toHaveAttribute('data-code', 'invalid_key')
   await expect(page.getByTestId('ai-connect-status')).toHaveText(/Invalid API key/)
-  expect((await page.evaluate(() => window.hopline.settings.get())).hasApiKey).toBe(false)
+  expect((await page.evaluate(() => window.netaira.settings.get())).hasApiKey).toBe(false)
 
   // No credits: also specific.
   await setup.getByLabel('API key').fill('sk-ant-e2e-nocredit-0000')
@@ -39,7 +39,7 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await expect(page.getByTestId('ai-provider')).toHaveText('Opus 5.5')
 
   // The window only ever learns "configured" and the last 4 characters.
-  const s = await page.evaluate(() => window.hopline.settings.get())
+  const s = await page.evaluate(() => window.netaira.settings.get())
   expect(s).toMatchObject({ hasApiKey: true, aiConfigured: true, apiKeyLast4: 'wxyz', aiProvider: 'anthropic', aiModel: 'claude-opus-5-5' })
   expect(JSON.stringify(s)).not.toContain(GOOD_KEY)
   // The key was used by main against the fake API (and the question went with it).
@@ -52,7 +52,7 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await expect(page.getByTestId('ai-intro')).toBeVisible()
   await page.getByTestId('ai-intro').getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.getByTestId('ai-intro')).toHaveCount(0)
-  expect((await page.evaluate(() => window.hopline.settings.get())).aiIntroDismissed).toBe(true)
+  expect((await page.evaluate(() => window.netaira.settings.get())).aiIntroDismissed).toBe(true)
 
   // Settings → Assistant shows the saved key by its last 4 and tests the stored key.
   // The provider chip opens the model picker; its last button opens Settings.
@@ -102,7 +102,7 @@ test('local model (Ollama): discover models, connect, and a run with a local out
   expect(await hop.termText()).not.toMatch(/\| tail|tail 3/)
   // What the model saw: filtered, labelled.
   const chats = hop.llm.ollama.requests.filter((r) => r.path === '/api/chat' && (r.body as { stream?: boolean }).stream !== false)
-  expect(JSON.stringify(chats.at(-1)!.body)).toMatch(/\[Hopline Terminal filter last 3 lines: showing last 3 of \d+ lines\]/)
+  expect(JSON.stringify(chats.at(-1)!.body)).toMatch(/\[Netaira filter last 3 lines: showing last 3 of \d+ lines\]/)
 })
 
 test('the grep time budget holds inside Electron main (ReDoS bound is real in the shipped runtime)', async ({ hop }) => {
@@ -197,7 +197,7 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await expect(settings.getByRole('combobox', { name: other + ' model', exact: true })).toHaveText(/second-model/)
     await settings.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(settings).toHaveCount(0)
-    const saved = await page.evaluate(() => window.hopline.settings.get())
+    const saved = await page.evaluate(() => window.netaira.settings.get())
     expect(saved.aiProvider).toBe(other.toLowerCase())
     expect(saved.aiConfigured).toBe(false)
     expect([saved.openaiModel, saved.geminiModel].sort()).toEqual(['lab-model', 'second-model'])

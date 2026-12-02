@@ -1,4 +1,4 @@
-import type { ModeId, PlatformId } from '@hopline/cli-model'
+import type { ModeId, PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
 import { LiveHarvest, reconcileLine, screenMode, suggest, type Suggestion } from '../../lib/autocomplete'
 

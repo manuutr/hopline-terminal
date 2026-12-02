@@ -201,7 +201,7 @@ export type HostAsk =
 
 export type HostAuthAnswer = { auth: AuthSpec; jump: AuthSpec[] } | { error: string }
 
-/** The device rejected the previous answer (see Prompter in @hopline/transports). */
+/** The device rejected the previous answer (see Prompter in @netaira/transports). */
 export interface PromptRetry {
   attempt: number
   of: number

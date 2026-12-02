@@ -10,7 +10,7 @@ import type { MessagePortMain } from 'electron'
 import type { AuthSpec, HostAsk, HostAuthAnswer, HostToMain, MainToHost, OpenSpec } from '@shared/host-protocol'
 import { verify } from '@shared/verdict'
 import { detectPrompt, execute } from './executor'
-import { RawTcpTransport, SerialTransport, SshTransport, TelnetTransport, listSerialPorts, type Prompter, type SshAuth } from '@hopline/transports'
+import { RawTcpTransport, SerialTransport, SshTransport, TelnetTransport, listSerialPorts, type Prompter, type SshAuth } from '@netaira/transports'
 import { SERIAL_DEFAULTS } from '@shared/types'
 import { HostTab, type TabPort } from './tab'
 import type { TabModem } from './modem'
@@ -249,7 +249,7 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
     case 'exec-cancel':
       execs.get(m.id)?.abort()
       return
-    // ---- files and forwards (session-host/files.ts, @hopline/transports forward.ts)
+    // ---- files and forwards (session-host/files.ts, @netaira/transports forward.ts)
     case 'files': {
       const files = tabs.get(m.tabId)?.files
       if (!files) return err(m.id, new Error('Files need an SSH session'))

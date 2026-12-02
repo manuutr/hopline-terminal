@@ -3,7 +3,7 @@ import { dialogText } from './dialog-text'
 /**
  * Where a session's stored credential goes (P8 C-L1, review H1/H2): protocol, host and port, and
  * for SSH every jump hop in order, by id and the hop's current host and port, the way `retargets()`
- * treats a .hopline file. A new or changed hop is a new destination: the hop could answer the
+ * treats a .netaira file. A new or changed hop is a new destination: the hop could answer the
  * tunnelled connection itself. `lookup` gives the sessions as they are, or as they will be after a
  * write.
  */

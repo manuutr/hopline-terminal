@@ -34,7 +34,7 @@ const item =
   'flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none'
 
 /**
- * A downloaded update (quiet: it installs when Hopline quits, never with sessions open), or a new
+ * A downloaded update (quiet: it installs when Netaira quits, never with sessions open), or a new
  * version this install cannot apply itself (deb/rpm, unsigned macOS): Settings has the Update
  * button where a matching installer exists, the release page otherwise.
  */
@@ -42,7 +42,7 @@ function UpdateItem(): React.JSX.Element | null {
   const u = usePrivacy((s) => s.update?.state)
   if (u?.kind === 'ready')
     return (
-      <Tooltip label={`Hopline Terminal ${u.version} installs when you quit. It never restarts while sessions are open.`} side="top">
+      <Tooltip label={`Netaira ${u.version} installs when you quit. It never restarts while sessions are open.`} side="top">
         <button data-testid="update-ready" className={item} onClick={() => openSettings('privacy')}>
           <ArrowUpCircle className="size-3" /> {UPDATE_READY_TEXT}
         </button>
@@ -52,7 +52,7 @@ function UpdateItem(): React.JSX.Element | null {
     return (
       <Tooltip label="Downloaded and matching the release checksum. Open Settings to install it." side="top">
         <button data-testid="update-fetched" className={item} onClick={() => openSettings('privacy')}>
-          <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} downloaded
+          <ArrowUpCircle className="size-3" /> Netaira {u.version} downloaded
         </button>
       </Tooltip>
     )
@@ -60,15 +60,15 @@ function UpdateItem(): React.JSX.Element | null {
     return (
       <Tooltip label="Open Settings to download and install it." side="top">
         <button data-testid="update-available" className={item} onClick={() => openSettings('privacy')}>
-          <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} available
+          <ArrowUpCircle className="size-3" /> Netaira {u.version} available
         </button>
       </Tooltip>
     )
   if (u?.kind === 'available')
     return (
-      <Tooltip label="Install it the way you installed Hopline Terminal (package manager or download)." side="top">
-        <button data-testid="update-available" className={item} onClick={() => (u.url ? void window.hopline.links.open(u.url) : openSettings('privacy'))}>
-          <ArrowUpCircle className="size-3" /> Hopline Terminal {u.version} available
+      <Tooltip label="Install it the way you installed Netaira (package manager or download)." side="top">
+        <button data-testid="update-available" className={item} onClick={() => (u.url ? void window.netaira.links.open(u.url) : openSettings('privacy'))}>
+          <ArrowUpCircle className="size-3" /> Netaira {u.version} available
         </button>
       </Tooltip>
     )
@@ -168,7 +168,7 @@ export function StatusBar(): React.JSX.Element {
   }
   const toggleReadOnly = async () => {
     if (!settings || readOnlyLocked) return
-    try { useUi.getState().setSettings(await window.hopline.settings.update({ aiReadOnly: !settings.aiReadOnly })) }
+    try { useUi.getState().setSettings(await window.netaira.settings.update({ aiReadOnly: !settings.aiReadOnly })) }
     catch (err) { notifyError('Could not change read-only mode', err) }
   }
   const model = settings?.aiConfigured ? providerLabel(settings) : null
@@ -230,7 +230,7 @@ export function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
       {vault?.mode === 'session' && (
-        <Tooltip label="Session-only vault: saved passwords and keys are forgotten when Hopline Terminal quits. Set a master password in Settings → Security." side="top">
+        <Tooltip label="Session-only vault: saved passwords and keys are forgotten when Netaira quits. Set a master password in Settings → Security." side="top">
           <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSettings('vaultMode')}>
             <TriangleAlert className="size-3" /> secrets not saved
           </button>
@@ -241,7 +241,7 @@ export function StatusBar(): React.JSX.Element {
           <button
             aria-label={vault.locked ? 'Unlock vault' : 'Lock vault'}
             className={cn(item, vault.locked && 'text-warn hover:text-warn')}
-            onClick={() => (vault.locked ? openUnlock() : void window.hopline.vault.lock())}
+            onClick={() => (vault.locked ? openUnlock() : void window.netaira.vault.lock())}
           >
             {vault.locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
             {vault.locked ? 'locked' : 'vault'}

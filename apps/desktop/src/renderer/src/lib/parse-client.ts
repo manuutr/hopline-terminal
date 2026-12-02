@@ -3,8 +3,8 @@
  * past it is abandoned by terminating the worker (a runaway regex can't be interrupted any other
  * way); the next request starts a fresh one.
  */
-import type { ParseResult } from '@hopline/parsers'
-import { findTemplate } from '@hopline/parsers/match'
+import type { ParseResult } from '@netaira/parsers'
+import { findTemplate } from '@netaira/parsers/match'
 import type { ParseRequest } from './parse.worker'
 
 export const PARSE_BUDGET_MS = 1500
@@ -16,7 +16,7 @@ let seq = 0
 const pending = new Map<number, { resolve: (r: ParseResult | null) => void; timer: ReturnType<typeof setTimeout> }>()
 
 function spawn(): Worker {
-  const w = new Worker(new URL('./parse.worker.ts', import.meta.url), { type: 'module', name: 'hopline-textfsm' })
+  const w = new Worker(new URL('./parse.worker.ts', import.meta.url), { type: 'module', name: 'netaira-textfsm' })
   w.onmessage = (e: MessageEvent<{ id: number; result: ParseResult | null }>) => {
     const p = pending.get(e.data.id)
     if (!p) return

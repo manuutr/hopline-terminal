@@ -163,7 +163,7 @@ describe('JSONL progress', () => {
 describe('subscription turns stream progress', () => {
   const fixture = async () => {
     const db = openDb(':memory:')
-    const root = await mkdtemp(join(tmpdir(), 'hopline-progress-'))
+    const root = await mkdtemp(join(tmpdir(), 'netaira-progress-'))
     const key = new DataKey()
     key.setKey(randomBytes(32))
     const settings = new SettingsService(new Repo(db), key)
@@ -261,7 +261,7 @@ describe('subscription turns stream progress', () => {
   it('the answer stream holds back a possible tool fence and whitespace, and only adds what is new', () => {
     const out: string[] = []
     const a = new AnswerStream((t) => out.push(t))
-    for (const d of ['  Hi', ' there', '\n`', '``hop', 'line-tool-calls\n[]', '\n```']) a.push(d)
+    for (const d of ['  Hi', ' there', '\n`', '``net', 'aira-tool-calls\n[]', '\n```']) a.push(d)
     expect(out).toEqual(['Hi', ' there'])
     expect(a.rest('Hi there')).toBe('')
     const b = new AnswerStream(() => {})

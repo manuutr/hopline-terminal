@@ -61,7 +61,7 @@ export function AssistantSection({
   const runTest = async () => {
     setTest({ kind: 'testing', label: ollama ? `Asking ${form.ollamaModel || 'the model'}…` : 'Checking with a minimal request…' })
     const result = await runCheck(() =>
-      window.hopline.ai.test(
+      window.netaira.ai.test(
         ollama
           ? { provider: 'ollama', model: form.ollamaModel, endpoint, ...(insecure && acked ? { insecureAck: true } : {}) }
           : { provider: form.aiProvider, model: model.trim(), key: apiKey.trim() || undefined }
@@ -124,7 +124,7 @@ export function AssistantSection({
                 className="font-mono"
               />
             )}
-            {vaultMode === 'session' && <div className="mt-1.5 text-2xs text-warn">Session-only vault: a key saved here is forgotten when Hopline Terminal quits. Set a master password under Security, or set {form.aiProvider.toUpperCase()}_API_KEY.</div>}
+            {vaultMode === 'session' && <div className="mt-1.5 text-2xs text-warn">Session-only vault: a key saved here is forgotten when Netaira quits. Set a master password under Security, or set {form.aiProvider.toUpperCase()}_API_KEY.</div>}
             {vaultLocked && <div className="mt-1.5 text-2xs text-warn">The vault is locked: unlock it to change the key.</div>}
           </Row>
           <Row k="aiModel" label="Model" hint={`Use a model with function calling at ${cloud.host}.`}>
@@ -216,14 +216,14 @@ function InlineHintsRow(): React.JSX.Element {
 }
 
 /**
- * Ask Hopline's optional trigger (docs/design/SUMMON.md): two quick presses of Ctrl (⌘ on macOS) on
+ * Ask Netaira's optional trigger (docs/design/SUMMON.md): two quick presses of Ctrl (⌘ on macOS) on
  * their own. Off by default; a per-machine preference applied at once (features/summon/prefs.ts).
  */
 function DoubleTapRow(): React.JSX.Element {
   const on = useSyncExternalStore(subscribeSummonPrefs, doubleTapEnabled)
   const label = isMac ? 'Double-tap ⌘ to ask' : 'Double-tap Ctrl to ask'
   return (
-    <Row k="summonDoubleTap" label={label} hint="Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Hopline. Nothing is sent to the device.">
+    <Row k="summonDoubleTap" label={label} hint="Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device.">
       <Toggle label={label} checked={on} onChange={setDoubleTap} />
     </Row>
   )

@@ -16,7 +16,7 @@ let mainJs: string
 const children: ChildProcess[] = []
 
 beforeAll(async () => {
-  work = mkdtempSync(join(tmpdir(), 'hopline-tftp-proc-'))
+  work = mkdtempSync(join(tmpdir(), 'netaira-tftp-proc-'))
   const entry = join(work, 'entry.ts')
   const runtime = resolve(__dirname, '../src/tftp-host/runtime.ts')
   writeFileSync(entry, `import { nodeLink, realClock, runHost } from ${JSON.stringify(runtime)}\nrunHost(nodeLink(), { clock: realClock, exit: (c) => process.exit(c), heartbeatMs: 60_000 })\n`)

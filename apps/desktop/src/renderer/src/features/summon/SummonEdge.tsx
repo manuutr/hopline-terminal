@@ -7,7 +7,7 @@ export type EdgePhase = 'listening' | 'thinking' | 'answered'
 
 /**
  * Edge presence (docs/design/SUMMON.md), the Siri edge: a thin ring in the AI hues on the pane's
- * border with a soft glow falling inward, while Ask Hopline is up. Listening: a faint ring, the glow
+ * border with a soft glow falling inward, while Ask Netaira is up. Listening: a faint ring, the glow
  * breathing. Thinking: the colours flow around the edge (a compositor rotate, no JS frames).
  * Answered: one bright beat, then it fades. High contrast keeps one solid accent ring; reduced
  * motion keeps it still. Clipped to the pane, and it never takes a pointer event.

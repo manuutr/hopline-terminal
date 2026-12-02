@@ -1,10 +1,10 @@
-<h1><img src="docs/media/hopline-wordmark.svg" alt="Hopline Terminal" width="100%"></h1>
+<h1><img src="docs/media/netaira-wordmark.svg" alt="Netaira" width="100%"></h1>
 
 **A desktop workbench for network engineers.** Connect to routers, switches and firewalls over SSH, Telnet or serial. Compare the same check across vendors, inspect a packet capture offline, or ask an optional assistant to gather evidence. Each finding stays with the device, command or frame that produced it.
 
-[Download Hopline Terminal 1.6.0](https://github.com/manuutr/hopline-terminal/releases/tag/v1.6.0) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
+[Download Netaira 1.6.0](https://github.com/manuutr/netaira/releases/tag/v1.6.0) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
 
-[![Hopline Terminal workspace showing the saved border switch, its live IOS XE terminal, and a local assistant checking two BGP peers](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
+[![Netaira workspace showing the saved border switch, its live IOS XE terminal, and a local assistant checking two BGP peers](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
 
 *One BGP peer is idle and its uplink is administratively down. Follow the circuit investigation by opening the screenshot.*
 
@@ -33,15 +33,15 @@ The four device walkthroughs use reconstructed incidents over loopback SSH. The 
 
 ## Install
 
-| Platform | Hopline Terminal 1.6.0 |
+| Platform | Netaira 1.6.0 |
 | --- | --- |
-| Windows 10/11 x64 | [Windows installer](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-win-x64.exe) |
-| Windows 11 on Arm | [Windows installer (Arm)](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-win-arm64.exe) |
-| Linux x86-64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-x86_64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-amd64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-x86_64.rpm) |
-| Linux arm64 | [AppImage](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-arm64.AppImage) · [Debian package](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-arm64.deb) · [RPM package](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-aarch64.rpm) |
-| macOS | [Apple Silicon DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-mac-arm64.dmg) · [Intel DMG](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/Hopline-Terminal-1.6.0-mac-x64.dmg) |
+| Windows 10/11 x64 | [Windows installer](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-win-x64.exe) |
+| Windows 11 on Arm | [Windows installer (Arm)](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-win-arm64.exe) |
+| Linux x86-64 | [AppImage](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-x86_64.AppImage) · [Debian package](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-amd64.deb) · [RPM package](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-x86_64.rpm) |
+| Linux arm64 | [AppImage](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-arm64.AppImage) · [Debian package](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-arm64.deb) · [RPM package](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-linux-aarch64.rpm) |
+| macOS | [Apple Silicon DMG](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-mac-arm64.dmg) · [Intel DMG](https://github.com/manuutr/netaira/releases/download/v1.6.0/Hopline-Terminal-1.6.0-mac-x64.dmg) |
 
-The Mac apps are signed with an Apple Developer ID and notarized. The Windows installers are not signed yet (signing through SignPath Foundation is in progress), and the Linux packages are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/hopline-terminal/releases/download/v1.6.0/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
+The Mac apps are signed with an Apple Developer ID and notarized. The Windows installers are not signed yet (signing through SignPath Foundation is in progress), and the Linux packages are unsigned. Compare your file with the release checksum before opening it. [SHA-256 checksums](https://github.com/manuutr/netaira/releases/download/v1.6.0/SHA256SUMS.txt) · [Verification and updates](docs/guide/getting-started.md#check-the-download)
 
 Windows code signing will be provided by [SignPath.io](https://about.signpath.io), with a certificate by the [SignPath Foundation](https://signpath.org).
 
@@ -52,32 +52,32 @@ A fresh install opens with an empty inventory. Choose **Add host…**, enter a d
 Install Git, Node.js 24.11 or later, and npm 11. To build the same source as the release, open a shell on the OS you want to package for and run the following.
 
 ```sh
-git clone --branch v1.6.0 https://github.com/manuutr/hopline-terminal.git
-cd hopline-terminal
+git clone --branch v1.6.0 https://github.com/manuutr/netaira.git
+cd netaira
 npm ci
 npm run build
 ```
 
-`npm run build` writes the production app to `apps/desktop/out/`. The first desktop launch fetches the pinned Electron runtime. Run `npm run preview -w @hopline/desktop -- --skipBuild` to open it, or use one of these commands to create an installer in `apps/desktop/release/`.
+`npm run build` writes the production app to `apps/desktop/out/`. The first desktop launch fetches the pinned Electron runtime. Run `npm run preview -w @netaira/desktop -- --skipBuild` to open it, or use one of these commands to create an installer in `apps/desktop/release/`.
 
 | Build machine | Command | Output |
 | --- | --- | --- |
-| Windows x64 | `npm run dist:win -w @hopline/desktop` | NSIS installer |
-| Windows on Arm (arm64) | `npm run dist:win:arm64 -w @hopline/desktop` | NSIS installer |
-| Linux x86-64 | `npm run dist:linux -w @hopline/desktop` | AppImage |
-| Linux arm64 | `npm run dist:linux:all:arm64 -w @hopline/desktop` | AppImage, deb and rpm (needs `rpmbuild`) |
-| macOS with Xcode command-line tools | `npm run dist:mac -w @hopline/desktop` | Apple Silicon and Intel DMG and ZIP files |
+| Windows x64 | `npm run dist:win -w @netaira/desktop` | NSIS installer |
+| Windows on Arm (arm64) | `npm run dist:win:arm64 -w @netaira/desktop` | NSIS installer |
+| Linux x86-64 | `npm run dist:linux -w @netaira/desktop` | AppImage |
+| Linux arm64 | `npm run dist:linux:all:arm64 -w @netaira/desktop` | AppImage, deb and rpm (needs `rpmbuild`) |
+| macOS with Xcode command-line tools | `npm run dist:mac -w @netaira/desktop` | Apple Silicon and Intel DMG and ZIP files |
 
 For development, clone the default branch and use `npm run dev` after `npm ci`. Choose **Open the simulator lab** from the command palette to try a local device. [Platform setup and tests](docs/contributing/development.md) · [Signing credentials](docs/SIGNING.md)
 
 ## What reaches the model
 
-Hopline Terminal replaces recognized device identities and interface descriptions with temporary aliases. For example, `Gi0/1  up  up  Acme payroll uplink` can reach the model as `Gi0/1  up  up  label-3-a194ef`. Interface IDs, route prefixes and link state stay useful for diagnosis. Other addresses and unfamiliar output can still identify a network. Choose an on-device model for investigations that must stay on the machine. With request logging enabled, **What left this machine** shows the provider payload. [Privacy guide](docs/guide/privacy.md#assistant-requests)
+Netaira replaces recognized device identities and interface descriptions with temporary aliases. For example, `Gi0/1  up  up  Acme payroll uplink` can reach the model as `Gi0/1  up  up  label-3-a194ef`. Interface IDs, route prefixes and link state stay useful for diagnosis. Other addresses and unfamiliar output can still identify a network. Choose an on-device model for investigations that must stay on the machine. With request logging enabled, **What left this machine** shows the provider payload. [Privacy guide](docs/guide/privacy.md#assistant-requests)
 
 ## Contribute
 
-A synthetic command transcript with the original columns and spacing makes a good first contribution. Include the platform, command and rows that show the problem. Report vulnerabilities through the private channel in the security policy. [How to contribute](CONTRIBUTING.md) · [Share a CLI fixture](https://github.com/manuutr/hopline-terminal/issues/new?template=cli-output.yml) · [Security policy](SECURITY.md)
+A synthetic command transcript with the original columns and spacing makes a good first contribution. Include the platform, command and rows that show the problem. Report vulnerabilities through the private channel in the security policy. [How to contribute](CONTRIBUTING.md) · [Share a CLI fixture](https://github.com/manuutr/netaira/issues/new?template=cli-output.yml) · [Security policy](SECURITY.md)
 
-Hopline Terminal’s own code uses Apache 2.0. The bundled Wiregasm decoder uses GPL-2.0-or-later. [Decoder source, license and build instructions](third_party/wiregasm/README.md)
+Netaira’s own code uses Apache 2.0. The bundled Wiregasm decoder uses GPL-2.0-or-later. [Decoder source, license and build instructions](third_party/wiregasm/README.md)
 
 [Documentation index](docs/README.md) · [Architecture](docs/contributing/architecture.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Apache 2.0 license](LICENSE)

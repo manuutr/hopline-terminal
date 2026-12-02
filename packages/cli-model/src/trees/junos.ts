@@ -94,7 +94,7 @@ const EXEC: Entry[] = [
   D('clear {ospf|ospf3|isis|ldp|rsvp|arp|ethernet-switching|security|ipv6|route|lacp|log|mpls} ...', undefined, { reason: 'resets protocol or forwarding state' }),
   B('clear system ...', undefined, { reason: '"clear system" cancels commits or kills login sessions' }),
   C('configure', 'Manipulate software configuration information', { enters: 'config' }),
-  // Hopline's own wrapper: a private candidate never commits other users' work.
+  // Netaira's own wrapper: a private candidate never commits other users' work.
   C('configure private', 'Work in a private candidate configuration', { enters: 'config' }),
   B('configure {exclusive|dynamic|batch} ...', undefined, { reason: 'exclusive/dynamic/batch configuration modes lock or discard other users\' work' }),
   C('edit', 'Edit configuration (alias of configure)', { enters: 'config' }),

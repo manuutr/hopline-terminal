@@ -44,7 +44,7 @@ describe.runIf(posix)('sync writes never follow a planted path', () => {
     await s.enable(syncDir, 'sync-passphrase', false)
     s.stop()
     expect(readFileSync(victim, 'utf8')).toBe('IMPORTANT')
-    expect(readFileSync(join(syncDir, SYNC_FILE)).subarray(0, 40).toString()).toContain('hopline-export')
+    expect(readFileSync(join(syncDir, SYNC_FILE)).subarray(0, 40).toString()).toContain('netaira-export')
     // No tmp file is left behind.
     expect(readdirSync(syncDir).filter((f) => f.endsWith('.tmp') && f !== SYNC_FILE + '.tmp')).toEqual([])
     p.db.close()

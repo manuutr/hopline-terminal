@@ -5,7 +5,7 @@
  *   cd apps/desktop && npx electron-vite build
  *   npx playwright test -c e2e/capture/playwright.capture.config.ts
  *
- * Reuses e2e/fixtures.ts: Electron runs off-screen (HOPLINE_HIDDEN) against the multi-vendor
+ * Reuses e2e/fixtures.ts: Electron runs off-screen (NETAIRA_HIDDEN) against the multi-vendor
  * simulator. Every shot is taken in dark and light at a 1440x900 content size and written to
  * docs/design/screens/<name>-<theme>.png. A failing step is logged and skipped, never fatal.
  */
@@ -15,13 +15,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { makeEosDevice, makeIosDevice, startSim } from '../../../../packages/simulator/src/index.ts'
-import { expect, showSessions, sizeWindow, stubDialogs, test, treeRow, type Hopline } from '../fixtures'
+import { expect, showSessions, sizeWindow, stubDialogs, test, treeRow, type Netaira } from '../fixtures'
 
-const OUT = process.env['HOPLINE_SHOTS_OUT'] ?? join(__dirname, '../../../../docs/design/screens')
+const OUT = process.env['NETAIRA_SHOTS_OUT'] ?? join(__dirname, '../../../../docs/design/screens')
 mkdirSync(OUT, { recursive: true })
 
 type H = {
-  hopline: {
+  netaira: {
     sessions: {
       list: () => Promise<{ sessions: { id: string; name: string; credentialId: string | null }[]; folders: { id: string; name: string }[] }>
       save: (s: unknown) => Promise<{ id: string }>
@@ -42,7 +42,7 @@ async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
     localStorage.setItem('hopline.theme', t)
     document.documentElement.classList.toggle('dark', t === 'dark')
     document.documentElement.style.colorScheme = t
-    window.dispatchEvent(new CustomEvent('hopline:theme', { detail: t }))
+    window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
   }, theme)
 }
 
@@ -79,7 +79,7 @@ async function step(page: Page, name: string, fn: () => Promise<void>): Promise<
 const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(name) }).first()
 
 /** Answer the password prompt if it shows (no keychain), then wait for the device prompt. */
-async function login(hop: Hopline, re: RegExp): Promise<void> {
+async function login(hop: Netaira, re: RegExp): Promise<void> {
   const pw = hop.page.locator('[role=dialog] input[type=password]')
   await expect.poll(async () => (await pw.isVisible()) || re.test(await hop.termText())).toBe(true)
   if (await pw.isVisible()) {
@@ -93,7 +93,7 @@ async function login(hop: Hopline, re: RegExp): Promise<void> {
 async function seedTree(page: Page, ports: { ios: number; eos: number }): Promise<void> {
   await page.evaluate(
     async (p: { ios: number; eos: number }) => {
-      const h = (window as unknown as H).hopline
+      const h = (window as unknown as H).netaira
       const { sessions, folders } = await h.sessions.list()
       const lab = folders.find((f) => f.name === 'Lab (simulator)')!
       const cred = sessions.find((s) => s.name === 'core-sw1')?.credentialId ?? null
@@ -386,7 +386,7 @@ test('capture: settings, session and credential dialogs, password prompt, vault'
   await step(page, 'password-prompt', async () => {
     await page.evaluate(
       async (port: number) => {
-        const h = (window as unknown as H).hopline
+        const h = (window as unknown as H).netaira
         await h.sessions.save({ folderId: null, name: 'lab-ask-pw', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })
       },
       hop.sims.ios.port
@@ -421,7 +421,7 @@ test('capture: settings, session and credential dialogs, password prompt, vault'
     await page.waitForTimeout(5000) // let the "Master password set" toast leave
     await showSessions(page)
     await page.getByText('core-sw1', { exact: true }).first().dblclick()
-    const dlg = page.getByRole('dialog', { name: 'Unlock Hopline Terminal' })
+    const dlg = page.getByRole('dialog', { name: 'Unlock Netaira' })
     await expect(dlg).toBeVisible()
     await snap(page, '17-vault-unlock')
     await dlg.getByLabel('Master password').fill('nope')
@@ -440,7 +440,7 @@ test('capture: empty tree (no sessions)', async ({ hop }) => {
     await page.keyboard.press('Escape')
     await page.evaluate(
       async () => {
-        const h = (window as unknown as H).hopline
+        const h = (window as unknown as H).netaira
         const { sessions, folders } = await h.sessions.list()
         for (const s of sessions) await h.sessions.remove(s.id)
         for (const f of folders) await h.sessions.removeFolder(f.id).catch(() => {})
@@ -522,7 +522,7 @@ test('capture: AI onboarding (F2) and local output filters (F5b)', async ({ hop 
       { tools: [{ name: 'run_show_command', arguments: { command: 'show interfaces', reason: 'errors', filter: { grep: 'line protocol|input errors', ignoreCase: true } } }] },
       { text: 'Gi1/0/2 went **down** at the last log entries; no input errors elsewhere.' }
     )
-    await page.evaluate((url) => window.hopline.ai.connect({ provider: 'ollama', model: 'qwen3:8b', endpoint: url }), hop.llm.ollama.url)
+    await page.evaluate((url) => window.netaira.ai.connect({ provider: 'ollama', model: 'qwen3:8b', endpoint: url }), hop.llm.ollama.url)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
     await size(app, page)
@@ -563,8 +563,8 @@ test('capture: disruptive card, auto-detect toast, Set-platform dialog', async (
 
   await step(page, 'disruptive-card', async () => {
     hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'clear ip bgp *', reason: 'reset the BGP sessions' } }] }, { text: 'BGP sessions were reset.' })
-    await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
-    await page.evaluate((url) => window.hopline.ai.connect({ provider: 'ollama', model: 'qwen3:8b', endpoint: url }), hop.llm.ollama.url)
+    await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+    await page.evaluate((url) => window.netaira.ai.connect({ provider: 'ollama', model: 'qwen3:8b', endpoint: url }), hop.llm.ollama.url)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
     await size(app, page)
@@ -585,7 +585,7 @@ test('capture: keyboard, palette help, snippets, button bar, multi-device', asyn
   const { app, page } = hop
   await size(app, page)
   const save = (s: Record<string, unknown>) =>
-    page.evaluate((x) => (window as unknown as { hopline: { snippets: { save: (s: unknown) => Promise<unknown> } } }).hopline.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
+    page.evaluate((x) => (window as unknown as { netaira: { snippets: { save: (s: unknown) => Promise<unknown> } } }).netaira.snippets.save({ mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true, ...x }), s)
 
   await step(page, 'keyboard-settings', async () => {
     await page.keyboard.press('Control+Shift+Comma')
@@ -635,7 +635,7 @@ test('capture: keyboard, palette help, snippets, button bar, multi-device', asyn
     await snap(page, '85-snippet-variables')
   })
   // Changes and uploads need read-only mode off since 0.5.1 (it covers every automated send).
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await step(page, 'snippet-confirm', async () => {
     await bar.getByRole('button', { name: 'Describe port' }).click()
     await page.getByRole('combobox', { name: 'interface' }).fill('GigabitEthernet1/0/2')
@@ -688,7 +688,7 @@ test('capture: keyboard, palette help, snippets, button bar, multi-device', asyn
     await expect(dlg.getByLabel('Confirm the configuration change')).toBeVisible()
     await snap(page, '93-send-preview-confirm')
   })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: true }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: true }))
 })
 
 test('capture: files panel (SFTP, SCP), transfer conflict, port forwarding', async ({ hop }) => {
@@ -698,12 +698,12 @@ test('capture: files panel (SFTP, SCP), transfer conflict, port forwarding', asy
   const ios = await startSim({ device: makeIosDevice(), port: 0, files: { scp: true } })
   const echo = createServer((s) => s.pipe(s))
   await new Promise<void>((r) => echo.listen(0, '127.0.0.1', () => r()))
-  const local = mkdtempSync(join(tmpdir(), 'hopline-capture-files-'))
+  const local = mkdtempSync(join(tmpdir(), 'netaira-capture-files-'))
   const img = join(local, 'EOS-4.32.2F.swi')
   writeFileSync(img, Buffer.alloc(3_000_000, 9))
   await page.evaluate(
     async (p) => {
-      const h = (window as unknown as H).hopline
+      const h = (window as unknown as H).netaira
       const base = { folderId: null, host: '127.0.0.1', protocol: 'ssh', username: 'admin', credentialId: null, logToFile: false, notes: '' }
       await h.sessions.save({ ...base, name: 'leaf-files', port: p.eos, platform: 'eos', options: { ssh: { forwards: [{ id: 'f1', kind: 'L', bindHost: '127.0.0.1', bindPort: 0, destHost: '127.0.0.1', destPort: p.echo, label: 'mgmt web' }, { id: 'f2', kind: 'D', bindHost: '127.0.0.1', bindPort: 0 }, { id: 'f3', kind: 'L', bindHost: '0.0.0.0', bindPort: 0, destHost: '10.0.0.5', destPort: 22 }] } } })
       await h.sessions.save({ ...base, name: 'edge-scp', port: p.ios, platform: 'ios', options: {} })
@@ -723,7 +723,7 @@ test('capture: files panel (SFTP, SCP), transfer conflict, port forwarding', asy
   }
 
   // Changes and uploads need read-only mode off since 0.5.1 (it covers every automated send).
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await step(page, 'files-sftp', async () => {
     await openTab('leaf-files', /dist-eos1[#>]\s*$/)
     await menu(/Files/)
@@ -783,7 +783,7 @@ test('capture: files panel (SFTP, SCP), transfer conflict, port forwarding', asy
   await ios.close()
   echo.close()
   rmSync(local, { recursive: true, force: true })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: true }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: true }))
 })
 
 test('capture: command blocks and the TextFSM table view', async ({ hop }) => {
@@ -859,7 +859,7 @@ test('capture: config backups (history, diff, schedules)', async ({ hop }) => {
   })
   await step(page, 'backups-schedules', async () => {
     await page.evaluate(async () => {
-      const h = window.hopline
+      const h = window.netaira
       const { folders } = await h.sessions.list()
       const lab = folders.find((f) => f.name === 'Lab (simulator)')!
       await h.backups.saveSchedule({ kind: 'folder', target: lab.id, cadence: 'daily', weekday: 1, time: '02:30', enabled: true })

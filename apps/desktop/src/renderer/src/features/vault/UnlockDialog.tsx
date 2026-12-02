@@ -7,7 +7,7 @@ import { notifyError } from '@/lib/connect'
 import { useUi } from '@/store'
 
 /** Open the unlock dialog (status bar, settings, or main asking for a stored secret). */
-export const openUnlock = (): void => void window.dispatchEvent(new Event('hopline:unlock'))
+export const openUnlock = (): void => void window.dispatchEvent(new Event('netaira:unlock'))
 
 /**
  * After the user declined to unlock while a saved layout opens, its other terminals would each ask
@@ -18,7 +18,7 @@ let quietUntil = 0
 export const quietUnlockRequests = (until: number): void => void (quietUntil = until)
 
 /** Fired when the unlock dialog closes, unlocked or not. */
-export const UNLOCK_CLOSED = 'hopline:unlock-closed'
+export const UNLOCK_CLOSED = 'netaira:unlock-closed'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
@@ -38,14 +38,14 @@ export function UnlockDialog(): React.JSX.Element | null {
 
   useEffect(() => {
     const show = () => setOpen(true)
-    window.addEventListener('hopline:unlock', show)
-    const off = window.hopline.vault.onUnlockRequest(() => {
-      if (Date.now() < quietUntil) return void window.hopline.vault.skipUnlock()
+    window.addEventListener('netaira:unlock', show)
+    const off = window.netaira.vault.onUnlockRequest(() => {
+      if (Date.now() < quietUntil) return void window.netaira.vault.skipUnlock()
       setRequested(true)
       setOpen(true)
     })
     return () => {
-      window.removeEventListener('hopline:unlock', show)
+      window.removeEventListener('netaira:unlock', show)
       off()
     }
   }, [])
@@ -64,7 +64,7 @@ export function UnlockDialog(): React.JSX.Element | null {
     setOpen(false)
     setPw('')
     setError(null)
-    if (requested) void window.hopline.vault.skipUnlock()
+    if (requested) void window.netaira.vault.skipUnlock()
     setRequested(false)
     window.dispatchEvent(new Event(UNLOCK_CLOSED))
   }
@@ -75,7 +75,7 @@ export function UnlockDialog(): React.JSX.Element | null {
     const attempt = pw
     setPw('')
     try {
-      const info = await window.hopline.vault.unlock(attempt)
+      const info = await window.netaira.vault.unlock(attempt)
       useUi.getState().set({ vault: info })
       setRequested(false)
       setOpen(false)
@@ -94,7 +94,7 @@ export function UnlockDialog(): React.JSX.Element | null {
         e.preventDefault()
         input.current?.focus()
       }}
-      title="Unlock Hopline Terminal"
+      title="Unlock Netaira"
       description={requested ? 'A connection needs a stored password or key.' : 'Your saved passwords and keys are protected by your master password.'}
       footer={
         <>
@@ -166,8 +166,8 @@ export function MasterPasswordForm({ open, onDone, title, intro, change }: { ope
     setError(null)
     try {
       const info = change
-        ? await window.hopline.vault.changePassword(current, pw)
-        : await window.hopline.vault.setMode({ mode: 'master', password: pw, ...(vault?.mode === 'master' ? { current } : {}) })
+        ? await window.netaira.vault.changePassword(current, pw)
+        : await window.netaira.vault.setMode({ mode: 'master', password: pw, ...(vault?.mode === 'master' ? { current } : {}) })
       toast.success(change ? 'Master password changed' : 'Master password set', { description: 'Saved passwords and keys are now protected by it.' })
       done(info)
     } catch (e) {
@@ -178,8 +178,8 @@ export function MasterPasswordForm({ open, onDone, title, intro, change }: { ope
   }
   const sessionOnly = async () => {
     try {
-      done(await window.hopline.vault.setMode({ mode: 'session' }))
-      toast('Session-only', { description: 'Passwords you save are kept in memory and forgotten when Hopline Terminal quits.' })
+      done(await window.netaira.vault.setMode({ mode: 'session' }))
+      toast('Session-only', { description: 'Passwords you save are kept in memory and forgotten when Netaira quits.' })
     } catch (e) {
       notifyError('Could not change the vault', e)
     }
@@ -212,7 +212,7 @@ export function MasterPasswordForm({ open, onDone, title, intro, change }: { ope
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
           <p>
             This system has no secure keychain ({vault?.backend || 'none'}). Set a master password to keep saved passwords and keys encrypted on disk, or choose
-            session only to keep them in memory until Hopline Terminal quits.
+            session only to keep them in memory until Netaira quits.
           </p>
         </div>
       )}
@@ -256,13 +256,13 @@ export function MasterPasswordForm({ open, onDone, title, intro, change }: { ope
 
 /** Keep the renderer's vault state current, and report activity for auto-lock (throttled). */
 export function wireVault(): () => void {
-  const offChange = window.hopline.vault.onChange((info) => useUi.getState().set({ vault: info }))
+  const offChange = window.netaira.vault.onChange((info) => useUi.getState().set({ vault: info }))
   let last = 0
   const activity = () => {
     const now = Date.now()
     if (now - last < 15_000) return
     last = now
-    window.hopline.vault.touch()
+    window.netaira.vault.touch()
   }
   const opts = { capture: true, passive: true } as const
   window.addEventListener('keydown', activity, opts)

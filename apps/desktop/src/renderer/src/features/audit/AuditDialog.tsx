@@ -95,7 +95,7 @@ export function AuditDialog(): React.JSX.Element {
   const runVerify = async () => {
     setVerify({ busy: true })
     try {
-      setVerify({ busy: false, result: await window.hopline.audit.verify() })
+      setVerify({ busy: false, result: await window.netaira.audit.verify() })
     } catch (e) {
       setVerify(null)
       toast.error('Could not verify the audit log', { description: errorText(e) })
@@ -105,7 +105,7 @@ export function AuditDialog(): React.JSX.Element {
   const exportLog = async (format: AuditExportFormat) => {
     setExporting(true)
     try {
-      const r = await window.hopline.audit.exportTo(format)
+      const r = await window.netaira.audit.exportTo(format)
       if (r.file) {
         toast.success(`Exported ${r.rows.toLocaleString('en-US')} row${r.rows === 1 ? '' : 's'}`, { description: r.verified ? `${r.file}. Head hash ${r.head?.slice(0, 16)}…` : `${r.file}. The chain is broken: the file says where.` })
         void list.reload()
@@ -116,7 +116,7 @@ export function AuditDialog(): React.JSX.Element {
       setExporting(false)
     }
   }
-  const list = useLoad(() => window.hopline.audit.list(2000), [], open)
+  const list = useLoad(() => window.netaira.audit.list(2000), [], open)
   const rows: AuditRow[] = list.data ?? []
   const load = list.reload
 
@@ -131,7 +131,7 @@ export function AuditDialog(): React.JSX.Element {
       open={open}
       onOpenChange={(o) => !o && useUi.getState().set({ auditOpen: false })}
       title="AI audit log"
-      description="Every command Hopline Terminal sent or tried to send for you, including blocked, refused and rejected ones. Append-only, and each row is linked to the one before it by hash."
+      description="Every command Netaira sent or tried to send for you, including blocked, refused and rejected ones. Append-only, and each row is linked to the one before it by hash."
       className="w-[min(1100px,96vw)]"
       footer={
         <>

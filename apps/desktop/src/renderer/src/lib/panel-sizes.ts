@@ -35,7 +35,7 @@ export function savePanelSize(id: string, px: number, min: number): void {
   }
 }
 
-const RESET_EVENT = 'hopline:panel-sizes-reset'
+const RESET_EVENT = 'netaira:panel-sizes-reset'
 
 /** Forget every remembered size; open panels go back to their default size at once. */
 export function resetPanelSizes(): void {

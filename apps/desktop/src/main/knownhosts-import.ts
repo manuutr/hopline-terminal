@@ -6,7 +6,7 @@ import type { Repo } from './db/repo'
 import { parseKnownHosts } from './knownhosts'
 
 /**
- * Merge the user's OpenSSH known_hosts into Hopline's trust store. Never overrides a key Hopline
+ * Merge the user's OpenSSH known_hosts into Netaira's trust store. Never overrides a key Netaira
  * already trusts for a host: a differing key is reported as a conflict instead.
  */
 export async function importOpenSshKnownHosts(repo: Repo, file = join(homedir(), '.ssh', 'known_hosts')): Promise<KnownHostsImport> {
@@ -18,7 +18,7 @@ export async function importOpenSshKnownHosts(repo: Repo, file = join(homedir(),
   }
   const parsed = parseKnownHosts(text)
   const result: KnownHostsImport = { added: 0, alreadyKnown: 0, conflicts: [], hashed: parsed.hashed, skipped: parsed.skipped, file }
-  // Keys Hopline trusted on its own before this import.
+  // Keys Netaira trusted on its own before this import.
   const before = new Map<string, string[]>()
   for (const e of parsed.entries) {
     const k = `${e.host}:${e.port}`

@@ -178,7 +178,7 @@ describe('executor pages only at a quiet pager prompt (R2-Low 6)', () => {
     // Ctrl-Shift-6, then Ctrl-C (exec mode), each given time to bring the prompt back.
     expect(tab.sent).toEqual(['ping 10.0.0.2 repeat 100000\r', '\x1e', '\x03'])
     expect(r.error).toMatch(/Ctrl-Shift-6, then Ctrl-C and no prompt came back/)
-    // The user gets the input back; Hopline types nothing until the prompt is back.
+    // The user gets the input back; Netaira types nothing until the prompt is back.
     expect(tab.lock).toBeNull()
     const refused = await execute(tab, 'iosxe', 'show clock', opts)
     expect(refused.error).toMatch(/previous command \("ping 10\.0\.0\.2 repeat 100000"\) may still be running/)

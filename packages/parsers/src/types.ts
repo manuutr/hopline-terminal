@@ -1,5 +1,5 @@
 /**
- * Public API of @hopline/parsers. STABLE: workstream A (multi-device runs) and the desktop app
+ * Public API of @netaira/parsers. STABLE: workstream A (multi-device runs) and the desktop app
  * consume these shapes. Add fields; never rename or change the meaning of existing ones.
  */
 

@@ -34,7 +34,7 @@ describe('ux IPC: main picks and reads the file; a renderer never names a path',
     await expect(call(uxHandlers(store, lab, pickers(bad)), 'ux:themes:import')).rejects.toThrow()
 
     const ok = join(dir, 'ok.json')
-    writeFileSync(ok, JSON.stringify({ hoplineTheme: 1, ...theme }))
+    writeFileSync(ok, JSON.stringify({ netairaTheme: 1, ...theme }))
     const parsed = (await call(uxHandlers(store, lab, pickers(ok)), 'ux:themes:import')) as { theme?: { label: string } }
     expect(JSON.stringify(parsed)).toContain('Harbor / night')
     // Nothing is kept until the user keeps it.
@@ -46,14 +46,14 @@ describe('ux IPC: main picks and reads the file; a renderer never names a path',
     const out = join(dir, 'out.json')
     const h = uxHandlers(mem(), lab, { ...pickers(null), saveTheme: async (n) => ((asked = n), out) })
     expect(await call(h, 'ux:themes:export', theme)).toBe(true)
-    expect(asked).toBe('Harbor-night.hopline-theme.json')
-    expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ hoplineTheme: 1, id: 'custom-harbor', term: { background: '#123456' } })
+    expect(asked).toBe('Harbor-night.netaira-theme.json')
+    expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ netairaTheme: 1, id: 'custom-harbor', term: { background: '#123456' } })
     expect(await call(uxHandlers(mem(), lab, pickers(null, null)), 'ux:themes:export', theme)).toBe(false)
   })
 
   it('every write is validated: a bad theme, an unknown override key or a bad onboarding shape is refused', async () => {
     const h = uxHandlers(mem(), lab, pickers(null))
-    expect(() => h['ux:themes:set']!.schema.parse([{ ...theme, id: 'hopline' }])).toThrow()
+    expect(() => h['ux:themes:set']!.schema.parse([{ ...theme, id: 'netaira' }])).toThrow()
     expect(() => h['ux:themes:export']!.schema.parse({ ...theme, term: { ...term, background: 'red' } })).toThrow()
     // aiReadOnly is never a per-host setting.
     expect(() => h['ux:overrides:set']!.schema.parse({ folders: { f: { aiReadOnly: false } }, sessions: {} })).toThrow()
@@ -85,10 +85,10 @@ describe('ux IPC: highlight rules', () => {
     const store = mem()
     const h = uxHandlers(store, lab, { ...pickers(out), saveRules: async (n) => ((asked = n), out) })
     expect(await call(h, 'ux:rules:export', [{ id: 'mine', name: 'Core / ACLs', rules: [rule] }])).toBe(true)
-    expect(asked).toBe('Core-ACLs.hopline-rules.json')
+    expect(asked).toBe('Core-ACLs.netaira-rules.json')
     const file = JSON.parse(readFileSync(out, 'utf8'))
     const { id: _id, ...plain } = rule
-    expect(file).toEqual({ hoplineHighlightRules: 1, sets: [{ name: 'Core / ACLs', rules: [plain] }] })
+    expect(file).toEqual({ netairaHighlightRules: 1, sets: [{ name: 'Core / ACLs', rules: [plain] }] })
     const sets = (await call(h, 'ux:rules:import')) as { id: string; name: string; rules: { id: string; pattern: string }[] }[]
     expect(sets).toHaveLength(1)
     expect(sets[0]!.id).toMatch(/^set-[0-9a-f]{8}$/)
@@ -102,11 +102,11 @@ describe('ux IPC: highlight rules', () => {
     const evil = join(dir, 'evil.json')
     const bad = { ...rule, match: 'regex', pattern: '(\\w+\\s?)+$' }
     delete (bad as { id?: string }).id
-    writeFileSync(evil, JSON.stringify({ hoplineHighlightRules: 1, sets: [{ name: 'Evil', rules: [{ ...bad, pattern: 'ok' }, bad] }] }))
+    writeFileSync(evil, JSON.stringify({ netairaHighlightRules: 1, sets: [{ name: 'Evil', rules: [{ ...bad, pattern: 'ok' }, bad] }] }))
     await expect(call(uxHandlers(mem(), lab, pickers(evil)), 'ux:rules:import')).rejects.toThrow(/Rule 2 in Evil: A group cannot be repeated/)
     const other = join(dir, 'other.json')
-    writeFileSync(other, JSON.stringify({ hoplineTheme: 1 }))
-    await expect(call(uxHandlers(mem(), lab, pickers(other)), 'ux:rules:import')).rejects.toThrow(/not a Hopline Terminal highlight rules file/)
+    writeFileSync(other, JSON.stringify({ netairaTheme: 1 }))
+    await expect(call(uxHandlers(mem(), lab, pickers(other)), 'ux:rules:import')).rejects.toThrow(/not a Netaira highlight rules file/)
     const big = join(dir, 'big.json')
     writeFileSync(big, 'x'.repeat(256 * 1024 + 1))
     await expect(call(uxHandlers(mem(), lab, pickers(big)), 'ux:rules:import')).rejects.toThrow(/too large/)

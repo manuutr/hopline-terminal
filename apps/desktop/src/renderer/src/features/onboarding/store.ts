@@ -19,14 +19,14 @@ interface OnboardingStore {
 }
 
 /** Write through to main; the store is the truth for this window. */
-const persist = (s: OnboardingState) => void window.hopline.ux.onboarding.set(s).catch(() => {})
+const persist = (s: OnboardingState) => void window.netaira.ux.onboarding.set(s).catch(() => {})
 
 export const useOnboarding = create<OnboardingStore>((set, get) => ({
   state: ONBOARDING_DEFAULT,
   loaded: false,
   expanded: false,
   load: async () => {
-    const state = await window.hopline.ux.onboarding.get()
+    const state = await window.netaira.ux.onboarding.get()
     set({ state, loaded: true })
   },
   finishSteps: () => {

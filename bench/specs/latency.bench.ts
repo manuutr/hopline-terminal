@@ -13,8 +13,8 @@ async function installProbe(page: Page, tabId: string): Promise<void> {
   await page.evaluate((id) => {
     type Term = import('@xterm/xterm').Terminal
     type Key = { ch: string; t: number; recv?: number }
-    const term = (window as unknown as { __hoplineTest: { raw: (id: string) => Term } }).__hoplineTest.raw(id)
-    const api = (window as unknown as { hopline: { term: { onData: (cb: (t: string, d: string) => void) => void } } }).hopline.term
+    const term = (window as unknown as { __netairaTest: { raw: (id: string) => Term } }).__netairaTest.raw(id)
+    const api = (window as unknown as { netaira: { term: { onData: (cb: (t: string, d: string) => void) => void } } }).netaira.term
     const st = { samples: [] as number[], recv: [] as number[], parsed: [] as number[], pending: [] as Key[] }
     ;(window as unknown as { __lat: typeof st }).__lat = st
     // Capture phase: the browser's own event timestamp, before any app handler runs.
@@ -62,11 +62,11 @@ async function typeSamples(page: Page, n: number): Promise<{ total: number[]; re
 }
 
 const write = (page: Page, tab: string, d: string) =>
-  page.evaluate(([id, data]) => (window as unknown as { hopline: { term: { write: (t: string, d: string) => void } } }).hopline.term.write(id, data), [tab, d] as const)
+  page.evaluate(([id, data]) => (window as unknown as { netaira: { term: { write: (t: string, d: string) => void } } }).netaira.term.write(id, data), [tab, d] as const)
 
 for (const want of ['webgl', 'dom'] as const) {
   test(`input latency (${want})`, async () => {
-    const l = await lab({ renderer: want, env: want === 'webgl' ? { HOPLINE_GPU: '1' } : {} })
+    const l = await lab({ renderer: want, env: want === 'webgl' ? { NETAIRA_GPU: '1' } : {} })
     try {
       const flooder = await l.open()
       const tab = await l.open()

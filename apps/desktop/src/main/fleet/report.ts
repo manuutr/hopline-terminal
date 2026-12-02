@@ -1,4 +1,4 @@
-import { redact } from '@hopline/guard'
+import { redact } from '@netaira/guard'
 import { z } from 'zod'
 import type { FleetReport } from '@shared/fleet'
 import type { ToolSpec } from '../llm/types'

@@ -1,5 +1,5 @@
-import { classify, fingerprint, probeCommand, type Evidence } from '@hopline/guard'
-import { PROFILES, type PlatformId } from '@hopline/cli-model'
+import { classify, fingerprint, probeCommand, type Evidence } from '@netaira/guard'
+import { PROFILES, type PlatformId } from '@netaira/cli-model'
 import { cleanTerminalText, LOGIN_PROMPT, promptState } from '@shared/cli'
 
 /** What a tab has observed passively (HostTab.observed). */

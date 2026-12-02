@@ -103,7 +103,7 @@ export type TftpStatus =
       quiet: boolean
     }
 
-/** window.hopline.tftp: no call names a path (the folder is main's own). */
+/** window.netaira.tftp: no call names a path (the folder is main's own). */
 export interface TftpApi {
   interfaces(): Promise<TftpInterface[]>
   /** The active tab's direct addresses, when the calling window owns it. */

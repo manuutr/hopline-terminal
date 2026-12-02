@@ -57,7 +57,7 @@ export interface CommandPlan {
   /** Why it is blocked, refused or needs confirmation, in words for the user. */
   reason: string
   lines: PlanLine[]
-  /** Lines Hopline adds around a configuration change on this platform (configure terminal … end). */
+  /** Lines Netaira adds around a configuration change on this platform (configure terminal … end). */
   wrapper?: { before: string[]; after: string[] }
   /** Disruptive: the device hostname the user must type to approve. */
   confirm?: string

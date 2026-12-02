@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Columns3, Copy, MoreHorizontal, Search, X } from 'l
 import { DropdownMenu as DM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../lib/notify'
-import type { Cell } from '@hopline/parsers'
+import type { Cell } from '@netaira/parsers'
 import { writeClipboard } from '../lib/clipboard'
 import { cellText, compareCells, toDelimited, type TableDiff } from '../lib/table'
 import { Button } from './Button'

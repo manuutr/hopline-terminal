@@ -1,4 +1,4 @@
-import { fetchNetBox, type FetchLike, type ImportResult } from '@hopline/importers'
+import { fetchNetBox, type FetchLike, type ImportResult } from '@netaira/importers'
 import type { NetBoxFetchRequest, NetBoxSource } from '@shared/types'
 import type { Repo, SecretCipher } from '../db/repo'
 

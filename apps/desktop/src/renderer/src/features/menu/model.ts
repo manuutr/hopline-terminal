@@ -111,7 +111,7 @@ export function runMenuCommand(c: { id?: unknown; arg?: unknown }): boolean {
 let wired = false
 /** Keep main's copy of the menu current and run what it sends back. */
 export function wireMenu(): () => void {
-  if (wired || !window.hopline?.menu) return () => {}
+  if (wired || !window.netaira?.menu) return () => {}
   wired = true
   let timer = 0
   let sent = ''
@@ -122,7 +122,7 @@ export function wireMenu(): () => void {
     const json = JSON.stringify(snap)
     if (json === sent) return
     sent = json
-    void window.hopline.menu.setState(snap).catch(() => {})
+    void window.netaira.menu.setState(snap).catch(() => {})
   }
   const schedule = () => {
     if (!timer) timer = window.setTimeout(push, 150)
@@ -136,17 +136,17 @@ export function wireMenu(): () => void {
     useMulti.subscribe((s, prev) => { if (s.open !== prev.open || s.step !== prev.step) schedule() }),
     useTrust.subscribe(schedule),
     subscribeActions(schedule),
-    window.hopline.menu.onCommand((c) => void runMenuCommand(c))
+    window.netaira.menu.onCommand((c) => void runMenuCommand(c))
   ]
   // e2e only: deliver a command the way a native menu click does.
-  if (window.hopline.testMode) (window as unknown as { __hoplineMenu?: typeof runMenuCommand }).__hoplineMenu = runMenuCommand
+  if (window.netaira.testMode) (window as unknown as { __netairaMenu?: typeof runMenuCommand }).__netairaMenu = runMenuCommand
   const onTheme = () => schedule()
-  window.addEventListener('hopline:theme', onTheme)
+  window.addEventListener('netaira:theme', onTheme)
   schedule()
   return () => {
     window.clearTimeout(timer)
     for (const off of offs) off()
-    window.removeEventListener('hopline:theme', onTheme)
+    window.removeEventListener('netaira:theme', onTheme)
     wired = false
   }
 }

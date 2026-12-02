@@ -76,7 +76,7 @@ test('host key changed: main asks natively, the user can refuse, and it is audit
   await hop.connect('core-sw1')
   // Pretend the stored key is a different one, then reconnect.
   await hop.app.evaluate(({ dialog }) => {
-    const host = (globalThis as unknown as { __hoplineHost: { repo: { replaceHostKeys(h: string, p: number, f: string): void } } }).__hoplineHost
+    const host = (globalThis as unknown as { __netairaHost: { repo: { replaceHostKeys(h: string, p: number, f: string): void } } }).__netairaHost
     const sessions = (host as unknown as { tabs: Map<string, { session: { host: string; port: number } }> }).tabs
     const s = [...sessions.values()][0]!.session
     host.repo.replaceHostKeys(s.host, s.port, 'SHA256:somebody-else')
@@ -97,7 +97,7 @@ test('host key changed: main asks natively, the user can refuse, and it is audit
   expect(asked).toEqual([{ message: expect.stringMatching(/^The host key of 127\.0\.0\.1:\d+ has changed$/), detail: expect.stringContaining('Trusted: SHA256:somebody-else'), defaultId: 1, cancelId: 1 }])
   // No in-app prompt is shown for it any more.
   await expect(hop.page.getByRole('dialog', { name: 'Host key changed' })).toHaveCount(0)
-  const audit = await hop.page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ kind: string; decision: string; reason: string }[]> } } }).hopline.audit.list(20))
+  const audit = await hop.page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ kind: string; decision: string; reason: string }[]> } } }).netaira.audit.list(20))
   expect(audit.find((r) => r.kind === 'host-key' && r.decision === 'rejected')?.reason).toMatch(/refused a changed host key .* \(stored: SHA256:somebody-else\)/)
 })
 
@@ -128,7 +128,7 @@ test('find in all tabs jumps to the matching line', async ({ hop }) => {
   // The core-sw1 tab is active again, with the match selected.
   await expect(hop.page.getByRole('tab', { selected: true })).toContainText('core-sw1')
   await expect
-    .poll(() => hop.page.evaluate(() => (window as unknown as { __hoplineTest: { selection: () => string } }).__hoplineTest.selection()))
+    .poll(() => hop.page.evaluate(() => (window as unknown as { __netairaTest: { selection: () => string } }).__netairaTest.selection()))
     .toMatch(/^cisco ios$/i)
 })
 

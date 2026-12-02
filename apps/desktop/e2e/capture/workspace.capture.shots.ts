@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, MOD, showSessions, sizeWindow, test } from '../fixtures'
 
-const output = process.env.HOPLINE_MOTION_CAPTURE ?? mkdtempSync(join(tmpdir(), 'hopline-workspace-capture-'))
+const output = process.env.NETAIRA_MOTION_CAPTURE ?? mkdtempSync(join(tmpdir(), 'netaira-workspace-capture-'))
 
 for (const reduced of [false, true]) {
   test('workspace feedback ' + (reduced ? 'reduced' : 'normal'), async ({ hop }) => {
@@ -37,7 +37,7 @@ for (const reduced of [false, true]) {
       const duration = await tab.evaluate(async (el) => {
         (el as HTMLElement).click()
         await new Promise(requestAnimationFrame)
-        const a = document.querySelector('[data-selection-face=tab]')?.getAnimations().find((a) => a.id === 'hopline-layout')
+        const a = document.querySelector('[data-selection-face=tab]')?.getAnimations().find((a) => a.id === 'netaira-layout')
         if (!a) return 0
         a.pause()
         return Number(a.effect!.getTiming().duration)

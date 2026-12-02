@@ -262,7 +262,7 @@ describe('Ollama v2 against the simulator', () => {
   })
 
   it('configuration lines suggested with proposals on open a proposal card', async () => {
-    const o = await fakeOllama({ noTools: ['llama2:7b'], script: [{ text: '```\ninterface Loopback9\n description hopline\n```' }] })
+    const o = await fakeOllama({ noTools: ['llama2:7b'], script: [{ text: '```\ninterface Loopback9\n description netaira\n```' }] })
     const t = await setup(o, 'llama2:7b', { aiReadOnly: false })
     await t.run(() => t.agent.start({ tabId: 'tab-1', prompt: 'add a loopback' }))
     const sug = t.events.find((e) => e.type === 'suggestions') as Extract<AgentEvent, { type: 'suggestions' }>
@@ -274,7 +274,7 @@ describe('Ollama v2 against the simulator', () => {
     })
     const finished = t.run(() => t.agent.runSuggestion(sug.items[0]!.id))
     const card = await p
-    expect(card.commands).toEqual(['interface Loopback9', 'description hopline'])
+    expect(card.commands).toEqual(['interface Loopback9', 'description netaira'])
     // The Proposals v2 card: the device safety net, no rollback plan or verify commands from the model.
     expect(card).toMatchObject({ net: { kind: 'archive' }, rollback: [], verify: [] })
     t.agent.decide(card.proposalId, false)
@@ -285,7 +285,7 @@ describe('Ollama v2 against the simulator', () => {
   })
 
   it('a suggested change approved runs under the device safety net and the user can roll it back', async () => {
-    const o = await fakeOllama({ noTools: ['llama2:7b'], script: [{ text: '```\ninterface Loopback9\n description hopline-suggest\n```' }] })
+    const o = await fakeOllama({ noTools: ['llama2:7b'], script: [{ text: '```\ninterface Loopback9\n description netaira-suggest\n```' }] })
     const t = await setup(o, 'llama2:7b', { aiReadOnly: false })
     await t.run(() => t.agent.start({ tabId: 'tab-1', prompt: 'add a loopback' }))
     const sug = t.events.find((e) => e.type === 'suggestions') as Extract<AgentEvent, { type: 'suggestions' }>

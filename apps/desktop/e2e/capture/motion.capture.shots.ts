@@ -4,7 +4,7 @@
  * Every running animation (View Transition pseudo-elements included) is paused and stepped, so the
  * frames are the compositor's real keyframes. Also measures that the terminal refits once per dock
  * toggle and that its canvas matches its box afterwards (no stale or stretched snapshot).
- *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts motion.capture
+ *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts motion.capture
  */
 import type { Page } from '@playwright/test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, MOD, showSessions, sizeWindow, test } from '../fixtures'
 
-const OUT = join(process.env.HOPLINE_SHOTS_OUT ?? mkdtempSync(join(tmpdir(), 'hopline-motion-')), 'motion')
+const OUT = join(process.env.NETAIRA_SHOTS_OUT ?? mkdtempSync(join(tmpdir(), 'netaira-motion-')), 'motion')
 
 /** Pause every animation the moment it starts (WAAPI and View Transitions). */
 async function freezeMotion(page: Page): Promise<void> {
@@ -69,9 +69,9 @@ for (const reduced of [false, true]) {
 
     // 1. Assistant dock: open and close as one View Transition; the terminal refits once each way.
     await page.evaluate(() => {
-      const w = window as unknown as { __resizes: number; __hoplineTest: { raw(): { onResize(cb: () => void): void } | null } }
+      const w = window as unknown as { __resizes: number; __netairaTest: { raw(): { onResize(cb: () => void): void } | null } }
       w.__resizes = 0
-      w.__hoplineTest.raw()?.onResize(() => w.__resizes++)
+      w.__netairaTest.raw()?.onResize(() => w.__resizes++)
     })
     for (const step of ['dock-open', 'dock-close']) {
       await page.keyboard.press(`${MOD}+I`)
@@ -142,7 +142,7 @@ test('motion frames handoff', async ({ hop }) => {
   await sizeWindow(hop.app, page, 1280, 760)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   hop.llm.ollama.script.push({ text: 'Gi1/0/2 is **administratively down**. Check it with:\n\n```cli\nshow interfaces GigabitEthernet1/0/2\n```' })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+I`)

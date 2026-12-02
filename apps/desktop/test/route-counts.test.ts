@@ -6,7 +6,7 @@ import { parseSafe } from '../src/main/parse/safe'
 import { registerParser } from '../src/main/productivity/parsers'
 import { GuardedRunner } from '../src/main/productivity/runner'
 import { DeviceReads, ROUTE_SUMMARY, routeCounts, checkCommands } from '../src/main/productivity/device-reads'
-import { classify, isPlatform } from '@hopline/guard'
+import { classify, isPlatform } from '@netaira/guard'
 import { simHost, testSettings, type SimHost } from './fleet-helpers'
 
 const IOS = `IP routing table name is default (0x0)
@@ -140,7 +140,7 @@ describe('comparing route counts', () => {
   })
 })
 
-describe('change check on a router whose table is larger than Hopline Terminal keeps', () => {
+describe('change check on a router whose table is larger than Netaira keeps', () => {
   const PLATFORMS = ['iosxe', 'nxos', 'eos', 'asa', 'iosxr', 'junos'] as const
   let host: SimHost
   beforeAll(async () => {
@@ -233,7 +233,7 @@ describe('change check on a router whose table is larger than Hopline Terminal k
   })
 
   it('a summary without counts leaves the table "could not compare", never "no change"', async () => {
-    // The device answers the summary with something Hopline cannot read (another firmware's layout).
+    // The device answers the summary with something Netaira cannot read (another firmware's layout).
     const { reads, tabId, device } = await setup('iosxe', {}, (runner) => {
       const run = runner.run.bind(runner)
       runner.run = async (t, a, o) => {

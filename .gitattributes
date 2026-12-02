@@ -22,7 +22,7 @@
 *.node binary
 *.db binary
 *.sqlite binary
-*.hopline binary
+*.netaira binary
 # Vendored ntc-templates and their fixtures stay byte-identical to upstream (some use CRLF).
 packages/parsers/templates/** -text
 packages/parsers/test/fixtures/** -text

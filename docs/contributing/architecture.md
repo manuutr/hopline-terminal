@@ -16,7 +16,7 @@ apps/desktop                 The Electron app (electron-vite, React 19, Tailwind
     db/, vault/, egress/, backups/, policy/, update/, crash/ …
   src/session-host           Utility process: one HostTab per terminal (transport, flow control, logging,
                              reconnect), executor.ts (types one guarded command), line-editor.ts (echo check)
-  src/preload                The typed window.hopline bridge (contextBridge, no ipcRenderer exposed)
+  src/preload                The typed window.netaira bridge (contextBridge, no ipcRenderer exposed)
   src/renderer               The UI: design system, features/*, lib/* (actions, keymap, autocomplete, blocks)
   src/shared                 Types and pure helpers shared by main, the session host and the renderer
   test/                      vitest: integration tests of main and the session host against the simulator
@@ -44,7 +44,7 @@ Packages are pure TypeScript with no Electron dependency. They are tested direct
  │ Renderer (sandboxed, untrusted)  │  React UI, xterm.js, highlighting, autocomplete, @ai capture.
  │ contextIsolation, CSP, no nav    │  Never sees a secret. Can only ask.
  └──────┬─────────────────▲─────────┘
-        │ window.hopline  │ events (redacted)          ┌───────────────────────────────┐
+        │ window.netaira  │ events (redacted)          ┌───────────────────────────────┐
         │ (preload, typed)│                            │ Preload                       │
         ▼                 │                            │ contextBridge: typed functions│
  ┌──────────────────────────────────┐                  │ over ipcRenderer.invoke only  │
@@ -69,7 +69,7 @@ Packages are pure TypeScript with no Electron dependency. They are tested direct
 
 | Process | Trust | Owns |
 | --- | --- | --- |
-| Renderer | Untrusted | The UI. Talks to main through `window.hopline` and to its terminals through one `MessagePort` per tab |
+| Renderer | Untrusted | The UI. Talks to main through `window.netaira` and to its terminals through one `MessagePort` per tab |
 | Preload | Bridge | Exposes typed functions; never `ipcRenderer` itself |
 | Main | Trusted | IPC validation, settings, the vault (the only place secrets are decrypted), the database, the guard decision, approvals, the agent and fleet loops, model calls, the audit and egress logs, updates |
 | Session host | Trusted, isolated | Every device connection, logging, keep-alive and reconnect, the executor. Restarted by main if it crashes |
@@ -77,7 +77,7 @@ Packages are pure TypeScript with no Electron dependency. They are tested direct
 ### How a command the assistant wants travels
 
 1. The model calls `run_show_command` in main (`agent/device-tools.ts`).
-2. Main classifies it with `@hopline/guard` for the session's current platform. Blocked or not a read: refused (or turned into a proposal), audited, and the model is told why.
+2. Main classifies it with `@netaira/guard` for the session's current platform. Blocked or not a read: refused (or turned into a proposal), audited, and the model is told why.
 3. A read is signed: an HMAC verdict over the tab, command, kind, platform, hostnames, read-only flag, expiry and a nonce, with a key only main and the session host share.
 4. The session host checks the verdict and classifies the command again in the mode its own prompt shows. Then the executor waits for an idle prompt, clears the line, types the command, checks the echo character by character, and only then presses Enter.
 5. Output comes back to main, which strips escapes, redacts secrets, applies the local filter, caps it, frames it as untrusted and parses it with TextFSM before the model sees it. The window gets the same redacted text for the command row.

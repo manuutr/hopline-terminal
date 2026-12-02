@@ -38,7 +38,7 @@ export function trustHandlers(d: TrustDeps): Record<string, Handler> {
     'egress:get': h(RowId, (id) => d.egress.get(id)),
     'egress:stats': h(none, () => d.egress.stats()),
     'egress:export': h(Ids, async (ids) => {
-      const file = await d.saveFile(`hopline-egress-${new Date().toISOString().slice(0, 10)}.jsonl`)
+      const file = await d.saveFile(`netaira-egress-${new Date().toISOString().slice(0, 10)}.jsonl`)
       if (!file) return { file: null, rows: 0 }
       const text = await d.egress.exportLines(ids)
       // 0o600 also when it replaces an existing file (a tmp file renamed over it): review M1.
@@ -65,7 +65,7 @@ export function trustHandlers(d: TrustDeps): Record<string, Handler> {
     'audit:verify': h(none, () => (d.audit?.verify ? d.audit.verify() : noAudit())),
     'audit:export': h(AuditExportFormatSchema, async (format): Promise<AuditExportResult> => {
       const audit = d.audit?.export ? d.audit : noAudit()
-      const file = await d.saveFile(`hopline-audit-${new Date().toISOString().slice(0, 10)}.${format}`)
+      const file = await d.saveFile(`netaira-audit-${new Date().toISOString().slice(0, 10)}.${format}`)
       if (!file) return { file: null, rows: 0, head: null, verified: false }
       const out = await audit.export!(format)
       await writePrivateFile(file, out.chunks)

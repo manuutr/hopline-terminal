@@ -1,6 +1,6 @@
 # Did the DNS server answer?
 
-A workstation reports that it cannot find `printer.invalid`. Open this two-frame capture in Hopline 1.2 to distinguish a DNS error from a timeout. Both frames are synthetic. You can finish the exercise offline, with an empty device inventory and the assistant disconnected.
+A workstation reports that it cannot find `printer.invalid`. Open this two-frame capture in Netaira 1.2 to distinguish a DNS error from a timeout. Both frames are synthetic. You can finish the exercise offline, with an empty device inventory and the assistant disconnected.
 
 1. Save [name-error.pcap](name-error.pcap). On GitHub, open the file and choose **Download raw file**.
 2. Choose **Session › Packet capture… › Capture file › Open capture…** and open the file. Frame 1 is a DNS query from `192.0.2.10` to `192.0.2.53`. Frame 2 travels in the opposite direction.
@@ -9,6 +9,6 @@ A workstation reports that it cannot find `printer.invalid`. Open this two-frame
 
 ![The display filter matches frame 2, a DNS response from 192.0.2.53 at 0.010 seconds with response code 3](filtered-response.png)
 
-The full DNS dissection is available locally. If you connect a model, the capture assistant uses a bounded sample of frame metadata. [Packet capture guide](https://github.com/manuutr/hopline-terminal/blob/v1.2.0/docs/guide/packet-capture.md)
+The full DNS dissection is available locally. If you connect a model, the capture assistant uses a bounded sample of frame metadata. [Packet capture guide](https://github.com/manuutr/netaira/blob/v1.2.0/docs/guide/packet-capture.md)
 
 [All examples](../README.md)

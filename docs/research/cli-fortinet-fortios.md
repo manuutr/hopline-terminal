@@ -1,4 +1,4 @@
-# Fortinet FortiOS CLI reference for Hopline
+# Fortinet FortiOS CLI reference for Netaira
 
 > **Scope:** FortiGate / FortiOS 7.0, 7.2, 7.4 and 7.6 (CLI over SSH or console). Researched 2026-11.
 > **Lab topology used in samples:** `fgt-edge1`, a FortiGate-VM64 on 7.4.x, local AS 65020, router-id 10.255.0.20.
@@ -768,7 +768,7 @@ Tips:
 
 ## 10. Simulator and guard fit
 
-Deltas between the current Hopline simulator/guard and a real FortiOS device:
+Deltas between the current Netaira simulator/guard and a real FortiOS device:
 
 1. **Prompt:** the simulator uses IOS `host#` / `host(config-if)#`. FortiOS uses `host # ` with a space before `#` and a trailing space, and `host (<ctx>) # ` with only the innermost context. Add `$ ` for restricted admins.
 2. **Pager:** the simulator's shared `' --More-- '` has leading and trailing spaces. FortiOS shows `--More--` [S1, S8]; whether it has surrounding spaces is unverified, so make it per-platform. Keys:

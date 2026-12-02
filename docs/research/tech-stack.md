@@ -1,4 +1,4 @@
-# Hopline tech-stack research (late 2026)
+# Netaira tech-stack research (late 2026)
 
 Status: research notes, 2026-11-24. Versions come from `npm view` on that date. Release dates are the
 publish time of the stable version, not npm's `time.modified`, which nightly or beta builds keep bumping.
@@ -93,7 +93,7 @@ try {
 // ctor is (base64?: IBase64, provider?: IClipboardProvider); undefined means the built-in Base64
 term.loadAddon(new ClipboardAddon(undefined, {
   readText: async () => '',
-  writeText: async (_sel, text) => window.hopline.clipboard.write(text), // via IPC; optionally confirm
+  writeText: async (_sel, text) => window.netaira.clipboard.write(text), // via IPC; optionally confirm
 }));
 ```
 
@@ -344,7 +344,7 @@ Sources: [Electron safeStorage API](https://www.electronjs.org/docs/latest/api/s
 - **Linux:** AppImage self-updates (blockmap embedded). deb and rpm updates need `pkexec`/`sudo`, and are skipped for silent install-on-quit. rpm signature checks only happen with signed packages and `allowUnverifiedLinuxPackages: false`, which defaults to true. Linux updates are weak, so recommend AppImage for auto-update and deb/rpm through a package repo later.
 - **Staged rollout:** edit `stagingPercentage: 10` in `latest.yml` after publishing, then raise it. electron-updater buckets users by a stable per-install ID. The docs site also describes **signed update manifests** (`sign-update-manifest`, `ERR_UPDATER_MANIFEST_SIGNATURE_INVALID`) and an `autoUpdater.crossOriginHeaders` setting. Neither exists in our installed 26.18 / 6.8.11 [tested by grepping `node_modules`]. Those pages describe v27, so revisit when we upgrade.
 - **Windows signature check:** electron-updater verifies the new installer against `publisherName`. With Azure Artifact Signing, set it to the certificate subject's CN. A mismatch fails the update, which is a safety net but also a foot-gun when we change certificates.
-- **Channels:** `autoUpdater.channel = 'beta'` together with `generateUpdatesFilesForAllChannels`. Build an **opt-out** in Settings, because enterprises will want `HOPLINE_DISABLE_UPDATES` or a policy file and a manual-download mode.
+- **Channels:** `autoUpdater.channel = 'beta'` together with `generateUpdatesFilesForAllChannels`. Build an **opt-out** in Settings, because enterprises will want `NETAIRA_DISABLE_UPDATES` or a policy file and a manual-download mode.
 
 ```ts
 import { autoUpdater } from 'electron-updater';
@@ -385,7 +385,7 @@ Forge 8.0.1 (2026-09) is maintained by the Electron org and uses `@electron/osx-
   "target": ["dmg", "zip"], "category": "public.app-category.developer-tools",
   "hardenedRuntime": true, "notarize": true,
   "entitlements": "build/entitlements.mac.plist",
-  "extendInfo": { "NSLocalNetworkUsageDescription": "Hopline connects to network devices on your local network." }
+  "extendInfo": { "NSLocalNetworkUsageDescription": "Netaira connects to network devices on your local network." }
 }
 ```
 - Notarization uses Apple's **notarytool** (altool is dead). In CI, use an App Store Connect **API key**: `APPLE_API_KEY` (path to the .p8, or its contents base64-encoded on one line), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. `APPLE_TEAM_ID` is ignored with API keys. Locally, use `APPLE_KEYCHAIN_PROFILE`.
@@ -422,7 +422,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx electron-builder install-app-deps   # rebuild better-sqlite3 and ssh2 for Electron's ABI
-      - run: npm run build -w @hopline/desktop
+      - run: npm run build -w @netaira/desktop
       - run: xvfb-run -a npx playwright test        # Linux; plain `npx playwright test` elsewhere
         if: runner.os == 'Linux'
       - run: npx electron-builder --publish onTagOrDraft
@@ -491,7 +491,7 @@ Patterns:
 - **Reading the xterm buffer:** in E2E builds only, built with `electron-vite build --mode e2e`, expose a read-only hook from the renderer. Use one build-time gate, so release bundles don't contain the hook at all. Don't use DOM scraping: WebGL renders to a canvas, so there's no text in the DOM.
 ```ts
 // renderer (compiled in only when built with --mode e2e)
-if (import.meta.env.MODE === 'e2e') (window as any).__hopline = { readBuffer: (id: string) => {
+if (import.meta.env.MODE === 'e2e') (window as any).__netaira = { readBuffer: (id: string) => {
   const b = terms.get(id)!.buffer.active; const out: string[] = [];
   for (let i = 0; i < b.length; i++) out.push(b.getLine(i)!.translateToString(true));
   return out.join('\n'); } };
@@ -502,7 +502,7 @@ test('ssh login shows prompt', async () => {
   const app = await electron.launch({ args: ['out/main/index.js'] }); // out/ built with --mode e2e
   const win = await app.firstWindow();
   await win.getByRole('button', { name: 'Connect' }).click();
-  await expect.poll(() => win.evaluate(() => (window as any).__hopline.readBuffer('s1'))).toContain('router1#');
+  await expect.poll(() => win.evaluate(() => (window as any).__netaira.readBuffer('s1'))).toContain('router1#');
   await win.keyboard.type('show version\r');   // xterm's hidden textarea receives the keys
   await app.close();
 });
@@ -537,7 +537,7 @@ Gotchas:
   - Build a CI job that runs **every ntc-templates test fixture** (`tests/<platform>/<command>/*.raw` against `*.yml`) through txtfsm, and keep a denylist of templates that fail.
   - Fall back to Python for those templates.
 - The project is young (created 2026-08, 0 stars, a single maintainer). Pin it, vendor it if needed, and contribute fixes upstream.
-- **Fallback:** run real Python TextFSM 2.1.1 (Apache-2.0) and ntc-templates in a **sidecar**. Options include a bundled `python-build-standalone` interpreter (about 30 MB) or a PyInstaller-built `hopline-parse` binary that speaks JSON over stdio. This gives 100% fidelity, at the cost of size and signing more binaries (notarize the bundled interpreter too).
+- **Fallback:** run real Python TextFSM 2.1.1 (Apache-2.0) and ntc-templates in a **sidecar**. Options include a bundled `python-build-standalone` interpreter (about 30 MB) or a PyInstaller-built `netaira-parse` binary that speaks JSON over stdio. This gives 100% fidelity, at the cost of size and signing more binaries (notarize the bundled interpreter too).
 - Pyodide in a worker is possible but heavy (more than 10 MB of wasm, slow cold start). Not recommended.
 - For the AI agent: have it call a `parse_output(command, platform)` tool that uses `CliTable` with ntc's `index` file, so it gets structured rows, not raw text. That's better for both safety and token use.
 
@@ -605,7 +605,7 @@ Gotchas:
 - Ollama's default context is small. Set `options.num_ctx` explicitly, because long `show` outputs silently truncate otherwise.
 - Avoid heavy quantizations (Q2/Q3), which degrade tool-call reliability. Prefer Q4_K_M or better.
 - Keep tool schemas flat. Models struggle with deeply nested JSON Schema.
-- **Always validate arguments with zod and route every call through `@hopline/guard`.** Local models are more prone to malformed or unsafe calls than Claude.
+- **Always validate arguments with zod and route every call through `@netaira/guard`.** Local models are more prone to malformed or unsafe calls than Claude.
 - Treat device output as untrusted data in prompts (prompt injection through banners and descriptions is real).
 - Bind the default URL to `127.0.0.1`. If the user points at a remote Ollama, warn that device output (configs) leaves the machine.
 

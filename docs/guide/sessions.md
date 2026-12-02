@@ -56,13 +56,13 @@ The wizard shows what is **new**, what has **changed** (field by field) and what
 
 **Re-sync from NetBox** (or Nautobot) matches devices by their NetBox id. A device that has gone from NetBox is removed only if you tick it.
 
-A changed row that would send a saved password or key somewhere new (another host, port, protocol or jump chain, or a jump host that other sessions with a credential connect through) is not ticked, and says so. If you tick it, Hopline Terminal asks in a system dialog first: Cancel updates the session without its credential, or leaves the jump host as it is. So a crafted file or a changed NetBox record can't send your saved password to another host. In a `.hopline` file or folder sync, a session whose address or port forwards change loses its stored credential, and new sessions' forwards arrive switched off.
+A changed row that would send a saved password or key somewhere new (another host, port, protocol or jump chain, or a jump host that other sessions with a credential connect through) is not ticked, and says so. If you tick it, Netaira asks in a system dialog first: Cancel updates the session without its credential, or leaves the jump host as it is. So a crafted file or a changed NetBox record can't send your saved password to another host. In a `.netaira` file or folder sync, a session whose address or port forwards change loses its stored credential, and new sessions' forwards arrive switched off.
 
 ## Credential profiles and the vault
 
 A **credential profile** is a username plus one of: a password, a private key, the SSH agent, or ask every time. Sessions point at a profile, so each linked session uses the saved password at its next sign-in. Profiles are managed in Settings › Credentials, or created inline from the session dialog's Credentials field.
 
-After a password changes on your devices or identity provider, select **Settings › Credentials › Update saved passwords…**. Select up to 200 password profiles, review the number of linked sessions, enter the new password twice and choose **Update**. Hopline Terminal applies the whole selection together. Existing connections stay open.
+After a password changes on your devices or identity provider, select **Settings › Credentials › Update saved passwords…**. Select up to 200 password profiles, review the number of linked sessions, enter the new password twice and choose **Update**. Netaira applies the whole selection together. Existing connections stay open.
 
 Saved secrets are never sent back to the window. The dialog shows that a secret exists, never its value.
 
@@ -70,26 +70,26 @@ Saved secrets are never sent back to the window. The dialog shows that a secret 
 
 A password profile can read its password from 1Password instead of the vault. In the profile, set **Password** to **From 1Password** and enter a secret reference such as `op://Network/core-sw admin/password` (`op://Vault/Item/field`, or `op://Vault/Item/section/field`). Copy it from the 1Password app with **Copy secret reference**. Names may contain letters, digits, spaces, `-`, `_` and `.`; for anything else, use the item's ID. **Test** reads the reference once and says only whether it worked.
 
-Hopline Terminal runs the official 1Password CLI (`op read`) each time a session that uses the profile connects or reconnects, including background connections such as multi-device runs and backups. You need:
+Netaira runs the official 1Password CLI (`op read`) each time a session that uses the profile connects or reconnects, including background connections such as multi-device runs and backups. You need:
 
 - 1Password CLI 2 ([install it](https://developer.1password.com/docs/cli/get-started/)), in your PATH or a usual install folder: Homebrew, `/usr/local/bin`, `/usr/bin`, WinGet, or `C:\Program Files\1Password CLI`;
-- in the 1Password app, **Settings › Developer › Integrate with 1Password CLI** turned on, so 1Password asks you to approve with Touch ID, Windows Hello or your system password. A service account (`OP_SERVICE_ACCOUNT_TOKEN`) or `OP_ACCOUNT` in Hopline Terminal's environment work too.
+- in the 1Password app, **Settings › Developer › Integrate with 1Password CLI** turned on, so 1Password asks you to approve with Touch ID, Windows Hello or your system password. A service account (`OP_SERVICE_ACCOUNT_TOKEN`) or `OP_ACCOUNT` in Netaira's environment work too.
 
-The password goes from `op` to the device and nowhere else: it is not stored, logged, shown or kept after the connection attempt. Each read is in the audit log as **(credential from 1Password)** with the profile name and the reference. The reference itself is stored in the vault like a password: a session-only vault forgets it when Hopline Terminal quits. If 1Password is not installed, not signed in, does not find the item, or does not answer within 30 seconds, the tab stays disconnected and says which one. Fix it and choose **Reconnect**.
+The password goes from `op` to the device and nowhere else: it is not stored, logged, shown or kept after the connection attempt. Each read is in the audit log as **(credential from 1Password)** with the profile name and the reference. The reference itself is stored in the vault like a password: a session-only vault forgets it when Netaira quits. If 1Password is not installed, not signed in, does not find the item, or does not answer within 30 seconds, the tab stays disconnected and says which one. Fix it and choose **Reconnect**.
 
-Saving a 1Password profile, or changing its reference, asks in a system dialog that names the reference and every session and address (with jump hosts) it would be sent to. Attaching the profile to a session at a new address asks again, naming the reference. Showing the reference needs the vault unlocked: Hopline Terminal asks you to unlock it first. Folder sync with secrets included carries the reference to your other machines; a `.hopline` file you import by hand does not (those profiles ask for the password on connect). **Update saved passwords** does not list 1Password profiles.
+Saving a 1Password profile, or changing its reference, asks in a system dialog that names the reference and every session and address (with jump hosts) it would be sent to. Attaching the profile to a session at a new address asks again, naming the reference. Showing the reference needs the vault unlocked: Netaira asks you to unlock it first. Folder sync with secrets included carries the reference to your other machines; a `.netaira` file you import by hand does not (those profiles ask for the password on connect). **Update saved passwords** does not list 1Password profiles.
 
 ### The vault
 
-One random data key encrypts every secret Hopline Terminal keeps: device passwords, private keys and passphrases, the API key, the NetBox token, the sync passphrase, saved scrollback, config backups and the egress log. The data key is protected in one of three ways (Settings › Security › Protection):
+One random data key encrypts every secret Netaira keeps: device passwords, private keys and passphrases, the API key, the NetBox token, the sync passphrase, saved scrollback, config backups and the egress log. The data key is protected in one of three ways (Settings › Security › Protection):
 
 | Mode | How it unlocks |
 | --- | --- |
 | **OS keychain** | With your OS login: DPAPI on Windows, the macOS Keychain, libsecret or KWallet on Linux. The default where a keyring exists. |
 | **Master password** | Asked at startup and after the auto-lock delay (scrypt). Works without a keyring. |
-| **Session only** | The key lives in memory and every secret is forgotten when Hopline Terminal quits. |
+| **Session only** | The key lives in memory and every secret is forgotten when Netaira quits. |
 
-On Linux without a keyring (common on WSL), the vault starts in session-only mode until you set a master password, and the status bar says so. Hopline Terminal never stores secrets with Electron's `basic_text` fallback.
+On Linux without a keyring (common on WSL), the vault starts in session-only mode until you set a master password, and the status bar says so. Netaira never stores secrets with Electron's `basic_text` fallback.
 
 **Auto-lock** locks the vault after 15 idle minutes by default, and when the machine sleeps or the screen locks. Locking drops the key from memory: open sessions keep running, and the next connect that needs a secret asks you to unlock. Changing the protection mode or the auto-lock needs the current master password.
 
@@ -97,7 +97,7 @@ On Linux without a keyring (common on WSL), the vault starts in session-only mod
 
 Settings › Sync & export:
 
-- **Export** writes folders, sessions, credential profiles, portable settings and known hosts to one `.hopline` file, encrypted with a passphrase (scrypt and AES-256-GCM). Secrets are included only if you opt in. There is no recovery without the passphrase.
+- **Export** writes folders, sessions, credential profiles, portable settings and known hosts to one `.netaira` file, encrypted with a passphrase (scrypt and AES-256-GCM). Secrets are included only if you opt in. There is no recovery without the passphrase.
 - **Import from a file** shows what will change before anything is written. A hand-imported file can't retarget a session that keeps its credential, attach a stored credential to a session, pre-trust host keys or change security settings.
 - **Folder sync** keeps machines in step through a folder you pick: Dropbox, OneDrive, a Git checkout. Deletions travel as tombstones, so every machine converges. Symlinks are not followed and reads are size-capped.
 

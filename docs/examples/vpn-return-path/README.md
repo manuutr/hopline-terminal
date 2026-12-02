@@ -1,12 +1,12 @@
 # The tunnel is up. Where does the reply go?
 
-A data-center client (`10.100.0.10`) times out connecting to a branch server (`10.20.0.50`). You have read access to the Palo Alto and FortiGate. Use **Run on many devices** to send one check to both firewalls, then enter each host address in a combined route table. Hopline does the vendor translation and prefix matching locally. You decide which routing context the packet enters.
+A data-center client (`10.100.0.10`) times out connecting to a branch server (`10.20.0.50`). You have read access to the Palo Alto and FortiGate. Use **Run on many devices** to send one check to both firewalls, then enter each host address in a combined route table. Netaira does the vendor translation and prefix matching locally. You decide which routing context the packet enters.
 
 ## 1. Preview one tunnel check for both firewalls
 
-In **Sessions**, right-click the folder containing your two saved firewalls and choose **Run on this folder…**. In this example the folder is **Site firewalls**. Enter `show vpn flow` in **Show command**, leave **Translate per platform** on, and click **Preview**. Check the target names and the commands Hopline will send. The Palo Alto gets `show vpn flow` and the FortiGate gets `get vpn ipsec tunnel summary`. Both are marked read-only.
+In **Sessions**, right-click the folder containing your two saved firewalls and choose **Run on this folder…**. In this example the folder is **Site firewalls**. Enter `show vpn flow` in **Show command**, leave **Translate per platform** on, and click **Preview**. Check the target names and the commands Netaira will send. The Palo Alto gets `show vpn flow` and the FortiGate gets `get vpn ipsec tunnel summary`. Both are marked read-only.
 
-![Preview listing both target firewalls and the native read-only command Hopline selected for each](01-command-preview.png)
+![Preview listing both target firewalls and the native read-only command Netaira selected for each](01-command-preview.png)
 
 ## 2. Read the data-center result
 
@@ -22,9 +22,9 @@ Select **Branch FortiGate** in the same results. The line for `to-dc` says `sele
 
 ## 4. Find where the request reaches the server
 
-Click **New run**. Enter `show routing route`, then **Preview** and **Run on 2**. Hopline collects the Palo Alto route table and its FortiOS equivalent, `get router info routing-table all`. Open **Table**, select **All 2**, and enter the server address `10.20.0.50` in **Destination IPv4**.
+Click **New run**. Enter `show routing route`, then **Preview** and **Run on 2**. Netaira collects the Palo Alto route table and its FortiOS equivalent, `get router info routing-table all`. Open **Table**, select **All 2**, and enter the server address `10.20.0.50` in **Destination IPv4**.
 
-Hopline selects the longest active prefix matching that address in each captured routing context. The Palo Alto uses `tunnel.1`. On the FortiGate the server is directly connected on `port3` in **VRF 10**. That's the context you need for the reply.
+Netaira selects the longest active prefix matching that address in each captured routing context. The Palo Alto uses `tunnel.1`. On the FortiGate the server is directly connected on `port3` in **VRF 10**. That's the context you need for the reply.
 
 ![Combined lookup for the server showing tunnel.1 on the Palo Alto and port3 in FortiGate VRF 10](04-forward-lookup.png)
 

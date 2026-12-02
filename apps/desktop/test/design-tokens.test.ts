@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { hoplineDark, hoplineLight, TERM_THEMES } from '../src/renderer/src/features/terminal/theme'
+import { netairaDark, netairaLight, TERM_THEMES } from '../src/renderer/src/features/terminal/theme'
 
 /**
  * WCAG AA for the design tokens (docs/design/VISUAL-DIRECTION.md): every text token on every
@@ -98,8 +98,8 @@ describe('design tokens meet WCAG AA', () => {
 
   it('the default terminal palettes: every ANSI colour but black is >= 4.5:1 on its background', () => {
     for (const [p, bg] of [
-      [hoplineDark, dark['term-bg']!],
-      [hoplineLight, light['term-bg']!]
+      [netairaDark, dark['term-bg']!],
+      [netairaLight, light['term-bg']!]
     ] as const) {
       const b = parse(bg, [0, 0, 0])
       for (const [k, v] of Object.entries(p)) if (k !== 'black') expect(ratio(parse(v, b), b), k).toBeGreaterThanOrEqual(4.5)

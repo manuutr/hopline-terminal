@@ -26,25 +26,25 @@ export interface TermHandle {
 export const terminals = new Map<string, TermHandle>()
 
 let wired = false
-export function wireTerminalEvents(onState: Parameters<typeof window.hopline.term.onState>[0]): void {
+export function wireTerminalEvents(onState: Parameters<typeof window.netaira.term.onState>[0]): void {
   if (wired) return
   wired = true
-  window.hopline.term.onData((tabId, data) => {
+  window.netaira.term.onData((tabId, data) => {
     const h = terminals.get(tabId)
-    if (!h) return window.hopline.term.ack(tabId, data.length)
+    if (!h) return window.netaira.term.ack(tabId, data.length)
     h.write(data)
     // Ack once xterm has parsed it (writes are processed in order), so a flood pauses the device
     // instead of piling up in renderer memory.
-    h.term.write('', () => window.hopline.term.ack(tabId, data.length))
+    h.term.write('', () => window.netaira.term.ack(tabId, data.length))
   })
-  window.hopline.term.onState(onState)
+  window.netaira.term.onState(onState)
 }
 
 /**
  * Read-only test hook: the visible buffer of a tab as plain text. WebGL rendering leaves no DOM
  * text, so e2e tests read it here. Exposes nothing the renderer doesn't already hold.
  */
-;(window as unknown as { __hoplineTest: unknown }).__hoplineTest = {
+;(window as unknown as { __netairaTest: unknown }).__netairaTest = {
   /** The in-memory clipboard of an e2e run (see lib/clipboard). */
   clipboard: testClipboard,
   text(tabId?: string): string {
@@ -78,9 +78,9 @@ export function wireTerminalEvents(onState: Parameters<typeof window.hopline.ter
     const h = tabId ? terminals.get(tabId) : [...terminals.values()].at(-1)
     return h?.renderer?.() ?? null
   },
-  /** The xterm instance itself, for benchmarks (e2e builds only: `hopline.testMode`). */
+  /** The xterm instance itself, for benchmarks (e2e builds only: `netaira.testMode`). */
   raw(tabId?: string): Terminal | null {
-    if (!window.hopline?.testMode) return null
+    if (!window.netaira?.testMode) return null
     const h = tabId ? terminals.get(tabId) : [...terminals.values()].at(-1)
     return h?.term ?? null
   },
@@ -96,7 +96,7 @@ export function wireTerminalEvents(onState: Parameters<typeof window.hopline.ter
     else h?.term.scrollLines(lines)
   },
   selection(): string {
-    const id = (window as unknown as { __hoplineActiveTab?: () => string | null }).__hoplineActiveTab?.()
+    const id = (window as unknown as { __netairaActiveTab?: () => string | null }).__netairaActiveTab?.()
     return (id ? terminals.get(id)?.term.getSelection() : '') ?? ''
   },
   /** The last `n` non-empty lines only: cheap enough to poll while output is streaming. */

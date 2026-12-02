@@ -15,7 +15,7 @@ describe('generated reference pages', () => {
 
   it('every setting in the registry is on the settings page', () => {
     const page = readFileSync(SETTINGS_PAGE, 'utf8')
-    const missing = SETTINGS.filter((s) => !page.includes(`\`hopline://settings/${s.section}/${s.key}\``)).map((s) => s.key)
+    const missing = SETTINGS.filter((s) => !page.includes(`\`netaira://settings/${s.section}/${s.key}\``)).map((s) => s.key)
     expect(missing).toEqual([])
   })
 

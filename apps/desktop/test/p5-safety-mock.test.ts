@@ -3,7 +3,7 @@ import type { AgentEvent, Session, Settings } from '@shared/types'
 import type { ExecResultMsg, PromptInfo } from '@shared/host-protocol'
 import { promptState } from '@shared/cli'
 import { policyBlocked } from '@shared/policy-deny'
-import { SAFETY_NETS } from '@hopline/cli-model'
+import { SAFETY_NETS } from '@netaira/cli-model'
 import { Agent } from '../src/main/agent/agent'
 import { STATE_UNKNOWN } from '../src/main/agent/changes'
 import { checkProposal, runConfig, type CheckedProposal, type LineKind } from '../src/main/agent/config-apply'
@@ -297,7 +297,7 @@ describe('H3 on the snippet / send-to-many path', () => {
 })
 
 describe('M3 x M4: blocking configuration dumps never blocks a safety net', () => {
-  const NAME = 'hopline-0a1b2c3d'
+  const NAME = 'netaira-0a1b2c3d'
   it.each([
     ['iosxe', ['show running-config', 'show startup-config']],
     ['iosxe', ['sh run']],

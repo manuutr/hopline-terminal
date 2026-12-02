@@ -85,7 +85,7 @@ const EXEC: Entry[] = [
   B('{event|alias} ...', undefined, { reason: 'EEM applets and aliases run stored CLI as a privileged user' }),
   // Review M11: `transmit` puts the simulated packet on the wire and `persist` keeps the trace, so
   // only the enumerated forms are reads; any other option (transmit, persist, fqdn, user …) needs approval.
-  C('packet-tracer ...', 'Simulate a packet through the policy', { reason: 'packet-tracer options Hopline Terminal does not model can put the packet on the wire (transmit) or keep tracing (persist)' }),
+  C('packet-tracer ...', 'Simulate a packet through the policy', { reason: 'packet-tracer options Netaira does not model can put the packet on the wire (transmit) or keep tracing (persist)' }),
   R('packet-tracer input <word> {tcp|udp|sctp} <addr> <word> <addr> <word> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),
   R('packet-tracer input <word> icmp <addr> <n> <n> [<n>] <addr> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),
   R('packet-tracer input <word> rawip <addr> <n> <addr> [{detailed|xml}]', 'Simulate a packet through the policy (read-only)'),

@@ -1,7 +1,7 @@
 import { lstat, readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
-import { decodeText, importCsv, importMobaXterm, importPutty, importSecureCrt, importSshConfig, type CsvImportResult, type CsvMapping, type ImportResult } from '@hopline/importers'
+import { decodeText, importCsv, importMobaXterm, importPutty, importSecureCrt, importSshConfig, type CsvImportResult, type CsvMapping, type ImportResult } from '@netaira/importers'
 import type { SessionImportSource } from '@shared/types'
 
 /** Same cap as the importers' own (32 MB of text), checked on bytes before decoding. */

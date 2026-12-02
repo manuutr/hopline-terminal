@@ -11,7 +11,7 @@ test('connection details, address copy and clearing an empty search', async ({ h
   const copy = page.getByRole('button', { name: /^Copy connection address / })
   const address = await copy.innerText()
   await copy.click()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get(): string } } }).__hoplineTest.clipboard.get())).toBe(address)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get(): string } } }).__netairaTest.clipboard.get())).toBe(address)
   await showSessions(page)
   await page.getByPlaceholder('Search', { exact: true }).fill('missing-device')
   await page.getByRole('button', { name: 'Clear filters' }).click()

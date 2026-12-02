@@ -6,7 +6,7 @@ import type { LlmProvider } from '../src/main/llm/types'
 /** Security review of PR #47: reasoning text is bounded for every provider, and in the panel. */
 
 vi.stubGlobal('window', {
-  hopline: { agent: { run: async () => ({ runId: 'r1' }), onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide: async () => {} } },
+  netaira: { agent: { run: async () => ({ runId: 'r1' }), onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide: async () => {} } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })

@@ -1,5 +1,5 @@
 /**
- * Hopline platform ids (cli-model `PlatformId`, plus the simulator-only `routeros`) → the
+ * Netaira platform ids (cli-model `PlatformId`, plus the simulator-only `routeros`) → the
  * ntc-templates platform directories whose templates apply, tried in order.
  */
 export const PLATFORM_MAP: Readonly<Record<string, readonly string[]>> = {

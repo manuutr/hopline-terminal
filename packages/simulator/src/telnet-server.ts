@@ -2,7 +2,7 @@
  * Simulated device over Telnet: real IAC negotiation (WILL ECHO, WILL SGA, DO NAWS, DO TTYPE),
  * an IOS-style Username:/Password: login, then the same Shell the SSH simulator uses.
  *
- * Deliberately self-contained (no import from @hopline/transports) so it exercises the client
+ * Deliberately self-contained (no import from @netaira/transports) so it exercises the client
  * against an independent implementation, and so it runs under plain `node` with type stripping.
  */
 import { createServer, type Socket } from 'node:net'

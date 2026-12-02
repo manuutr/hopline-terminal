@@ -15,16 +15,16 @@ const useForwards = create<{ tabId: string | null; byTab: Record<string, Forward
 
 let subscribed = false
 function subscribe(): void {
-  if (subscribed || !window.hopline?.forward) return
+  if (subscribed || !window.netaira?.forward) return
   subscribed = true
-  window.hopline.forward.onEvent((e) => useForwards.setState((s) => ({ byTab: { ...s.byTab, [e.tabId]: e.forwards } })))
+  window.netaira.forward.onEvent((e) => useForwards.setState((s) => ({ byTab: { ...s.byTab, [e.tabId]: e.forwards } })))
 }
 
 /** Open the port forwarding manager for a tab (tab menu). */
 export function openForwards(tabId: string): void {
   subscribe()
   useForwards.setState({ tabId })
-  void window.hopline.forward.list(tabId).then(
+  void window.netaira.forward.list(tabId).then(
     (list) => useForwards.setState((s) => ({ byTab: { ...s.byTab, [tabId]: list } })),
     (e: unknown) => toast.error('Port forwarding is not available', { description: cleanError(e) })
   )
@@ -49,7 +49,7 @@ const STATE_TEXT: Record<ForwardStatus['state'], string> = {
 const browserHost = (h: string) => (isAnyAddressBind(h) ? '127.0.0.1' : h.includes(':') ? `[${h}]` : h)
 
 function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JSX.Element {
-  const api = window.hopline.forward
+  const api = window.netaira.forward
   const running = f.state === 'listening' || f.state === 'waiting' || f.state === 'starting'
   const act = (p: Promise<unknown>) => void p.catch((e: unknown) => toast.error('Port forwarding', { description: sentence(cleanError(e)) })).then(() => openForwards(tabId))
   return (
@@ -75,7 +75,7 @@ function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JS
       <div className="flex shrink-0 items-center gap-1">
         {f.spec.kind === 'L' && f.state === 'listening' && (
           <Tooltip label={`Open http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort} in your browser`}>
-            <Button size="sm" variant="ghost" aria-label={`Open ${describeForward(f.spec, f.boundPort)} in the browser`} onClick={() => void window.hopline.links.open(`http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort}/`)}>
+            <Button size="sm" variant="ghost" aria-label={`Open ${describeForward(f.spec, f.boundPort)} in the browser`} onClick={() => void window.netaira.links.open(`http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort}/`)}>
               <ExternalLink />
               Open
             </Button>
@@ -138,7 +138,7 @@ export function ForwardsDialog(): React.JSX.Element {
     const kind = draft.kind
     setBusy(true)
     try {
-      const st = await window.hopline.forward.add(tabId, {
+      const st = await window.netaira.forward.add(tabId, {
         kind,
         bindHost: draft.bindHost.trim() || '127.0.0.1',
         bindPort: Number(draft.bindPort || (kind === 'D' ? 1080 : 0)),

@@ -1,4 +1,4 @@
-import { redact } from '@hopline/guard'
+import { redact } from '@netaira/guard'
 import { cleanTerminalText } from '@shared/cli'
 import { writeClipboard } from './clipboard'
 

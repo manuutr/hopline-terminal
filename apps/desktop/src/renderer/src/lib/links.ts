@@ -21,7 +21,7 @@ export async function openTerminalLink(uri: string, ask: typeof askConfirm = ask
   if (!href) return false
   const ok = await ask('Open this link?', 'The address comes from the device output. It opens in your browser.', 'Open link', { tone: 'primary', preview: href })
   if (!ok) return false
-  await window.hopline.links.open(href)
+  await window.netaira.links.open(href)
   return true
 }
 

@@ -2,7 +2,7 @@
 // hook, which runs after the app is copied and before anything is signed, so the signature covers
 // the flipped binary. RELEASING.md › "Fuses"; scripts/check-fuses.mjs reads them back.
 //
-// What they close: `ELECTRON_RUN_AS_NODE=1 Hopline -e …` (arbitrary JS under Hopline's signature and
+// What they close: `ELECTRON_RUN_AS_NODE=1 Netaira -e …` (arbitrary JS under Netaira's signature and
 // its macOS TCC / Local Network grants), NODE_OPTIONS=--require, `--inspect` on main (which holds
 // the vault key), and loading app code from outside app.asar.
 const { FuseV1Options, FuseVersion } = require('@electron/fuses')
@@ -33,19 +33,19 @@ function fuseConfig(platform) {
 
 /**
  * The benchmark's own `--dir` build (bench/run.mjs) drives the packaged app with Playwright, which
- * needs `--inspect`: it asks for an unfused build with HOPLINE_UNFUSED_BENCH_BUILD=1. Never in CI
+ * needs `--inspect`: it asks for an unfused build with NETAIRA_UNFUSED_BENCH_BUILD=1. Never in CI
  * and never with signing credentials, so a release can never be built that way.
  */
 function unfusedBench(env = process.env) {
-  if (env.HOPLINE_UNFUSED_BENCH_BUILD !== '1') return false
+  if (env.NETAIRA_UNFUSED_BENCH_BUILD !== '1') return false
   const signing = Object.keys(env).some((k) => /^(CSC_LINK|CSC_NAME|AZURE_CLIENT_ID|SIGNPATH_API_TOKEN|APPLE_ID|APPLE_API_KEY)$/.test(k) && (env[k] ?? '').trim() !== '')
-  if (env.CI || env.GITHUB_ACTIONS || signing) throw new Error('HOPLINE_UNFUSED_BENCH_BUILD is for local benchmark builds only (not in CI, not with signing credentials)')
+  if (env.CI || env.GITHUB_ACTIONS || signing) throw new Error('NETAIRA_UNFUSED_BENCH_BUILD is for local benchmark builds only (not in CI, not with signing credentials)')
   return true
 }
 
 async function afterPack(context) {
   if (unfusedBench()) {
-    console.log('  • fuses NOT flipped: local benchmark build (HOPLINE_UNFUSED_BENCH_BUILD=1). Do not ship this build.')
+    console.log('  • fuses NOT flipped: local benchmark build (NETAIRA_UNFUSED_BENCH_BUILD=1). Do not ship this build.')
     return
   }
   await context.packager.addElectronFuses(context, fuseConfig(context.electronPlatformName))

@@ -5,7 +5,7 @@ import { MOD, expect, test } from './fixtures'
 
 for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHub Copilot','copilot']] as const) {
   test(`${label} supports device authorization, a masked question and disconnect`, async ({ hop }) => {
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-login-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-login-'))
     const client = join(dir, bin + (process.platform === 'win32' ? '.exe' : ''))
     const shim = join(dir, 'provider.cjs')
     const consent = join(dir, 'approved')
@@ -88,7 +88,7 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
       await expect(dialog.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(setup.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()
-      const settings = await page.evaluate(() => window.hopline.settings.get())
+      const settings = await page.evaluate(() => window.netaira.settings.get())
       expect(settings.connectedAccounts?.[id]).toBe(false)
       expect(JSON.stringify(settings)).not.toContain('synthetic-secret-credential')
     } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -96,7 +96,7 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
 }
 
 test('ChatGPT investigates with tools: calls go through the guard and the audit log, a refused call stays refused', async ({ hop }) => {
-  const dir = mkdtempSync(join(tmpdir(), 'hopline-e2e-codex-tools-'))
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-codex-tools-'))
   const client = join(dir, 'codex' + (process.platform === 'win32' ? '.exe' : ''))
   const shim = join(dir, 'provider.cjs')
   writeFileSync(client, '', { mode: 0o700 })
@@ -112,13 +112,13 @@ test('ChatGPT investigates with tools: calls go through the guard and the audit 
       return
     }
     const off = ['shell_tool', 'unified_exec', 'apps', 'computer_use'].every(f => args.some((a, i) => a === f && args[i - 1] === '--disable'))
-    if (args[0] !== 'app-server' || !off || !args.includes('permissions.hopline.filesystem={":root"="deny"}') || !args.includes('approval_policy="never"')) process.exit(5)
+    if (args[0] !== 'app-server' || !off || !args.includes('permissions.netaira.filesystem={":root"="deny"}') || !args.includes('approval_policy="never"')) process.exit(5)
     require(${JSON.stringify(join(__dirname, 'codex-app-server.cjs'))})(({ prompt: input, params, emit, done }) => {
-      if (!input.includes('hopline-tool-calls')) return done('failed', 'no tool protocol')
-      const fence = '\`\`\`hopline-tool-calls\\n'
+      if (!input.includes('netaira-tool-calls')) return done('failed', 'no tool protocol')
+      const fence = '\`\`\`netaira-tool-calls\\n'
       const conversation = input.split('\\nCONVERSATION ')[1] || ''
       const text = conversation.includes('"result_of"')
-        ? (/"result_of"[^}]*Cisco IOS/.test(conversation) ?'The switch answered show version through Hopline Terminal.' : 'No result came back.')
+        ? (/"result_of"[^}]*Cisco IOS/.test(conversation) ?'The switch answered show version through Netaira.' : 'No result came back.')
         : 'Reading the version.\\n' + fence + JSON.stringify([
             { name: 'run_show_command', input: { command: 'show version', reason: 'Identify the release' } },
             { name: 'run_show_command', input: { command: 'configure terminal', reason: 'Not a read' } }
@@ -150,8 +150,8 @@ test('ChatGPT investigates with tools: calls go through the guard and the audit 
     const composer = page.getByPlaceholder(/Ask about core-sw1/)
     await composer.fill('Which software release does this switch run?')
     await composer.press('Enter')
-    await expect(page.getByText('The switch answered show version through Hopline Terminal.', { exact: true })).toBeVisible({ timeout: 20_000 })
-    const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string; decision: string }[]> } } }).hopline.audit.list(50))
+    await expect(page.getByText('The switch answered show version through Netaira.', { exact: true })).toBeVisible({ timeout: 20_000 })
+    const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string; decision: string }[]> } } }).netaira.audit.list(50))
     const agent = audit.filter((a) => a.source === 'agent')
     expect(agent.find((a) => a.command === 'show version')).toMatchObject({ kind: 'read' })
     expect(agent.find((a) => a.command === 'show version')?.decision).not.toBe('refused')

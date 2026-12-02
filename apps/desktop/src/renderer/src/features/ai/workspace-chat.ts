@@ -35,7 +35,7 @@ interface WorkspaceChatState {
   pendingId: string | null
   waitingForModel: boolean
   resetting: boolean
-  /** Show the model setup in the workspace chat (Ask Hopline's "Connect a model" without a tab). */
+  /** Show the model setup in the workspace chat (Ask Netaira's "Connect a model" without a tab). */
   setupRequest: boolean
 }
 
@@ -62,7 +62,7 @@ async function dispatchWorkspaceQuestion(id: string, question: string) {
   useWorkspaceChat.setState({ waitingForModel: false })
   try {
     markChecklist('assistant')
-    const reply = await window.hopline.workspaceChat.ask({ question })
+    const reply = await window.netaira.workspaceChat.ask({ question })
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, reply }))
   } catch (err) {
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, error: errorText(err) }))
@@ -87,7 +87,7 @@ export async function stopWorkspaceQuestion() {
   const { pendingId, waitingForModel } = useWorkspaceChat.getState()
   if (!pendingId) return
   try {
-    if (!waitingForModel) await window.hopline.workspaceChat.cancel()
+    if (!waitingForModel) await window.netaira.workspaceChat.cancel()
     if (useWorkspaceChat.getState().pendingId !== pendingId) return
     updateTurn(pendingId, (t) => ({ ...t, error: 'Question stopped.' }))
     useWorkspaceChat.setState({ pendingId: null, waitingForModel: false })
@@ -99,7 +99,7 @@ export async function resetWorkspaceChat() {
   if (pendingId || resetting) return
   useWorkspaceChat.setState({ resetting: true })
   try {
-    await window.hopline.workspaceChat.reset()
+    await window.netaira.workspaceChat.reset()
     useWorkspaceChat.setState({ turns: [], draft: '' })
   } catch (e) { notifyError('Could not start a new conversation', e) }
   finally { useWorkspaceChat.setState({ resetting: false }) }
@@ -166,7 +166,7 @@ export function openRecommendedDevice(turnId: string, device: WorkspaceDeviceSug
   if (pendingCheck(useWorkspaceChat.getState().turns, tab.tabId)) return
   saveHandoff(turnId, session.id, { tabId: tab.tabId, status: 'waiting' })
   if (tab.state === 'down' || tab.state === 'idle') {
-    void window.hopline.term.reconnect(tab.tabId).catch((err) => {
+    void window.netaira.term.reconnect(tab.tabId).catch((err) => {
       if (useWorkspaceChat.getState().turns.find((t) => t.id === turnId)?.handoffs[session.id]?.status === 'waiting') {
         saveHandoff(turnId, session.id, { tabId: tab.tabId, status: 'failed', error: errorText(err) })
       }

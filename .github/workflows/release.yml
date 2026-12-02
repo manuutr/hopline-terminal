@@ -37,9 +37,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  HOPLINE_HIDDEN: '1'
+  NETAIRA_HIDDEN: '1'
   # Dispatched on a branch with dry_run: package unsigned, publish nothing.
-  HOPLINE_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/') && '1' || '' }}
+  NETAIRA_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !startsWith(github.ref, 'refs/tags/') && '1' || '' }}
 
 jobs:
   test:
@@ -70,7 +70,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             bash scripts/ci/electron-e2e-linux.sh
           else
-            npm run e2e -w @hopline/desktop
+            npm run e2e -w @netaira/desktop
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -173,10 +173,10 @@ jobs:
         shell: bash
         env:
           # Crash reports (D7): the DSN built into the release. Empty: reports need a DSN set by the user or the team policy.
-          HOPLINE_SENTRY_DSN: ${{ secrets.HOPLINE_SENTRY_DSN }}
+          NETAIRA_SENTRY_DSN: ${{ secrets.NETAIRA_SENTRY_DSN }}
           # Update feed in a separate public repository (docs/SIGNING.md › Update feed); empty: this repository.
-          HOPLINE_RELEASES_OWNER: ${{ vars.HOPLINE_RELEASES_OWNER }}
-          HOPLINE_RELEASES_REPO: ${{ vars.HOPLINE_RELEASES_REPO }}
+          NETAIRA_RELEASES_OWNER: ${{ vars.NETAIRA_RELEASES_OWNER }}
+          NETAIRA_RELEASES_REPO: ${{ vars.NETAIRA_RELEASES_REPO }}
           # macOS (D6): Developer ID certificate, then notarization (API key or Apple ID).
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
@@ -205,7 +205,7 @@ jobs:
         run: |
           # A missing secret arrives as "", and electron-builder reads CSC_LINK="" as a path. Pass on
           # only the ones that are set (electron-builder.config.cjs decides what to sign from them).
-          for v in HOPLINE_SENTRY_DSN CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID \
+          for v in NETAIRA_SENTRY_DSN CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID \
                    APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
                    AZURE_SIGN_ENDPOINT AZURE_SIGN_ACCOUNT AZURE_SIGN_PROFILE AZURE_SIGN_PUBLISHER SIGNPATH_API_TOKEN \
                    SIGNPATH_ORGANIZATION_ID SIGNPATH_PROJECT_SLUG SIGNPATH_POLICY_SLUG SIGNPATH_ARTIFACT_CONFIGURATION_SLUG \
@@ -214,8 +214,8 @@ jobs:
           done
           # A dry run never signs, whatever secrets the repository itself holds. The crash-report DSN
           # goes too: a dry-run build is not a release.
-          if [ -n "${HOPLINE_DRY_RUN:-}" ]; then
-            unset HOPLINE_SENTRY_DSN CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID \
+          if [ -n "${NETAIRA_DRY_RUN:-}" ]; then
+            unset NETAIRA_SENTRY_DSN CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID \
                   APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET \
                   AZURE_SIGN_ENDPOINT AZURE_SIGN_ACCOUNT AZURE_SIGN_PROFILE AZURE_SIGN_PUBLISHER SIGNPATH_API_TOKEN \
                   SIGNPATH_ORGANIZATION_ID SIGNPATH_PROJECT_SLUG SIGNPATH_POLICY_SLUG SIGNPATH_ARTIFACT_CONFIGURATION_SLUG \
@@ -223,7 +223,7 @@ jobs:
             echo "::notice::Dry run: unsigned, nothing is released."
           fi
           # The next steps check that a signed Windows build can verify its updates.
-          if [ -n "${AZURE_CLIENT_ID:-}${SIGNPATH_API_TOKEN:-}" ]; then echo "HOPLINE_WIN_SIGNED=1" >> "$GITHUB_ENV"; fi
+          if [ -n "${AZURE_CLIENT_ID:-}${SIGNPATH_API_TOKEN:-}" ]; then echo "NETAIRA_WIN_SIGNED=1" >> "$GITHUB_ENV"; fi
           # The Windows certificate variables must not reach a Windows build (CSC_LINK is the Mac certificate here).
           if [ "$RUNNER_OS" != macOS ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
           # notarytool wants the App Store Connect key as a file.
@@ -236,7 +236,7 @@ jobs:
             macOS) [ -n "${CSC_LINK:-}" ] || echo "::notice::No Developer ID (MAC_CSC_LINK): ad-hoc signed, not notarized; updates are notify-only." ;;
             Windows) [ -n "${AZURE_CLIENT_ID:-}${SIGNPATH_API_TOKEN:-}" ] || echo "::notice::No Windows signing secrets: unsigned installer (SmartScreen warns)." ;;
           esac
-          npm run ${{ matrix.script }} -w @hopline/desktop
+          npm run ${{ matrix.script }} -w @netaira/desktop
       - name: Native modules are in the package for its arch, and the app is built for it
         shell: bash
         env:
@@ -249,13 +249,13 @@ jobs:
           case "$RUNNER_OS" in
             Linux)
               check "$UNPACKED/$m/better-sqlite3/prebuilds/linux-$ARCH.node" "$UNPACKED/$m/@serialport/bindings-cpp/prebuilds/linux-$ARCH"
-              node ../scripts/check-arch.mjs "$UNPACKED/hopline" "$ARCH" ;;
+              node ../scripts/check-arch.mjs "$UNPACKED/netaira" "$ARCH" ;;
             Windows)
               check "$UNPACKED/$m/better-sqlite3/prebuilds/win32-$ARCH.node" "$UNPACKED/$m/@serialport/bindings-cpp/prebuilds/win32-$ARCH"
-              node ../scripts/check-arch.mjs "$UNPACKED/hopline.exe" "$ARCH" ;;
+              node ../scripts/check-arch.mjs "$UNPACKED/netaira.exe" "$ARCH" ;;
             macOS)
-              check "mac-arm64/Hopline Terminal.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-arm64.node" \
-                    "mac/Hopline Terminal.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-x64.node" ;;
+              check "mac-arm64/Netaira.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-arm64.node" \
+                    "mac/Netaira.app/Contents/Resources/app.asar.unpacked/node_modules/better-sqlite3/prebuilds/darwin-x64.node" ;;
           esac
       - name: Fuses flipped, native modules load (--smoke), signed Windows builds verify updates
         shell: bash
@@ -265,27 +265,27 @@ jobs:
           cd apps/desktop
           case "$RUNNER_OS" in
             Linux)
-              node scripts/check-fuses.mjs "release/$UNPACKED/hopline" linux
+              node scripts/check-fuses.mjs "release/$UNPACKED/netaira" linux
               # The runner's AppArmor blocks the Chromium sandbox (the unpacked chrome-sandbox is not
               # setuid root, as the deb/rpm make it): allow user namespaces for this binary instead.
-              ../../scripts/ci/allow-electron-userns.sh "release/$UNPACKED/hopline" hopline-ci-smoke
-              xvfb-run --auto-servernum "release/$UNPACKED/hopline" --smoke ;;
+              ../../scripts/ci/allow-electron-userns.sh "release/$UNPACKED/netaira" netaira-ci-smoke
+              xvfb-run --auto-servernum "release/$UNPACKED/netaira" --smoke ;;
             Windows)
-              node scripts/check-fuses.mjs "release/$UNPACKED/hopline.exe" win32
-              "release/$UNPACKED/hopline.exe" --smoke
+              node scripts/check-fuses.mjs "release/$UNPACKED/netaira.exe" win32
+              "release/$UNPACKED/netaira.exe" --smoke
               # H1: without publisherName in app-update.yml, electron-updater installs any installer
               # whose sha512 matches the feed. A signed build must carry it.
-              if [ "${HOPLINE_WIN_SIGNED:-}" = 1 ]; then
+              if [ "${NETAIRA_WIN_SIGNED:-}" = 1 ]; then
                 grep -q '^publisherName:' "release/$UNPACKED/resources/app-update.yml" \
                   || { echo "::error::Signed Windows build without publisherName in app-update.yml (set AZURE_SIGN_PUBLISHER or SIGNPATH_PUBLISHER)"; exit 1; }
               fi ;;
             macOS)
-              node scripts/check-fuses.mjs "release/mac-arm64/Hopline Terminal.app" darwin
-              node scripts/check-fuses.mjs "release/mac/Hopline Terminal.app" darwin
-              "release/mac-arm64/Hopline Terminal.app/Contents/MacOS/Hopline Terminal" --smoke ;;
+              node scripts/check-fuses.mjs "release/mac-arm64/Netaira.app" darwin
+              node scripts/check-fuses.mjs "release/mac/Netaira.app" darwin
+              "release/mac-arm64/Netaira.app/Contents/MacOS/Netaira" --smoke ;;
           esac
       - name: Verify the signed Windows app and installer
-        if: runner.os == 'Windows' && env.HOPLINE_WIN_SIGNED == '1'
+        if: runner.os == 'Windows' && env.NETAIRA_WIN_SIGNED == '1'
         shell: pwsh
         env:
           EXPECTED_PUBLISHER: ${{ secrets.AZURE_CLIENT_ID && secrets.AZURE_SIGN_PUBLISHER || secrets.SIGNPATH_PUBLISHER }}
@@ -293,9 +293,9 @@ jobs:
           UNPACKED: ${{ matrix.unpacked }}
         run: |
           $release = 'apps/desktop/release'
-          $installers = @(Get-ChildItem "$release/Hopline-Terminal-*-win-$($env:ARCH).exe" -File)
+          $installers = @(Get-ChildItem "$release/Netaira-*-win-$($env:ARCH).exe" -File)
           if ($installers.Count -ne 1) { throw 'Expected exactly one Windows installer' }
-          foreach ($file in @("$release/$($env:UNPACKED)/hopline.exe", $installers[0].FullName)) {
+          foreach ($file in @("$release/$($env:UNPACKED)/netaira.exe", $installers[0].FullName)) {
             $signature = Get-AuthenticodeSignature -LiteralPath $file
             if ($signature.Status -ne 'Valid') { throw "Invalid signature on $file" }
             $publisher = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
@@ -318,11 +318,11 @@ jobs:
       - name: Keep the macOS zips only for a Developer ID build
         if: runner.os == 'macOS'
         env:
-          SIGNED: ${{ secrets.MAC_CSC_LINK != '' && env.HOPLINE_DRY_RUN == '' }}
+          SIGNED: ${{ secrets.MAC_CSC_LINK != '' && env.NETAIRA_DRY_RUN == '' }}
         run: if [ "$SIGNED" != true ]; then rm -f apps/desktop/release/*.zip; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hopline-${{ matrix.name }}
+          name: netaira-${{ matrix.name }}
           # The installers and the update feeds (latest*.yml / beta*.yml). No block maps: they only
           # shorten signed auto-update downloads, and electron-updater downloads in full without them.
           path: |
@@ -356,11 +356,14 @@ jobs:
           node-version: 24.11.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: hopline-*
+          pattern: netaira-*
           path: dist
           merge-multiple: true
       - name: Merge the Windows arm64 feeds
         run: node scripts/release/cli.mjs merge dist
+      # Installs from 1.6 or older look for Hopline-Terminal-<version>-… files (the name before 1.7).
+      - name: Installers under their pre-rename names
+        run: node scripts/release/cli.mjs legacy dist
       - name: SHA-256 sums
         run: node scripts/release/cli.mjs sums dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -385,7 +388,7 @@ jobs:
           node-version: 24.11.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: hopline-*
+          pattern: netaira-*
           path: dist
           merge-multiple: true
       - name: Merge the Windows arm64 feeds into latest.yml / beta.yml
@@ -394,6 +397,9 @@ jobs:
         env:
           STAGING: ${{ inputs.staging_percentage || '100' }}
         run: node scripts/release/cli.mjs stage dist "$STAGING"
+      # Installs from 1.6 or older look for Hopline-Terminal-<version>-… files (the name before 1.7).
+      - name: Installers under their pre-rename names
+        run: node scripts/release/cli.mjs legacy dist
       - name: SHA-256 sums
         run: node scripts/release/cli.mjs sums dist
       - name: GPG signatures (when GPG_PRIVATE_KEY is set)
@@ -403,7 +409,7 @@ jobs:
         run: bash scripts/release/gpg-sign.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hopline-release
+          name: netaira-release
           path: dist/*
       - name: Draft GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')

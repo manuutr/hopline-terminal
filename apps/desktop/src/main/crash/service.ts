@@ -137,7 +137,7 @@ export class CrashReporting {
       try {
         this.d.startNative()
       } catch (e) {
-        console.error('[hopline] crash reporter did not start:', e instanceof Error ? e.message : e)
+        console.error('[netaira] crash reporter did not start:', e instanceof Error ? e.message : e)
       }
     }
     if (this.client && this.clientDsn === d.raw) return
@@ -145,7 +145,7 @@ export class CrashReporting {
     this.clientDsn = d.raw
     this.client = new ServerRuntimeClient({
       dsn: d.raw,
-      release: `hopline@${this.d.version}`,
+      release: `netaira@${this.d.version}`,
       environment: this.d.environment ?? 'production',
       integrations: [],
       stackParser: createStackParser(nodeStackLineParser()),
@@ -228,7 +228,7 @@ export class CrashReporting {
     const scope = new Scope()
     scope.setTags(this.tags(process, kind))
     scope.setLevel(kind === 'test' ? 'info' : 'error')
-    return c.captureException(err, { mechanism: { type: `hopline.${kind}`, handled: kind === 'test' || kind === 'render' } }, scope)
+    return c.captureException(err, { mechanism: { type: `netaira.${kind}`, handled: kind === 'test' || kind === 'render' } }, scope)
   }
 
   /** A renderer error, forwarded over IPC: rebuilt as an Error so the stack parser reads it. */
@@ -261,7 +261,7 @@ export class CrashReporting {
     if (!this.client) return { ok: false, status: null, id: null }
     this.lastStatus = null
     const err = new Error('Test crash report from Settings (nothing is wrong)')
-    err.name = 'HoplineTestCrash'
+    err.name = 'NetairaTestCrash'
     const id = this.capture(err, 'main', 'test')
     const flushed = await this.client.flush(8000)
     const ok = flushed && this.lastStatus !== null && this.lastStatus >= 200 && this.lastStatus < 300
@@ -385,7 +385,7 @@ export class CrashReporting {
     if (!p) return { ok: false, reason: 'missing' }
     const yes = await this.d.confirm(
       'Send this crash dump?',
-      `A crash dump is a copy of a Hopline Terminal process's memory when it crashed. It cannot be cleaned: it can contain terminal output, commands, host names, and even a password or key that was in memory at the time. It goes to ${dsnTarget(d.dsn)}. Send it only if you trust that server, for example when a developer asked for this crash.`,
+      `A crash dump is a copy of a Netaira process's memory when it crashed. It cannot be cleaned: it can contain terminal output, commands, host names, and even a password or key that was in memory at the time. It goes to ${dsnTarget(d.dsn)}. Send it only if you trust that server, for example when a developer asked for this crash.`,
       'Send dump'
     )
     if (!yes) return { ok: false, reason: 'cancelled' }
@@ -393,7 +393,7 @@ export class CrashReporting {
     const url = `${dsn.protocol}://${dsn.host}${dsn.path ? `/${dsn.path}` : ''}/api/${dsn.projectId}/minidump/?sentry_key=${encodeURIComponent(dsn.publicKey)}`
     const form = new FormData()
     form.append('upload_file_minidump', new Blob([new Uint8Array(await readFile(p))]), basename(p))
-    form.append('sentry', JSON.stringify({ release: `hopline@${this.d.version}`, environment: this.d.environment ?? 'production', tags: { os: this.d.platform, arch: this.d.arch, electron: this.d.electron } }))
+    form.append('sentry', JSON.stringify({ release: `netaira@${this.d.version}`, environment: this.d.environment ?? 'production', tags: { os: this.d.platform, arch: this.d.arch, electron: this.d.electron } }))
     const log = this.egress('dump', url, (await statOr0(p)) || 0)
     try {
       const r = await this.d.fetch(url, { method: 'POST', body: form })

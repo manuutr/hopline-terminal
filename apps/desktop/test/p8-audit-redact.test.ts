@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { redact, REDACT_RULESET_VERSION } from '@hopline/guard'
+import { redact, REDACT_RULESET_VERSION } from '@netaira/guard'
 import { openDb, type DB } from '../src/main/db'
 import { AUDIT_REDACTION_SETTING, AuditLog, redactAuditLog, type AuditEntry } from '../src/main/db/audit'
 import { DataKey, memoryKeyStore } from '../src/main/vault/datakey'
@@ -161,7 +161,7 @@ describe('M5: old rows are redacted on startup, deliberately and once', () => {
     const { mkdtempSync, rmSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const dir = mkdtempSync(join(tmpdir(), 'hopline-audit-'))
+    const dir = mkdtempSync(join(tmpdir(), 'netaira-audit-'))
     try {
       const file = join(dir, 'h.db')
       const old = openDb(file)

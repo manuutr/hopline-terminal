@@ -1,6 +1,6 @@
-# @hopline/importers
+# @netaira/importers
 
-Pure session importers for Hopline (SecureCRT, MobaXterm, PuTTY, ssh_config,
+Pure session importers for Netaira (SecureCRT, MobaXterm, PuTTY, ssh_config,
 CSV, NetBox/Nautobot) and the import diff planner. No I/O except the NetBox
 fetch, which takes an injectable `fetch`.
 

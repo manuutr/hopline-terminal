@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isPpk, parsePrivateKey, ppkInfo } from '@hopline/transports/src/ppk.ts'
+import { isPpk, parsePrivateKey, ppkInfo } from '@netaira/transports/src/ppk.ts'
 import type { KeyImportInfo } from '@shared/types'
 
 export const MAX_KEY_BYTES = 64 * 1024

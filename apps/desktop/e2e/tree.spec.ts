@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test'
 import type { Session } from '../src/shared/types'
-import { treeRow, MOD, expect, test, type Hopline } from './fixtures'
+import { treeRow, MOD, expect, test, type Netaira } from './fixtures'
 
-const SHOTS = process.env['HOPLINE_SHOTS']
+const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
 }
 
-type Api = { hopline: { sessions: { list: () => Promise<{ sessions: Session[]; folders: { id: string; name: string }[] }>; saveFolder: (f: unknown) => Promise<{ id: string }>; bulkUpdate: (ids: string[], p: unknown) => Promise<unknown> } } }
-const list = (page: Page) => page.evaluate(() => (window as unknown as Api).hopline.sessions.list())
+type Api = { netaira: { sessions: { list: () => Promise<{ sessions: Session[]; folders: { id: string; name: string }[] }>; saveFolder: (f: unknown) => Promise<{ id: string }>; bulkUpdate: (ids: string[], p: unknown) => Promise<unknown> } } }
+const list = (page: Page) => page.evaluate(() => (window as unknown as Api).netaira.sessions.list())
 const byName = async (page: Page, name: string) => (await list(page)).sessions.find((s) => s.name === name)!
 
 const tree = (page: Page) => page.getByRole('tree', { name: 'Sessions' })
@@ -16,7 +16,7 @@ const tree = (page: Page) => page.getByRole('tree', { name: 'Sessions' })
 const item = (page: Page, name: string) => treeRow(page, name).and(page.locator('[data-row-key^="tree:"], [data-row-key^="sec:"]'))
 
 /** Answer the password prompt (or not, when the seeded credential works) until the prompt is ready. */
-async function login(hop: Hopline, ready = /core-sw1#\s*$/) {
+async function login(hop: Netaira, ready = /core-sw1#\s*$/) {
   const pw = hop.page.locator('[role=dialog] input[type=password]')
   await expect.poll(async () => (await pw.isVisible()) || ready.test(await hop.termText())).toBe(true)
   if (await pw.isVisible()) {
@@ -88,7 +88,7 @@ test('Mod+O quick connect dialog: errors inline, Enter connects', async ({ hop }
 
 test('drag a session into a folder, then two at once, with a drop indicator', async ({ hop }) => {
   const { page } = hop
-  await page.evaluate(() => (window as unknown as Api).hopline.sessions.saveFolder({ name: 'Core', parentId: null }))
+  await page.evaluate(() => (window as unknown as Api).netaira.sessions.saveFolder({ name: 'Core', parentId: null }))
   await page.reload()
   await expect(item(page, 'Core')).toBeVisible()
 
@@ -116,7 +116,7 @@ test('drag a session into a folder, then two at once, with a drop indicator', as
   await expect.poll(async () => [(await byName(page, 'core-sw1')).folderId, (await byName(page, 'core-sw1 (telnet)')).folderId]).toEqual([core, core])
 
   // A folder never drops into itself.
-  await page.evaluate((parentId) => (window as unknown as Api).hopline.sessions.saveFolder({ name: 'Sub', parentId }), core)
+  await page.evaluate((parentId) => (window as unknown as Api).netaira.sessions.saveFolder({ name: 'Sub', parentId }), core)
   await page.reload()
   await dragTo(page, 'Core', 'Sub')
   await expect(page.getByText('A folder cannot move into itself')).toBeVisible()
@@ -130,7 +130,7 @@ test('tags: set from the context menu, colored chips, filter by tag', async ({ h
   await box.fill('core, prod')
   await box.press('Enter')
   const eos = await byName(page, 'dist-eos1')
-  await page.evaluate((id) => (window as unknown as Api).hopline.sessions.bulkUpdate([id], { addTags: ['prod'] }), eos.id)
+  await page.evaluate((id) => (window as unknown as Api).netaira.sessions.bulkUpdate([id], { addTags: ['prod'] }), eos.id)
   await page.reload()
 
   await expect(item(page, 'core-sw1')).toHaveAccessibleName(/^core-sw1 .*XE$/)
@@ -184,7 +184,7 @@ test('favorites pin to the top and survive a reload; color shows on the tab', as
 
 test('bulk edit sets username, platform and folder on several sessions', async ({ hop }) => {
   const { page } = hop
-  await page.evaluate(() => (window as unknown as Api).hopline.sessions.saveFolder({ name: 'Ops', parentId: null }))
+  await page.evaluate(() => (window as unknown as Api).netaira.sessions.saveFolder({ name: 'Ops', parentId: null }))
   await page.reload()
   await item(page, 'core-sw1').click()
   await item(page, 'dist-eos1').click({ modifiers: ['Shift'] })

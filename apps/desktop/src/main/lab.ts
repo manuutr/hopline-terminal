@@ -10,7 +10,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { generateEd25519, makeFirewallLab, makeEosDevice, makeIosDevice, startSim, startTelnetSim, type RunningSim, type RunningTelnetSim } from '@hopline/simulator'
+import { generateEd25519, makeFirewallLab, makeEosDevice, makeIosDevice, startSim, startTelnetSim, type RunningSim, type RunningTelnetSim } from '@netaira/simulator'
 import { utils } from 'ssh2'
 import type { Session, SessionInput } from '@shared/types'
 import { LAB_NOTE } from './db'
@@ -29,7 +29,7 @@ export async function seedDevelopmentSessions(repo: Repo): Promise<void> {
   }
   const base = { folderId: folder.id, host: '127.0.0.1', protocol: 'ssh' as const, username: 'admin', credentialId: credId, logToFile: false, notes: LAB_NOTE, options: {} }
   // Tests point the seeded lab at their own simulator ports.
-  const [p1, p2, t1] = (process.env['HOPLINE_SEED_PORTS'] ?? '2201,2202,2301').split(',').map(Number)
+  const [p1, p2, t1] = (process.env['NETAIRA_SEED_PORTS'] ?? '2201,2202,2301').split(',').map(Number)
   const a = repo.saveSession({ ...base, name: 'core-sw1', port: p1 || 2201, platform: 'iosxe' })
   const b = repo.saveSession({ ...base, name: 'dist-eos1', port: p2 || 2202, platform: 'eos' })
   const c = repo.saveSession({ ...base, name: 'core-sw1 (telnet)', protocol: 'telnet', credentialId: null, port: t1 || 2301, platform: 'iosxe' })
@@ -89,7 +89,7 @@ export class SimulatorLab {
       const k = readFileSync(this.keyPath, 'utf8')
       if (!(utils.parseKey(k) instanceof Error)) return k
     }
-    const { private: k } = generateEd25519({ comment: 'hopline-lab' })
+    const { private: k } = generateEd25519({ comment: 'netaira-lab' })
     writeFileSync(this.keyPath, k, { mode: 0o600 })
     return k
   }

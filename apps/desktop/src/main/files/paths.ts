@@ -13,7 +13,7 @@ const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout
 const MAX_NAME_BYTES = 180
 const MAX_EXT_BYTES = 20
 /** Suffix of the file a download writes to until it completes. */
-export const PART_SUFFIX = '.hopline-part'
+export const PART_SUFFIX = '.netaira-part'
 
 /**
  * A safe local file name for a remote name. Only the last path component is used (any `/`, `\`

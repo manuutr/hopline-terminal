@@ -1,6 +1,6 @@
 /**
  * Benchmark commands (SimOptions.bench, never on by default): stream large outputs at full speed,
- * honouring SSH backpressure, so Hopline's whole data path (ssh2 → session host → port → xterm) is
+ * honouring SSH backpressure, so Netaira's whole data path (ssh2 → session host → port → xterm) is
  * measured instead of an in-memory string.
  *
  *   bench flood <MB> [plain|ansi|debug]   about MB megabytes, then the prompt

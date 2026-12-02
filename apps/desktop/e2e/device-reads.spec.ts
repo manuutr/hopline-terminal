@@ -28,7 +28,7 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
   await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: /dist-eos1/ })).toBeVisible()
 
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string }[]> } } }).hopline.audit.list(50))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; command: string; kind: string }[]> } } }).netaira.audit.list(50))
   expect(audit.filter((a) => a.source === 'neighbors').map((a) => [a.command, a.kind]).sort()).toEqual([['show cdp neighbors detail', 'read'], ['show lldp neighbors detail', 'read']])
 })
 
@@ -60,7 +60,7 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
   await expect(result.locator('details').filter({ hasText: 'Interfaces' }).first()).toContainText('changed')
   await axeCheck(page, 'device panel: change check')
 
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (n: number) => Promise<{ source: string; kind: string; reason: string }[]> } } }).hopline.audit.list(100))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; kind: string; reason: string }[]> } } }).netaira.audit.list(100))
   const rows = audit.filter((a) => a.source === 'change-check')
   expect(rows.length).toBeGreaterThanOrEqual(8)
   expect(rows.every((r) => r.kind === 'read')).toBe(true)
@@ -68,7 +68,7 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
 
 test('change check on a large routing table compares route counts per protocol', async ({ hop }) => {
   const { page } = hop
-  // A BGP feed large enough that `show ip route` is past what Hopline Terminal keeps (64 KB).
+  // A BGP feed large enough that `show ip route` is past what Netaira keeps (64 KB).
   const peer = hop.sims.ios.device.bgp.find((n) => n.upSince !== undefined)!
   const saved = peer.routes
   peer.routes = [...(saved ?? []), ...Array.from({ length: 1600 }, (_, i) => ({ prefix: `172.${16 + (i >> 8)}.${i & 255}.0`, mask: 24 }))]

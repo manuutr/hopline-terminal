@@ -22,8 +22,8 @@ const files = async (o: Partial<ConstructorParameters<typeof FolderFiles>[1]> = 
   new FolderFiles(await spec(dir), { receive: true, now: () => performance.now(), fileCap: 1e6, freeFloor: 0, ...o })
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hopline-tftp-'))
-  outside = mkdtempSync(join(tmpdir(), 'hopline-tftp-outside-'))
+  dir = mkdtempSync(join(tmpdir(), 'netaira-tftp-'))
+  outside = mkdtempSync(join(tmpdir(), 'netaira-tftp-outside-'))
   writeFileSync(join(outside, 'secret.txt'), 'top secret')
 })
 afterEach(async () => {
@@ -36,7 +36,7 @@ describe('TFTP folder listing', () => {
     writeFileSync(join(dir, 'image.bin'), 'img')
     writeFileSync(join(dir, '.hidden'), 'h')
     writeFileSync(join(dir, 'CON.txt'), 'c')
-    writeFileSync(join(dir, 'x.bin.hopline-part'), 'p')
+    writeFileSync(join(dir, 'x.bin.netaira-part'), 'p')
     await fs.mkdir(join(dir, 'sub'))
     symlinkSync(join(outside, 'secret.txt'), join(dir, 'link.txt'))
     const l = await listFolder(dir)
@@ -107,7 +107,7 @@ describe('TFTP uploads', () => {
     const w = await f.createWrite('crash.txt')
     expect(w.ok).toBe(true)
     if (!w.ok) return
-    const parts = (await fs.readdir(dir)).filter((n) => n.startsWith('.hopline-tftp-'))
+    const parts = (await fs.readdir(dir)).filter((n) => n.startsWith('.netaira-tftp-'))
     expect(parts).toHaveLength(1)
     await w.handle.write(Buffer.from('dump'))
     await w.handle.commit()
@@ -131,7 +131,7 @@ describe('TFTP uploads', () => {
     await expect(w.handle.commit()).rejects.toMatchObject({ code: 'EEXIST' })
     await w.handle.abort()
     expect(await fs.readFile(join(dir, 'race.txt'), 'utf8')).toBe('theirs')
-    expect((await fs.readdir(dir)).filter((n) => n.includes('hopline'))).toEqual([])
+    expect((await fs.readdir(dir)).filter((n) => n.includes('netaira'))).toEqual([])
   })
 
   it('refuses when receiving is off, invalid names, and a full disk', async () => {
@@ -143,10 +143,10 @@ describe('TFTP uploads', () => {
   it('cleanup removes only TFTP part files, never SFTP ones', async () => {
     writeFileSync(join(dir, partName()), 'x')
     writeFileSync(join(dir, partName()), 'y')
-    writeFileSync(join(dir, 'image.bin.hopline-part'), 'sftp')
-    writeFileSync(join(dir, '.hopline-tftp-xyz.hopline-part'), 'not ours')
+    writeFileSync(join(dir, 'image.bin.netaira-part'), 'sftp')
+    writeFileSync(join(dir, '.netaira-tftp-xyz.netaira-part'), 'not ours')
     expect(await cleanupParts(dir)).toBe(2)
-    expect((await fs.readdir(dir)).sort()).toEqual(['.hopline-tftp-xyz.hopline-part', 'image.bin.hopline-part'])
+    expect((await fs.readdir(dir)).sort()).toEqual(['.netaira-tftp-xyz.netaira-part', 'image.bin.netaira-part'])
   })
 
   it('the link probe passes on a local disk and leaves nothing behind', async () => {
@@ -223,12 +223,12 @@ describe('platform-specific', () => {
     // Diagnostics for CI logs: where PowerShell's time goes on this machine (startup alone, the old
     // cmdlet query, the new query with a stripped and with a full environment).
     const ps = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    const OLD = "$ErrorActionPreference='Stop'; Get-ChildItem -LiteralPath $env:HOPLINE_TFTP_DIR -Force | Where-Object { $_.Attributes -band 2 } | ForEach-Object { $_.Name }"
+    const OLD = "$ErrorActionPreference='Stop'; Get-ChildItem -LiteralPath $env:NETAIRA_TFTP_DIR -Force | Where-Object { $_.Attributes -band 2 } | ForEach-Object { $_.Name }"
     const { execFile } = await import('node:child_process')
     const time = (script: string, env: NodeJS.ProcessEnv) =>
       new Promise<string>((res) => {
         const t0 = Date.now()
-        const c = execFile(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, HOPLINE_TFTP_DIR: dir }, timeout: 20_000, windowsHide: true }, (e) => res(`${Date.now() - t0} ms${e ? ` (${e.message.split('\n')[0]!.slice(0, 80)})` : ''}`))
+        const c = execFile(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { env: { ...env, NETAIRA_TFTP_DIR: dir }, timeout: 20_000, windowsHide: true }, (e) => res(`${Date.now() - t0} ms${e ? ` (${e.message.split('\n')[0]!.slice(0, 80)})` : ''}`))
         c.stdin?.end()
       })
     const bare = { SystemRoot: process.env['SystemRoot'] ?? 'C:\\Windows' }

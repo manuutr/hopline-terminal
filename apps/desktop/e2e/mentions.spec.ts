@@ -7,7 +7,7 @@ import { MOD, expect, test } from './fixtures'
  * the preview; nothing typed after "@ai" reaches the device; an unknown mention blocks the start.
  */
 
-type W = { hopline: { settings: { update: (p: Record<string, unknown>) => Promise<unknown> } } }
+type W = { netaira: { settings: { update: (p: Record<string, unknown>) => Promise<unknown> } } }
 
 const roleOf = (b: OllamaChatBody) => {
   const sys = b.messages?.[0]?.content ?? ''
@@ -36,7 +36,7 @@ function route(b: OllamaChatBody): OllamaTurn | undefined {
 
 async function useOllama(hop: Parameters<Parameters<typeof test>[2]>[0]['hop']) {
   hop.llm.ollama.route.fn = route
-  await hop.page.evaluate((url) => (window as unknown as W).hopline.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await hop.page.evaluate((url) => (window as unknown as W).netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await hop.page.reload()
   await hop.page.waitForSelector('text=Lab (simulator)')
 }
@@ -50,7 +50,7 @@ test('terminal: "@ai … here and on @dist-eos1" opens the fleet view pre-filled
   const list = page.getByTestId('mention-list')
   await expect(list).toBeVisible()
   await expect(list.getByRole('option').first()).toHaveAttribute('data-name', 'dist-eos1')
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ path: `${process.env['HOPLINE_SHOTS']}/mentions-terminal.png` })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/mentions-terminal.png` })
   await page.keyboard.press('Tab')
   await expect(list).toBeHidden()
   await page.keyboard.press('Enter')
@@ -69,7 +69,7 @@ test('terminal: "@ai … here and on @dist-eos1" opens the fleet view pre-filled
   const start = view.getByRole('button', { name: /Investigate 2 devices/ })
   await expect(start).toBeFocused()
   await expect(view.getByTestId('fleet-status')).toHaveCount(0)
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ path: `${process.env['HOPLINE_SHOTS']}/mentions-preview.png` })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/mentions-preview.png` })
 
   await page.keyboard.press('Enter')
   await expect(view.getByTestId('fleet-status')).toHaveAttribute('data-status', 'done', { timeout: 60_000 })
@@ -142,7 +142,7 @@ test('a draft and its attached command follow their terminal until explicitly se
   const remove = page.getByRole('button', { name: 'Remove attachment' })
   await attach.click()
   await expect(remove).toBeVisible()
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: `${process.env['HOPLINE_SHOTS']}/assistant-draft.png` })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: `${process.env['NETAIRA_SHOTS']}/assistant-draft.png` })
   await expect(page.getByRole('region', { name: 'Assistant' }).getByText('show ip interface brief', { exact: true })).toBeVisible()
   await hop.connect('dist-eos1')
   const dist = page.getByPlaceholder(/Ask about dist-eos1/)

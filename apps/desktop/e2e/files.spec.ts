@@ -4,7 +4,7 @@ import { createServer, connect as netConnect, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deviceFs, makeEosDevice, makeIosDevice, resolvePath, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { expect, showSessions, stubDialogs, test, type Hopline } from './fixtures'
+import { expect, showSessions, stubDialogs, test, type Netaira } from './fixtures'
 
 // Own simulators on port 0 (never the user's 2201/2202/2301/2302): EOS with SFTP, direct-tcpip and
 // remote forwarding; IOS with SCP only (no SFTP subsystem), like a real `ip scp server enable` box.
@@ -19,7 +19,7 @@ test.beforeAll(async () => {
   ios = await startSim({ device: iosDev, port: 0, files: { scp: true } })
   echo = createServer((s) => s.pipe(s))
   await new Promise<void>((r) => echo.listen(0, '127.0.0.1', () => r()))
-  local = mkdtempSync(join(tmpdir(), 'hopline-files-'))
+  local = mkdtempSync(join(tmpdir(), 'netaira-files-'))
 })
 test.afterAll(async () => {
   await eos.close()
@@ -28,10 +28,10 @@ test.afterAll(async () => {
   rmSync(local, { recursive: true, force: true })
 })
 
-async function open(hop: Hopline, name: string, port: number, platform: string, ready: RegExp): Promise<void> {
+async function open(hop: Netaira, name: string, port: number, platform: string, ready: RegExp): Promise<void> {
   await hop.page.evaluate(
     async (p) => {
-      const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
+      const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).netaira
       await h.sessions.save({ folderId: null, name: p.name, host: '127.0.0.1', port: p.port, protocol: 'ssh', platform: p.platform, username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} })
     },
     { name, port, platform }
@@ -45,7 +45,7 @@ async function open(hop: Hopline, name: string, port: number, platform: string, 
   await expect.poll(hop.termText).toMatch(ready)
 }
 
-async function tabMenu(hop: Hopline, item: RegExp): Promise<void> {
+async function tabMenu(hop: Netaira, item: RegExp): Promise<void> {
   await hop.page.getByRole('tab').first().click({ button: 'right' })
   await hop.page.getByRole('menuitem', { name: item }).click()
 }
@@ -54,7 +54,7 @@ const md5 = (b: Buffer) => createHash('md5').update(b).digest('hex')
 
 test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop refuses page-made files', async ({ hop }) => {
   // These run changes and uploads: read-only mode (on by default) covers them (fix-round Low 5).
-  await hop.page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   const { page } = hop
   await open(hop, 'eos-files', eos.port, 'eos', /dist-eos1[#>]\s*$/)
   await tabMenu(hop, /Files/)
@@ -62,7 +62,7 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
   await expect(panel.getByText('SFTP', { exact: true })).toBeVisible()
   const list = panel.getByRole('listbox', { name: /Files in/ })
   const report = (uri: string) => page.evaluate((path) => {
-    const api = (window as unknown as { __hoplineTest: { raw(): import('@xterm/xterm').Terminal } }).__hoplineTest
+    const api = (window as unknown as { __netairaTest: { raw(): import('@xterm/xterm').Terminal } }).__netairaTest
     return new Promise<void>((done) => api.raw().write('\x1b]7;' + path + '\x07', done))
   }, uri)
   await report('file://127.0.0.1/mnt/flash/logs')
@@ -102,7 +102,7 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
 
   // The verify command copies to the (in-memory, test-mode) clipboard.
   await queue.getByRole('button', { name: 'Copy the verify command' }).click()
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __hoplineTest: { clipboard: { get: () => string } } }).__hoplineTest.clipboard.get())).toBe("verify /md5 flash:image.bin")
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toBe("verify /md5 flash:image.bin")
 
   // Download: Enter on the focused row. The first download asks for the folder.
   await list.getByRole('option', { name: /startup-config/ }).click()
@@ -122,7 +122,7 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
 
   // A drop path the page made up never reaches main: the preload only takes real dropped files.
   const r = await page.evaluate(() =>
-    (window as unknown as { hopline: { transfer: { uploadDropped: (q: unknown, f: unknown[]) => Promise<{ queued: number; skipped: unknown[] }> } } }).hopline.transfer.uploadDropped(
+    (window as unknown as { netaira: { transfer: { uploadDropped: (q: unknown, f: unknown[]) => Promise<{ queued: number; skipped: unknown[] }> } } }).netaira.transfer.uploadDropped(
       { tabId: 'x', remoteDir: '/', policy: 'ask' },
       [new File(['x'], '/etc/passwd'), '/etc/shadow']
     )
@@ -156,14 +156,14 @@ test('SFTP: browse, upload with hashes, download, a conflict keeps both, drop re
   await expect(list.getByRole('option', { name: /backups/ })).toHaveCount(0)
 
   // Every transfer is audited with source transfer.
-  const audit = await page.evaluate(() => (window as unknown as { hopline: { audit: { list: (q: number) => Promise<{ source: string; command: string }[]> } } }).hopline.audit.list(50))
+  const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (q: number) => Promise<{ source: string; command: string }[]> } } }).netaira.audit.list(50))
   const rows = audit.filter((a) => a.source === 'transfer').map((a) => a.command)
   expect(rows).toEqual(expect.arrayContaining([expect.stringMatching(/^sftp put .*image\.bin$/), expect.stringMatching(/^sftp get .*startup-config$/)]))
 })
 
 test('Files keyboard: Mod+J opens on the list, Esc gives the terminal back, a second Esc closes (not sent); queue per tab', async ({ hop }) => {
   // These run changes and uploads: read-only mode (on by default) covers them (fix-round Low 5).
-  await hop.page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   const { page } = hop
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control+Shift'
   await open(hop, 'eos-keys', eos.port, 'eos', /dist-eos1[#>]\s*$/)
@@ -211,7 +211,7 @@ test('Files keyboard: Mod+J opens on the list, Esc gives the terminal back, a se
 
 test('SCP device: copy a file to flash: by path, then the verify command', async ({ hop }) => {
   // These run changes and uploads: read-only mode (on by default) covers them (fix-round Low 5).
-  await hop.page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   const { page } = hop
   await open(hop, 'ios-scp', ios.port, 'ios', /core-sw1[#>]\s*$/)
   await page.getByRole('button', { name: 'Browse remote files' }).click()
@@ -221,7 +221,7 @@ test('SCP device: copy a file to flash: by path, then the verify command', async
   await panel.getByRole('list', { name: 'Device directory' }).getByRole('button', { name: /tech-support.txt/ }).click()
   const preview = page.getByRole('dialog', { name: 'Preview tech-support.txt' })
   await expect(preview.getByLabel('File contents')).toContainText('show tech-support for core-sw1')
-  if (process.env['HOPLINE_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['HOPLINE_SHOTS'], 'device-file-preview.png') })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'device-file-preview.png') })
   await preview.getByRole('button', { name: 'Close', exact: true }).last().click()
   await expect(panel.getByLabel('Source path')).toHaveValue('flash:tech-support.txt')
   await panel.getByRole('button', { name: 'Close directory' }).click()
@@ -304,7 +304,7 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
   })
   await page.evaluate(
     async (p) => {
-      const h = (window as unknown as { hopline: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).hopline
+      const h = (window as unknown as { netaira: { sessions: { save: (s: unknown) => Promise<{ id: string }> } } }).netaira
       await h.sessions.save({
         folderId: null, name: 'eos-saved-fwd', host: '127.0.0.1', port: p.port, protocol: 'ssh', platform: 'eos', username: 'admin', credentialId: null, logToFile: false, notes: '',
         options: {
@@ -367,7 +367,7 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
 })
 
 test('Files can open automatically on an SSH connection while the terminal keeps focus', async ({ hop }) => {
-  await hop.page.evaluate(() => window.hopline.settings.update({ filesOnConnect: true }))
+  await hop.page.evaluate(() => window.netaira.settings.update({ filesOnConnect: true }))
   await open(hop, 'eos-files', eos.port, 'eos', /dist-eos1[#>]\s*$/)
   await expect(hop.page.getByRole('listbox', { name: /Files in/ })).toBeVisible()
   await expect(hop.page.locator('.xterm-helper-textarea').first()).toBeFocused()

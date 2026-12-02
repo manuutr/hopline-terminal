@@ -27,7 +27,7 @@ let wired = false
 export function wireBackups(): void {
   if (wired) return
   wired = true
-  window.hopline.backups.onChanged(() => useBackups.setState((s) => ({ rev: s.rev + 1 })))
+  window.netaira.backups.onChanged(() => useBackups.setState((s) => ({ rev: s.rev + 1 })))
 }
 
 /** One toast for a run over one or many sessions. */
@@ -55,7 +55,7 @@ export function reportBackups(results: BackupResult[]): void {
 /** The user confirmed the device was renamed: back it up accepting the new name (main audits it). */
 export async function acceptRename(sessionId: string, hostname: string): Promise<BackupResult | undefined> {
   try {
-    const r = await window.hopline.backups.acceptRename(sessionId, hostname)
+    const r = await window.netaira.backups.acceptRename(sessionId, hostname)
     reportBackups([r])
     return r
   } catch (e) {
@@ -69,7 +69,7 @@ export async function backupNow(sessionIds: string[]): Promise<BackupResult[]> {
   if (!sessionIds.length) return []
   const id = toast.loading(sessionIds.length === 1 ? 'Backing up the running config…' : `Backing up ${sessionIds.length} sessions…`)
   try {
-    const r = await window.hopline.backups.take(sessionIds)
+    const r = await window.netaira.backups.take(sessionIds)
     toast.dismiss(id)
     reportBackups(r)
     return r

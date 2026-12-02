@@ -58,7 +58,7 @@ function collect() {
     for (const d of Object.keys({ ...p.dependencies, ...p.optionalDependencies })) queue.push([d, dir])
   }
   return [...seen.entries()]
-    .filter(([dir, p]) => !String(p.name).startsWith('@hopline/') && !dir.startsWith(join(root, 'packages')))
+    .filter(([dir, p]) => !String(p.name).startsWith('@netaira/') && !dir.startsWith(join(root, 'packages')))
     .map(([dir, p]) => ({ dir, p }))
     .sort((a, b) => (a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0))
 }
@@ -67,9 +67,9 @@ const LICENCE_FILE = /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$/i
 
 function notices() {
   const out = [
-    'Hopline Terminal third-party notices',
+    'Netaira third-party notices',
     '',
-    'Hopline Terminal includes the software listed below. Each entry gives the package, its version, its',
+    'Netaira includes the software listed below. Each entry gives the package, its version, its',
     'declared licence and the licence text it ships with.',
     ''
   ]
@@ -102,7 +102,7 @@ async function beforePack() {
     const dir = join(app, 'out', part)
     for (const file of readdirSync(dir, { recursive: true })) {
       if (!/\.(?:js|cjs|mjs)$/.test(file)) continue
-      if (/lab:start|Open the simulator lab|HOPLINE_SEED_PORTS|lab_host_key/.test(readFileSync(join(dir, file), 'utf8'))) {
+      if (/lab:start|Open the simulator lab|NETAIRA_SEED_PORTS|lab_host_key/.test(readFileSync(join(dir, file), 'utf8'))) {
         throw new Error('Development simulator found in ' + file + '. Run the production build before packaging.')
       }
     }

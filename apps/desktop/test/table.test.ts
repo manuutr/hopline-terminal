@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ParseResult } from '@hopline/parsers'
+import type { ParseResult } from '@netaira/parsers'
 import { compareCells, diffTables, identity, ParseHistory, toDelimited } from '../src/renderer/src/lib/table'
 
 const t = (rows: string[][], keys?: string[]): ParseResult => ({

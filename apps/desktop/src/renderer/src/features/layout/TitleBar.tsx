@@ -27,7 +27,7 @@ export function TitleBar(): React.JSX.Element {
       onDoubleClick={(e) => {
         if (frame?.platform !== 'linux') return
         if ((e.target as HTMLElement).closest('button,[role=menuitem],[role=menubar]')) return
-        void window.hopline.frame.toggleMaximize()
+        void window.netaira.frame.toggleMaximize()
       }}
     >
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
@@ -107,7 +107,7 @@ function useWide(px: number): boolean {
 function useFrame(): FrameState | null {
   const [s, setS] = useState<FrameState | null>(null)
   useEffect(() => {
-    const f = window.hopline.frame
+    const f = window.netaira.frame
     if (!f) return
     void f.state().then(setS)
     return f.onState(setS)
@@ -122,10 +122,10 @@ function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Elemen
     'relative flex h-full w-11 items-center justify-center text-fg-subtle outline-none transition-colors duration-[var(--dur-fast)] [-webkit-app-region:no-drag] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5'
   return (
     <div className="flex shrink-0 items-stretch" role="group" aria-label="Window">
-      <button type="button" tabIndex={-1} aria-label="Minimize" className={btn} onClick={() => void window.hopline.frame.minimize()}>
+      <button type="button" tabIndex={-1} aria-label="Minimize" className={btn} onClick={() => void window.netaira.frame.minimize()}>
         <Minus />
       </button>
-      <button type="button" tabIndex={-1} aria-label={maximized ? 'Restore' : 'Maximize'} className={btn} onClick={() => void window.hopline.frame.toggleMaximize()}>
+      <button type="button" tabIndex={-1} aria-label={maximized ? 'Restore' : 'Maximize'} className={btn} onClick={() => void window.netaira.frame.toggleMaximize()}>
         {maximized ? <Copy className="-scale-x-100" /> : <Square className="size-3!" />}
       </button>
       {/* The canvas colour on the danger fill: light on dark red in light themes, dark on light red in dark ones. */}
@@ -134,7 +134,7 @@ function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Elemen
         tabIndex={-1}
         aria-label="Close window"
         className={cn(btn, 'hover:bg-danger hover:text-canvas active:bg-danger/85 active:text-canvas')}
-        onClick={() => void window.hopline.frame.close()}
+        onClick={() => void window.netaira.frame.close()}
       >
         <X />
       </button>

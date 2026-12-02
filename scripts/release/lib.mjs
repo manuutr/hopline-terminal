@@ -2,7 +2,7 @@
 // No dependencies, so they run on a bare runner without `npm ci`. The feed files
 // are edited line by line, which keeps the layout electron-builder wrote.
 import { createHash } from 'node:crypto'
-import { createReadStream, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createReadStream, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** electron-updater feeds: latest.yml, latest-mac.yml, latest-linux.yml, beta*.yml, alpha*.yml. */
@@ -203,4 +203,26 @@ export async function checksums(dir) {
   }
   writeFileSync(join(dir, 'SHA256SUMS.txt'), rows.length ? `${rows.join('\n')}\n` : '')
   return rows
+}
+
+/** What a 1.6 or older install's Update button downloads (update/manual.ts installerAsset at v1.6.0). */
+const LEGACY_INSTALLER = /^Netaira-(\d[^]*-(?:win-(?:x64|arm64)\.exe|mac-(?:x64|arm64)\.dmg|linux-(?:x86_64|arm64)\.AppImage|linux-(?:amd64|arm64)\.deb|linux-(?:x86_64|aarch64)\.rpm))$/
+
+/**
+ * Copy each installer under its name from before the rename (Hopline-Terminal-<version>-…), so the
+ * Update button of an install from 1.6 or older finds its file and checksum in this release.
+ * Run before `sums`. Drop once every supported install is 1.7 or newer.
+ * @param {string} dir release folder
+ * @returns {string[]} the names written
+ */
+export function legacyCopies(dir) {
+  const written = []
+  for (const name of readdirSync(dir).sort()) {
+    const m = LEGACY_INSTALLER.exec(name)
+    if (!m || !isFile(join(dir, name))) continue
+    const legacy = `Hopline-Terminal-${m[1]}`
+    copyFileSync(join(dir, name), join(dir, legacy))
+    written.push(legacy)
+  }
+  return written
 }

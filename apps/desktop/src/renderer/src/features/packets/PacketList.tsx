@@ -10,7 +10,7 @@ function ProtocolDetails({ id, frame }: { id: string; frame: number }) {
     ? <details open><summary className="w-fit cursor-pointer py-1 text-fg">Full protocol details</summary>
       <pre aria-label="Local protocol details" className="max-h-60 overflow-auto rounded-md bg-surface p-2">{text}</pre></details>
     : <Button size="sm" onClick={() => void packetTask('Reading frame details…', async () => {
-      setText(await window.hopline.packets.details({ id, frame }))
+      setText(await window.netaira.packets.details({ id, frame }))
     })}>Show full protocol details</Button>
 }
 

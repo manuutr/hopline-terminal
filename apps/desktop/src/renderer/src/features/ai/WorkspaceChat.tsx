@@ -105,7 +105,7 @@ export function WorkspaceChat() {
         {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => startWith(turn.question)}>Edit question</button></p>}
         {turn.id === pendingId && (waitingForModel
           ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
-          : <ChatLiveProgress key={pendingId} subscribe={window.hopline.workspaceChat.onProgress} hint="Esc to stop" />)}
+          : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}
       </div>)}
     </div>
     <div className="max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line p-2">

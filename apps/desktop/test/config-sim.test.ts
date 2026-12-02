@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { makeDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import type { PlatformId } from '@hopline/cli-model'
+import type { PlatformId } from '@netaira/cli-model'
 import { promptUser } from '@shared/cli'
 import { checkProposal, runConfig, type RunDeps } from '../src/main/agent/config-apply'
 import { detectPrompt, execute } from '../src/session-host/executor'
@@ -107,14 +107,14 @@ describe('PAN-OS: pending changes stop the run; the commit is partial to this ad
     await typed(other.tab, 'panos', 'revert config')
     await typed(other.tab, 'panos', 'exit')
     const me = await open(sim, 'panos')
-    const lines = ['set deviceconfig system login-banner hopline-test-banner']
+    const lines = ['set deviceconfig system login-banner netaira-test-banner']
     const c = checkProposal('panos', lines, { user: promptUser(detectPrompt(me.tab.tail, 'panos').prompt) })
     if (!('plan' in c)) throw new Error(c.reason)
     const r = await runConfig(deps(me.tab, 'panos'), c, lines)
     expect(r.reason ?? '').toBe('')
     expect(r).toMatchObject({ applied: true, atExec: true })
     const running = await execute(me.tab, 'panos', 'show config running', { timeoutMs: 5000, capBytes: 512 * 1024 })
-    expect(running.output).toMatch(/hopline-test-banner/)
+    expect(running.output).toMatch(/netaira-test-banner/)
     other.client.end()
     me.client.end()
   })

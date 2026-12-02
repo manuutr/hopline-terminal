@@ -1,5 +1,5 @@
-import { equivalentOf, type PlatformId } from '@hopline/cli-model'
-import { classify, isPlatform } from '@hopline/guard'
+import { equivalentOf, type PlatformId } from '@netaira/cli-model'
+import { classify, isPlatform } from '@netaira/guard'
 
 /**
  * The command a platform gets for a typed one, through the cli-model equivalents table: "show

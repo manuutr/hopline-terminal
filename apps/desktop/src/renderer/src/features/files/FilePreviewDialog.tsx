@@ -10,7 +10,7 @@ export function FilePreviewDialog({ tabId, path, close }: { tabId: string; path:
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    window.hopline.transfer.preview(tabId, path).then(
+    window.netaira.transfer.preview(tabId, path).then(
       (value) => { if (active) setResult(value) },
       (e) => { if (active) setError(cleanError(e)) }
     )

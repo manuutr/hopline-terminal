@@ -3,11 +3,11 @@ import { expect, MOD, showSessions, sizeWindow, test } from './fixtures'
 
 // Manual phase evidence. The usual e2e suite skips screenshot generation.
 test('polish phase capture', async ({ hop }) => {
-  const name = process.env['HOPLINE_POLISH_CAPTURE']
+  const name = process.env['NETAIRA_POLISH_CAPTURE']
   test.skip(!name)
   const { page } = hop
   if (name?.includes('accessibility')) {
-    await page.evaluate(() => window.hopline.settings.update({ theme: 'contrast', reduceMotion: true }))
+    await page.evaluate(() => window.netaira.settings.update({ theme: 'contrast', reduceMotion: true }))
     await page.reload()
   }
   await hop.connect('core-sw1')

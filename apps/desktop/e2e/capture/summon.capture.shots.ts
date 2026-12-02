@@ -1,8 +1,8 @@
 /**
- * Ask Hopline (docs/design/SUMMON.md): the summon bar with its context chips, and the answer in place
+ * Ask Netaira (docs/design/SUMMON.md): the summon bar with its context chips, and the answer in place
  * with the edge presence (listening, thinking mid-run, answered), dark and light, 1440×900; then high
  * contrast, and the light app over a dark terminal theme (the glass goes solid there).
- *   HOPLINE_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts summon.capture
+ *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts summon.capture
  */
 import type { Page } from '@playwright/test'
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ async function snap(page: Page, name: string): Promise<void> {
   await setTheme(page, 'dark')
 }
 
-test('ask hopline surfaces', async ({ hop }) => {
+test('ask netaira surfaces', async ({ hop }) => {
   const { app, page } = hop
   await sizeTo(app, page, 1440, 900)
   hop.llm.ollama.script.push({
@@ -27,7 +27,7 @@ test('ask hopline surfaces', async ({ hop }) => {
     // Slow enough to screenshot the run in flight (snap() flips both themes).
     delayMs: 11000
   })
-  await page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
   await page.reload()
   await hop.connect('core-sw1')
   // Connect the local model through the panel, then close it: the summon bar works with it closed.
@@ -76,7 +76,7 @@ test('ask hopline surfaces', async ({ hop }) => {
   await page.evaluate(() => document.documentElement.classList.remove('contrast'))
 
   // A light app over a dark terminal theme: the glass goes solid rather than grey.
-  await page.evaluate(() => window.hopline.settings.update({ termTheme: 'midnight' }))
+  await page.evaluate(() => window.netaira.settings.update({ termTheme: 'midnight' }))
   await page.reload()
   await setTheme(page, 'light')
   await hop.connect('core-sw1')

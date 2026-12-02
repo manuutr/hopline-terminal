@@ -3,7 +3,7 @@
  * is wrapped), read from the cli-model profiles instead of per-vendor code. Main and the session
  * host use it; it holds no secrets and no Node APIs.
  */
-import { CONFIG_SESSIONS, detectMode, getPlatform, PLATFORM_IDS, PROFILES, type ConfigSession, type DetectedMode, type PlatformId } from '@hopline/cli-model'
+import { CONFIG_SESSIONS, detectMode, getPlatform, PLATFORM_IDS, PROFILES, type ConfigSession, type DetectedMode, type PlatformId } from '@netaira/cli-model'
 import type { PromptMode } from './host-protocol'
 
 /** A session's platform as stored: a modelled platform, or `auto` until it is identified. */

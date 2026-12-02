@@ -30,7 +30,7 @@ bench/results/.*.log
 # Operator data and local signing material
 *.pcap
 *.pcapng
-*.hopline
+*.netaira
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

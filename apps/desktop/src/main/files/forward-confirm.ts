@@ -1,4 +1,4 @@
-import { isLoopbackBind } from '@hopline/transports/src/bind'
+import { isLoopbackBind } from '@netaira/transports/src/bind'
 import type { ForwardSpec } from '@shared/files'
 import { dialogText } from '../dialog-text'
 

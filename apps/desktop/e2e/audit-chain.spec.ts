@@ -27,8 +27,8 @@ test('Verify integrity reports the chain and its head; both exports carry it', a
   const { page, app, dir } = hop
   // Two audited actions without a device or a model: exporting the (empty) egress log.
   await stubDialogs(app, { save: join(dir, 'egress.jsonl') })
-  await page.evaluate(() => window.hopline.egress.exportTo([]))
-  await page.evaluate(() => window.hopline.egress.exportTo([]))
+  await page.evaluate(() => window.netaira.egress.exportTo([]))
+  await page.evaluate(() => window.netaira.egress.exportTo([]))
 
   const dlg = await openAudit(page)
   await expect(dlg.getByRole('row')).toHaveCount(3)
@@ -56,13 +56,13 @@ test('Verify integrity reports the chain and its head; both exports carry it', a
   await dlg.getByRole('button', { name: 'Export' }).click()
   await page.getByRole('menuitem', { name: 'Markdown…' }).click()
   await expect.poll(() => readOr(md)).toContain('Chain intact')
-  expect(readOr(md)).toContain('# Hopline Terminal audit log')
+  expect(readOr(md)).toContain('# Netaira audit log')
   expect(readOr(md)).toMatch(/3 rows\. Chain intact\./)
 
   // The exports were audited, chained onto the head that was exported.
   await dlg.getByRole('button', { name: 'Verify integrity' }).click()
   await expect(verdict).toContainText('Chain intact. 4 rows')
-  const audit = await page.evaluate(() => window.hopline.audit.list(10))
+  const audit = await page.evaluate(() => window.netaira.audit.list(10))
   expect(audit.filter((r) => r.command === 'export audit log')).toHaveLength(2)
   // Copy CSV is still there.
   await expect(dlg.getByRole('button', { name: 'Copy CSV' })).toBeEnabled()
@@ -87,8 +87,8 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await expect(page.getByRole('tooltip')).toContainText('Set in Settings')
 
   // Main refuses, whatever the window asks.
-  await expect(page.evaluate(() => window.hopline.ai.test({ provider: 'anthropic', model: 'claude-opus-5-5', key: 'sk-ant-e2e-local-only-0000' }))).resolves.toMatchObject({ ok: false, code: 'policy', message: expect.stringMatching(/^Local only/) })
-  await expect(page.evaluate(() => window.hopline.ai.ollamaModels('http://localhost.evil.com:11434'))).resolves.toMatchObject({ ok: false, code: 'policy' })
+  await expect(page.evaluate(() => window.netaira.ai.test({ provider: 'anthropic', model: 'claude-opus-5-5', key: 'sk-ant-e2e-local-only-0000' }))).resolves.toMatchObject({ ok: false, code: 'policy', message: expect.stringMatching(/^Local only/) })
+  await expect(page.evaluate(() => window.netaira.ai.ollamaModels('http://localhost.evil.com:11434'))).resolves.toMatchObject({ ok: false, code: 'policy' })
 
   // The item opens its setting; turning it off removes it.
   await item.click()
@@ -99,13 +99,13 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await expect(item).toHaveCount(0)
 })
 
-const POLICY_DIR = mkdtempSync(join(tmpdir(), 'hopline-e2e-local-only-'))
+const POLICY_DIR = mkdtempSync(join(tmpdir(), 'netaira-e2e-local-only-'))
 test.afterAll(() => rmSync(POLICY_DIR, { recursive: true, force: true }))
 const policyPath = join(POLICY_DIR, 'local-only.json')
 writeFileSync(policyPath, JSON.stringify({ version: 1, name: 'E2E NetOps', assistantLocalOnly: true }))
 
 test.describe('team policy: assistantLocalOnly', () => {
-  test.use({ hopEnv: { HOPLINE_POLICY: policyPath } })
+  test.use({ hopEnv: { NETAIRA_POLICY: policyPath } })
 
   test('Local only is shown as set by the policy and cannot be turned off', async ({ hop }) => {
     const { page } = hop
@@ -114,7 +114,7 @@ test.describe('team policy: assistantLocalOnly', () => {
     await expect(item).toHaveAttribute('data-managed', 'true')
     await item.hover()
     await expect(page.getByRole('tooltip')).toContainText('Set by the team policy (E2E NetOps)')
-    await expect(page.evaluate(() => window.hopline.settings.update({ aiLocalOnly: false }))).rejects.toThrow(/managed by the team policy/)
-    await expect(page.evaluate(() => window.hopline.ai.test({ provider: 'ollama', model: 'qwen3:8b', endpoint: 'https://gpu-box.example:11434' }))).resolves.toMatchObject({ ok: false, code: 'policy', message: expect.stringMatching(/not on this machine/) })
+    await expect(page.evaluate(() => window.netaira.settings.update({ aiLocalOnly: false }))).rejects.toThrow(/managed by the team policy/)
+    await expect(page.evaluate(() => window.netaira.ai.test({ provider: 'ollama', model: 'qwen3:8b', endpoint: 'https://gpu-box.example:11434' }))).resolves.toMatchObject({ ok: false, code: 'policy', message: expect.stringMatching(/not on this machine/) })
   })
 })

@@ -1,4 +1,4 @@
-import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS, SESSION_PLATFORMS as PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS, SESSION_PLATFORMS as PLATFORMS } from '@netaira/guard'
 import { ArrowRight, ChevronRight, CornerDownRight, FolderPlus, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CsvColumnField, SessionPlatform as Platform, SessionImportGoneRow, SessionImportPlan, SessionImportRow, SessionImportStatus } from '@shared/types'
@@ -69,7 +69,7 @@ export function useReview(plan: SessionImportPlan | null) {
     setError(null)
     try {
       const { csv, ...o } = patch
-      const next = await window.hopline.importer.plan(plan.token, { ...plan.options, ...o, ...(csv ? { csv } : {}) })
+      const next = await window.netaira.importer.plan(plan.token, { ...plan.options, ...o, ...(csv ? { csv } : {}) })
       useImport.setState({ plan: next })
     } catch (e) {
       setError(errorText(e))
@@ -86,7 +86,7 @@ export function useReview(plan: SessionImportPlan | null) {
       const chosen = Object.fromEntries(
         picked.filter((r) => platforms[r.index] || r.platformPrompt === 'missing').map((r) => [String(r.index), platforms[r.index] ?? ('auto' as const)])
       )
-      const out = await window.hopline.importer.apply({
+      const out = await window.netaira.importer.apply({
         token: plan.token,
         ...plan.options,
         rows: picked.map((r) => r.index),
@@ -224,7 +224,7 @@ function RowView({ r, review }: { r: SessionImportRow; review: Review }): React.
       {r.conflict && <p className="col-start-2 col-end-5 mt-0.5 text-2xs text-warn">{r.conflict.message}</p>}
       {r.credentialMoves && (
         <p className="col-start-2 col-end-5 mt-0.5 text-2xs text-warn" data-credential-moves>
-          This change sends a saved password or key to a new address. Not ticked: if you tick it, Hopline Terminal asks before applying it.
+          This change sends a saved password or key to a new address. Not ticked: if you tick it, Netaira asks before applying it.
         </p>
       )}
       {r.existing && r.status === 'changed' && r.existing.name !== r.name && !r.changes?.some((c) => c.field === 'name') && (
@@ -347,7 +347,7 @@ function Warnings({ review }: { review: Review }): React.JSX.Element | null {
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs">
         <TriangleAlert className="size-3.5 text-warn" />
         <span className="font-medium text-fg">{plural(list.length, 'warning')}</span>
-        <span className="truncate text-fg-subtle">Skipped records, settings Hopline Terminal can't use, and notes on what changed</span>
+        <span className="truncate text-fg-subtle">Skipped records, settings Netaira can't use, and notes on what changed</span>
         <ChevronRight className={cn('ml-auto size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out-quint)]', open && 'rotate-90')} />
       </button>
       {open && (
@@ -510,7 +510,7 @@ export function ReviewFooter({ review }: { review: Review }): React.JSX.Element 
         variant="ghost"
         disabled={busy === 'apply'}
         onClick={() => {
-          if (plan) void window.hopline.importer.cancel(plan.token).catch(() => {})
+          if (plan) void window.netaira.importer.cancel(plan.token).catch(() => {})
           useImport.setState({ step: 'source', plan: null })
         }}
       >

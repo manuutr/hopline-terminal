@@ -1,5 +1,5 @@
-import { isIpLiteral, PROBE_CAPS, probeOf, resolve, type ProbeInfo } from '@hopline/cli-model'
-import { classify } from '@hopline/guard'
+import { isIpLiteral, PROBE_CAPS, probeOf, resolve, type ProbeInfo } from '@netaira/cli-model'
+import { classify } from '@netaira/guard'
 import type { SessionPlatform } from '@shared/types'
 import { isModelled } from '@shared/cli'
 

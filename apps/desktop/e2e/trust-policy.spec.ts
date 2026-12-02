@@ -6,10 +6,10 @@ import { MOD, expect, stubDialogs, test } from './fixtures'
 
 /**
  * Phase 5: Ollama v2 (suggest mode), Trust UX (provider indicator, budget meter, what left this
- * machine) and the team policy file. Fake LLM servers only; the policy comes from HOPLINE_POLICY.
+ * machine) and the team policy file. Fake LLM servers only; the policy comes from NETAIRA_POLICY.
  */
 
-const POLICY_DIR = mkdtempSync(join(tmpdir(), 'hopline-e2e-policy-'))
+const POLICY_DIR = mkdtempSync(join(tmpdir(), 'netaira-e2e-policy-'))
 test.afterAll(() => rmSync(POLICY_DIR, { recursive: true, force: true }))
 const policyFile = (name: string, body: string) => {
   const p = join(POLICY_DIR, name)
@@ -59,9 +59,9 @@ test.describe('suggest mode and what left this machine', () => {
     await list.getByRole('button', { name: 'Run show ip interface brief' }).click()
     await expect.poll(hop.termText).toMatch(/core-sw1#show ip interface brief/)
     await expect(list.getByText('sent')).toBeVisible()
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.audit.list(10))).some((r) => r.command === 'show ip interface brief')).toBe(true)
+    await expect.poll(async () => (await page.evaluate(() => window.netaira.audit.list(10))).some((r) => r.command === 'show ip interface brief')).toBe(true)
     // The first connection also audits the host key it trusted (1.5.1 review H1): find the command row.
-    const audit = await page.evaluate(() => window.hopline.audit.list(10))
+    const audit = await page.evaluate(() => window.netaira.audit.list(10))
     const row = audit.find((r) => r.command === 'show ip interface brief')
     expect(row).toMatchObject({ decision: 'executed', reason: 'approved by user' })
     expect(row!.approver).toBeTruthy()
@@ -112,14 +112,14 @@ test.describe('suggest mode and what left this machine', () => {
     await composer.fill('why is bgp down?')
     await composer.press('Enter')
     await expect(page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)).toBeVisible()
-    const rows = await page.evaluate(() => window.hopline.egress.list())
+    const rows = await page.evaluate(() => window.netaira.egress.list())
     // The question, and the connect check's two requests (models lookup, one-line message).
     expect(rows.map((r) => r.source)).toEqual(['agent', 'check', 'check'])
     expect(rows[0]).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-5', sessionName: 'core-sw1', status: 'ok', attempts: 1 })
-    const detail = await page.evaluate((id) => window.hopline.egress.get(id), rows[0]!.id)
+    const detail = await page.evaluate((id) => window.netaira.egress.get(id), rows[0]!.id)
     expect(detail!.payload).toContain('why is bgp down?')
     for (const r of rows) {
-      const d = await page.evaluate((id) => window.hopline.egress.get(id), r.id)
+      const d = await page.evaluate((id) => window.netaira.egress.get(id), r.id)
       expect(JSON.stringify(d)).not.toContain(KEY)
       expect(JSON.stringify(d)).not.toMatch(/x-api-key|authorization/i)
     }
@@ -129,7 +129,7 @@ test.describe('suggest mode and what left this machine', () => {
 test.describe('team policy: Ollama only, read-only, extra blocked commands', () => {
   test.use({
     hopEnv: {
-      HOPLINE_POLICY: policyFile(
+      NETAIRA_POLICY: policyFile(
         'ollama-only.json',
         JSON.stringify({ version: 1, name: 'E2E NetOps', readOnly: true, allowedProviders: ['ollama'], blockedCommands: { iosxe: ['show running-config'], ios: ['show running-config'] }, requireEgressLog: true })
       )
@@ -146,10 +146,10 @@ test.describe('team policy: Ollama only, read-only, extra blocked commands', () 
     await expect(setup.getByTestId('managed-by-policy')).toBeVisible()
     await expect(page.getByTestId('ai-readonly')).toHaveAttribute('aria-disabled', 'true')
     await page.getByTestId('ai-readonly').click({ force: true })
-    expect((await page.evaluate(() => window.hopline.settings.get())).aiReadOnly).toBe(true)
+    expect((await page.evaluate(() => window.netaira.settings.get())).aiReadOnly).toBe(true)
     // main refuses too, whatever the window sends.
-    await expect(page.evaluate(() => window.hopline.settings.update({ aiReadOnly: false }))).rejects.toThrow(/managed by the team policy/)
-    await expect(page.evaluate(() => window.hopline.ai.test({ provider: 'anthropic', model: 'claude-opus-5-5', key: 'sk-ant-x' }))).resolves.toMatchObject({ ok: false, code: 'policy' })
+    await expect(page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))).rejects.toThrow(/managed by the team policy/)
+    await expect(page.evaluate(() => window.netaira.ai.test({ provider: 'anthropic', model: 'claude-opus-5-5', key: 'sk-ant-x' }))).resolves.toMatchObject({ ok: false, code: 'policy' })
     expect(hop.llm.anthropic.requests).toEqual([])
 
     await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
@@ -162,8 +162,8 @@ test.describe('team policy: Ollama only, read-only, extra blocked commands', () 
     await expect(page.getByText('Blocked by policy.')).toBeVisible()
     await expect(page.getByText('sh run', { exact: true })).toBeVisible()
     expect(await hop.termText()).not.toMatch(/sh run|show running-config/)
-    await expect.poll(async () => (await page.evaluate(() => window.hopline.audit.list(5))).some((r) => r.command === 'sh run')).toBe(true)
-    const audit = await page.evaluate(() => window.hopline.audit.list(5))
+    await expect.poll(async () => (await page.evaluate(() => window.netaira.audit.list(5))).some((r) => r.command === 'sh run')).toBe(true)
+    const audit = await page.evaluate(() => window.netaira.audit.list(5))
     expect(audit.find((r) => r.command === 'sh run')).toMatchObject({ decision: 'blocked', reason: 'blocked by team policy ("show running-config")' })
 
     // The palette action says it is managed and changes nothing (no raw IPC error).
@@ -186,7 +186,7 @@ test.describe('team policy: Ollama only, read-only, extra blocked commands', () 
 })
 
 test.describe('team policy: no provider allowed', () => {
-  test.use({ hopEnv: { HOPLINE_POLICY: policyFile('no-ai.json', JSON.stringify({ version: 1, name: 'Jump host', allowedProviders: [] })) } })
+  test.use({ hopEnv: { NETAIRA_POLICY: policyFile('no-ai.json', JSON.stringify({ version: 1, name: 'Jump host', allowedProviders: [] })) } })
 
   test('the assistant says it is off by policy instead of a dead form', async ({ hop }) => {
     const { page } = hop
@@ -198,18 +198,18 @@ test.describe('team policy: no provider allowed', () => {
 })
 
 test.describe('team policy: an invalid file fails closed', () => {
-  test.use({ hopEnv: { HOPLINE_POLICY: policyFile('broken.json', '{ "version": 1, "readonly": true }') } })
+  test.use({ hopEnv: { NETAIRA_POLICY: policyFile('broken.json', '{ "version": 1, "readonly": true }') } })
 
   test('banner, read-only on, AI off', async ({ hop }) => {
     const { page } = hop
     await expect(page.getByTestId('policy-banner')).toContainText('Team policy is invalid')
     await expect(page.getByTestId('policy-banner')).toContainText('readonly')
-    const s = await page.evaluate(() => window.hopline.settings.get())
+    const s = await page.evaluate(() => window.netaira.settings.get())
     expect(s).toMatchObject({ aiReadOnly: true, aiConfigured: false })
     await hop.connect('core-sw1')
     await page.keyboard.press(`${MOD}+I`)
     await expect(page.getByTestId('ai-off-by-policy')).toBeVisible()
-    await expect(page.evaluate(() => window.hopline.ai.ollamaModels('http://127.0.0.1:11434'))).resolves.toMatchObject({ ok: false, code: 'policy' })
+    await expect(page.evaluate(() => window.netaira.ai.ollamaModels('http://127.0.0.1:11434'))).resolves.toMatchObject({ ok: false, code: 'policy' })
     expect(hop.llm.ollama.requests).toEqual([])
   })
 })

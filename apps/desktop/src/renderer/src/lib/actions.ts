@@ -119,7 +119,7 @@ export const useKeymap = create<KeymapState>((set, get) => ({
   overrides: {},
   loaded: false,
   load: async () => {
-    const km = await window.hopline?.keymap?.get().catch(() => ({}))
+    const km = await window.netaira?.keymap?.get().catch(() => ({}))
     // Main already drops reserved combos; again here, so nothing that arrives can bind them (L10).
     set({ overrides: withoutReserved(km ?? {}), loaded: true })
   },
@@ -129,11 +129,11 @@ export const useKeymap = create<KeymapState>((set, get) => ({
     if (keys === undefined || (a && same(keys, a.keys ?? []))) delete next[id]
     else next[id] = keys
     set({ overrides: next })
-    await window.hopline.keymap.set(next)
+    await window.netaira.keymap.set(next)
   },
   reset: async () => {
     set({ overrides: {} })
-    await window.hopline.keymap.set({})
+    await window.netaira.keymap.set({})
   }
 }))
 

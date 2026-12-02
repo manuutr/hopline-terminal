@@ -1,6 +1,6 @@
 # Connections
 
-Every connection runs in the **session host**, a separate process with flow control. If it crashes, Hopline Terminal restarts it with backoff and reconnects your tabs. A tab shows its state with a small dot; a dropped session shows a Disconnected strip with **Reconnect**.
+Every connection runs in the **session host**, a separate process with flow control. If it crashes, Netaira restarts it with backoff and reconnects your tabs. A tab shows its state with a small dot; a dropped session shows a Disconnected strip with **Reconnect**.
 
 Create a session with **New session…** (`Mod+N`), from the session tree's context menu, or connect once with **Quick connect** (`Mod+O`, see [Sessions](sessions.md#quick-connect)). The dialog's **Protocol** field picks SSH, Telnet, raw TCP or a serial console.
 
@@ -8,7 +8,7 @@ Create a session with **New session…** (`Mod+N`), from the session tree's cont
 
 Common fields: **Name**, **Folder**, **Host**, **Port**, **Platform**, **Credentials** (a profile, or "Ask for password on connect"), **Tags**, **Color**, **Notes** and **Log session output to a file**.
 
-**Platform** defaults to **Auto-detect**. On first connect Hopline Terminal reads the SSH server identification, the login banner and the prompt. Only if those are not decisive does it run the platform's version command once (twice at most), as an audited read marked "auto-detect", and only at an idle prompt. The result is saved with the version ("Detected Cisco IOS-XE 17.9.4a · Change"). A device that stays unidentified shows **Platform unknown — AI commands blocked · Set platform** in the status bar, the assistant panel and the tab, and every command Hopline Terminal would send for you is refused until you set the platform.
+**Platform** defaults to **Auto-detect**. On first connect Netaira reads the SSH server identification, the login banner and the prompt. Only if those are not decisive does it run the platform's version command once (twice at most), as an audited read marked "auto-detect", and only at an idle prompt. The result is saved with the version ("Detected Cisco IOS-XE 17.9.4a · Change"). A device that stays unidentified shows **Platform unknown — AI commands blocked · Set platform** in the status bar, the assistant panel and the tab, and every command Netaira would send for you is refused until you set the platform.
 
 Supported platforms: Cisco IOS, IOS-XE, NX-OS, IOS-XR, ASA, FTD, Catalyst 9800, AireOS and Small Business; Arista EOS; Juniper Junos; Palo Alto PAN-OS; Fortinet FortiOS; Aruba AOS-CX; Huawei VRP.
 
@@ -39,11 +39,11 @@ A credential profile (see [Sessions › Credentials](sessions.md#credential-prof
 
 ### Host keys
 
-Hopline Terminal trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Hopline Terminal stops before anything is sent and asks in a system dialog that shows the trusted and the offered fingerprints. **Cancel** is the default; **Replace key and connect** trusts the new key.
+Netaira trusts a host's key the first time it connects (trust on first use) and remembers it. If the key changes later, Netaira stops before anything is sent and asks in a system dialog that shows the trusted and the offered fingerprints. **Cancel** is the default; **Replace key and connect** trusts the new key.
 
 **Known hosts…** (command palette, or Settings › Connections) lists the keys you trust, lets you forget one, and imports an OpenSSH `known_hosts` file. Forgetting a key asks in a system dialog first: the next connection trusts whatever key the device offers. Every key trusted, replaced, refused or forgotten on a tab you opened is in the audit log.
 
-A saved password or key goes only where you agreed it may go. Adding or changing a jump host counts as a new destination: Hopline Terminal asks before the session keeps its credential, and Cancel saves it without. Pointing a jump host at another address asks for every session with a saved credential that connects through it.
+A saved password or key goes only where you agreed it may go. Adding or changing a jump host counts as a new destination: Netaira asks before the session keeps its credential, and Cancel saves it without. Pointing a jump host at another address asks for every session with a saved credential that connects through it.
 
 ### Keep-alive and reconnect
 
@@ -60,8 +60,8 @@ You sign in to a Telnet device at its own prompt. That is also why Telnet sessio
 Choose **Serial console** as the protocol, then the **Serial port** (with **Rescan serial ports**), **Baud rate**, **Data bits**, **Parity**, **Stop bits** and **Flow control**. The default is 9600 8N1 with no flow control, which suits Cisco and most other console ports.
 
 - **Send break** (command palette) sends a BREAK, for ROMMON and password recovery. The status bar shows BREAK while it is sent.
-- The status bar shows the port's **DTR** and **RTS** lines. Click one, or use **Toggle DTR** / **Toggle RTS** in the palette, to turn it on or off. It shows what the port really has: if the adapter refuses a change, the line stays as it was and Hopline Terminal says why.
-- On Linux your user must be in the serial group: `sudo usermod -aG dialout $USER` (Debian, Ubuntu, Fedora) or `sudo usermod -aG uucp $USER` (Arch), then log out and back in. Hopline Terminal says so when a port is refused.
+- The status bar shows the port's **DTR** and **RTS** lines. Click one, or use **Toggle DTR** / **Toggle RTS** in the palette, to turn it on or off. It shows what the port really has: if the adapter refuses a change, the line stays as it was and Netaira says why.
+- On Linux your user must be in the serial group: `sudo usermod -aG dialout $USER` (Debian, Ubuntu, Fedora) or `sudo usermod -aG uucp $USER` (Arch), then log out and back in. Netaira says so when a port is refused.
 - On macOS use `/dev/cu.*`, not `/dev/tty.*`.
 
 Quick connect takes serial URLs too: `serial:///dev/ttyUSB0?baud=115200`.
@@ -71,7 +71,7 @@ Quick connect takes serial URLs too: `serial:///dev/ttyUSB0?baud=115200`.
 To load an image onto a device that only has ROMMON or a bootloader, send it over the console itself. This works on Telnet, SSH and raw TCP tabs too, for example through a console server.
 
 1. Start the receive on the device first. On a Cisco router in ROMMON that is `xmodem -c flash:c2900-universalk9-mz.SPA.157-3.M8.bin` (add `-y` for YMODEM). The device prints a line of `C` (or NAK) characters while it waits.
-2. In Hopline Terminal choose **Send file with XMODEM…**, **Send file with XMODEM-1K…** or **Send file with YMODEM…** from the tab menu (**XMODEM / YMODEM**) or the command palette, then pick the file.
+2. In Netaira choose **Send file with XMODEM…**, **Send file with XMODEM-1K…** or **Send file with YMODEM…** from the tab menu (**XMODEM / YMODEM**) or the command palette, then pick the file.
 
 To copy a file off a device, start the send on the device, then choose **Receive with XMODEM…** or **Receive with YMODEM…**. The file goes to the Files download folder (you pick it the first time) under a name that is never already taken.
 
@@ -79,7 +79,7 @@ To copy a file off a device, start the send on the device, then choose **Receive
 - XMODEM has no file length. The last block is padded with SUB (0x1A) bytes, and a received XMODEM file keeps that padding. Use YMODEM when the exact size matters.
 - A transfer waits up to 60 s for the device to ask for the file, resends a block up to 10 times, and stops on CAN CAN from the device. A `C` or NAK only counts as the device asking when it stands alone, with a short quiet gap around it (or a steady run of them): a `C` inside a prompt or a log message never starts a send. A block only counts as received on a lone ACK, so a device that echoes what it gets never takes the file; the send stops with an error instead. A received file is limited to 256 MiB, and a YMODEM receive takes one file (a second one in the batch is refused).
 - While a transfer runs, a strip under the connection strip shows blocks, bytes, rate and retries. The tab doesn't show or log the device's bytes, the assistant can't use the session, and your keys aren't sent. **Abort** on the strip, or Ctrl-C in the terminal, sends CAN CAN to the device.
-- On Telnet, every 0xFF byte is doubled (IAC escaping) and the CR NUL line-end rules are switched off for the transfer. Hopline Terminal also asks the server for binary mode (RFC 856) and works without it.
+- On Telnet, every 0xFF byte is doubled (IAC escaping) and the CR NUL line-end rules are switched off for the transfer. Netaira also asks the server for binary mode (RFC 856) and works without it.
 - Software flow control (XON/XOFF) removes bytes from the file, so transfers are refused on a serial session set to it. Use **None** or **RTS/CTS**.
 - A transfer only ever starts from your menu choice, never from what the device prints. ZMODEM is not supported.
 
@@ -90,7 +90,7 @@ Sending a file writes to the device, so sends are refused while [read-only mode]
 SSH sessions can forward ports, like `ssh -L`, `-R` and `-D`:
 
 - **Local (-L):** a port on this machine reaches an address on the device's side.
-- **Remote (-R):** a port on the server reaches an address on this side. The server must allow it; Hopline Terminal says so when it refuses.
+- **Remote (-R):** a port on the server reaches an address on this side. The server must allow it; Netaira says so when it refuses.
 - **Dynamic (-D):** a SOCKS5 proxy on this machine.
 
 Save forwards on the session (Edit session › SSH › Saved port forwards), or add one live from the tab menu › **Port forwarding…**. Each forward shows its status (listening, open and total connections, bytes, errors such as "port 8080 is already in use") and can be started and stopped live. A listening local forward has **Open**, which opens it in your browser.
@@ -109,34 +109,34 @@ Every start, stop and failure is in the audit log (source `forward`).
 
 ## Files: SFTP and SCP
 
-Select **Files** in the status bar of a connected SSH session, or press `Mod+J`. To open the panel automatically and keep typing in the terminal, enable **Settings › Connections › Open Files on SSH connect**. SFTP runs as another channel on the tab's own connection, through the same jump chain, with no second login. If the device refuses a second channel, Hopline Terminal opens a second connection with the same credentials and says so.
+Select **Files** in the status bar of a connected SSH session, or press `Mod+J`. To open the panel automatically and keep typing in the terminal, enable **Settings › Connections › Open Files on SSH connect**. SFTP runs as another channel on the tab's own connection, through the same jump chain, with no second login. If the device refuses a second channel, Netaira opens a second connection with the same credentials and says so.
 
 ![The files panel](img/files-panel.png)
 
 - **Follow folder** appears in the SFTP toolbar when the SSH shell reports its working directory with OSC 7. Turn it on to follow directory changes in that tab. Browsing to another folder yourself switches it off. On devices with no directory reports, use the breadcrumbs.
 - **Browse:** breadcrumbs, sorting, hidden files, permissions, new folder, rename (F2) and delete. A delete is confirmed in a system dialog that lists every path, one dialog for the whole selection. Arrows move, Enter opens a folder or downloads a file, Backspace goes up, Space selects. Esc returns to the terminal; a second Esc closes the panel.
-- **Preview file** opens the selected UTF-8 text file up to 256 KiB. Press F3 in the SFTP list to open it. Hopline Terminal masks recognised secrets before showing the text and reads it directly from the SSH connection. Download larger or binary files.
+- **Preview file** opens the selected UTF-8 text file up to 256 KiB. Press F3 in the SFTP list to open it. Netaira masks recognised secrets before showing the text and reads it directly from the SSH connection. Download larger or binary files.
 - **Upload** from the file picker or by dropping files from the desktop onto the list. **Download** to a folder you choose once (Change at any time), or drag a finished download out to the desktop.
 - **The transfer queue** shows progress, speed and time left, with cancel and retry. An SFTP retry resumes where it stopped. [XMODEM and YMODEM](#xmodem-and-ymodem) transfers show here too; to retry one, start it again on the device first.
 - **If a file exists:** ask (Keep both, Skip, Replace, or Resume a shorter copy), or always keep both, skip or replace. The ask dialog focuses Skip.
-- **Checksums:** every finished transfer shows the MD5 and SHA-256 computed while streaming, and the device's own verify command to copy, such as `verify /md5 flash:x <md5>` on IOS. Hopline Terminal never runs it for you.
+- **Checksums:** every finished transfer shows the MD5 and SHA-256 computed while streaming, and the device's own verify command to copy, such as `verify /md5 flash:x <md5>` on IOS. Netaira never runs it for you.
 
-**SCP for devices without SFTP** (IOS with `ip scp server enable`, NX-OS, EOS, Junos). Hopline Terminal detects the refused SFTP subsystem and offers **Preview**, **Download** and upload by full path, with presets for common filesystem roots. On IOS, IOS XE and Catalyst 9800, **Browse device directory** uses the read-only `dir` command on a separate SSH channel. Pick a folder to navigate or a file to preview. When the device or team policy prevents directory listing, enter the file path directly. Common device errors are explained: SCP server off, privilege, no space, no such file, permission. On devices whose SCP server parses the path itself (IOS, NX-OS, FortiOS), a path that would need quoting is refused. SCP to a Windows OpenSSH server whose shell is `cmd.exe` is not supported.
+**SCP for devices without SFTP** (IOS with `ip scp server enable`, NX-OS, EOS, Junos). Netaira detects the refused SFTP subsystem and offers **Preview**, **Download** and upload by full path, with presets for common filesystem roots. On IOS, IOS XE and Catalyst 9800, **Browse device directory** uses the read-only `dir` command on a separate SSH channel. Pick a folder to navigate or a file to preview. When the device or team policy prevents directory listing, enter the file path directly. Common device errors are explained: SCP server off, privilege, no space, no such file, permission. On devices whose SCP server parses the path itself (IOS, NX-OS, FortiOS), a path that would need quoting is refused. SCP to a Windows OpenSSH server whose shell is `cmd.exe` is not supported.
 
-Uploads, new folders, renames and deletes are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Hopline Terminal's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
+Uploads, new folders, renames and deletes are refused while [read-only mode](safety-and-audit.md#read-only-mode) is on. Local files are touched only by Netaira's main process, in folders you chose: names from the device are sanitised, nothing is written through a symlink, and nothing you did not agree to replace is overwritten. Every transfer, folder change, rename and delete is in the audit log (source `transfer`), with the remote path, size and both checksums.
 
 ## TFTP server
 
-Many devices load an image or a config only over TFTP. Hopline Terminal can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
+Many devices load an image or a config only over TFTP. Netaira can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
 
 1. **Address.** One of this computer's IPv4 addresses. When the active tab is a direct SSH, Telnet or raw TCP connection, the address your computer uses to reach that device is preselected.
 2. **Port.** 69 by default.
-3. **Folder.** Choose it with **Choose…** (the first suggestion is `~/Hopline TFTP`). The dialog lists the files it will serve. Subfolders, hidden files, links and names a device can't use safely are not served.
+3. **Folder.** Choose it with **Choose…** (the first suggestion is `~/Netaira TFTP`). The dialog lists the files it will serve. Subfolders, hidden files, links and names a device can't use safely are not served.
 4. **Allowed devices.** 1 to 16 IPv4 addresses. Only they get an answer; every other packet is dropped and counted. The active tab's device is prefilled, but a device often sends TFTP from another interface or VRF, so check it.
 5. **Let devices send files to this folder.** Off by default. When on, devices can create new files only (never replace one), up to 256 MB each and 1 GB per run. Files received in a run are never served back in that run.
 6. **Stop after.** 5, 15 or 30 minutes, or 1 hour. **Extend 15 min** adds time while it runs, up to 2 hours in total.
 
-**Start** shows a system confirmation with the address, folder, allowed devices and time limit. Nothing listens until you confirm it. The dialog shows the command to type on the device for its platform (for example `copy tftp://10.20.0.5/<file> flash:` on IOS), with **Copy**. Hopline Terminal never types it for you. Junos has no TFTP client: use [the Files panel](#files-sftp-and-scp) (SCP).
+**Start** shows a system confirmation with the address, folder, allowed devices and time limit. Nothing listens until you confirm it. The dialog shows the command to type on the device for its platform (for example `copy tftp://10.20.0.5/<file> flash:` on IOS), with **Copy**. Netaira never types it for you. Junos has no TFTP client: use [the Files panel](#files-sftp-and-scp) (SCP).
 
 At the time limit the server stops accepting requests, and transfers already running get up to 30 more minutes. The server also stops when you click **Stop server**, quit, close the last window, or the computer sleeps. It winds down the same way as at the time limit when the screen or the vault locks. A vault that locks itself after being idle therefore ends the server too, even during a long transfer. Only one server runs at a time. To change the allowed devices or the receive setting, stop and start again.
 
@@ -146,10 +146,10 @@ Every start, stop, extension, transfer (with its SHA-256) and refused request is
 
 ### Port 69 on Linux, macOS and Windows
 
-- **Linux** lets only privileged programs listen on ports below 1024. Hopline Terminal never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once, in one of these ways:
+- **Linux** lets only privileged programs listen on ports below 1024. Netaira never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once, in one of these ways:
   - Let every program use low ports. This is simple, but any program can then listen on ports 69–1023: `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69`. Add `net.ipv4.ip_unprivileged_port_start=69` to a file in `/etc/sysctl.d/` to keep it.
-  - Redirect port 69 to a high port, for example 6969, on the server's address only, and start Hopline Terminal's server on 6969: `sudo nft add table ip hopline; sudo nft add chain ip hopline pre '{ type nat hook prerouting priority -100; }'; sudo nft add rule ip hopline pre ip daddr 10.20.0.5 udp dport 69 redirect to :6969`.
+  - Redirect port 69 to a high port, for example 6969, on the server's address only, and start Netaira's server on 6969: `sudo nft add table ip netaira; sudo nft add chain ip netaira pre '{ type nat hook prerouting priority -100; }'; sudo nft add rule ip netaira pre ip daddr 10.20.0.5 udp dport 69 redirect to :6969`.
   - If a firewall is on, allow the device in. With ufw: `sudo ufw allow from 10.20.0.9 to any port 69 proto udp`. With firewalld: `sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=10.20.0.9 port port=69 protocol=udp accept'`.
 - **macOS** allows port 69 only on all network interfaces at once, not on one address. When it refuses the address you chose, the dialog offers **Listen on all addresses**. With it, only the allowed devices are still answered, and receiving files is turned off. The choice is never remembered. If the macOS firewall is on, it may ask once to allow incoming connections.
-- **Windows** has no privileged ports, but Windows Defender Firewall drops incoming TFTP until Hopline Terminal is allowed. Allowing it needs administrator rights. Until the first request arrives, the running view reminds you.
+- **Windows** has no privileged ports, but Windows Defender Firewall drops incoming TFTP until Netaira is allowed. Allowing it needs administrator rights. Until the first request arrives, the running view reminds you.
 - **"Another program is using port 69"** means another TFTP server is running on that address. Stop it, or pick another address.

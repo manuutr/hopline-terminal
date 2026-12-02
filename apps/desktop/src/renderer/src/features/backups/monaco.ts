@@ -14,7 +14,7 @@ import { stanzas, stanzaStyle } from '@shared/config-text'
 
 ;(self as unknown as { MonacoEnvironment: { getWorker: () => Worker } }).MonacoEnvironment = { getWorker: () => new EditorWorker() }
 
-export const LANG = 'hopline-config'
+export const LANG = 'netaira-config'
 
 /** The platform each model's text came from, for the stanza style (Junos braces vs `display set`, …). */
 const platformOf = new WeakMap<monaco.editor.ITextModel, string>()
@@ -79,8 +79,8 @@ const base = (dark: boolean): monaco.editor.IStandaloneThemeData => ({
         'diffEditor.border': '#0f141e29'
       }
 })
-monaco.editor.defineTheme('hopline-dark', base(true))
-monaco.editor.defineTheme('hopline-light', base(false))
+monaco.editor.defineTheme('netaira-dark', base(true))
+monaco.editor.defineTheme('netaira-light', base(false))
 
 export function makeModel(text: string, platform: string): monaco.editor.ITextModel {
   const m = monaco.editor.createModel(text, LANG)

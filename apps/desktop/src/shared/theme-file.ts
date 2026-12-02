@@ -1,5 +1,5 @@
 /**
- * Theme files: a Hopline theme (`.hopline-theme.json`, what Export writes) or an iTerm2
+ * Theme files: a Netaira theme (`.netaira-theme.json`, what Export writes) or an iTerm2
  * `.itermcolors` plist. Pure; main reads the file and hands the text here.
  *
  * The result is a draft: the renderer shows it, and nothing is stored until the user keeps it.
@@ -40,7 +40,7 @@ export function contrast(a: string, b: string): number {
   return (x! + 0.05) / (y! + 0.05)
 }
 
-/** Hopline's dark and light terminal palettes: what an iTerm2 file leaves out is filled from these. */
+/** Netaira's dark and light terminal palettes: what an iTerm2 file leaves out is filled from these. */
 export const FALLBACK_TERM: Record<'dark' | 'light', TermColors> = {
   dark: {
     background: '#0d0e10', foreground: '#dcdee2', cursor: '#5ec9b6', cursorAccent: '#0d0e10', selectionBackground: '#1f3d39',
@@ -59,9 +59,9 @@ function fromJson(name: string, text: string): ThemeDraft {
   try {
     raw = JSON.parse(text) as Record<string, unknown>
   } catch {
-    throw new Error('That file is not a Hopline Terminal theme (it is not valid JSON)')
+    throw new Error('That file is not a Netaira theme (it is not valid JSON)')
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('That file is not a Hopline Terminal theme')
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('That file is not a Netaira theme')
   const term = (raw['term'] ?? {}) as Record<string, unknown>
   const notes: string[] = []
   const colors = {} as TermColors
@@ -94,7 +94,7 @@ const decode = (s: string): string =>
       return String.fromCodePoint(n)
     }
     const v = ENTITIES[e]
-    if (v === undefined) throw new Error('The colour file uses an entity Hopline Terminal does not read')
+    if (v === undefined) throw new Error('The colour file uses an entity Netaira does not read')
     return v
   })
 
@@ -144,7 +144,7 @@ export function parsePlist(text: string): PlistValue {
       case 'real':
       case 'integer': {
         const n = Number(textUntil(tag).trim())
-        if (!Number.isFinite(n)) throw new Error('The colour file has a number Hopline Terminal cannot read')
+        if (!Number.isFinite(n)) throw new Error('The colour file has a number Netaira cannot read')
         return n
       }
       case 'array': {
@@ -212,7 +212,7 @@ export function fromItermColors(name: string, text: string): ThemeDraft {
     if (rgb.some((x) => x === null)) continue
     found[k] = '#' + rgb.map((x) => Math.round(x! * 255).toString(16).padStart(2, '0')).join('')
   }
-  if (!Object.keys(found).length) throw new Error('That iTerm2 file has no colours Hopline Terminal can read')
+  if (!Object.keys(found).length) throw new Error('That iTerm2 file has no colours Netaira can read')
   return draftFromPalette(name, found)
 }
 
@@ -222,7 +222,7 @@ function draftFromPalette(name: string, found: Partial<TermColors>): ThemeDraft 
   const missing = TERM_COLOR_KEYS.filter((k) => !found[k])
   const term = Object.fromEntries(TERM_COLOR_KEYS.map((k) => [k, found[k] ?? base[k]])) as unknown as TermColors
   const label = name.trim().slice(0, 60) || 'Imported theme'
-  const notes = missing.length ? [`Not in the file, taken from Hopline Terminal ${mode}: ${missing.join(', ')}.`] : []
+  const notes = missing.length ? [`Not in the file, taken from Netaira ${mode}: ${missing.join(', ')}.`] : []
   return { theme: { id: themeIdFor(label), label, mode, term }, notes }
 }
 
@@ -280,7 +280,7 @@ export const themeFileLimit = (path: string): number => /\.ini$/i.test(path) ? 4
 export function parseThemeFile(path: string, text: string): ThemeDraft {
   text = text.replace(/^\uFEFF/, '')
   if (text.length > themeFileLimit(path)) throw new Error('That file is too large for a theme')
-  const name = (path.split(/[\\/]/).pop() ?? 'Imported theme').replace(/\.(hopline-theme\.json|json|itermcolors|termcolors|rtcp|ini)$/i, '')
+  const name = (path.split(/[\\/]/).pop() ?? 'Imported theme').replace(/\.(netaira-theme\.json|json|itermcolors|termcolors|rtcp|ini)$/i, '')
   if (/\.ini$/i.test(path)) return fromMoba(name, text)
   if (/\.(?:termcolors|rtcp)$/i.test(path)) return fromRoyal(name, text)
   if (/\.itermcolors$/i.test(path) || /^\s*(<\?xml|<plist|<!DOCTYPE)/i.test(text)) return fromItermColors(name, text)

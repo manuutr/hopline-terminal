@@ -1,6 +1,6 @@
 # Visual direction (0.6)
 
-Hopline is a terminal that network engineers keep open all day. The window should look like a well-made instrument: the terminal fills it, the chrome is quiet, and colour appears only when it means something. The reference for feel is a minimal, terminal-first window like Hyper. Nothing is copied from it: no name, logo, assets or layout measurements.
+Netaira is a terminal that network engineers keep open all day. The window should look like a well-made instrument: the terminal fills it, the chrome is quiet, and colour appears only when it means something. The reference for feel is a minimal, terminal-first window like Hyper. Nothing is copied from it: no name, logo, assets or layout measurements.
 
 Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only the semantic names (`bg-surface`, `text-fg-muted`, `border-line`), never raw hex. This document is the rulebook, and the CSS is the source of truth for values.
 
@@ -94,7 +94,7 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is the one exception to "one teal accent, no gradients or glows", and it has hard limits.
 
-- **Only AI presence surfaces.** The Ask Hopline bar and answer card, its pane edge, the live orb in the status line, the inline AI chips (Explain · Fix, Ask · Explain), the assistant composer's focus ring and the "assistant at the wheel" rail. Nothing else: the terminal and its text, the sidebar, menus, the palette and dialogs stay solid and single-accent. The assistant panel stays calm, with only the composer's focus ring.
+- **Only AI presence surfaces.** The Ask Netaira bar and answer card, its pane edge, the live orb in the status line, the inline AI chips (Explain · Fix, Ask · Explain), the assistant composer's focus ring and the "assistant at the wheel" rail. Nothing else: the terminal and its text, the sidebar, menus, the palette and dialogs stay solid and single-accent. The assistant panel stays calm, with only the composer's focus ring.
 - **Colour means "AI is here" or "AI is working".** It never shows while AI is idle and absent: with no model connected, the bar that offers to connect one has no rim and the pane gets no edge. Brighter and moving means working. Faint and still means present.
 - **Safety stays the loudest thing on screen.** The gradient never goes on Approve or Reject, the typed hostname, risk labels, Read-only or "Platform unknown — AI commands blocked", and never on any button. Text never sits on the gradient. The error chip keeps its danger dot.
 - **Tokens** (`styles.css`): `--ai-1`…`--ai-4` are blue, violet, pink and amber, tuned per theme (light hues stay at or above 3:1 on white, for the focus ring). There are also `--ai-stops`, `--ai-gradient` (conic), `--ai-gradient-linear`, `--ai-glow` (the live orb's halo) and `--ai-glow-opacity` (the pane edge's blurred band). In high contrast and under `prefers-reduced-transparency`, all four hues become `--c-accent` and the glow is off.
@@ -105,7 +105,7 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
 
 ## Terminal themes
 
-- **Hopline** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc` (the canvas did not change in 1.4). Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
+- **Netaira** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc` (the canvas did not change in 1.4). Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
 - **Graphite** is a softer, low-glare dark theme.
 - The existing Midnight, Solarized Dark, Nord, Gruvbox Dark and Paper themes are kept. Their ids are stored in settings and must never be renamed.
 
@@ -113,5 +113,5 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
 
 - The window is frameless with tabs in the title bar.
   - **macOS:** native traffic lights (`titleBarStyle: 'hiddenInset'`), with the tab strip padded to clear them.
-  - **Windows and Linux:** `frame: false` with Hopline's own minimise, maximise and close buttons at the right end of the title bar. Close calls `win.close()`, so the "Close N sessions?" confirmation still runs.
+  - **Windows and Linux:** `frame: false` with Netaira's own minimise, maximise and close buttons at the right end of the title bar. Close calls `win.close()`, so the "Close N sessions?" confirmation still runs.
 - Only empty title-bar space is a drag region. Tabs and buttons are `no-drag`.

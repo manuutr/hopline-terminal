@@ -1,4 +1,4 @@
-import { SESSION_PLATFORM_LABELS, SESSION_PLATFORMS } from '@hopline/guard'
+import { SESSION_PLATFORM_LABELS, SESSION_PLATFORMS } from '@netaira/guard'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type SessionColor, type SessionPlatform, type SessionPatch } from '@shared/types'
@@ -68,7 +68,7 @@ export function BulkEditDialog(): React.JSX.Element {
   const apply = async () => {
     setSaving(true)
     try {
-      await window.hopline.sessions.bulkUpdate(
+      await window.netaira.sessions.bulkUpdate(
         list.map((s) => s.id),
         patch()
       )

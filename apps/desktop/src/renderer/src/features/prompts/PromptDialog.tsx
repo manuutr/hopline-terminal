@@ -10,8 +10,8 @@ import { Button, Dialog, Input, Label } from '@/design'
 export function PromptDialog(): React.JSX.Element | null {
   const [queue, setQueue] = useState<PromptRequest[]>([])
   useEffect(() => {
-    const offAsk = window.hopline.prompts.onAsk((r) => setQueue((q) => [...q, r]))
-    const offDone = window.hopline.prompts.onDone((id) => setQueue((q) => q.filter((r) => r.id !== id)))
+    const offAsk = window.netaira.prompts.onAsk((r) => setQueue((q) => [...q, r]))
+    const offDone = window.netaira.prompts.onDone((id) => setQueue((q) => q.filter((r) => r.id !== id)))
     return () => {
       offAsk()
       offDone()
@@ -22,7 +22,7 @@ export function PromptDialog(): React.JSX.Element | null {
   const reply = (v: PromptAnswer) => {
     // By id: a prompt may have been answered elsewhere (onDone) or queued meanwhile.
     setQueue((q) => q.filter((r) => r.id !== current.id))
-    void window.hopline.prompts.answer(current.id, v)
+    void window.netaira.prompts.answer(current.id, v)
   }
   return <PromptBody key={current.id} req={current} reply={reply} />
 }

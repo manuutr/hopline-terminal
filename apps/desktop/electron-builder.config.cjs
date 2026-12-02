@@ -43,9 +43,11 @@ const winSigning = azure
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
+  // Kept from before the rename (1.7.0): Windows and macOS identify the installed app, its updates
+  // and its keychain access by this id. Changing it would install Netaira beside the old app.
   appId: 'dev.hopline.app',
-  productName: 'Hopline Terminal',
-  copyright: 'Copyright © Hopline contributors. Apache-2.0.',
+  productName: 'Netaira',
+  copyright: 'Copyright © Netaira contributors. Apache-2.0.',
   directories: { output: 'release', buildResources: 'build' },
   files: [
     'out/**/*',
@@ -53,17 +55,17 @@ module.exports = {
     '!**/node_modules/cpu-features/**',
     // Phase 8 E3: the workspace packages are bundled into out/ by electron-vite; their sources (and
     // a developer's simulator host key) must not ride along in app.asar.
-    '!**/node_modules/@hopline/**',
+    '!**/node_modules/@netaira/**',
     '!**/packages/simulator/**',
     '!**/lab_host_key*',
     '!**/host_key*',
     // E6: ssh2's optional binding is built for Node, never loads under Electron (JS crypto is used).
     '!**/node_modules/ssh2/lib/protocol/crypto/build/**',
-    // E9: build inputs and prebuilds for platforms Hopline does not ship.
+    // E9: build inputs and prebuilds for platforms Netaira does not ship.
     '!**/node_modules/better-sqlite3/{deps,src}/**',
     '!**/node_modules/@serialport/bindings-cpp/prebuilds/android-*/**'
   ],
-  artifactName: 'Hopline-Terminal-${version}-${os}-${arch}.${ext}',
+  artifactName: 'Netaira-${version}-${os}-${arch}.${ext}',
   asarUnpack: ['**/*.node'],
   // Electron fuses (RunAsNode, NODE_OPTIONS, --inspect off; app only from app.asar, asar integrity
   // where Electron supports it, cookie encryption): flipped before signing. scripts/fuses.cjs.
@@ -80,7 +82,7 @@ module.exports = {
   generateUpdatesFilesForAllChannels: true,
 
   win: {
-    executableName: 'hopline',
+    executableName: 'netaira',
     // One installer per arch, each built on its own native runner (dist:win, dist:win:arm64), so
     // --smoke runs on the arch it ships. Both write latest.yml; release.yml renames the arm64 one
     // and scripts/release/lib.mjs (mergeArchFeeds) adds its installer to the x64 feed's `files:`.
@@ -115,7 +117,7 @@ module.exports = {
     // macOS 15+ asks before an app talks to devices on the local network (most of a network
     // engineer's sessions); this is the text of that prompt.
     extendInfo: {
-      NSLocalNetworkUsageDescription: 'Hopline Terminal connects to routers, switches and other devices on your network over SSH, Telnet and port forwards.'
+      NSLocalNetworkUsageDescription: 'Netaira connects to routers, switches and other devices on your network over SSH, Telnet and port forwards.'
     }
   },
   dmg: { sign: false },
@@ -125,15 +127,15 @@ module.exports = {
     target: ['AppImage', 'deb', 'rpm'],
     category: 'Network',
     icon: 'build/icons',
-    maintainer: 'Hopline contributors',
-    vendor: 'Hopline contributors',
+    maintainer: 'Netaira contributors',
+    vendor: 'Netaira contributors',
     synopsis: 'AI-native terminal for network engineers',
     description: 'SSH, Telnet and serial client for network engineers, with a safety-first AI assistant.',
-    executableName: 'hopline',
+    executableName: 'netaira',
     syncDesktopName: true,
     desktop: {
       entry: {
-        Name: 'Hopline Terminal',
+        Name: 'Netaira',
         GenericName: 'Network terminal',
         Comment: 'SSH, Telnet and serial client for network engineers',
         Categories: 'Network;RemoteAccess;',
@@ -141,8 +143,8 @@ module.exports = {
       }
     }
   },
-  // The package name, not the product name: rpm refuses a space ("Hopline Terminal"), and the deb
-  // must keep the name 1.2.1 shipped under so an upgrade replaces it.
-  deb: { packageName: 'hopline-terminal', packageCategory: 'net', priority: 'optional' },
-  rpm: { packageName: 'hopline-terminal', packageCategory: 'Applications/Internet' }
+  // The package name, lower case. Until 1.6 it was hopline-terminal: the new package replaces it
+  // (apt and dnf remove the old one on install), so an upgrade does not leave two apps installed.
+  deb: { packageName: 'netaira', packageCategory: 'net', priority: 'optional', fpm: ['--replaces=hopline-terminal', '--conflicts=hopline-terminal', '--provides=hopline-terminal'] },
+  rpm: { packageName: 'netaira', packageCategory: 'Applications/Internet', fpm: ['--replaces=hopline-terminal'] }
 }

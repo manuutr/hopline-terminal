@@ -1,4 +1,4 @@
-import type { ParseResult } from '@hopline/parsers'
+import type { ParseResult } from '@netaira/parsers'
 import { create } from 'zustand'
 
 /** A block's parsed table, and the previous run of the same command on the same session. */

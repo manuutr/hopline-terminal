@@ -12,7 +12,7 @@ export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: str
   useEffect(() => {
     if (!path) return
     let active = true
-    window.hopline.transfer.listScpDirectory(tabId, path).then(
+    window.netaira.transfer.listScpDirectory(tabId, path).then(
       (value) => { if (active) setEntries(value) },
       (e) => { if (active) setError(cleanError(e)) }
     )

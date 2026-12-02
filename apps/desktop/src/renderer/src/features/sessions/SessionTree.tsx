@@ -1,4 +1,4 @@
-import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@hopline/guard'
+import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import { ContextMenu as CM } from 'radix-ui'
 import { MenuCheck, MenuCheckboxItem, MenuChevron, MenuShortcut, menuContent, menuDanger, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { ChevronRight, Columns2, Ellipsis, FolderPlus, Import, Plus, Search, Zap } from 'lucide-react'
@@ -249,7 +249,7 @@ export function SessionTree(): React.JSX.Element {
   const newFolder = async (parentId: string | null) => {
     const name = await askText('New folder')
     if (!name?.trim()) return
-    await window.hopline.sessions.saveFolder({ name: name.trim(), parentId })
+    await window.netaira.sessions.saveFolder({ name: name.trim(), parentId })
     await reload()
   }
 
@@ -264,7 +264,7 @@ export function SessionTree(): React.JSX.Element {
       const copies: Session[] = []
       for (const s of list) {
         const { id: _id, lastConnectedAt: _l, ephemeral: _e, ...rest } = s
-        copies.push(await window.hopline.sessions.save({ ...rest, name: `${s.name} copy`, favorite: false }))
+        copies.push(await window.netaira.sessions.save({ ...rest, name: `${s.name} copy`, favorite: false }))
       }
       await reload()
       const keys = copies.map((c) => `s:${c.id}` as EntityKey)
@@ -314,7 +314,7 @@ export function SessionTree(): React.JSX.Element {
     if (!(await askConfirm(`Delete ${what}?`, body || 'This cannot be undone.', 'Delete'))) return
     try {
       // One call, one transaction: all of it is deleted or none.
-      await window.hopline.sessions.removeMany({ sessionIds: ss.map((s) => s.id), folderIds: fs.map((f) => f.id) })
+      await window.netaira.sessions.removeMany({ sessionIds: ss.map((s) => s.id), folderIds: fs.map((f) => f.id) })
       await reload()
       setSelected([])
     } catch (e) {
@@ -322,11 +322,11 @@ export function SessionTree(): React.JSX.Element {
     }
   }
 
-  const bulk = async (keys: EntityKey[], patch: Parameters<typeof window.hopline.sessions.bulkUpdate>[1], done?: string) => {
+  const bulk = async (keys: EntityKey[], patch: Parameters<typeof window.netaira.sessions.bulkUpdate>[1], done?: string) => {
     const ids = keys.filter(isSessionKey).map(idOf)
     if (!ids.length) return
     try {
-      await window.hopline.sessions.bulkUpdate(ids, patch)
+      await window.netaira.sessions.bulkUpdate(ids, patch)
       await reload()
       if (done) toast(done)
     } catch (e) {
@@ -356,8 +356,8 @@ export function SessionTree(): React.JSX.Element {
     try {
       if (r.kind === 'session') {
         const { id, lastConnectedAt: _l, ephemeral: _e, ...rest } = r.session!
-        await window.hopline.sessions.save({ ...rest, id, name })
-      } else if (r.kind === 'folder') await window.hopline.sessions.saveFolder({ id: r.folder!.id, name, parentId: r.folder!.parentId })
+        await window.netaira.sessions.save({ ...rest, id, name })
+      } else if (r.kind === 'folder') await window.netaira.sessions.saveFolder({ id: r.folder!.id, name, parentId: r.folder!.parentId })
       await reload()
     } catch (e) {
       notifyError('Rename failed', e)
@@ -510,7 +510,7 @@ export function SessionTree(): React.JSX.Element {
       if ('error' in r.plan) return void toast.error(r.plan.error)
       const plan = r.plan
       const n = plan.sessionIds.length + plan.folderIds.length
-      window.hopline.sessions
+      window.netaira.sessions
         .moveMany(plan, r.folderId ?? null)
         .then(async () => {
           await reload()
@@ -1037,7 +1037,7 @@ export function SessionTree(): React.JSX.Element {
       >
         {loadError ? (
           <p role="alert" data-testid="tree-load-error" className="px-2 py-1.5 text-xs text-danger">
-            Could not read your sessions: {loadError}. Restart Hopline Terminal; if it keeps failing, restore a backup from Settings → Sync &amp; export.
+            Could not read your sessions: {loadError}. Restart Netaira; if it keeps failing, restore a backup from Settings → Sync &amp; export.
           </p>
         ) : !loaded ? <Loading what="sessions" /> : !sessions.length && !folders.length ? (
           <EmptyState title="No sessions yet" body="Save a device to connect to it again." action={<Button size="sm" onClick={() => edit()}>Add a device</Button>} />

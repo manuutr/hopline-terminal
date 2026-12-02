@@ -13,9 +13,9 @@ import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { constants, promises as fs, type BigIntStats } from 'node:fs'
 import { join } from 'node:path'
-import { ERR } from '@hopline/transports/src/tftp/packet.ts'
-import { nameRefusal, TFTP_PART_RE } from '@hopline/transports/src/tftp/names.ts'
-import type { FileAccess, Opened, ReadHandle, WriteHandle } from '@hopline/transports/src/tftp/engine.ts'
+import { ERR } from '@netaira/transports/src/tftp/packet.ts'
+import { nameRefusal, TFTP_PART_RE } from '@netaira/transports/src/tftp/names.ts'
+import type { FileAccess, Opened, ReadHandle, WriteHandle } from '@netaira/transports/src/tftp/engine.ts'
 
 export interface FolderSpec {
   path: string
@@ -49,7 +49,7 @@ const HIDDEN_END = ':end'
 export const HIDDEN_NAMES_SCRIPT =
   "$PSModuleAutoloadingPreference='None'; $ErrorActionPreference='Stop'; try { " +
   '$m=[IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint; ' +
-  '$d=[IO.DirectoryInfo]::new($env:HOPLINE_TFTP_DIR); $sb=[Text.StringBuilder]::new(); ' +
+  '$d=[IO.DirectoryInfo]::new($env:NETAIRA_TFTP_DIR); $sb=[Text.StringBuilder]::new(); ' +
   'foreach ($e in $d.EnumerateFileSystemInfos()) { if ($e.Attributes -band $m) { [void]$sb.Append($e.Name).Append([char]0) } }; ' +
   `[void]$sb.Append('${HIDDEN_END}'); $b=[Text.UTF8Encoding]::new($false).GetBytes($sb.ToString()); ` +
   '$o=[Console]::OpenStandardOutput(); $o.Write($b,0,$b.Length); $o.Flush(); exit 0 } catch { exit 1 }'
@@ -72,7 +72,7 @@ export function queryHiddenNames(dir: string): Promise<{ names: Set<string> | nu
     const child = execFile(
       exe,
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', HIDDEN_NAMES_SCRIPT],
-      { env: { SystemRoot: root, HOPLINE_TFTP_DIR: dir }, timeout: 15_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'buffer' },
+      { env: { SystemRoot: root, NETAIRA_TFTP_DIR: dir }, timeout: 15_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'buffer' },
       (err, stdout, stderr) => {
         const ms = Date.now() - t0
         if (err) return resolve({ names: null, error: `${err.message} ${stderr.toString('utf8').slice(0, 500)}`.trim(), ms })
@@ -144,7 +144,7 @@ export async function listFolder(dir: string, o: ListOptions = {}): Promise<List
 
 /** A random part-file name: hidden, and only ever matched by TFTP_PART_RE. */
 export function partName(): string {
-  return `.hopline-tftp-${randomBytes(16).toString('hex')}.hopline-part`
+  return `.netaira-tftp-${randomBytes(16).toString('hex')}.netaira-part`
 }
 
 /** Remove TFTP part files left by a crash. Only names matching the exact pattern (never SFTP's). */

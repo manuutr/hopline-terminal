@@ -28,20 +28,20 @@ export const useLayouts = create<LayoutsState>((set, get) => ({
   dialogOpen: false,
   load: async () => {
     try {
-      set({ ...(await window.hopline.ux.layouts.get()), loaded: true })
+      set({ ...(await window.netaira.ux.layouts.get()), loaded: true })
     } catch {
       set({ loaded: true })
     }
   },
   write: async (f) => {
     try {
-      const cur = await window.hopline.ux.layouts.get()
+      const cur = await window.netaira.ux.layouts.get()
       const next = f(cur)
       if (!next) {
         set({ ...cur, loaded: true })
         return false
       }
-      const stored = await window.hopline.ux.layouts.set(next)
+      const stored = await window.netaira.ux.layouts.set(next)
       set({ ...stored, loaded: true })
       return true
     } catch (e) {

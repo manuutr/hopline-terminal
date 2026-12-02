@@ -279,7 +279,7 @@ function openTailRisk(tokens: readonly string[], start: number, platform: Platfo
     if (TO_FILE_PLATFORMS.has(platform) && abbreviates('to-file', a)) return { risk: 'blocked', reason: `"${a}" may be an abbreviation of "to-file", which writes the output to a file on the device` }
     const next = tokens[i + 1]
     if (next !== undefined && /^[a-z]/i.test(a) && !isFsArg(a) && isFsArg(next))
-      return { risk: 'blocked', reason: `"${a} ${next}" names a file on the device; Hopline Terminal does not know what "${a}" does with it` }
+      return { risk: 'blocked', reason: `"${a} ${next}" names a file on the device; Netaira does not know what "${a}" does with it` }
   }
   for (let i = start; i < tokens.length; i++) {
     const a = tokens[i]!
@@ -569,10 +569,10 @@ export function resolve(platform: PlatformId, mode: ModeId, line: string, opts: 
       const reason = !known
         ? `pipe "| ${word}" is ${r.status}: ${r.reason}`
         : afterRegex
-        ? `${model.profile.label} starts a new pipe at every "|", so "| ${prev} …|${word}" is not regex alternation; filter for each pattern separately, or ask Hopline Terminal to filter the output locally`
+        ? `${model.profile.label} starts a new pipe at every "|", so "| ${prev} …|${word}" is not regex alternation; filter for each pattern separately, or ask Netaira to filter the output locally`
         : reads.length
-        ? `${model.profile.label} has no "| ${word}" read-only filter; use ${reads.map((w) => `| ${w}`).join(', ')}, or ask Hopline Terminal to filter the output locally`
-        : `${model.profile.label} has no read-only output filters ("| ${word}"); run the command without a pipe and ask Hopline Terminal to filter the output locally`
+        ? `${model.profile.label} has no "| ${word}" read-only filter; use ${reads.map((w) => `| ${w}`).join(', ')}, or ask Netaira to filter the output locally`
+        : `${model.profile.label} has no read-only output filters ("| ${word}"); run the command without a pipe and ask Netaira to filter the output locally`
       return { ...r, risk: 'blocked' as Risk, reason }
     }
     return r

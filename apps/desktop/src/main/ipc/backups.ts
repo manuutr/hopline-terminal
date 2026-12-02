@@ -1,4 +1,4 @@
-import { redact } from '@hopline/guard'
+import { redact } from '@netaira/guard'
 import { userInfo } from 'node:os'
 import { z } from 'zod'
 import type { BackupService } from '../backups/service'
@@ -43,7 +43,7 @@ const fileName = (name: string, ts: number): string => {
 
 /**
  * `backups:*`. Config text crosses to the renderer only redacted. There is no restore channel:
- * Hopline never pushes a stored configuration to a device.
+ * Netaira never pushes a stored configuration to a device.
  */
 export function backupHandlers(d: BackupIpcDeps): Record<string, Handler> {
   return {

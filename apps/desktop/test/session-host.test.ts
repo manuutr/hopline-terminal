@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { Transport } from '@hopline/transports'
+import type { Transport } from '@netaira/transports'
 import type { OpenSpec, PortToHost, PortToRenderer } from '@shared/host-protocol'
 import { sign, verify, newKey } from '@shared/verdict'
 import { closeKind, HostTab, type TabPort } from '../src/session-host/tab'
@@ -140,7 +140,7 @@ describe('HostTab', () => {
 
   it('does not retry permanent failures and wipes secrets on dispose', async () => {
     const t = new FakeTransport()
-    const { TransportError } = await import('@hopline/transports')
+    const { TransportError } = await import('@netaira/transports')
     t.fail = new TransportError('auth', 'Authentication failed')
     const states: string[] = []
     const tab = new HostTab(spec(), { state: (i) => states.push(i.state), makeTransport: () => t })
@@ -359,7 +359,7 @@ describe('verdict tokens', () => {
     // The device just sent that line: wait until it is quiet.
     expect(port.text()).toBe('Last login: today\r\nleaf1#')
     await tick(600)
-    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[2m[hopline] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
   })
 
   it('never splits a line the device is still sending', async () => {
@@ -369,7 +369,7 @@ describe('verdict tokens', () => {
     await tick(100)
     t.emit('data', Buffer.from('...\r\n[OK]\r\nleaf1#'))
     await tick(600)
-    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[2m[hopline] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
   })
 
   it('writes a notice on its own lines when the cursor is at a line start, and holds it while the agent types', async () => {
@@ -378,14 +378,14 @@ describe('verdict tokens', () => {
     const notice = (tab as unknown as { notice: (s: string) => void }).notice.bind(tab)
     notice('one')
     await tick()
-    expect(port.text()).toBe('banner\r\n\r\n\x1b[2m[hopline] one\x1b[0m\r\n')
+    expect(port.text()).toBe('banner\r\n\r\n\x1b[2m[netaira] one\x1b[0m\r\n')
     tab.lock = { owner: 'agent' } as unknown as HostTab['lock']
     notice('two')
     await tick(250)
     expect(port.text()).not.toContain('two')
     tab.lock = null
     await tick(250)
-    expect(port.text()).toContain('[hopline] two')
+    expect(port.text()).toContain('[netaira] two')
   })
 })
 

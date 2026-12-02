@@ -42,7 +42,7 @@ export type EchoVerdict =
   | { state: 'ok' }
   /** `empty`: nothing shown yet; `partial`: a consistent prefix; `interrupted`: device output broke in and the line was not redrawn. */
   | { state: 'pending'; why: 'empty' | 'partial' | 'interrupted' }
-  /** `wrong`: a character differs; `extra`: more than the command; `unsupported`: a redraw Hopline cannot follow. */
+  /** `wrong`: a character differs; `extra`: more than the command; `unsupported`: a redraw Netaira cannot follow. */
   | { state: 'mismatch'; why: 'wrong' | 'extra' | 'unsupported'; shown: string; detail?: string }
 
 interface Frame {
@@ -184,7 +184,7 @@ export class LineEditor {
     }
     this.esc = ''
     if ('=>'.includes(kind)) return
-    this.fail(`the device sent an escape sequence Hopline Terminal does not follow (ESC ${kind})`)
+    this.fail(`the device sent an escape sequence Netaira does not follow (ESC ${kind})`)
   }
 
   private csi(params: string, final: string): void {
@@ -219,7 +219,7 @@ export class LineEditor {
         return
       }
     }
-    this.fail(`the device sent an escape sequence Hopline Terminal does not follow (CSI ${params}${final})`)
+    this.fail(`the device sent an escape sequence Netaira does not follow (CSI ${params}${final})`)
   }
 
   /** The input line as the current frame shows it (gaps as spaces). */

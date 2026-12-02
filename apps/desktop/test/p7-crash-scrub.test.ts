@@ -93,14 +93,14 @@ describe('scrubText: nasty fixtures', () => {
     ['password key=value', `prompt reply password=${PASSWORD}`],
     ['netbox token', `NetBox said 403 for Token ${NETBOX}`],
     ['pem key', `could not parse -----BEGIN OPENSSH PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ\n-----END OPENSSH PRIVATE KEY----- here`],
-    ['windows user path', `EPERM: open 'C:\\Users\\alicew\\Documents\\Hopline\\logs\\${SESSION}.log'`],
-    ['posix home path', `ENOENT: no such file or directory, open '/home/alicew/Documents/Hopline/logs/core.log'`],
-    ['mac home path', `EACCES /Users/alicew/Library/Application Support/Hopline/hopline.db`],
+    ['windows user path', `EPERM: open 'C:\\Users\\alicew\\Documents\\Netaira\\logs\\${SESSION}.log'`],
+    ['posix home path', `ENOENT: no such file or directory, open '/home/alicew/Documents/Netaira/logs/core.log'`],
+    ['mac home path', `EACCES /Users/alicew/Library/Application Support/Netaira/netaira.db`],
     ['email', `notify alicew@example.org failed`],
     ['url with credentials', `proxy http://ops-bot:hunter@proxy.acme-corp.net:3128 refused`],
     ['interface name', `no such interface GigabitEthernet1/0/24`],
     ['machine name', `${MACHINE} is offline`],
-    // Hosts Hopline has no record of (a typo in quick connect, a jump host's own name): no shape, no list entry.
+    // Hosts Netaira has no record of (a typo in quick connect, a jump host's own name): no shape, no list entry.
     ['unknown dotless host after ENOTFOUND', 'getaddrinfo ENOTFOUND edgertr7canary'],
     ['unknown dotless host after EAI_AGAIN', 'getaddrinfo EAI_AGAIN edgertr7canary'],
     ['unknown host after "connect to"', 'Timed out while trying to connect to edgertr7canary after 20s'],
@@ -138,10 +138,10 @@ describe('scrubText: nasty fixtures', () => {
 
 describe('appRelative: frame paths lose the user part', () => {
   it.each([
-    ['/opt/Hopline/resources/app.asar/out/main/index.js', 'app.asar/out/main/index.js'],
-    ['C:\\Users\\alicew\\AppData\\Local\\Programs\\Hopline\\resources\\app.asar\\out\\main\\index.js', 'app.asar/out/main/index.js'],
-    ['/home/alicew/code/hopline/apps/desktop/out/main/index.js', 'out/main/index.js'],
-    ['/home/alicew/code/hopline/node_modules/ssh2/lib/client.js', 'node_modules/ssh2/lib/client.js'],
+    ['/opt/Netaira/resources/app.asar/out/main/index.js', 'app.asar/out/main/index.js'],
+    ['C:\\Users\\alicew\\AppData\\Local\\Programs\\Netaira\\resources\\app.asar\\out\\main\\index.js', 'app.asar/out/main/index.js'],
+    ['/home/alicew/code/netaira/apps/desktop/out/main/index.js', 'out/main/index.js'],
+    ['/home/alicew/code/netaira/node_modules/ssh2/lib/client.js', 'node_modules/ssh2/lib/client.js'],
     ['file:///home/alicew/x/out/renderer/assets/index-abc.js', 'out/renderer/assets/index-abc.js'],
     ['node:internal/process/task_queues', 'node:internal/process/task_queues'],
     ['/home/alicew/secret-project/tool.js', 'tool.js'],
@@ -153,7 +153,7 @@ describe('scrubEvent: an allow-list, not a deny-list', () => {
   const nasty = (): Event => ({
     event_id: 'abc',
     level: 'error',
-    release: 'hopline@0.7.0',
+    release: 'netaira@0.7.0',
     environment: 'production',
     server_name: MACHINE,
     user: { id: OS_USER, username: OS_USER, ip_address: '10.20.30.40' },
@@ -174,8 +174,8 @@ describe('scrubEvent: an allow-list, not a deny-list', () => {
           stacktrace: {
             frames: [
               {
-                filename: `/home/${OS_USER}/hopline/apps/desktop/out/main/index.js`,
-                abs_path: `/home/${OS_USER}/hopline/apps/desktop/out/main/index.js`,
+                filename: `/home/${OS_USER}/netaira/apps/desktop/out/main/index.js`,
+                abs_path: `/home/${OS_USER}/netaira/apps/desktop/out/main/index.js`,
                 function: 'SessionHostClient.open',
                 lineno: 10,
                 colno: 5,
@@ -183,7 +183,7 @@ describe('scrubEvent: an allow-list, not a deny-list', () => {
                 pre_context: [API_KEY],
                 vars: { password: PASSWORD, host: FQDN }
               },
-              { filename: `C:\\Users\\${OS_USER}\\AppData\\Local\\hopline\\${SESSION}.js`, function: `eval at ${SESSION}`, lineno: 1 }
+              { filename: `C:\\Users\\${OS_USER}\\AppData\\Local\\netaira\\${SESSION}.js`, function: `eval at ${SESSION}`, lineno: 1 }
             ]
           }
         }
@@ -218,7 +218,7 @@ const settings = (over: Partial<Settings> = {}) => ({ crashReports: true, crashR
 
 function reporter(over: Partial<CrashDeps> = {}, s: Partial<Settings> = {}, locks: PolicyLocks = NO_LOCKS) {
   const sent: { url: string; body: string }[] = []
-  const dumps = mkdtempSync(join(tmpdir(), 'hopline-dumps-'))
+  const dumps = mkdtempSync(join(tmpdir(), 'netaira-dumps-'))
   const deps: CrashDeps = {
     settings: () => settings(s),
     locks: () => locks,
@@ -269,7 +269,7 @@ describe('CrashReporting: what reaches the transport', () => {
       key: Buffer.from(VAULT_KEY_HEX, 'hex'),
       cause: new Error(`inner ${COMMUNITY} ${VAULT_KEY_B64}`)
     })
-    e.stack = `Error: ${e.message}\n    at open (/home/${OS_USER}/hopline/out/main/index.js:10:5)\n    at ${SESSION} (C:\\Users\\${OS_USER}\\${FOLDER}\\x.js:1:1)`
+    e.stack = `Error: ${e.message}\n    at open (/home/${OS_USER}/netaira/out/main/index.js:10:5)\n    at ${SESSION} (C:\\Users\\${OS_USER}\\${FOLDER}\\x.js:1:1)`
     r.capture(e, 'main', 'exception')
     r.captureRenderer({ name: 'TypeError', message: `bad output from ${DOTLESS_HOST}#show running-config\n${'GigabitEthernet1/0/24 up\n'.repeat(5)}`, stack: `TypeError: x\n    at render (file:///home/${OS_USER}/out/renderer/index.js:3:4)` }, 'exception')
     r.processGone('Utility', 'crashed', 139)
@@ -282,7 +282,7 @@ describe('CrashReporting: what reaches the transport', () => {
     expect(bytes).toContain('ECONNREFUSED')
     expect(bytes).toContain('out/main/index.js')
     expect(bytes).toContain('process gone: session-host (crashed, exit code 139)')
-    expect(bytes).toContain('HoplineTestCrash')
+    expect(bytes).toContain('NetairaTestCrash')
     // Nothing that names the machine or the person.
     expect(bytes).not.toMatch(/server_name|"user"|breadcrumbs|"extra"/)
     expect(sent[0]!.url).toMatch(/^http:\/\/127\.0\.0\.1:1\/api\/42\/envelope\/\?.*sentry_key=abcdef0123456789/)

@@ -83,7 +83,7 @@ test('the tab indicator uses the production motion duration and settles on the s
       ;(button as HTMLElement).click()
       await new Promise(requestAnimationFrame)
       const face = document.querySelector<HTMLElement>('[data-selection-face="tab"]')!
-      const animation = face.getAnimations().find((a) => a.id === 'hopline-layout')
+      const animation = face.getAnimations().find((a) => a.id === 'netaira-layout')
       const duration = Number(animation?.effect?.getTiming().duration ?? 0)
       await animation?.finished
       return { duration, offset: Math.abs(face.getBoundingClientRect().top - button.getBoundingClientRect().top - 6) }

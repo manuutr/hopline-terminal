@@ -1,4 +1,4 @@
-# Juniper Junos OS CLI reference for Hopline
+# Juniper Junos OS CLI reference for Netaira
 
 > **Scope:** Junos OS on MX, EX, QFX and SRX, aimed at 21.x through 23.x. Junos OS Evolved differences are noted briefly in sections 1, 6 and 10.
 >
@@ -13,7 +13,7 @@
 > - **[Nx]** means a secondary source: an ntc-templates raw capture or a mailing-list post.
 > - **[unverified, from memory]** means not seen in any source this session.
 >
-> **Sample values:** all values in samples are invented for the Hopline lab topology below. Layouts are copied from the cited source.
+> **Sample values:** all values in samples are invented for the Netaira lab topology below. Layouts are copied from the cited source.
 
 **Lab topology used in every sample (consistent with the IOS fixture core-sw1):**
 
@@ -114,7 +114,7 @@ On the combined form `{master:0}[edit]` in config mode: the search summary for t
 
 - **Dots and dashes:** the prompt uses `system host-name` verbatim. Dashes are kept (`edge-r1`). Whether a host-name containing dots is shown in full or cut at the first dot is [unverified, from memory]. The common practice is a short `host-name` plus a separate `domain-name`, so the prompt rarely contains dots.
 - **Override:** `set cli prompt "<string>"` changes the prompt. The change is "not persistent across CLI sessions" [S4].
-- **Prompt-detection regex suggestion:** `^(\{[a-z]+(:[\w]+)?\}\r?\n)?(\[edit[^\]]*\]\r?\n)?[\w.@-]+(:[\w-]+)?[>#] ?$`. Because the banner lines precede the prompt line, Hopline should treat the `{...}` line and the `[edit ...]` line as **prompt decoration, not command output**.
+- **Prompt-detection regex suggestion:** `^(\{[a-z]+(:[\w]+)?\}\r?\n)?(\[edit[^\]]*\]\r?\n)?[\w.@-]+(:[\w-]+)?[>#] ?$`. Because the banner lines precede the prompt line, Netaira should treat the `{...}` line and the `[edit ...]` line as **prompt decoration, not command output**.
 
 ### 1.4 Junos OS Evolved
 
@@ -176,7 +176,7 @@ Note that `k` scrolls *down* and `j` scrolls *up* in this table, the reverse of 
 
 ### 2.3 Pager erase behavior
 
-Whether Junos erases the `---(more)---` text after a keypress (with CR plus spaces, or with backspaces) is **[unverified, from memory]**. My recollection is that the line is overwritten (`\r`, then blanks, then `\r`) and the next output starts on the same row. Hopline's terminal should strip the pattern from captured output whichever way it is erased.
+Whether Junos erases the `---(more)---` text after a keypress (with CR plus spaces, or with backspaces) is **[unverified, from memory]**. My recollection is that the line is overwritten (`\r`, then blanks, then `\r`) and the next output starts on the same row. Netaira's terminal should strip the pattern from captured output whichever way it is erased.
 
 ---
 
@@ -235,7 +235,7 @@ user@host> c
 - **Filenames, interface names and usernames complete with Tab only.** "Pressing Spacebar does not work" for them [S12].
 - **Space completion is optional:** `set cli complete-on-space (on | off)`, default on [S12].
 
-**Consequence for Hopline (important):** with complete-on-space on, the device echoes *more characters than were typed*. Typing `sh` then space echoes `show `. Hopline's echo or ghost-text logic must not assume byte-for-byte echo. The engine could send `set cli complete-on-space off` on agent sessions.
+**Consequence for Netaira (important):** with complete-on-space on, the device echoes *more characters than were typed*. Typing `sh` then space echoes `show `. Netaira's echo or ghost-text logic must not assume byte-for-byte echo. The engine could send `set cli complete-on-space off` on agent sessions.
 
 Ambiguous completion with Space, verbatim from [S14] and [S13]:
 
@@ -963,7 +963,7 @@ All Junos operational commands accept `| display xml` and `| display json`. Conf
 
 ## 9. Interface naming
 
-**General form:** `type-fpc/pic/port[:channel].unit`, for example `ge-0/0/1.0` and `xe-0/0/51:0.0`; the channelized form appears in [N3]. Interface names are **not abbreviated** by the CLI. Users type them in full, use Tab completion, or use wildcards such as `ge-*` and `ge-0/0/[1-3]` in show commands and with `wildcard` in config [S5][S2]. Hopline's `Gi1/0/1`-style short forms do not exist on Junos.
+**General form:** `type-fpc/pic/port[:channel].unit`, for example `ge-0/0/1.0` and `xe-0/0/51:0.0`; the channelized form appears in [N3]. Interface names are **not abbreviated** by the CLI. Users type them in full, use Tab completion, or use wildcards such as `ge-*` and `ge-0/0/[1-3]` in show commands and with `wildcard` in config [S5][S2]. Netaira's `Gi1/0/1`-style short forms do not exist on Junos.
 
 | Kind | Pattern | Regex |
 |---|---|---|
@@ -998,7 +998,7 @@ A single regex for the completion engine:
 | Ambiguous | `% Ambiguous command:  "<line>"` | caret line, `'sy' is ambiguous.`, `Possible completions:` and the list | Reuse `help()` output for the list. |
 | Incomplete | `% Incomplete command.` | caret line plus `syntax error, expecting <identifier>` | |
 | `?` help | IOS-style list | `Possible completions:` header; `<[Enter]>            Execute this command`; `>` container markers in config; `\|                    Pipe through a command` | Add the header and the `<[Enter]>` and `\|` rows. |
-| Space completion | Tab only | Space **and** Tab complete keywords (unless `set cli complete-on-space off`); Tab only for values | Optionally complete on space in junos mode, so Hopline's echo handling is exercised. |
+| Space completion | Tab only | Space **and** Tab complete keywords (unless `set cli complete-on-space off`); Tab only for values | Optionally complete on space in junos mode, so Netaira's echo handling is exercised. |
 | Ctrl-C | prints `^C` and **returns to exec** | cancels the line and stays in config mode [unverified] | Do not change mode on Ctrl-C in junos. |
 | Ctrl-Z | prints `^Z` and returns to exec | no "end" meaning [unverified] | Ignore it in junos. |
 | Ctrl-U | clears the line | the same (also Ctrl-X); Ctrl-W deletes a word [S11] | Add Ctrl-W and Ctrl-X. |
@@ -1009,7 +1009,7 @@ A single regex for the completion engine:
 | Pipes | include/exclude/begin/section/count/grep/no-more/json/match/except | `match`, `except`, `count` (`Count: N lines`) [unverified wording], `last`, `find`, `trim`, `no-more`, `display set\|json\|xml`, `compare`, `resolve`, `hold`, `save` | Map `match`/`except`/`count`/`no-more`/`last`/`find`/`display json` for junos, and refuse IOS-only names with a syntax error. |
 | Show commands | IOS/EOS set | §6.1 list | Implement the 6.2 samples first: `show interfaces terse`, `show bgp summary`, `show ospf neighbor`, `show route`, `show arp no-resolve`, `show lldp neighbors`, `show version`, `show log messages`, `show configuration [\| display set]`, `show system commit`. |
 | Blank line before prompt | none | an empty line after command output, before the banner/prompt (seen in the [N1]/[N3] captures as an empty line, then `{master:0}`) | Emit `\r\n` after output in junos. |
-| Login banner | `*** Hopline simulator ...` | optional `--- JUNOS 22.4R3.25 Kernel 64-bit ...` line, then the prompt [unverified, from memory; [S1] shows `---JUNOS 17.2B1.8 built 2018-05-09 23:41:29 UTC`] | Print `--- JUNOS <ver> built <date>` at login. |
+| Login banner | `*** Netaira simulator ...` | optional `--- JUNOS 22.4R3.25 Kernel 64-bit ...` line, then the prompt [unverified, from memory; [S1] shows `---JUNOS 17.2B1.8 built 2018-05-09 23:41:29 UTC`] | Print `--- JUNOS <ver> built <date>` at login. |
 
 ### 10.2 Recommended Mode names
 

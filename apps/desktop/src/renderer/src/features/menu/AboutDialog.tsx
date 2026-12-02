@@ -25,14 +25,14 @@ export function AboutDialog(): React.JSX.Element {
   const open = useAbout((s) => s.open)
   const [info, setInfo] = useState<AppInfo | null>(null)
   useEffect(() => {
-    if (open && !info) void window.hopline.app.info().then(setInfo)
+    if (open && !info) void window.netaira.app.info().then(setInfo)
   }, [open, info])
   const close = () => useAbout.setState({ open: false })
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => !o && close()}
-      title="About Hopline Terminal"
+      title="About Netaira"
       description="SSH, Telnet and serial client for network engineers."
       className="w-[min(420px,92vw)]"
       footer={

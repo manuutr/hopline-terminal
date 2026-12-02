@@ -33,7 +33,7 @@ export async function readSyncFile(f: string): Promise<{ buf: Buffer; mtimeMs: n
   })
   if (!st) return null
   if (!st.isFile()) throw new Error(`${f} is not a regular file: folder sync will not read or replace it`)
-  if (st.size > MAX_FILE_BYTES) throw new Error(`${f} is too large to be a Hopline Terminal sync file`)
+  if (st.size > MAX_FILE_BYTES) throw new Error(`${f} is too large to be a Netaira sync file`)
   const fh = await open(f, constants.O_RDONLY | NOFOLLOW | NONBLOCK).catch((e: unknown) => {
     if (missing(e)) return null
     throw e
@@ -51,7 +51,7 @@ export async function readSyncFile(f: string): Promise<{ buf: Buffer; mtimeMs: n
       n += bytesRead
       if (n === buf.length) break
     }
-    if (n > MAX_FILE_BYTES) throw new Error(`${f} is too large to be a Hopline Terminal sync file`)
+    if (n > MAX_FILE_BYTES) throw new Error(`${f} is too large to be a Netaira sync file`)
     return { buf: buf.subarray(0, n), mtimeMs: s2.mtimeMs }
   } finally {
     await fh.close()
@@ -79,7 +79,7 @@ interface Config {
  * Folder sync (D3): the encrypted export, written to a folder the user picked (Dropbox, a Git
  * checkout…) whenever something changes, debounced. A file there that this machine didn't write
  * is offered for import; it is never overwritten until it has been imported or the user forces
- * a write. No Hopline cloud: the folder is the transport.
+ * a write. No Netaira cloud: the folder is the transport.
  */
 export class FolderSync extends EventEmitter {
   private timer: ReturnType<typeof setTimeout> | null = null

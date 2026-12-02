@@ -44,7 +44,7 @@ export const zoomOutKeys = (mac = isMac): string[] => [mac ? 'Mod+-' : 'Mod+Alt+
 /** ⌘G / ⇧⌘G on macOS. Elsewhere Enter and Shift+Enter in the find bar (F3 stays the device's). */
 export const findNextKeys = (mac = isMac): string[] => (mac ? ['Mod+G'] : [])
 export const findPrevKeys = (mac = isMac): string[] => (mac ? ['Mod+Shift+G'] : [])
-const main = (id: MainCommand) => () => void window.hopline.app.command(id)
+const main = (id: MainCommand) => () => void window.netaira.app.command(id)
 const activeHandle = () => {
   const id = ui().activeTabId
   return id ? terminals.get(id) : undefined
@@ -110,7 +110,7 @@ function cyclePane(dir: 1 | -1): void {
 
 const setTheme = (pref: ThemePref) => async () => {
   applyTheme(pref)
-  ui().setSettings(await window.hopline.settings.update({ theme: pref }))
+  ui().setSettings(await window.netaira.settings.update({ theme: pref }))
 }
 
 const importFrom = (source: SessionImportSource, id: string, title: string): Action => ({
@@ -129,7 +129,7 @@ const fieldOnly = () => {
 
 export const MENU_ACTIONS: Action[] = [
   // ------------------------------------------------------------ app and window (main does these)
-  { id: 'app.about', title: 'About Hopline Terminal', category: 'App', keywords: 'version license electron', run: () => useAbout.setState({ open: true }) },
+  { id: 'app.about', title: 'About Netaira', category: 'App', keywords: 'version license electron', run: () => useAbout.setState({ open: true }) },
   {
     id: 'app.checkUpdates',
     title: 'Check for updates…',
@@ -137,10 +137,10 @@ export const MENU_ACTIONS: Action[] = [
     keywords: 'update upgrade version',
     run: () => {
       openSettings('updates')
-      void window.hopline.updates.check().then((update) => usePrivacy.setState({ update }))
+      void window.netaira.updates.check().then((update) => usePrivacy.setState({ update }))
     }
   },
-  { id: 'app.quit', title: 'Quit Hopline Terminal', category: 'App', keywords: 'quit exit close', run: main('app.quit') },
+  { id: 'app.quit', title: 'Quit Netaira', category: 'App', keywords: 'quit exit close', run: main('app.quit') },
   { id: 'window.minimize', title: 'Minimize window', category: 'View', palette: false, run: main('window.minimize') },
   { id: 'window.zoom', title: 'Maximize or restore the window', category: 'View', keywords: 'maximize restore', run: main('window.zoom') },
   { id: 'window.close', title: 'Close window', category: 'App', palette: false, run: main('window.close') },
@@ -153,7 +153,7 @@ export const MENU_ACTIONS: Action[] = [
   { id: 'help.releaseNotes', title: 'Release notes', category: 'App', keywords: 'changelog what is new', run: main('help.releaseNotes') },
   { id: 'help.reportIssue', title: 'Report an issue…', category: 'App', keywords: 'bug github feedback', run: main('help.reportIssue') },
   { id: 'help.logsFolder', title: 'Open logs folder', category: 'App', keywords: 'session logs files', run: main('help.logsFolder') },
-  { id: 'help.devTools', title: 'Toggle developer tools', category: 'App', palette: false, when: () => !!window.hopline.testMode || import.meta.env.DEV, run: main('help.devTools') },
+  { id: 'help.devTools', title: 'Toggle developer tools', category: 'App', palette: false, when: () => !!window.netaira.testMode || import.meta.env.DEV, run: main('help.devTools') },
   // ------------------------------------------------------------ file
   {
     id: 'session.newFolder',
@@ -163,7 +163,7 @@ export const MENU_ACTIONS: Action[] = [
     run: async () => {
       const name = await askText('New folder')
       if (!name?.trim()) return
-      await window.hopline.sessions.saveFolder({ name: name.trim(), parentId: null })
+      await window.netaira.sessions.saveFolder({ name: name.trim(), parentId: null })
       await ui().load()
     }
   },
@@ -198,7 +198,7 @@ export const MENU_ACTIONS: Action[] = [
       const text = bufferText(h.term.buffer.active).text
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
       const name = `${t.title.replace(/[^\w.-]+/g, '_').slice(0, 60) || 'session'}-${stamp}.txt`
-      const path = await window.hopline.app.saveOutput(name, text.trimEnd() + '\n')
+      const path = await window.netaira.app.saveOutput(name, text.trimEnd() + '\n')
       if (path) toast.success('Output saved', { description: path })
     }
   },
@@ -271,7 +271,7 @@ export const MENU_ACTIONS: Action[] = [
     },
     run: () => {
       const id = ui().activeTabId
-      if (id) void window.hopline.term.reconnect(id).catch((e: unknown) => toast.error('Could not reconnect', { description: String((e as Error)?.message ?? e) }))
+      if (id) void window.netaira.term.reconnect(id).catch((e: unknown) => toast.error('Could not reconnect', { description: String((e as Error)?.message ?? e) }))
     }
   },
   {
@@ -335,7 +335,7 @@ const settingOn = (k: 'aiReadOnly' | 'termScreenReader' | 'termHighlight') => ()
 
 /** Menu labels (`&` before the mnemonic) and checkbox state of every command in the tree. */
 export const MENU_META: Record<string, MenuMeta> = {
-  'app.about': t(isMac ? 'About Hopline Terminal' : '&About Hopline Terminal'),
+  'app.about': t(isMac ? 'About Netaira' : '&About Netaira'),
   'app.settings': t(isMac ? 'Settings…' : 'Se&ttings…'),
   'app.checkUpdates': t('Check for updates…'),
   'app.quit': t('E&xit'),
@@ -415,7 +415,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'backups.takeActive': t('Back up &config now'),
   'backups.open': t('Compare bac&kups…'),
   'ai.readOnly': t('Read-on&ly mode', { kind: 'checkbox', checked: () => useTrust.getState().policy.locks.readOnly || settingOn('aiReadOnly')() }),
-  'ai.summon': t('Ask &Hopline'),
+  'ai.summon': t('Ask &Netaira'),
   'ai.focus': t('&Ask the assistant'),
   'ai.explainSelection': t('&Explain selection'),
   'fleet.investigate': t('&Investigate across devices…'),

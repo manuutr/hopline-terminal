@@ -151,7 +151,7 @@ const DRAWS = [
 
 function NeighborList({ v }: { v: NeighborView }) {
   const draw = useDevice((s) => s.draw)
-  if (!v.supported) return <p className="text-fg-muted">Hopline Terminal has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
+  if (!v.supported) return <p className="text-fg-muted">Netaira has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
   const failed = v.steps.filter((s) => s.status !== 'ok')
   return (
     <div className="space-y-2">
@@ -219,12 +219,12 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   const busy = useDevice((s) => !!s.busy)
   const skip = useDevice((s) => s.skip)
   if (!plan) return <Status tabId={tabId} />
-  if (!plan.checks.length) return <p className="text-fg-muted">Hopline Terminal has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
+  if (!plan.checks.length) return <p className="text-fg-muted">Netaira has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
   const before = plan.before
   return (
     <div className="space-y-3">
       <p className="text-xs text-fg-muted">
-        {before ? 'Make your change in the terminal, then compare.' : 'Take a snapshot before you change this device, then compare after.'} Read-only commands, run on this tab and kept in memory until Hopline Terminal quits.
+        {before ? 'Make your change in the terminal, then compare.' : 'Take a snapshot before you change this device, then compare after.'} Read-only commands, run on this tab and kept in memory until Netaira quits.
       </p>
       <ul aria-label="Checks" className="space-y-0.5">
         {plan.checks.map((c) => {
@@ -232,7 +232,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
           // Before a snapshot, each check can be left out; after it, only the ones it took are listed.
           if (before && !b) return null
           const note = b ? (b.truncated ? 'too large' : b.counts ? 'route counts' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
-          const hint = b?.truncated ? 'Larger than Hopline Terminal keeps (64 KB): it cannot be compared. Discard and leave it out.' : b?.counts ? `The routing table is larger than Hopline Terminal keeps (64 KB), so route counts per protocol are compared instead (${b.command}).` : b?.reason
+          const hint = b?.truncated ? 'Larger than Netaira keeps (64 KB): it cannot be compared. Discard and leave it out.' : b?.counts ? `The routing table is larger than Netaira keeps (64 KB), so route counts per protocol are compared instead (${b.command}).` : b?.reason
           return (
             <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
               {before ? (

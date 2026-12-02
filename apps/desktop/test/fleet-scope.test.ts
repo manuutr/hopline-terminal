@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { classify, isPlatform } from '@hopline/guard'
+import { classify, isPlatform } from '@netaira/guard'
 import type { CredentialInfo, Session, SessionPlatform } from '@shared/types'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'

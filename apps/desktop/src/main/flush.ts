@@ -2,7 +2,7 @@ import { ipcMain, type WebContents } from 'electron'
 import { trustedSender } from './ipc/sender'
 
 /**
- * Save every tab's scrollback before a window closes or Hopline quits (review L8). The periodic
+ * Save every tab's scrollback before a window closes or Netaira quits (review L8). The periodic
  * save runs every 30 s and a busy tab may wait another 30 s, so without this a quit could lose up
  * to a minute of history; the renderer's unmount saves never run when the window is destroyed.
  *

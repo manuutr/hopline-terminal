@@ -1,4 +1,4 @@
-import { isIpv4 } from '@hopline/cli-model'
+import { isIpv4 } from '@netaira/cli-model'
 import type { ParsedTable } from '@shared/productivity'
 
 interface DeviceTable { name: string; table: ParsedTable }
