@@ -7,10 +7,11 @@ import { markChecklist } from '../../lib/checklist'
 import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
 import { explainDisplay } from './status'
 import { foldedSteps } from './fold'
+import { wireImage, type DraftImage } from './images'
 
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
-  | { kind: 'user'; id: string; text: string; display?: string; selection?: boolean }
+  | { kind: 'user'; id: string; text: string; display?: string; selection?: boolean; /** Small data: URL thumbnails of the attached images (the images themselves are not kept here). */ images?: string[] }
   /** `persona`: who answered, captured when the run started (older entries fall back to the current persona). */
   | { kind: 'assistant'; id: string; text: string; thinking: string; persona?: PersonaStamp }
   | { kind: 'step'; id: string; command: string; status: StepStatus; cmdKind?: string; reason?: string; durationMs?: number; bytes?: number; preview?: string; filter?: string; filterNote?: string }
@@ -70,7 +71,7 @@ interface Thread {
   /** 'pending' between asking and main returning the run id. */
   runId?: string
   /** F2: asked before any provider was connected; sent as soon as one is. */
-  waiting?: { prompt: string; selection?: string; entryId: string }
+  waiting?: { prompt: string; selection?: string; entryId: string; opts?: AskOptions }
   /**
    * When the current run started (the status line's timer) and how many entries came before it.
    * `wait`: a model request is open (main's `turn` start), with the time anything last arrived
@@ -141,6 +142,8 @@ interface AiState {
 /** `summon`: asked from the summon bar (docs/design/SUMMON.md); main offers its ```cli commands as suggestions. */
 export interface AskOptions {
   summon?: boolean
+  /** Images attached in the composer (features/ai/images.ts). */
+  images?: DraftImage[]
 }
 
 const uid = () => crypto.randomUUID()
@@ -171,7 +174,7 @@ export const useAi = create<AiState>((set, get) => {
   const run = async (tabId: string, prompt: string, selection?: string, opts?: AskOptions) => {
     try {
       markChecklist('assistant')
-      const { runId } = await window.netaira.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}) })
+      const { runId } = await window.netaira.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}), ...(opts?.images?.length ? { images: opts.images.map(wireImage) } : {}) })
       // Events may already have arrived (or the run may already be done): only fill in a still-pending id.
       patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
       settleStop(tabId, runId)
@@ -196,13 +199,13 @@ export const useAi = create<AiState>((set, get) => {
     ask: async (tabId, prompt, selection, display, opts) => {
       const cur = get().byTab[tabId]
       if (cur?.runId) return
-      const user: Entry = { kind: 'user', id: uid(), text: prompt, display: display && display !== prompt ? display : undefined, selection: !!selection }
+      const user: Entry = { kind: 'user', id: uid(), text: prompt, display: display && display !== prompt ? display : undefined, selection: !!selection, ...(opts?.images?.length ? { images: opts.images.map((i) => i.thumb) } : {}) }
       if (!useUi.getState().settings?.aiConfigured) {
         // No dead end: open the panel on the connect card and keep the question for after.
         // Asking again before connecting replaces the waiting question (the last one wins).
         patch(tabId, (t) => ({
           ...t,
-          waiting: { prompt, selection, entryId: user.id },
+          waiting: { prompt, selection, entryId: user.id, ...(opts ? { opts } : {}) },
           entries: [...t.entries.filter((e) => e.id !== t.waiting?.entryId), user]
         }))
         useUi.getState().set({ aiOpen: true })
@@ -215,10 +218,10 @@ export const useAi = create<AiState>((set, get) => {
     flushWaiting: () => {
       for (const [tabId, t] of Object.entries(get().byTab)) {
         if (!t.waiting || t.runId) continue
-        const { prompt, selection } = t.waiting
+        const { prompt, selection, opts } = t.waiting
         // The waiting question is already the last entry: the run starts before it.
         patch(tabId, (x) => ({ ...x, waiting: undefined, runId: 'pending', stopAsked: false, run: { at: Date.now(), from: Math.max(0, x.entries.length - 1) } }))
-        void run(tabId, prompt, selection)
+        void run(tabId, prompt, selection, opts)
       }
     },
 

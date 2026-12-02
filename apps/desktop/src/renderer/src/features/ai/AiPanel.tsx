@@ -29,6 +29,7 @@ import { usePersonas } from './personas'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { useLocks } from '../trust/store'
+import { attachImages, isImageFile } from './images'
 
 /**
  * GitHub Copilot CLI streams no reasoning in prompt mode on most models: until anything arrives the
@@ -80,7 +81,8 @@ export function AiPanel(): React.JSX.Element {
   const notConfigured = !!settings && !settings.aiConfigured
   const waiting = !!thread?.waiting
   const silence = useSilence(tab?.tabId)
-  const [draggingCapture, setDraggingCapture] = useState(false)
+  /** What a drag would do: attach images to this tab's question, or open a packet capture. */
+  const [dragging, setDragging] = useState<'capture' | 'images' | null>(null)
   const captureChat = usePackets((s) => s.chat)
   const captureBusy = usePackets((s) => s.busy)
   const captureId = usePackets((s) => s.view?.id)
@@ -118,19 +120,34 @@ export function AiPanel(): React.JSX.Element {
 
   return (
     <div className="relative flex h-full flex-col bg-surface" onDragOver={(e) => {
-      if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = captureBusy ? 'none' : 'copy'; setDraggingCapture(!captureBusy) }
-    }} onDragLeave={(e) => {
-      if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDraggingCapture(false)
-    }} onDrop={(e) => {
-      setDraggingCapture(false)
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
-      if (captureBusy) return
-      const files = e.dataTransfer.files
-      if (files.length !== 1) { usePackets.setState({ chat: true, error: 'Attach one PCAP or PCAPNG at a time.' }); return }
-      if (files[0]) void attachCapture(files[0])
+      // Images go to this tab's question (when there is a device conversation); anything else is a capture.
+      const images = !!tab && !!session && [...e.dataTransfer.items].some((it) => it.kind === 'file' && isImageFile(it))
+      const busy = !images && captureBusy
+      e.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+      setDragging(busy ? null : images ? 'images' : 'capture')
+    }} onDragLeave={(e) => {
+      if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(null)
+    }} onDrop={(e) => {
+      setDragging(null)
+      if (!e.dataTransfer.types.includes('Files')) return
+      e.preventDefault()
+      const all = [...e.dataTransfer.files]
+      const images = all.filter(isImageFile)
+      if (images.length && tab && session) {
+        // Switch to the device conversation, where the composer shows the chips.
+        usePackets.setState({ chat: false })
+        selectDeviceChat()
+        void attachImages(tab.tabId, images)
+        if (images.length === all.length) return
+      }
+      const rest = images.length && tab && session ? all.filter((f) => !isImageFile(f)) : all
+      if (captureBusy || !rest.length) return
+      if (rest.length !== 1) { usePackets.setState({ chat: true, error: 'Attach one PCAP or PCAPNG at a time.' }); return }
+      if (rest[0]) void attachCapture(rest[0])
     }}>
-      {draggingCapture && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">Drop a PCAP or PCAPNG</div>}
+      {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
       <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className="@container gap-1 px-2">
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><Paperclip /></Button></Tooltip>
         {settings?.aiConfigured && <ModelChip settings={settings} />}
@@ -204,6 +221,11 @@ export function AiPanel(): React.JSX.Element {
                   return (
                     <div key={e.id} data-entry="user" className="border-t border-line pt-3 text-sm text-fg animate-fade-in first:border-0 first:pt-0">
                       <div className="mb-0.5 text-2xs font-medium text-fg-subtle">You</div>
+                      {e.images && e.images.length > 0 && (
+                        <div className="mb-1 flex flex-wrap gap-1.5" data-testid="user-images">
+                          {e.images.map((src, n) => <img key={n} src={src} alt={`Attached image ${n + 1}`} className="h-16 max-w-28 rounded border border-line object-cover" />)}
+                        </div>
+                      )}
                       <UserText text={e.display ?? e.text} />
                       {e.selection && (
                         <div className="mt-1 flex items-center gap-1 text-2xs text-fg-subtle">

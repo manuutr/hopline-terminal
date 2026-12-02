@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Ask about images.** Paste a screenshot into the assistant, drop image files on the panel, or choose **Attach image**: a device's web GUI, a topology diagram, a monitoring graph, a photo of a rack. Up to 4 per question, shown as thumbnails you can remove, and in the transcript after you send. Images are scaled to 1,568 px and re-encoded on your machine (which strips EXIF and location data) and checked again before they are sent. Anthropic, OpenAI, Gemini and Ollama models with vision read them; other models are refused before anything is sent. Text inside an image can't be masked, and the composer says so. The "what left this machine" log records a placeholder (type, size, SHA-256), never the image. A team policy can turn images off with `assistantImages: false` (deploy it once every machine runs this version).
+
 - **The assistant has a persona.** It is called Aira by default: a calm senior network engineer who answers briefly, shows the commands and says what it is unsure of. Pick another from the name at the top of the assistant panel (Change reviewer, Teacher or Terse), or make your own with a name, an avatar (a built-in one or your own picture) and a few lines on who it is and what it does. Its name labels the answers, and Settings › Assistant › Persona lists, edits, duplicates and resets them. A persona changes tone and focus only: read-only mode, approvals, the command guard and redaction work exactly as before. Personas stay on this machine; they are not exported or synced.
 
 ## 1.7.0 · 2026-12-02
