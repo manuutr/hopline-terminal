@@ -5,6 +5,14 @@ const rule = (pattern: string, match: HighlightRule['match'] = 'regex', extra: P
   id: 'r', pattern, match, caseSensitive: true, fg: 'red', bg: null, bold: false, underline: false, enabled: true, ...extra
 })
 
+/**
+ * Wall-clock backstop for the regex timing tests. The machine-independent checks are checkRegex
+ * and the work-unit budget; this only catches a catastrophic shape (a refused one takes several
+ * seconds). Hosted CI runners (Windows in particular) run these loops about 5x slower than a
+ * workstation, so they get more room.
+ */
+const WALL_MS = process.env['CI'] ? 2500 : 1000
+
 describe('checkRegex', () => {
   it.each([
     'err-disabled',
@@ -111,7 +119,7 @@ describe('checkRegex', () => {
         for (let m = re.exec(line); m; m = re.exec(line)) if (!m[0]) re.lastIndex++
       }
       // The most rules a terminal uses, all of this shape, on one line. Refused shapes take several seconds.
-      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(1000)
+      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(WALL_MS)
     }
   })
 })
@@ -180,7 +188,7 @@ describe('total cost of the rules in effect (review 1.5 M5)', () => {
         re.lastIndex = 0
         for (let m = re.exec(line); m; m = re.exec(line)) if (!m[0]) re.lastIndex++
       }
-      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(1000)
+      expect(performance.now() - t0, line.slice(0, 8)).toBeLessThan(WALL_MS)
     }
   })
 
