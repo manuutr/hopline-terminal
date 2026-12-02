@@ -9,7 +9,7 @@ import { cspViolations, test, expect } from './fixtures'
 
 test('the renderer is app://hopline under a strict CSP and cannot read local files or reach the network', async ({ hop }) => {
   const { page } = hop
-  expect(page.url()).toMatch(/^app:\/\/netaira\/index\.html/)
+  expect(page.url()).toMatch(/^app:\/\/hopline\/index\.html/)
   const r = await page.evaluate(async () => {
     const tryFetch = async (u: string) => {
       try {
