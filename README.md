@@ -2,7 +2,7 @@
 
 **A desktop workbench for network engineers.** Connect to routers, switches and firewalls over SSH, Telnet or serial. Compare the same check across vendors, inspect a packet capture offline, or ask an optional assistant to gather evidence. Each finding stays with the device, command or frame that produced it.
 
-[Download Netaira 1.6.0](https://github.com/manuutr/netaira/releases/tag/v1.6.0) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
+[Download 1.6.0](https://github.com/manuutr/netaira/releases/tag/v1.6.0) (released as Hopline Terminal; 1.7.0 is the first Netaira build) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
 
 [![Netaira workspace showing the saved border switch, its live IOS XE terminal, and a local assistant checking two BGP peers](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
 
