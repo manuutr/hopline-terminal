@@ -16,6 +16,9 @@ import { classifySuggestions, extractCommandBlocks, SUGGEST_RULES, SUMMON_RULES,
 import { CLI_FENCE } from '@shared/cli-extract'
 import { systemPrompt } from './system-prompt'
 import { withPersona } from './persona'
+import { checkImages, type ImagePart } from '../llm/images'
+import { IMAGES_POLICY_OFF } from '@shared/images'
+import type { PolicyLocks } from '@shared/policy'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -32,6 +35,8 @@ export interface AgentDeps {
   audit: AuditLog
   provider: () => Promise<LlmProvider>
   emit: (e: AgentEvent) => void
+  /** The team policy's locks (docs/POLICY.md); none: no policy. `assistantImagesDisabled` refuses images. */
+  locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'>
 }
 
 export class Agent {
@@ -139,7 +144,10 @@ export class Agent {
   start(req: AgentRequest): { runId: string } {
     const tab = this.d.term.get(req.tabId)
     if (!tab) throw new Error('No such tab')
-    return this.begin(req.tabId, (runId, signal) => this.loop(runId, tab, req, signal))
+    // Images are checked here, before a run starts: the team policy, then every image's bytes.
+    if (req.images?.length && this.d.locks?.().assistantImagesDisabled) throw new Error(IMAGES_POLICY_OFF)
+    const images = checkImages(req.images)
+    return this.begin(req.tabId, (runId, signal) => this.loop(runId, tab, req, signal, images))
   }
 
   /** One run on a tab (a model run, or a clicked suggestion): the per-tab lock, cancellation and cleanup. */
@@ -195,7 +203,7 @@ export class Agent {
     })
   }
 
-  private async loop(runId: string, tab: TermTab, req: AgentRequest, signal: AbortSignal): Promise<void> {
+  private async loop(runId: string, tab: TermTab, req: AgentRequest, signal: AbortSignal, images: ImagePart[] = []): Promise<void> {
     const privacy = this.privacyFor(tab)
     const conv = this.conversations.get(tab.tabId)!
     // A new question: the suggestions of the last answer can't be clicked any more.
@@ -265,7 +273,7 @@ export class Agent {
         if (items.length) this.ev({ type: 'suggestions', runId: id, items })
       }
     })
-    await loop.run(prompt, { runId, signal })
+    await loop.run(images.length ? { text: prompt, images } : prompt, { runId, signal })
   }
 }
 

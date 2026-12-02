@@ -134,7 +134,10 @@ export class EgressLog {
       )
       .run(this.now(), r.provider, r.model.slice(0, 200), r.destination.slice(0, 300), r.source, r.sessionName ?? null, r.runId ?? null, r.lane ?? null, bytes)
     const id = Number(ins.lastInsertRowid)
-    const plain = bytes > EGRESS_MAX_PAYLOAD ? JSON.stringify({ truncated: true, bytes, head: text.slice(0, EGRESS_MAX_PAYLOAD) }) : text
+    // Cut by what is stored, not by `bytes` (which can be the wire size of a body stored as a
+    // smaller description: images replaced by placeholders, a crash report's summary).
+    const stored = Buffer.byteLength(text)
+    const plain = stored > EGRESS_MAX_PAYLOAD ? JSON.stringify({ truncated: true, bytes, head: text.slice(0, EGRESS_MAX_PAYLOAD) }) : text
     try {
       const enc = await this.key.encrypt(gzipSync(Buffer.from(plain, 'utf8')), aad(id))
       this.db.prepare('UPDATE egress_log SET payload = ?, stored = ? WHERE id = ?').run(enc, enc.length, id)

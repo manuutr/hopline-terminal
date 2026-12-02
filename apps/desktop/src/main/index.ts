@@ -756,6 +756,7 @@ if (primary) void app.whenReady().then(async () => {
     settings,
     audit,
     provider: () => ai.provider(),
+    locks: () => policy.locks,
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)

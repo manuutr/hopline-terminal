@@ -1,4 +1,6 @@
 import type { AgentEventBody } from '@shared/types'
+import { IMAGE_LIMITS, noVisionMessage, removedImageText } from '@shared/images'
+import { providerName } from '@shared/providers'
 import { describeLlmError } from '../llm/anthropic'
 import type { NetworkPrivacy } from '../llm/network-privacy'
 import { safeProvider } from '../llm/safe'
@@ -75,18 +77,49 @@ export interface AgentLoopOptions {
 
 export type LoopDone = Extract<AgentEventBody, { type: 'done' }>
 
+/** A question: text, or text with the images attached to it (checked in main: llm/images.ts). */
+export type Prompt = string | { text: string; images: Extract<Part, { type: 'image' }>[] }
+
 /**
  * Keep the history valid for the next request after an error, cancel or cut-off turn:
- * drop an assistant turn whose tool calls never got results, and an unanswered question.
+ * drop an assistant turn whose tool calls never got results, and an unanswered question (its
+ * text part and the images that came with it, matched by identity).
  */
-export function repair(conv: Conversation, promptPart: Part): void {
+export function repair(conv: Conversation, promptPart: Part | readonly Part[]): void {
+  const asked = new Set<Part>(Array.isArray(promptPart) ? promptPart : [promptPart as Part])
   const last = conv.messages.at(-1)
   if (last?.role === 'assistant' && last.parts.some((p) => p.type === 'tool_call')) conv.messages.pop()
   const tail = conv.messages.at(-1)
-  if (tail?.role === 'user' && tail.parts.at(-1) === promptPart) {
-    tail.parts.pop()
+  if (tail?.role === 'user' && asked.has(tail.parts.at(-1)!)) {
+    while (tail.parts.length && asked.has(tail.parts.at(-1)!)) tail.parts.pop()
     if (!tail.parts.length) conv.messages.pop()
   }
+}
+
+/**
+ * Keep at most `keep` images in a conversation: older ones become a text placeholder
+ * ("[image removed from history: WxH]"), so memory stays bounded and follow-ups can still refer
+ * to recent images. Replacing a part edits an earlier turn, which invalidates the signed
+ * reasoning (Anthropic thinking blocks) of every later assistant turn: those turns are replayed
+ * from their neutral parts (text and tool calls) from then on. Returns how many were replaced.
+ */
+export function capImages(conv: Conversation, keep: number = IMAGE_LIMITS.history): number {
+  let seen = 0
+  let first = -1
+  let replaced = 0
+  for (let i = conv.messages.length - 1; i >= 0; i--) {
+    const m = conv.messages[i]!
+    for (let j = m.parts.length - 1; j >= 0; j--) {
+      const p = m.parts[j]!
+      if (p.type !== 'image') continue
+      if (++seen <= keep) continue
+      m.parts[j] = { type: 'text', text: removedImageText(p.width, p.height) }
+      first = i
+      replaced++
+    }
+  }
+  if (first >= 0) for (const m of conv.messages.slice(first)) if (m.role === 'assistant') delete m.native
+  return replaced
 }
 
 export class AgentLoop {
@@ -100,7 +133,7 @@ export class AgentLoop {
   ) {}
 
   /** One user question to a final answer (or a stop). Emits `done` exactly once and returns it. */
-  async run(prompt: string, ctx: ToolCallContext): Promise<LoopDone> {
+  async run(prompt: Prompt, ctx: ToolCallContext): Promise<LoopDone> {
     const { runId, signal } = ctx
     const conv = this.conversation
     const maxIterations = this.o.maxIterations ?? MAX_ITERATIONS
@@ -112,14 +145,24 @@ export class AgentLoop {
     }
 
     // If the last run was cut off after tool results, add the question to that user turn so roles still alternate.
-    const promptPart: Part = { type: 'text', text: prompt }
+    // Images go before the question's text, which stays the last part (repair() looks for it there).
+    const promptPart: Part = { type: 'text', text: typeof prompt === 'string' ? prompt : prompt.text }
+    const asked: Part[] = [...(typeof prompt === 'string' ? [] : prompt.images), promptPart]
     const last = conv.messages.at(-1)
-    if (last?.role === 'user') last.parts.push(promptPart)
-    else conv.messages.push({ role: 'user', parts: [promptPart] })
+    if (last?.role === 'user') last.parts.push(...asked)
+    else conv.messages.push({ role: 'user', parts: [...asked] })
 
     try {
       // Every provider goes through the same door: redaction of the whole request and a turn timeout.
       const provider = safeProvider(await this.o.provider(), { privacy: conv.privacy })
+      // A model that can't read images gets none: refused before anything is sent, never dropped
+      // silently. That covers images earlier in the conversation too (the model was switched).
+      if (provider.capabilities?.vision !== true && conv.messages.some((m) => m.parts.some((p) => p.type === 'image'))) {
+        const model = provider.selection?.model || providerName(provider.id)
+        repair(conv, asked)
+        return done(asked.length > 1 ? noVisionMessage(model) : `This conversation has images, and ${model} can't read them. Pick a model that can, or start a new conversation.`)
+      }
+      capImages(conv)
       for (let i = 0; i < maxIterations; i++) {
         if (signal.aborted) throw new Error('Cancelled.')
         const chosen = { provider: provider.id, model: provider.selection?.model ?? '', ...(provider.selection?.effort ? { effort: provider.selection.effort } : {}) }
@@ -152,12 +195,12 @@ export class AgentLoop {
         conv.messages.push(result.message)
 
         if (result.stop === 'refusal') {
-          repair(conv, promptPart)
+          repair(conv, asked)
           return done(`The model declined: ${result.detail}`)
         }
         const calls = result.message.parts.filter((p): p is Extract<Part, { type: 'tool_call' }> => p.type === 'tool_call')
         if (result.stop !== 'tool_use' || !calls.length) {
-          repair(conv, promptPart)
+          repair(conv, asked)
           if (result.stop !== 'max_tokens') this.o.onFinal?.(result.message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(''), runId)
           return result.stop === 'max_tokens' ? done('The answer was cut off (token limit).') : done()
         }
@@ -182,7 +225,7 @@ export class AgentLoop {
       }
       return done(`Stopped after ${maxIterations} steps.`)
     } catch (e) {
-      repair(conv, promptPart)
+      repair(conv, asked)
       return done(describeLlmError(e))
     }
   }

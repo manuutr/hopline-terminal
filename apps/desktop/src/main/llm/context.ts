@@ -1,3 +1,4 @@
+import { imageTokens } from '@shared/images'
 import type { ChatMessage, Part, ToolSpec } from './types'
 
 /**
@@ -43,6 +44,8 @@ export const CHARS_PER_TOKEN = 3
 export const estimate = (s: string): number => Math.ceil(s.length / CHARS_PER_TOKEN)
 
 function partTokens(p: Part): number {
+  // An image counts as what the provider charges for it, never as its base64 length.
+  if (p.type === 'image') return imageTokens(p.width, p.height)
   if (p.type === 'text') return estimate(p.text)
   if (p.type === 'tool_result') return estimate(p.content) + 8
   return estimate(JSON.stringify(p.input ?? null)) + estimate(p.name) + 8

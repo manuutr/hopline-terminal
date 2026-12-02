@@ -1,3 +1,4 @@
+import type { ImageMediaType } from '@shared/images'
 import type { Effort } from '@shared/providers'
 
 /**
@@ -27,6 +28,12 @@ export type Part =
       invalid?: string
     }
   | { type: 'tool_result'; id: string; content: string; isError?: boolean }
+  /**
+   * An image the user attached (user turns only). Checked in main (llm/images.ts): the type is
+   * the one its magic bytes say, width and height come from its header. Never redacted or masked
+   * (it is not text) and never written to the egress log (llm/egress.ts stores a placeholder).
+   */
+  | { type: 'image'; mediaType: ImageMediaType; data: string; width: number; height: number; sha256: string }
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -101,6 +108,8 @@ export interface ProviderCapabilities {
   maxContext: number
   /** False: tool calls work, but not for fleet runs (one client process per step, run one at a time). */
   fleet?: boolean
+  /** The model reads image parts. False: a question with an image is refused before anything is sent (agent/loop.ts). */
+  vision: boolean
 }
 
 export interface LlmProvider {

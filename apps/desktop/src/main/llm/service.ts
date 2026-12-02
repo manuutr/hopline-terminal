@@ -108,7 +108,7 @@ export class AiService {
       // remote plain-http server.
       if (isInsecureEndpoint(s.ollamaEndpoint) && !insecureAcked(s.ollamaEndpoint, s.ollamaInsecureAck)) throw new Error(INSECURE_REFUSAL)
       const info = await this.ollamaInfo(s.ollamaEndpoint, s.ollamaModel)
-      inner = new OllamaProvider(s.ollamaEndpoint, s.ollamaModel, { tools: info.tools, numCtx: numCtxFor(info.contextLength), contextLength: info.contextLength, thinking: info.thinking }, effortFor('ollama', s))
+      inner = new OllamaProvider(s.ollamaEndpoint, s.ollamaModel, { tools: info.tools, numCtx: numCtxFor(info.contextLength), contextLength: info.contextLength, thinking: info.thinking, vision: info.vision }, effortFor('ollama', s))
       target = { provider: 'ollama', model: s.ollamaModel, destination: u.host }
     } else if (isAccount(s.aiProvider)) {
       if (!s.connectedAccounts?.[s.aiProvider] || !this.opts.accounts) throw new Error(NO_PROVIDER)
@@ -198,7 +198,7 @@ export class AiService {
       const u = parseOrigin(s.ollamaEndpoint)
       if (refusal) return { ok: false, provider: 'ollama', destination: u?.host ?? '', local: false, model: s.ollamaModel, message: refusal, policy: refusal }
       const h = await ollamaHealth(s.ollamaEndpoint, s.ollamaModel)
-      if (h.ok) this.infoCache.set(`${s.ollamaEndpoint}\n${s.ollamaModel}`, { at: Date.now(), info: { tools: h.tools ?? null, contextLength: h.contextLength ?? null, thinking: h.thinking } })
+      if (h.ok) this.infoCache.set(`${s.ollamaEndpoint}\n${s.ollamaModel}`, { at: Date.now(), info: { tools: h.tools ?? null, contextLength: h.contextLength ?? null, thinking: h.thinking, vision: h.vision } })
       return h
     }
     const id = s.aiProvider

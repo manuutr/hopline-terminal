@@ -27,6 +27,8 @@ function mapStrings(value: unknown, transform: Transform, field?: string): unkno
 }
 
 function mapPart(p: Part, transform: Transform): Part {
+  // Image bytes pass through untouched: they are not text, and stringifying them would corrupt them.
+  if (p.type === 'image') return p
   if (p.type === 'text') return { ...p, text: transform(p.text) }
   if (p.type === 'tool_result') return { ...p, content: transform(p.content) }
   return { ...p, input: mapStrings(p.input, transform) }
@@ -37,6 +39,7 @@ function mapPart(p: Part, transform: Transform): Part {
 function protectNative(native: ChatMessage['native'], protect: (s: string) => string): ChatMessage['native'] {
   if (native?.provider !== 'anthropic' || !Array.isArray(native.content)) return undefined
   return { ...native, content: native.content.map((b) => {
+    if (b.type === 'image') return b
     if (b.type === 'text') return { ...b, text: protect(b.text) }
     if (b.type === 'tool_use') return { ...b, input: mapStrings(b.input, protect) }
     if (b.type === 'thinking' && protect(b.thinking) !== b.thinking) {

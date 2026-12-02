@@ -36,10 +36,16 @@ function toParams(messages: ChatMessage[]): MessageParam[] {
       // Replay the exact content (thinking blocks included) as the API returned it.
       return { role: 'assistant', content: m.native.content as Anthropic.Beta.BetaContentBlockParam[] }
     }
-    const content: Anthropic.Beta.BetaContentBlockParam[] = m.parts.map((p) => {
+    // A user turn: tool results first (the API wants them at the start), then images, then the
+    // text, so the question follows its images (the vision guide's image-then-text order).
+    const rank = (p: Part) => (m.role !== 'user' ? 0 : p.type === 'tool_result' ? 0 : p.type === 'image' ? 1 : 2)
+    const ordered = m.role === 'user' ? [...m.parts].sort((a, b) => rank(a) - rank(b)) : m.parts
+    const content: Anthropic.Beta.BetaContentBlockParam[] = ordered.map((p) => {
       switch (p.type) {
         case 'text':
           return { type: 'text', text: p.text }
+        case 'image':
+          return { type: 'image', source: { type: 'base64', media_type: p.mediaType, data: p.data } }
         case 'tool_call':
           return { type: 'tool_use', id: p.id, name: p.name, input: p.input as Record<string, unknown> }
         case 'tool_result':
@@ -101,7 +107,7 @@ export const anthropicLabel = (model: string): string => ANTHROPIC_MODELS.find((
 export class AnthropicProvider implements LlmProvider {
   readonly id = PROVIDER
   readonly logsWire = true
-  readonly capabilities = { tools: true, maxContext: 200_000 }
+  readonly capabilities = { tools: true, maxContext: 200_000, vision: true }
   readonly selection: { model: string; effort?: Effort }
   constructor(
     private readonly apiKey: string,

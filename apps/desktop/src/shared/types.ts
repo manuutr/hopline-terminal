@@ -10,6 +10,7 @@ import type { Classification, Platform, SessionPlatform } from '@netaira/guard'
 import type { EgressDetail, EgressQuery, EgressRow, EgressSearch, EgressStats } from './egress'
 import type { PolicyInfo } from './policy'
 import type { Persona } from './persona'
+import type { AgentImage } from './images'
 import type { CrashStatus, RendererError, InstallResult, RestartResult, UpdateStatus } from './privacy'
 import type { ForwardApi, ForwardSpec, TransferApi } from './files'
 import type { TftpApi } from './tftp'
@@ -421,6 +422,8 @@ export interface OllamaModel {
   numCtx: number
   /** /api/show lists "thinking": the effort control applies (Ollama's `think`). */
   thinking?: boolean
+  /** /api/show lists "vision": the model reads images. */
+  vision?: boolean
 }
 
 /** Health of the connected provider (Trust UX): what answers, and how the model will be used. */
@@ -444,6 +447,8 @@ export interface AiHealth {
   policy?: string
   /** Ollama: the model takes `think`. */
   thinking?: boolean
+  /** Ollama: /api/show lists "vision" (the model reads images). */
+  vision?: boolean
 }
 
 /** One model a picker offers. `efforts`: the levels the model accepts, when the provider says. */
@@ -623,6 +628,11 @@ export interface AgentRequest {
    * user in ```cli fences, and main classifies them as clickable suggestions (Run for reads only).
    */
   summon?: boolean
+  /**
+   * Images attached to the question (at most 4, prepared in the renderer: downscaled and
+   * re-encoded). Main checks each again (llm/images.ts) and refuses a model that can't read them.
+   */
+  images?: AgentImage[]
 }
 
 /** The one-time chaining of the rows that existed before the chain (the 1.5 upgrade). */

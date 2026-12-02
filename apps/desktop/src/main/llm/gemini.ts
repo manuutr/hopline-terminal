@@ -65,6 +65,8 @@ function contents(messages: ChatMessage[]): Record<string, unknown>[] {
         if (p.type !== 'tool_result') continue
         list.push({ functionResponse: { name: names.get(p.id) ?? 'unknown', ...(p.id.startsWith(LOCAL_ID) ? {} : { id: p.id }), response: p.isError ? { error: p.content } : { result: p.content } } })
       }
+      // Images as `inlineData` parts (the camelCase form of the API reference's Part), before the text.
+      for (const p of parts) if (p.type === 'image') list.push({ inlineData: { mimeType: p.mediaType, data: p.data } })
       if (text) list.push({ text })
       if (list.length) out.push({ role: 'user', parts: list })
     }
@@ -95,7 +97,7 @@ const chunkSchema = z.object({
 export class GeminiProvider implements LlmProvider {
   readonly id = 'gemini'
   readonly logsWire = true
-  readonly capabilities = { tools: true, maxContext: 64_000 }
+  readonly capabilities = { tools: true, maxContext: 64_000, vision: true }
   readonly selection: { model: string; effort?: Effort }
 
   constructor(private readonly key: string, private readonly model: string, private readonly send: typeof fetch = fetch, private readonly effort?: Effort) {
