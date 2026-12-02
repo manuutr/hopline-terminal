@@ -55,12 +55,12 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
     for (let i = 0; i < buf.length; i++) lines.push(buf.getLine(i)?.translateToString(true) ?? '')
     return lines.join('\n').trimEnd()
   },
-  /** The terminal's live font, cursor and theme background (per-host overrides, themes). */
+  /** The terminal's live font, cursor, theme background and grid size (per-host overrides, themes, layout captures). */
   options(tabId?: string) {
     const h = tabId ? terminals.get(tabId) : [...terminals.values()].at(-1)
     if (!h) return null
     const o = h.term.options
-    return { fontSize: o.fontSize, fontFamily: o.fontFamily, lineHeight: o.lineHeight, cursorStyle: o.cursorStyle, cursorBlink: o.cursorBlink, background: o.theme?.background }
+    return { fontSize: o.fontSize, fontFamily: o.fontFamily, lineHeight: o.lineHeight, cursorStyle: o.cursorStyle, cursorBlink: o.cursorBlink, background: o.theme?.background, cols: h.term.cols, rows: h.term.rows }
   },
   /** Autocomplete: the ghost text after the cursor (drawn over the canvas, so not in `text()`), its latencies and learned values. */
   ghost(tabId?: string) {
