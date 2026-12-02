@@ -35,8 +35,10 @@ test('settings search finds any setting and lands on its row; openSettings and n
   await page.keyboard.press('Escape')
   await expect(dlg).toBeHidden()
 
-  // The status bar's read-only link names its setting.
-  await page.getByTestId('read-only-status').click()
+  // A setting picked in the palette is an in-app link: it lands on its row with the control focused.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('read-only mode')
+  await page.getByRole('option', { name: /^Read-only mode\s*Assistant/ }).click()
   await expect(dlg.locator('[data-setting-key="aiReadOnly"]')).toBeInViewport()
   await expect(dlg.getByRole('switch', { name: 'Read-only mode' })).toBeFocused()
   await page.keyboard.press('Escape')

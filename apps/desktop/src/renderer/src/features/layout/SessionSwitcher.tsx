@@ -1,25 +1,27 @@
 import { Command } from 'cmdk'
-import { Search, Server } from 'lucide-react'
+import { FileSearch, LayoutGrid, MessagesSquare, Network, Search, Server } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/types'
 import { Button, EmptyState, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow } from '../../design'
 import { focusOrOpen, folderPath, openInSplit } from '../../lib/connect'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { lastOutput } from '../terminal/TerminalHost'
-import { SessionStatus } from './StatusGlyph'
+import { SessionStatus, StatusGlyph } from './StatusGlyph'
+import { useActivityList } from '../activity/store'
+import { jumpTo } from '../activity/jump'
+import { useLayouts } from '../layouts/store'
+import { openSavedLayout } from '../layouts/open'
+import { layoutSummary } from '../../lib/saved-layouts'
+import { showWorkspaceChat } from '../ai/workspace-chat'
+import { useFleet } from '../fleet/store'
+import { fleetSummary } from '../fleet/summary'
+import { showPackets, usePackets } from '../packets/store'
+import { ago } from '../../lib/time'
 
 const row = commandRow
 const group = commandGroup
-
-function ago(t: number | undefined): string {
-  if (!t) return ''
-  const s = Math.round((Date.now() - t) / 1000)
-  if (s < 5) return 'now'
-  if (s < 60) return `${s}s ago`
-  if (s < 3600) return `${Math.round(s / 60)}m ago`
-  return `${Math.round(s / 3600)}h ago`
-}
 
 function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null {
   const folders = useUi((x) => x.folders)
@@ -46,20 +48,26 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
       </span>
       <span className="truncate text-fg">{tab.title}</span>
       <Secondary s={session} />
-      <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{ago(lastOutput.get(tab.tabId))}</span>
+      <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{lastOutput.get(tab.tabId) ? ago(lastOutput.get(tab.tabId)!) : ''}</span>
     </Command.Item>
   )
 }
 
 /**
- * Mod+P: "Go to session or host". Fuzzy over open sessions first, then saved hosts. Enter focuses
- * an open session (or connects a host); Alt+Enter opens it in a split to the right.
+ * Mod+P: "Go to session or host", and anywhere else worth jumping to. Fuzzy over what needs you
+ * first (the activity list), then open sessions, saved layouts, the Workspace chat, the fleet run
+ * and the open packet capture, then saved hosts. Enter focuses an open session (or connects a
+ * host); Alt+Enter opens it in a split to the right. A "needs you" row only navigates.
  */
 export function SessionSwitcher(): React.JSX.Element {
   const open = useUi((s) => s.switcherOpen)
   const tabs = useUi((s) => s.tabs)
   const sessions = useUi((s) => s.sessions)
   const quick = useUi((s) => s.quick)
+  const needs = useActivityList().needs
+  const layouts = useLayouts((s) => s.items)
+  const fleet = useFleet(useShallow((s) => ({ status: s.status, lanes: s.lanes, startedAt: s.startedAt, endedAt: s.endedAt, asked: s.asked })))
+  const capture = usePackets((s) => s.view?.name)
   const [value, setValue] = useState('')
   const [query, setQuery] = useState('')
   useEffect(() => { if (open) setQuery('') }, [open])
@@ -67,8 +75,19 @@ export function SessionSwitcher(): React.JSX.Element {
 
   const pick = (v: string, split: boolean) => {
     set({ switcherOpen: false })
-    const [kind, id] = v.split(':') as [string, string]
-    if (kind === 'open') {
+    const kind = v.slice(0, v.indexOf(':'))
+    const id = v.slice(v.indexOf(':') + 1)
+    if (kind === 'need') {
+      const item = needs.find((n) => n.id === id)
+      if (item) jumpTo(item)
+    } else if (kind === 'layout') {
+      const l = useLayouts.getState().items.find((x) => x.id === id)
+      if (l) void openSavedLayout(l)
+    } else if (kind === 'view') {
+      if (id === 'workspace') showWorkspaceChat()
+      else if (id === 'fleet') useFleet.getState().show()
+      else if (id === 'packets') showPackets()
+    } else if (kind === 'open') {
       const tab = useUi.getState().tabs.find((t) => t.tabId === id)
       const s = tab && sessionById(useUi.getState(), tab.sessionId)
       if (split && s) openInSplit(s)
@@ -110,6 +129,19 @@ export function SessionSwitcher(): React.JSX.Element {
             </CommandInputRow>
             <Command.List className="max-h-[min(440px,60vh)] overflow-auto p-1">
               <Command.Empty><EmptyState icon={<Search />} title="No session or host matches." body={query ? 'Try a device name or address.' : 'Save a device to open it here.'} action={<Button size="sm" onClick={() => query ? setQuery('') : set({ switcherOpen: false, editing: { open: true } })}>{query ? 'Clear search' : 'Add a device'}</Button>} /></Command.Empty>
+              {needs.length > 0 && (
+                <Command.Group heading="Needs you" className={group}>
+                  {needs.map((n) => (
+                    <Command.Item key={n.id} value={`need:${n.id}`} keywords={[n.name, n.verb, 'needs you']} onSelect={() => pick(`need:${n.id}`, false)} className={row}>
+                      <span className="flex w-4 shrink-0 justify-center">
+                        <StatusGlyph glyph={n.kind === 'auth' ? 'auth' : n.kind === 'unknown' ? 'unknown' : 'approval'} tooltip={false} />
+                      </span>
+                      <span className="truncate text-fg">{n.name}</span>
+                      <span className="truncate text-xs text-fg-muted">{n.verb}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
               {tabs.length > 0 && (
                 <Command.Group heading="Open sessions" className={group}>
                   {tabs.map((t) => (
@@ -117,6 +149,37 @@ export function SessionSwitcher(): React.JSX.Element {
                   ))}
                 </Command.Group>
               )}
+              {layouts.length > 0 && (
+                <Command.Group heading="Layouts" className={group}>
+                  {layouts.map((l) => (
+                    <Command.Item key={l.id} value={`layout:${l.id}`} keywords={[l.name, 'layout']} onSelect={() => pick(`layout:${l.id}`, false)} className={row}>
+                      <LayoutGrid />
+                      <span className="truncate text-fg">{l.name}</span>
+                      <span className="truncate text-xs text-fg-subtle">{layoutSummary(l)}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              <Command.Group heading="Go to" className={group}>
+                <Command.Item value="view:workspace" keywords={['workspace chat', 'assistant', 'ask']} onSelect={() => pick('view:workspace', false)} className={row}>
+                  <MessagesSquare />
+                  <span className="truncate text-fg">Workspace chat</span>
+                </Command.Item>
+                {fleet.status !== 'idle' && (
+                  <Command.Item value="view:fleet" keywords={['fleet run', 'investigation', fleet.asked]} onSelect={() => pick('view:fleet', false)} className={row}>
+                    <Network />
+                    <span className="truncate text-fg">Fleet run</span>
+                    <span className="truncate text-xs text-fg-subtle">{fleetSummary(fleet)}</span>
+                  </Command.Item>
+                )}
+                {capture && (
+                  <Command.Item value="view:packets" keywords={['packet capture', 'pcap', capture]} onSelect={() => pick('view:packets', false)} className={row}>
+                    <FileSearch />
+                    <span className="truncate text-fg">Packet capture</span>
+                    <span className="truncate font-mono text-xs text-fg-subtle">{capture}</span>
+                  </Command.Item>
+                )}
+              </Command.Group>
               <Command.Group heading="Hosts" className={group}>
                 {sessions.map((s) => (
                   <Command.Item

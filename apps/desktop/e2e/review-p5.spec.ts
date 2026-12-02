@@ -359,7 +359,7 @@ test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop r
   await page.keyboard.press('Escape')
   await expect(view).toBeHidden()
   const item = page.getByTestId('fleet-status-item')
-  await expect(item).toHaveText(/Fleet · running/)
+  await expect(item).toHaveText(/Fleet · Running · \d+\/\d+ devices · \d+:\d\d$/)
   await item.click()
   await expect(view).toBeVisible()
   await expect(item).toHaveCount(0)

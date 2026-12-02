@@ -339,6 +339,8 @@ export interface Settings {
   notifyApprovals: boolean
   /** Desktop notification when a session drops without the user closing it. */
   notifyDisconnects: boolean
+  /** Opt-in desktop notification when an assistant run of 30 s or more, or a fleet run, finishes and the window is not focused. */
+  notifyFinished: boolean
   /** Check for updates on start and every few hours (D8: the only thing Netaira sends on its own). */
   updateAutoCheck: boolean
   updateChannel: 'stable' | 'beta'
@@ -617,6 +619,15 @@ export interface PlatformEvent {
 
 /** Every event carries its tab so the renderer can route it before it knows the runId. */
 export type AgentEvent = AgentEventBody & { tabId: string }
+
+/**
+ * Where a clicked desktop notification points (main → the window that owns it, `app:reveal`). It
+ * only navigates: the window activates the tab or opens the fleet view.
+ */
+export interface RevealTarget {
+  what: 'approval' | 'disconnect' | 'answer' | 'fleet'
+  tabId?: string
+}
 
 export interface AgentRequest {
   tabId: string
@@ -1009,6 +1020,8 @@ export interface NetairaApi {
     importPersona(): Promise<Persona | null>
     /** `netaira://settings/<section>/<key>` from the OS, validated in main. */
     onDeepLink(cb: (link: import('./settings-registry').DeepLink) => void): () => void
+    /** A desktop notification was clicked: go to what it was about (navigation only, never a decision). */
+    onReveal(cb: (target: RevealTarget) => void): () => void
   }
   /** Available in the development build only. */
   lab?: {

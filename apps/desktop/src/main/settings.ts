@@ -64,6 +64,7 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   egressLog: true,
   notifyApprovals: true,
   notifyDisconnects: true,
+  notifyFinished: false,
   updateAutoCheck: true,
   updateChannel: 'stable',
   crashReports: false,

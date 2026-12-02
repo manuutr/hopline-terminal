@@ -51,11 +51,11 @@ describe('formatting', () => {
     expect(fmtBytes(1_400_000)).toBe('1.4 MB')
     expect(fmtBytes(-1)).toBe('')
   })
-  it('elapsed in tenths, then m:ss', () => {
+  it('elapsed in tenths, then minutes and seconds (lib/time)', () => {
     expect(fmtElapsed(4200)).toBe('4.2s')
     expect(fmtElapsed(0)).toBe('0.0s')
     expect(fmtElapsed(59_940)).toBe('59.9s')
-    expect(fmtElapsed(65_000)).toBe('1:05')
+    expect(fmtElapsed(65_000)).toBe('1m 05s')
     expect(fmtElapsed(-5)).toBe('0.0s')
   })
   it('run summary', () => {

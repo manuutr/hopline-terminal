@@ -79,6 +79,7 @@ const DEFAULTS: Record<string, string> = {
   gettingStarted: 'Shown until closed',
   notifyApprovals: 'On',
   notifyDisconnects: 'On',
+  notifyFinished: 'Off',
   vaultMode: 'OS keychain; without a keyring, session only until you set a master password',
   autoLock: '15 min',
   updateAutoCheck: 'On',

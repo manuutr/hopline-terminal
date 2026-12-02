@@ -13,6 +13,7 @@ import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
+import { ago, elapsed } from '../../lib/time'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
@@ -45,16 +46,6 @@ function useNow(ms: number): number {
   }, [ms])
   return now
 }
-
-/** "just now", "2m ago", "1h 5m ago". */
-function ago(at: number, now: number): string {
-  const m = Math.floor((now - at) / 60_000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m ago`
-  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''} ago`
-}
-
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 
 /** Hand device output to the assistant (masked again here; nothing leaves until the user clicked). */
 const MAX_ASK = 8000
@@ -406,7 +397,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
             {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
           </span>
         </div>
-        {!w.ended && <span className="shrink-0 tabular-nums">{left > 0 ? `next in ${mmss(left)}` : 'reading…'}</span>}
+        {!w.ended && <span className="shrink-0 tabular-nums">{left > 0 ? `next in ${elapsed(left * 1000, { whole: true })}` : 'reading…'}</span>}
       </div>
       {last && last.status !== 'ok' && <p className="text-xs text-warn">{last.status}: {last.reason}</p>}
       {lastOk?.output !== undefined && (

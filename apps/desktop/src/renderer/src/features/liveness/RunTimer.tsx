@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { formatClock } from '../../lib/catchup'
+import { Tooltip } from '../../design'
+import { clock, elapsed } from '../../lib/time'
 import { useAi } from '../ai/store'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
 
@@ -34,21 +35,24 @@ export function RunTimer({ tabId, now }: { tabId: string; now: number }): React.
     const ms = now - run.startedAt
     if (ms < TIMER_AFTER_MS) return null
     return (
-      <span data-run-timer="running" title={'Running ' + run.command} className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
-        <span className="min-w-0 max-w-[24ch] truncate font-mono">{run.command}</span>
-        <span className="shrink-0">· {formatClock(ms)}</span>
-      </span>
+      <Tooltip label={'Running ' + run.command} side="bottom">
+        <span data-run-timer="running" className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
+          <span className="min-w-0 max-w-[24ch] truncate font-mono">{run.command}</span>
+          <span className="shrink-0">· {clock(ms)}</span>
+        </span>
+      </Tooltip>
     )
   }
   if (!done || phase === 'gone') return null
   return (
-    <span
-      data-run-timer="done"
-      title={done.command + ' finished in ' + formatClock(done.ms)}
-      className={'inline-flex shrink-0 items-center tabular-nums text-fg-subtle' + (phase === 'fade' ? ' run-timer-fade' : '')}
-    >
-      done {formatClock(done.ms)}
-    </span>
+    <Tooltip label={done.command + ' finished in ' + elapsed(done.ms)} side="bottom">
+      <span
+        data-run-timer="done"
+        className={'inline-flex shrink-0 items-center tabular-nums text-fg-subtle' + (phase === 'fade' ? ' run-timer-fade' : '')}
+      >
+        done {elapsed(done.ms)}
+      </span>
+    </Tooltip>
   )
 }
 
@@ -73,9 +77,11 @@ export function useAgentCommand(tabId: string): string | undefined {
 export function AgentAtWheel({ tabId }: { tabId: string }): React.JSX.Element {
   const command = useAgentCommand(tabId)
   return (
-    <span data-agent-wheel="" title={command ? 'Assistant running ' + command : 'The assistant is driving this session'} className="inline-flex min-w-0 items-center gap-1">
-      <span className="shrink-0 text-accent">{command ? 'Assistant running' : 'Assistant working'}</span>
-      {command && <span className="min-w-0 max-w-[32ch] truncate font-mono text-fg-muted">{command}</span>}
-    </span>
+    <Tooltip label={command ? 'Assistant running ' + command : 'The assistant is driving this session'} side="bottom">
+      <span data-agent-wheel="" className="inline-flex min-w-0 items-center gap-1">
+        <span className="shrink-0 text-accent">{command ? 'Assistant running' : 'Assistant working'}</span>
+        {command && <span className="min-w-0 max-w-[32ch] truncate font-mono text-fg-muted">{command}</span>}
+      </span>
+    </Tooltip>
   )
 }

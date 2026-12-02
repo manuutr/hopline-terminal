@@ -305,10 +305,14 @@ export function deserialize(data: unknown, open: (sessionId: string) => string |
 
 // ---- status glyphs --------------------------------------------------------------------------
 
-export type Glyph = 'approval' | 'auth' | 'down' | 'reconnecting' | 'config' | 'unknown' | 'bell' | 'unread' | 'connecting'
+export type Glyph = 'approval' | 'auth' | 'down' | 'reconnecting' | 'config' | 'answered' | 'working' | 'unknown' | 'bell' | 'watch' | 'unread' | 'connecting'
 
-/** Highest priority first. */
-export const GLYPH_PRIORITY: Glyph[] = ['approval', 'auth', 'down', 'reconnecting', 'config', 'bell', 'unread', 'unknown', 'connecting']
+/**
+ * Highest priority first. Safety and a broken connection outrank everything the assistant does:
+ * an answer waiting to be read, then a run still working, sit below approval, auth and down (and
+ * below the live connection states), above plain new output.
+ */
+export const GLYPH_PRIORITY: Glyph[] = ['approval', 'auth', 'down', 'reconnecting', 'config', 'answered', 'bell', 'working', 'watch', 'unread', 'unknown', 'connecting']
 
 export interface GlyphInput {
   state: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'down'
@@ -319,6 +323,12 @@ export interface GlyphInput {
   platformUnknown?: boolean
   bell?: boolean
   unread?: boolean
+  /** An assistant run is in progress in this tab. */
+  assistantWorking?: boolean
+  /** The assistant answered here and nobody has looked yet. */
+  answered?: boolean
+  /** A watch read changed lines here and nobody has looked yet. */
+  watchChanged?: boolean
 }
 
 /** All glyphs that apply to one terminal, highest priority first. A live, quiet session has none. */
@@ -332,6 +342,9 @@ export function glyphsFor(t: GlyphInput): Glyph[] {
     unknown: !!t.platformUnknown && t.state === 'connected',
     bell: !!t.bell,
     unread: !!t.unread,
+    answered: !!t.answered,
+    working: !!t.assistantWorking,
+    watch: !!t.watchChanged,
     connecting: t.state === 'connecting'
   }
   const out = GLYPH_PRIORITY.filter((g) => on[g])

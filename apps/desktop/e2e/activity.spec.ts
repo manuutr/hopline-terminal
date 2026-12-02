@@ -1,0 +1,145 @@
+import type { Page } from '@playwright/test'
+import type { OllamaChatBody, OllamaTurn } from '../test/fake-llm'
+import { MOD, expect, test, type Netaira } from './fixtures'
+
+/**
+ * The "Needs you" activity list (status bar item, popover, activity.next): derived in the window,
+ * navigation only. A background tab's approval shows up and Enter goes there without approving; a
+ * fleet run that ends with its view closed lands in Finished. The model is the Ollama fake.
+ */
+
+const SHOTS = process.env['NETAIRA_SHOTS']
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` })
+}
+
+async function connectModel(hop: Netaira, device: string) {
+  const { page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await hop.connect(device)
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  const composer = page.getByPlaceholder(new RegExp(`Ask about ${device}`))
+  await expect(composer).toBeVisible()
+  return composer
+}
+
+test('a background approval: "1 needs you", the list jumps to the card, and nothing in it approves', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({
+    tools: [{ name: 'propose_config_change', arguments: { commands: ['interface Gi1/0/2', 'description E2E-INBOX'], rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show running-config interface Gi1/0/2', expect: 'description E2E-INBOX' }] } }]
+  })
+  const composer = await connectModel(hop, 'core-sw1')
+  const status = page.getByTestId('activity-status')
+  await expect(status).toHaveCount(0)
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card).toBeVisible()
+
+  // Another tab comes to the front: the approval is now in the background.
+  await hop.connect('dist-eos1')
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/dist-eos1/)
+  await expect(status).toHaveText(/^1 needs you$/)
+  // The waiting tab carries the approval glyph.
+  await expect(page.getByRole('tab', { name: /core-sw1/ }).locator('[data-glyph="approval"]')).toBeVisible()
+  await shot(page, 'activity-status-item')
+
+  await status.click()
+  const list = page.getByTestId('activity-list')
+  await expect(list).toBeVisible()
+  const row = list.locator('[data-activity="approval"]')
+  await expect(row).toContainText('core-sw1')
+  await expect(row).toContainText('waits for your approval')
+  await expect(row).toContainText('just now')
+  // Navigation only: no Approve (or Reject) anywhere in the list.
+  await expect(list.getByRole('button', { name: /Approve|Reject/ })).toHaveCount(0)
+  await expect(list.getByText(/Approve/)).toHaveCount(0)
+  await expect(row).toBeFocused()
+  await shot(page, 'activity-popover')
+
+  await page.keyboard.press('Enter')
+  await expect(list).toBeHidden()
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/core-sw1/)
+  await expect(card).toBeFocused()
+  // Enter on the list only navigated: the card still waits.
+  await expect(card).toHaveAttribute('data-state', 'pending')
+
+  // activity.next from another tab comes back to it.
+  await page.keyboard.press(`${MOD}+Alt+N`)
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/core-sw1/)
+  await page.getByRole('tab', { name: /dist-eos1/ }).click()
+  await page.keyboard.press(`${MOD}+Alt+N`)
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/core-sw1/)
+  await expect(card).toBeFocused()
+})
+
+test('the read-only control is one button: a click toggles the mode', async ({ hop }) => {
+  const { page } = hop
+  const ctl = page.getByTestId('read-only-status')
+  await expect(ctl).toHaveAttribute('aria-pressed', 'true')
+  await expect(ctl).toHaveText('Read-only')
+  await ctl.click()
+  await expect(ctl).toHaveAttribute('aria-pressed', 'false')
+  await expect(ctl).toHaveText('Changes allowed')
+  expect((await page.evaluate(() => window.netaira.settings.get())).aiReadOnly).toBe(false)
+  await ctl.click()
+  await expect(ctl).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
+})
+
+const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })
+const turnOf = (b: OllamaChatBody) => (b.messages ?? []).filter((m) => m.role === 'assistant').length
+
+test('a fleet run that ends with its view closed lands in Finished; Enter reopens it', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.route.fn = (b) => {
+    const coordinator = /fleet coordinator/.test(b.messages?.[0]?.content ?? '')
+    const n = turnOf(b)
+    if (coordinator) {
+      // A short wait first, so the view can be closed while the run is live.
+      if (n === 0) return { ...call('dispatch_tasks', { tasks: [{ device: 'core-sw1', task: 'Check the clock' }] }), delayMs: 1500 }
+      return { text: 'The clock is set.' }
+    }
+    return n === 0 ? call('run_show_command', { command: 'show clock', reason: 'check' }) : call('submit_report', { status: 'not_found', findings: ['clock read'], evidence: [], confidence: 'medium' })
+  }
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
+  await page.reload()
+  await page.waitForSelector('text=Lab (simulator)')
+  await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
+  const view = page.getByRole('dialog', { name: 'Investigate across devices' })
+  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByLabel('Question').fill('What time is it?')
+  await view.getByRole('button', { name: /Investigate \d+ devices?/ }).click()
+  await expect(view.getByTestId('fleet-status')).toHaveText(/^(Starting|Running)/)
+
+  // Close the view while it runs: the status bar says so, in the run's own words.
+  await view.getByTestId('fleet-answer').click()
+  await page.keyboard.press('Escape')
+  await expect(view).toBeHidden()
+  await expect(page.getByTestId('fleet-status-item')).toHaveText(/Fleet · Running · \d+\/\d+ devices · \d+:\d\d$/)
+
+  const status = page.getByTestId('activity-status')
+  await expect(status).toHaveText(/^1 finished$/, { timeout: 60_000 })
+  await expect(page.getByTestId('fleet-status-item')).toHaveCount(0)
+  await status.click()
+  const list = page.getByTestId('activity-list')
+  const row = list.locator('[data-activity="fleet"]')
+  await expect(list.locator('[data-activity-group="finished"]')).toContainText('Finished')
+  await expect(row).toContainText('Fleet run')
+  await expect(row).toContainText(/finished · \d+ devices? · \d+(m \d\d)?s/)
+  await expect(row).toBeFocused()
+  await shot(page, 'activity-popover-finished')
+  await page.keyboard.press('Enter')
+  await expect(view).toBeVisible()
+  await expect(view.getByTestId('fleet-status')).toHaveText(/^Finished · /)
+  // Seen: the row is gone, and so is the status item.
+  await page.keyboard.press('Escape')
+  await expect(status).toHaveCount(0)
+})

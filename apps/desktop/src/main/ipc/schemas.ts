@@ -258,6 +258,7 @@ export const SettingsPatch = z
     a11yOfferAnswered: z.boolean(),
     notifyApprovals: z.boolean(),
     notifyDisconnects: z.boolean(),
+    notifyFinished: z.boolean(),
     updateAutoCheck: z.boolean(),
     updateChannel: z.enum(['stable', 'beta']),
     crashReports: z.boolean(),

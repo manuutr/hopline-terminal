@@ -33,6 +33,7 @@ import { installLayoutActions } from '../layouts/actions'
 import { installSnippetActions } from '../snippets/actions'
 import { installMultiActions } from '../multi/actions'
 import { installExternalActions } from '../actions/external'
+import { installActivity } from '../activity/actions'
 import { MultiDialog } from '../multi/MultiDialog'
 import { FleetView } from '../fleet/FleetView'
 import { installFleetActions } from '../fleet/actions'
@@ -143,6 +144,7 @@ export function AppShell(): React.JSX.Element {
     installLayoutActions()
     // Command blocks and config backups declare their own lists; they join the registry here.
     installExternalActions()
+    installActivity()
     void useKeymap.getState().load()
     // One capture-phase handler for every app shortcut (lib/actions); unbound keys reach the device.
     const onKey = (e: KeyboardEvent) => void dispatchKey(e)

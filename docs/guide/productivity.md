@@ -20,6 +20,24 @@ Everything here that sends a command to a device goes through the same guard as 
 
 Settings search (inside Settings) covers every setting and every shortcut, with synonyms: "anti-idle" finds Keep-alive. See the [settings reference](settings-reference.md).
 
+## Needs you
+
+When something waits for you in another tab, the status bar says so: **1 needs you · 2 working**. Click it, or choose **Show activity** in the palette, for the list. It has three groups:
+
+- **Needs you:** an assistant change waiting for approval, an applied change waiting for **Confirm** or **Roll back**, a session whose sign-in failed, and a device whose platform is unknown.
+- **Working:** tabs where the assistant is still running.
+- **Finished:** an assistant answer in a tab you were not looking at, a fleet run that ended with its view closed, a long command that finished in the background, and a watch whose output changed.
+
+Each row shows the session, what happened and when ("just now", "3m ago"). Use Up and Down to move, and Enter or a click to go there: Netaira switches to the tab and focuses the approval card, the assistant panel, the device panel or the fleet view. The list only navigates. It has no Approve button, and it never shows device output. A finished row leaves the list once you have seen it; **Clear finished** empties that group. The item is hidden when nothing is pending.
+
+`Mod+Alt+N` (**Go to next item that needs you**) jumps to the next row that needs you, tab by tab. The list is built in this window from what it already shows. Nothing is stored, and another window has its own list.
+
+Tabs show the same states as small glyphs: a speech bubble with dots while the assistant works, a bubble with a dot when it answered and you have not looked yet, and a dot when a watch's output changed.
+
+**Desktop notifications** (Settings › Workspace › Notifications) cover approvals waiting and unexpected disconnects, both on by default, and **Long runs finished**, off by default: an assistant run of 30 seconds or more, or a fleet run. They appear only while no Netaira window has focus. Each names the session and a count or a duration, never device output or the answer. A click brings forward the window that owns the tab and goes to it; it never approves anything.
+
+`Mod+P` lists the rows that need you first, then open sessions, saved layouts, the Workspace chat, the current fleet run, an open packet capture and saved hosts.
+
 ## Session overview
 
 Open **Overview** in the status bar or **View › Session overview…** to see connections in this window. Filter by **Open** or **Closed**, or search by name, host, protocol or folder. The accent bar marks the active tab. Selecting an open connection focuses its pane. Selecting a closed saved session opens it through the usual sign-in flow.

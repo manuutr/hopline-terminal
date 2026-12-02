@@ -20,14 +20,14 @@ import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 import { useShortcutMap } from '../../lib/actions'
-import { formatClock } from '../../lib/catchup'
+import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
 
 const DRAG_THRESHOLD = 4
 
 /** A still 6 px dot: a command of 10 s or more finished here while the tab was in the background. Never pulses. */
 function FinishDot({ ms }: { ms: number }): React.JSX.Element {
-  const label = 'Finished in ' + formatClock(ms)
+  const label = 'Finished in ' + elapsed(ms)
   return (
     <Tooltip label={label}>
       <span role="img" aria-label={label} data-finish-dot="" className="flex size-4 items-center justify-center">
@@ -61,7 +61,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + formatClock(finishedMs), quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div

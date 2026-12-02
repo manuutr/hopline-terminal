@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { effectiveLogToFile, effectiveSettings, folderChain, OVERRIDE_KEYS, pruneOverrides, resolveOverrides, type OverrideStore } from '@shared/ux'
 import { UxStore } from '../src/main/ux'
 import { Notifier, type DesktopNote } from '../src/main/notify'
+import type { RevealTarget } from '../src/shared/types'
 import { toastId } from '../src/renderer/src/lib/notify'
 
 const folders = [
@@ -105,19 +106,19 @@ describe('UxStore: each piece under its own key, validated on write, defaults on
   })
 })
 
-describe('desktop notifications: approvals waiting and unexpected disconnects only', () => {
-  const make = (opts: { approvals?: boolean; disconnects?: boolean; focused?: boolean } = {}) => {
+describe('desktop notifications: approvals, unexpected disconnects and (opt-in) long runs', () => {
+  const make = (opts: { approvals?: boolean; disconnects?: boolean; finished?: boolean; focused?: boolean } = {}) => {
     const shown: DesktopNote[] = []
+    const targets: RevealTarget[] = []
     let t = 0
-    let revealed = 0
     const n = new Notifier({
-      settings: () => ({ notifyApprovals: opts.approvals ?? true, notifyDisconnects: opts.disconnects ?? true }),
+      settings: () => ({ notifyApprovals: opts.approvals ?? true, notifyDisconnects: opts.disconnects ?? true, notifyFinished: opts.finished ?? false }),
       focused: () => opts.focused ?? false,
       show: (note, onClick) => (shown.push(note), onClick()),
-      reveal: () => void revealed++,
+      reveal: (target) => void targets.push(target),
       now: () => t
     })
-    return { n, shown, tick: (ms: number) => (t += ms), revealed: () => revealed }
+    return { n, shown, tick: (ms: number) => (t += ms), revealed: () => targets.length, targets }
   }
 
   it('an approval notifies once per proposal; a click only reveals the window', () => {
@@ -128,6 +129,28 @@ describe('desktop notifications: approvals waiting and unexpected disconnects on
     expect(n.approval('p2', 'core-sw1', 1, true)).toBe(true)
     expect(shown[1]!.body).toMatch(/^A disruptive change/)
     expect(revealed()).toBe(2)
+  })
+
+  it('a click goes to the tab it was about, and nothing else', () => {
+    const { n, targets } = make({ finished: true })
+    n.approval('p1', 'core-sw1', 1, false, 'tab-1')
+    n.disconnect('s1', 'core-sw1', undefined, false, 'tab-2')
+    n.answered('tab-3', 'edge-r1', 31_000, false)
+    n.fleetDone(5, 130_000, 'done')
+    expect(targets).toEqual([{ what: 'approval', tabId: 'tab-1' }, { what: 'disconnect', tabId: 'tab-2' }, { what: 'answer', tabId: 'tab-3' }, { what: 'fleet' }])
+  })
+
+  it('long runs: opt-in, 30 s or more, the session name and a duration only', () => {
+    expect(make().n.answered('t', 'core-sw1', 120_000, false)).toBe(false)
+    const { n, shown } = make({ finished: true })
+    expect(n.answered('t', 'core-sw1', 29_999, false)).toBe(false)
+    expect(n.answered('t', 'core-sw1', 42_000, false)).toBe(true)
+    expect(shown[0]).toEqual({ kind: 'finished', title: 'Assistant answered · core-sw1', body: 'Answered after 42s.' })
+    expect(n.answered('t', 'core-sw1', 65_000, true)).toBe(true)
+    expect(shown[1]).toEqual({ kind: 'finished', title: 'Assistant stopped · core-sw1', body: 'The run ended with an error after 1m 05s.' })
+    expect(n.fleetDone(5, 130_000, 'done')).toBe(true)
+    expect(shown[2]).toEqual({ kind: 'finished', title: 'Fleet run finished', body: '5 devices · 2m 10s' })
+    expect(make({ finished: true, focused: true }).n.fleetDone(1, 1000, 'error')).toBe(false)
   })
 
   it('a dropped session notifies once a minute per session, with the reason', () => {
