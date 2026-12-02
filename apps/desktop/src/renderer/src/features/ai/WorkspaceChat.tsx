@@ -1,7 +1,8 @@
 import { WORKSPACE_QUESTION_MAX, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
 import { ArrowUp, ArrowUpRight, BookOpen, CircleStop, ListChecks, MessageSquare, Network, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '../../design'
+import { Button, cn } from '../../design'
+import { AI_INSET, composerField, suggestionChip } from './look'
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
@@ -83,18 +84,18 @@ export function WorkspaceChat() {
   }
   const example = sessions.find((s) => /core/i.test(s.name)) ?? sessions[0]
   return <section aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
-    <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+    <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto py-3', AI_INSET)}>
       {!turns.length && <div className="space-y-3 pt-1">
-        <h2 className="text-sm font-medium text-fg">What are you troubleshooting?</h2>
+        <h2 className="text-base font-medium text-fg">What are you troubleshooting?</h2>
         <p className="text-xs leading-relaxed text-fg-muted">Describe a symptom, ask which device to check, or drop a packet capture here.</p>
-        <div className="space-y-0.5">
-          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={suggestionChip} onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device
           </button>
-          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith(example ? 'Which read-only checks should I run on ' + example.name + ' for an interface problem, and what does each one tell me?' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
+          <button type="button" className={suggestionChip} onClick={() => startWith(example ? 'Which read-only checks should I run on ' + example.name + ' for an interface problem, and what does each one tell me?' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
             <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Plan interface checks for ' + example.name : 'Narrow down packet loss'}
           </button>
-          <button type="button" className="flex min-h-7 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active" onClick={() => startWith('An OSPF neighbor is stuck in EXSTART. What usually causes that, and how do I confirm it?')}>
+          <button type="button" className={suggestionChip} onClick={() => startWith('An OSPF neighbor is stuck in EXSTART. What usually causes that, and how do I confirm it?')}>
             <BookOpen aria-hidden className="size-3.5 shrink-0" />Explain a protocol problem
           </button>
         </div>
@@ -113,7 +114,7 @@ export function WorkspaceChat() {
           : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}
       </div>)}
     </div>
-    <div className="max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line p-2">
+    <div className={cn('max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line py-2', AI_INSET)}>
       {setup ? <>
         <AiSetup pendingQuestion={waitingForModel} />
         <Button size="sm" variant="ghost" onClick={() => {
@@ -121,7 +122,7 @@ export function WorkspaceChat() {
           setModelSetup(false)
         }}>{waitingForModel ? 'Cancel question' : 'Back to chat'}</Button>
       </> : <>
-        <form className="flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); askWorkspace(draft) }}>
+        <form className={cn('ai-focus relative', composerField)} onSubmit={(e) => { e.preventDefault(); askWorkspace(draft) }}>
           <textarea ref={input} rows={1} aria-label="Workspace question" placeholder="Ask about your network…" maxLength={WORKSPACE_QUESTION_MAX} value={draft}
             className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
@@ -130,7 +131,7 @@ export function WorkspaceChat() {
               if (e.key === 'Escape' && pendingId && !waitingForModel) { e.preventDefault(); void stopWorkspaceQuestion() }
             }} />
           {pendingId ? <Button size="icon-sm" aria-label="Stop" onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
-            <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}
+            <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}
         </form>
         {!configured && <Button variant="ghost" size="sm" onClick={() => setModelSetup(true)}><MessageSquare />Connect a model</Button>}
       </>}

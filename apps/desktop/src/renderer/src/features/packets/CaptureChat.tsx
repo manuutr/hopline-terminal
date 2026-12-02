@@ -54,7 +54,7 @@ export function CaptureChat() {
         'Capture assistant’s answer: ' + latest.answer
       ].join('\n')}
     />}
-    <form className="space-y-2 border-t border-line p-2" onSubmit={(e) => { e.preventDefault(); ask() }}>
+    <form className="space-y-2 border-t border-line px-3 py-2" onSubmit={(e) => { e.preventDefault(); ask() }}>
       <Input aria-label="Question about attached capture" placeholder="Ask about this capture…" value={draft} maxLength={2000} disabled={!view || busy} onChange={(e) => setDraft(e.target.value)} />
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-fg-muted">Asking shares sampled frame metadata. Payloads stay local.</span>

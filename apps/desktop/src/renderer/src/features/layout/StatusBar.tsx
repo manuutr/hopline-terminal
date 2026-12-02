@@ -199,7 +199,7 @@ export function StatusBar(): React.JSX.Element {
   }
   const model = settings?.aiConfigured ? providerLabel(settings) : null
   return (
-    <div className="status-bar flex h-6 shrink-0 items-center gap-3 border-t border-line bg-canvas px-2 text-2xs text-fg-subtle">
+    <div className="status-bar flex h-6 shrink-0 items-center gap-3 bg-app px-2 text-2xs text-fg-subtle">
       {tab && session ? (
         <span className="flex items-center gap-1.5">
           <ConnectionDetails tab={tab} name={session.name} />
@@ -221,35 +221,42 @@ export function StatusBar(): React.JSX.Element {
         </span>
       )}
       <span className="flex-1" />
-      <ActivityStatus className={item} />
+      {/* Groups with a hairline between them (styles.css .status-group): activity, the live session, views, safety, commands. */}
+      <span className="status-groups flex min-w-0 items-center">
+      <span className="status-group"><ActivityStatus className={item} /></span>
+      <span className="status-group">
       {focusedTab && <FocusedVitals tab={focusedTab} />}
       {model && (
         <Tooltip label={model.title} side="top">
           <button className={cn(item, 'max-w-28')} aria-label={'AI model ' + model.text} onClick={() => openSettings('aiProvider')}><span className="min-w-0 truncate">{model.text}</span></button>
         </Tooltip>
       )}
+      </span>
+      <span className="status-group">
       <Tooltip label="Session overview" side="top">
         <button onClick={showOverview} aria-label="Open session overview" className={item}>
-          <PanelsTopLeft className="size-3" /><span className="hidden sm:inline">Overview</span>
+          <PanelsTopLeft className="size-3" /><span className="max-[1000px]:hidden">Overview</span>
         </button>
       </Tooltip>
       {focusedTab?.state === 'connected' && session?.protocol === 'ssh' && (
         <Tooltip label="Browse remote files" shortcut={sc('files.toggle')} side="top">
           <button aria-label="Browse remote files" aria-pressed={filesOpen} className={cn(item, 'aria-pressed:text-accent')} onClick={() => filesOpen ? closeFiles() : openFiles(focusedTab.tabId)}>
-            <FolderOpen className="size-3" /> Files
+            <FolderOpen className="size-3" /><span className="max-[1000px]:hidden">Files</span>
           </button>
         </Tooltip>
       )}
       {focusedTab?.state === 'connected' && (
         <Tooltip label="Device panel: neighbors, change check, watch, notes" side="top">
           <button aria-label="Show the device panel" aria-pressed={deviceOpen} className={cn(item, 'aria-pressed:text-accent')} onClick={() => deviceOpen ? closeDevice() : openDevice(useDevice.getState().view, focusedTab.tabId)}>
-            <Network className="size-3" /> Device
+            <Network className="size-3" /><span className="max-[1000px]:hidden">Device</span>
           </button>
         </Tooltip>
       )}
       <TftpStatusItem className={item} />
       <UpdateItem />
       <FleetItem />
+      </span>
+      <span className="status-group">
       {vault?.mode === 'session' && (
         <Tooltip label="Session-only vault: saved passwords and keys are forgotten when Netaira quits. Set a master password in Settings → Security." side="top">
           <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSettings('vaultMode')}>
@@ -303,8 +310,12 @@ export function StatusBar(): React.JSX.Element {
           </button>
         </Tooltip>
       )}
+      </span>
+      <span className="status-group max-[1000px]:hidden">
       <span className="flex items-center gap-1">
         <Kbd keys={sc('palette.open') ?? 'Mod+K'} /> commands
+      </span>
+      </span>
       </span>
     </div>
   )

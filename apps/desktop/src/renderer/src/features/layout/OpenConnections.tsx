@@ -1,7 +1,7 @@
-import { Columns2, Maximize2, X } from 'lucide-react'
+import { Cable, Columns2, Maximize2, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn, PanelHeader, StatusDot, Tooltip } from '../../design'
+import { cn, CountBadge, PanelHeader, StatusDot, Tooltip } from '../../design'
 import { SelectionIndicator } from '../../design/SelectionIndicator'
 import { useListMotion } from '../../design/useListMotion'
 import { panes } from '../../lib/layout'
@@ -285,8 +285,16 @@ export function OpenConnections(): React.JSX.Element | null {
 
   const keys = workspaces.map((ws) => ws.id).join('|')
   useListMotion(list, 'data-ws-id', keys)
+  // Keep the active row in view. From layout offsets, not scrollIntoView: a row that just arrived is
+  // still mid-slide (useListMotion), and its drawn box would leave it a few pixels short.
   useLayoutEffect(() => {
-    if (activeWsId && sidebarOpen) list.current?.querySelector<HTMLElement>('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    const el = list.current
+    const row = activeWsId && sidebarOpen ? el?.querySelector<HTMLElement>('[aria-selected=true]') : null
+    if (!el || !row) return
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (top < el.scrollTop) el.scrollTop = top
+    else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight
   }, [activeWsId, sidebarOpen, keys])
 
   useEffect(() => {
@@ -362,8 +370,8 @@ export function OpenConnections(): React.JSX.Element | null {
   return (
     <div data-open-connections className="flex max-h-[40%] min-h-0 shrink-0 flex-col border-b border-line bg-surface pb-2">
       {/* No hairline under the title: the list belongs to it, and the section ends with one. */}
-      <PanelHeader title={<h2 id="open-connections-title">Open connections</h2>} className="border-b-0">
-        <span aria-hidden className="text-xs tabular-nums text-fg-subtle">{workspaces.length}</span>
+      <PanelHeader title={<h2 id="open-connections-title">Open connections</h2>} icon={<Cable />} className="border-b-0 pr-3">
+        <CountBadge n={workspaces.length} />
       </PanelHeader>
       <div
         ref={list}

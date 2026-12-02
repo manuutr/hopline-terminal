@@ -112,6 +112,16 @@
 
   /* window chrome: the title bar is 36 px; macOS traffic lights need 78 px on the left */
   --titlebar-h: 36px;
+
+  /*
+   * Inset panels (1.8): the sidebar, the terminal area and the assistant are cards on the app base,
+   * a small gap apart. The base is the title bar, the status bar and the gaps; it sits one step below
+   * every panel. The edge is a soft inset ring drawn over the card, so it takes no pixels from the grid.
+   */
+  --c-app: #ebebee;
+  --c-panel-edge: rgb(20 22 26 / 0.07);
+  --panel-gap: 4px;
+  --panel-radius: 8px;
 }
 
 .dark {
@@ -152,6 +162,9 @@
   --shadow-dialog: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.22), 0 20px 48px -12px rgb(0 0 0 / 0.45), 0 0 0 1px var(--c-line-strong);
   --shadow-toast: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 8px rgb(0 0 0 / 0.2), 0 12px 32px -8px rgb(0 0 0 / 0.38), 0 0 0 1px var(--c-line-strong);
 
+  --c-app: #08090a;
+  --c-panel-edge: rgb(255 255 255 / 0.06);
+
   --term-bg: #0d0e10;
   --term-fg: #dcdee2;
   --term-cursor: #5ec9b6;
@@ -164,6 +177,8 @@
   --c-raised: #18191c;
   --c-overlay: #212226;
   --c-float: #2a2b2f;
+  --c-app: #000000;
+  --c-panel-edge: #89949e;
   --c-line: #89949e;
   --c-line-strong: #b6c0cb;
   --c-line-input: #cbd3db;
@@ -250,6 +265,7 @@
   --color-surface-4: var(--c-float);
   --color-info: var(--c-info);
   --color-canvas: var(--c-canvas);
+  --color-app: var(--c-app);
   --color-surface: var(--c-surface);
   --color-raised: var(--c-raised);
   --color-overlay: var(--c-overlay);
@@ -446,6 +462,22 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* An inset panel (AppShell): rounded, clipped, its edge a ring drawn above the contents. */
+.panel-card {
+  position: relative;
+  border-radius: var(--panel-radius);
+  overflow: clip;
+}
+.panel-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--c-panel-edge);
+  pointer-events: none;
 }
 
 /* Terminal autocomplete: drawn over the xterm canvas, never written into the buffer. */
@@ -761,6 +793,25 @@
 [data-sonner-toast].toast-timed [data-content]::after { content: ''; position: absolute; bottom: 0; left: 4px; right: 4px; height: 2px; background: var(--c-accent); opacity: .6; transform-origin: left; animation: toast-clock var(--toast-time) linear forwards; }
 [data-sonner-toast][data-expanded=true] [data-content]::after { animation-play-state: paused; }
 @keyframes toast-clock { to { transform: scaleX(0); } }
+/* Status bar groups: a short hairline before every group that follows a shown one; empty groups take
+   no room. In the components layer, so a utility (max-[1000px]:hidden) can still hide a group. */
+@layer components {
+  .status-group { display: flex; align-items: center; gap: 12px; }
+  .status-group:empty { display: none; }
+  .status-group:not(:empty) ~ .status-group:not(:empty)::before {
+    content: '';
+    flex: none;
+    width: 1px;
+    height: 12px;
+    margin-left: 10px;
+    margin-right: -2px;
+    background: var(--c-line-strong);
+  }
+  @media (max-width: 1050px) {
+    .status-group { gap: 8px; }
+    .status-group:not(:empty) ~ .status-group:not(:empty)::before { margin-left: 6px; margin-right: 0; }
+  }
+}
 @media (max-width: 1050px) { .status-bar { gap: 8px; } }
 
 .table-drawer { height: clamp(min(140px, 96%), var(--table-height, 58%), 96%); }

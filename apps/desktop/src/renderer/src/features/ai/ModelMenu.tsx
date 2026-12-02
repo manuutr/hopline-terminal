@@ -280,7 +280,7 @@ export function ModelPill({ settings }: { settings: Settings }): React.JSX.Eleme
             type="button"
             data-testid="model-pill"
             aria-label={`Model: ${text}. Switch model`}
-            className="ml-auto mt-1 flex h-6 min-w-0 max-w-[60%] items-center gap-1 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring data-[state=open]:bg-hover data-[state=open]:text-fg"
+            className="ml-auto flex h-7 min-w-0 max-w-[60%] items-center gap-1 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring data-[state=open]:bg-hover data-[state=open]:text-fg"
           >
             <span className="truncate">{text}</span>
             <ChevronDown aria-hidden className="size-3 shrink-0 text-fg-subtle" />

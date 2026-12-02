@@ -1,11 +1,11 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import { ContextMenu as CM } from 'radix-ui'
 import { MenuCheck, MenuCheckboxItem, MenuChevron, MenuShortcut, menuContent, menuDanger, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
-import { ChevronRight, Columns2, Ellipsis, FolderPlus, Import, Plus, Search, Zap } from 'lucide-react'
+import { ChevronRight, Columns2, Ellipsis, FolderPlus, Import, Layers, Plus, Search, Zap } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
-import { Button, cn, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
+import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
 import { FocusFrame } from '../../design/FocusFrame'
 import { elapsed } from '../terminal/liveness'
@@ -802,7 +802,7 @@ export function SessionTree(): React.JSX.Element {
         >
           <ChevronRight className={cn('size-3 shrink-0', chevronMotion, r.expanded && 'rotate-90')} />
           <span data-tree-label className="flex-1 truncate">{r.label}</span>
-          <span className="text-xs tabular-nums text-fg-subtle">{r.count}</span>
+          <CountBadge n={r.count ?? 0} decorative={false} className="-mr-1" />
         </div>
       )
     }
@@ -957,7 +957,8 @@ export function SessionTree(): React.JSX.Element {
   return (
     <div className="flex h-full flex-col bg-surface">
       {/* The title keeps its width (review P2: "Sessi…" with a tab open); the icon row is tighter instead. */}
-      <PanelHeader title="Sessions" titleClassName="flex-none" className="gap-0.5 px-2">
+      <PanelHeader title="Sessions" icon={<Layers />} titleClassName="flex-none" className="gap-0.5 border-b-0 pl-3 pr-2">
+        <span className="flex-1" />
         <Tooltip label="Quick connect" shortcut={sc('session.quickConnect')}>
           <Button variant="ghost" size="icon-sm" onClick={() => useUi.getState().set({ quickOpen: true })} aria-label="Quick connect">
             <Zap />

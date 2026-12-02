@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, ChevronRight, X } from 'lucide-react'
 import type { ChecklistItem } from '@shared/ux'
 import { Button, cn, Kbd, Tooltip } from '../../design'
 import { useShortcutMap } from '../../lib/actions'
@@ -33,23 +33,24 @@ export function Checklist(): React.JSX.Element | null {
   }, [done, total, loaded, dismiss])
   if (!loaded || !state.stepsDone || state.checklistDismissed) return null
   return (
-    <section aria-label="Getting started" data-checklist className={cn('@container/checklist m-2 shrink-0 rounded-lg border border-line bg-raised px-1.5 py-1.5', done === total && 'animate-evidence-in')}>
-      <div className="flex h-6 items-center gap-0.5">
+    <section aria-label="Getting started" data-checklist className={cn('@container/checklist m-2 shrink-0 rounded-lg border border-line bg-raised p-1 shadow-[0_1px_2px_rgb(0_0_0/0.06)]', done === total && 'animate-evidence-in')}>
+      <div className="flex h-7 items-center gap-0.5">
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => useOnboarding.setState({ expanded: !expanded })}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:text-fg"
+          className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-sm text-fg transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active"
         >
           <svg aria-hidden className="hidden size-5 shrink-0 @min-[175px]/checklist:block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--c-line-strong)" strokeWidth="2" /><circle cx="12" cy="12" r="9" fill="none" stroke="var(--c-accent)" strokeWidth="2" strokeLinecap="round" pathLength="100" strokeDasharray={done / total * 100 + ' 100'} transform="rotate(-90 12 12)" /></svg>
           {/* Fits whole at the narrowest sidebar (180 px; review P2: "Getting start…"). */}
-          <span className="truncate">Getting started</span>
-          <span className="ml-1 shrink-0 text-xs tabular-nums text-fg-subtle">
+          <span className="truncate text-xs @min-[200px]/checklist:text-sm">Getting started</span>
+          <span className="shrink-0 text-xs tabular-nums text-fg-subtle">
             {done}/{total}
           </span>
+          <ChevronRight aria-hidden className={cn('ml-auto hidden size-4 shrink-0 text-fg-subtle @min-[200px]/checklist:block transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out-quint)]', expanded && '-rotate-90')} />
         </button>
         <Tooltip label="Close (reopen from the palette)" side="top">
-          <button type="button" aria-label="Close getting started" onClick={dismiss} className="flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active">
+          <button type="button" aria-label="Close getting started" onClick={dismiss} className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active">
             <X className="size-3.5" />
           </button>
         </Tooltip>

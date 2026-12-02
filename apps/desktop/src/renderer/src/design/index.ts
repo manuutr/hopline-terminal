@@ -20,7 +20,7 @@ export {
   menuSurface
 } from './Menu'
 export { EmptyState } from './EmptyState'
-export { PanelHeader, Separator } from './Panel'
+export { CountBadge, PanelHeader, Separator } from './Panel'
 export { Dialog } from './Dialog'
 export { CommandSurface, CommandInputRow, CommandFooter, commandGroup, commandInput, commandRow } from './CommandSurface'
 export { SelectMenu, PlatformMark, type SelectOption, type SelectGroup } from './SelectMenu'

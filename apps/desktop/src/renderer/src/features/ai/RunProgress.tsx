@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { providerName } from '@shared/providers'
 import type { Settings } from '@shared/types'
 import { cn, PopoverTrigger, Tooltip } from '../../design'
+import { headerPill } from './look'
 import { ModelMenu, modelShort } from './ModelMenu'
 import { nextPhase, silenceText, watchSilence, type PhaseClock } from './status'
 import { useAi } from './store'
@@ -88,7 +89,7 @@ export function ModelChip({ settings }: { settings: Settings }): React.JSX.Eleme
         <PopoverTrigger asChild>
           <button
             data-testid="ai-provider"
-            className="flex h-6 min-w-0 max-w-44 items-center rounded-md px-1.5 text-2xs font-medium text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active data-[state=open]:bg-hover data-[state=open]:text-fg"
+            className={cn(headerPill, 'min-w-0 max-w-44 shrink border-line text-fg-muted hover:text-fg data-[state=open]:bg-hover data-[state=open]:text-fg')}
           >
             <span className="truncate">{text}</span>
           </button>

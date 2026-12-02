@@ -19,9 +19,10 @@ export function PersonaMenu(): React.JSX.Element {
           type="button"
           data-testid="ai-persona"
           aria-label={`Assistant persona: ${active.name}`}
-          className="flex h-6 min-w-0 max-w-[12rem] items-center gap-1.5 rounded-md pl-0.5 pr-1 text-xs font-medium text-fg transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active data-[state=open]:bg-active"
+          className="-ml-1 flex h-8 min-w-0 max-w-[12rem] items-center gap-1.5 rounded-md pl-0.5 pr-0.5 text-xs font-semibold text-fg transition-colors duration-[var(--dur-fast)] @[22rem]:text-sm hover:bg-hover active:bg-active data-[state=open]:bg-active"
         >
-          <PersonaAvatar avatar={active.avatar} size={18} />
+          {/* 28 px, 22 in a narrow panel (the class wins over the inline size), so the model and mode stay whole. */}
+          <PersonaAvatar avatar={active.avatar} size={28} className="size-[22px]! @[22rem]:size-7!" />
           <span className="min-w-0 truncate">{active.name}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0 text-fg-subtle" />
         </button>

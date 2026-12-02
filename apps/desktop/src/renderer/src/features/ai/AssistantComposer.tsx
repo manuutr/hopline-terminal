@@ -2,7 +2,8 @@ import { ArrowUp, CircleStop, ImagePlus, Paperclip, Terminal, TriangleAlert, X }
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
-import { Button, Tooltip } from '../../design'
+import { Button, cn, Tooltip } from '../../design'
+import { attachButton, composerField } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
@@ -127,7 +128,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         </div>
       )}
       {/* Dropped images reach this draft through the panel's drop handler (AiPanel.tsx). */}
-      <div className="ai-focus relative flex items-end gap-1.5 rounded-md border border-line-input bg-raised p-1 focus-within:border-accent">
+      <div className={cn('ai-focus relative', composerField)}>
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}
@@ -176,12 +177,12 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         />
         {running ? (
           <Tooltip label="Stop">
-            <Button size="icon-sm" variant="secondary" aria-label="Stop" onClick={() => useAi.getState().cancel(tabId)}>
+            <Button size="icon-sm" variant="secondary" aria-label="Stop" className="rounded-lg" onClick={() => useAi.getState().cancel(tabId)}>
               <CircleStop />
             </Button>
           </Tooltip>
         ) : (
-          <Button size="icon-sm" variant="primary" aria-label="Send" disabled={!draft.trim() || !!blind} onClick={() => send()}>
+          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || !!blind} onClick={() => send()}>
             <ArrowUp />
           </Button>
         )}
@@ -192,15 +193,20 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       {blind && <p role="status" data-testid="image-blind" className="mt-1 px-1.5 text-xs text-warn">{blind}</p>}
       {imageNote && <p role="status" data-testid="image-note" className="mt-1 px-1.5 text-xs text-fg-muted">{imageNote}</p>}
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      <div className="flex min-w-0 items-center gap-2">
-        <button type="button" className="mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring" onClick={attach}>
-          <Paperclip aria-hidden className="size-3.5" />{attachment ? 'Replace attached output' : 'Attach command output'}
-        </button>
+      {/* The attach row: icon and label; icons only when the panel is narrow (the label stays for screen readers, a tooltip for the pointer). */}
+      <div className="@container/attach mt-1 flex min-w-0 items-center gap-1">
+        <Tooltip label={attachment ? 'Replace attached output' : 'Attach command output'} side="top">
+          <button type="button" className={attachButton} onClick={attach}>
+            <Paperclip aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
+          </button>
+        </Tooltip>
         {!locks.assistantImagesDisabled && (
           <>
-            <button type="button" disabled={images.length >= IMAGE_LIMITS.perMessage} className="mt-1 flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active focus-visible:outline-ring disabled:pointer-events-none disabled:text-fg-subtle" onClick={() => imageFile.current?.click()}>
-              <ImagePlus aria-hidden className="size-3.5" />Attach image
-            </button>
+            <Tooltip label="Attach image" side="top">
+              <button type="button" disabled={images.length >= IMAGE_LIMITS.perMessage} className={attachButton} onClick={() => imageFile.current?.click()}>
+                <ImagePlus aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">Attach image</span>
+              </button>
+            </Tooltip>
             <input ref={imageFile} data-testid="image-file" type="file" multiple accept={IMAGE_MEDIA_TYPES.join(',')} className="hidden" onChange={(e) => {
               const files = [...(e.currentTarget.files ?? [])]
               e.currentTarget.value = ''
