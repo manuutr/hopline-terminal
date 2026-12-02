@@ -95,7 +95,7 @@ With no model connected, `@ai` and Explain open the panel at setup and keep the 
 
 The assistant has a persona: a name, an avatar and a few lines on who it is and what it does. The default is **Aira**, a calm senior network engineer: concise, plain-spoken, shows the exact commands and says what it is unsure of. Three more come built in: **Change reviewer** (cautious, writes changes like a method of procedure: pre-checks, change, verification, rollback), **Teacher** (explains for junior engineers at CCNA level) and **Terse** (as few words as possible).
 
-- **Switch** from the persona's name at the top of the assistant panel. The answers in the transcript are labelled with its name.
+- **Switch** from the persona's name at the top of the assistant panel. The answers in the transcript are labelled with its name; an answer keeps the name of the persona that wrote it after you switch.
 - **New persona:** the same menu, or **New persona** in Settings › Assistant › Persona. Click the avatar to pick a built-in one or upload a picture (it is cropped to a square and kept at up to 96 px and 24 KB). The name is up to 40 characters, the description up to 1,500. **Template** fills the description from a built-in. `Ctrl+Enter` (`⌘↩` on macOS) creates it.
 - **Edit, duplicate, delete** in Settings › Assistant › Persona. Built-ins can be edited but not deleted; **Reset** puts an edited built-in back. Changes there save at once.
 

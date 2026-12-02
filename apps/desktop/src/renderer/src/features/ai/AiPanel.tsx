@@ -215,7 +215,7 @@ export function AiPanel(): React.JSX.Element {
                 case 'assistant':
                   return (
                     <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-fade-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
-                      {(i === 0 || entries[i - 1]?.kind === 'user') && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{persona.name}</div>}
+                      {(i === 0 || entries[i - 1]?.kind === 'user') && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona?.name ?? persona.name}</div>}
                       {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
                     </div>

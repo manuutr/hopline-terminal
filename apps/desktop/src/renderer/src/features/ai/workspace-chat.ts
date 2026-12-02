@@ -7,7 +7,7 @@ import { markChecklist } from '../../lib/checklist'
 import { activeTab, useUi, type Tab } from '../../store'
 import { usePackets } from '../packets/store'
 import { useDrafts } from './drafts'
-import { useAi } from './store'
+import { personaStamp, useAi, type PersonaStamp } from './store'
 
 // A live connection can outlive edits to its saved endpoint. Reuse only a matching connection.
 const tabEndpoints = new Map<string, string>()
@@ -25,6 +25,8 @@ export interface WorkspaceTurn {
   reply?: WorkspaceChatReply
   error?: string
   handoffs: Record<string, Handoff>
+  /** Who answers this turn, captured when it was asked (older turns fall back to the current persona). */
+  persona?: PersonaStamp
 }
 
 interface WorkspaceChatState {
@@ -78,7 +80,7 @@ export function askWorkspace(text: string) {
   const id = crypto.randomUUID()
   const waitingForModel = !useUi.getState().settings?.aiConfigured
   useWorkspaceChat.setState({
-    turns: [...state.turns, { id, question, handoffs: {} }], draft: '', pendingId: id, waitingForModel
+    turns: [...state.turns, { id, question, handoffs: {}, persona: personaStamp() }], draft: '', pendingId: id, waitingForModel
   })
   if (!waitingForModel) void dispatchWorkspaceQuestion(id, question)
 }

@@ -100,7 +100,7 @@ export function WorkspaceChat() {
         <div className="text-2xs font-medium text-fg-subtle">You</div>
         <p className="selectable whitespace-pre-wrap break-words text-sm text-fg">{turn.question}</p>
         {turn.reply && <div className="space-y-2 pt-1">
-          <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{persona.name}</div>
+          <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{turn.persona?.name ?? persona.name}</div>
           <Markdown text={turn.reply.text} />
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
