@@ -40,7 +40,7 @@ The scope is frozen when the run starts. Device names resolve only against it, a
 - **One lane per device**, with its status, the commands it ran and its report. More than 8 lanes adds a compact status grid.
 - **The merged answer** on the right, with evidence from each device. Its column can be resized (280 to 640 px).
 - **The header** shows elapsed time, tokens, an estimated cost and **Stop run** (`Mod+.`). Each running lane can be stopped on its own (its stop button, or Esc on the focused lane), after a confirmation.
-- Closing the view does not stop the run: the status bar shows "Fleet · running", which reopens it.
+- Closing the view does not stop the run: the status bar shows "Fleet · Running · 3/5 devices · 1:12", which reopens it. When the run ends, it moves to the Finished group of the [activity list](productivity.md#needs-you) ("Finished · 5 devices · 2m 10s"); Settings › Workspace › Notifications › **Long runs finished** can also send a desktop notification.
 
 Workers connect over **background connections**: stored credentials only, never a prompt, always closed at the end. 1 to 8 run at once (4 by default, 1 with Ollama), and at most 2 share a jump host.
 

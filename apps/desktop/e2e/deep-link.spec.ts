@@ -42,7 +42,9 @@ test('a deep link followed by Space changes no setting; focus is on the section 
 
 test('an in-app link (not a deep link) still focuses the control', async ({ hop }) => {
   const { page } = hop
-  await page.getByTestId('read-only-status').click()
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('read-only mode')
+  await page.getByRole('option', { name: /^Read-only mode\s*Assistant/ }).click()
   const dlg = page.getByRole('dialog', { name: 'Settings' })
   await expect(dlg.getByRole('switch', { name: 'Read-only mode' })).toBeFocused()
 })

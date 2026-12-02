@@ -43,7 +43,7 @@ The safety nets' own lines (`archive config`, `configure replace … force`, `co
 - **Bound to the device.** The prompt's hostname is signed into each line's verdict. If the prompt shows another device (a nested `ssh` or `telnet` hop), the line is refused.
 - **Disruptive lines need the hostname typed.** Main checks it, and the session host checks it again against the prompt.
 - **The card says when Netaira is unsure.** A line no command tree models is flagged "Netaira doesn't recognise this command"; a held read (a ping to a name) says why it is held.
-- **Approve arms after a short delay**, and desktop notifications only bring the window forward: nothing is ever approved from a notification.
+- **Approve arms after a short delay**, and desktop notifications and the activity list only bring you to the card: nothing is ever approved from a notification or from the list.
 - **Execution stops at the first device error** and reports what ran.
 
 The copied-text hint looks for matching spans of at least 24 characters. Review every proposed line, including short or reworded lines.
@@ -71,7 +71,7 @@ Read-only mode is **on by default**. While it is on, Netaira sends only read-onl
 - file uploads (SFTP, SCP, XMODEM and YMODEM) are refused, and so are new folders, renames and deletes in the Files panel;
 - Confirm and Roll back on a change applied before it was turned on are refused.
 
-It does not affect what you type yourself, port forwards, or the [TFTP server](connections.md#tftp-server): a TFTP server sends no command, and a device fetches a file only because you typed `copy`. A team policy controls the TFTP server instead (`disableTftpServer`, `disableTftpReceive`). The status bar says **Read-only** or **Changes allowed**; click it to open the setting. The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
+It does not affect what you type yourself, port forwards, or the [TFTP server](connections.md#tftp-server): a TFTP server sends no command, and a device fetches a file only because you typed `copy`. A team policy controls the TFTP server instead (`disableTftpServer`, `disableTftpReceive`). The status bar says **Read-only** or **Changes allowed**; click it to turn the mode on or off (its tooltip says what each mode covers and where the setting lives). The palette has **Turn read-only mode on** / **off**. A team policy can lock it on.
 
 The refusal is enforced in main for every caller, and again by the session host: from the signed verdict for commands, and for uploads and file changes from main's own message to it. Every refusal is audited.
 
