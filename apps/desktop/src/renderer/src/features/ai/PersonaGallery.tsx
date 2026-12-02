@@ -17,8 +17,9 @@ import {
   Waypoints,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  builtinPersona,
   categoryLabel,
   PERSONA_CAPABILITIES,
   PERSONA_CATEGORIES,
@@ -188,28 +189,7 @@ function Gallery({ searchRef, picking }: { searchRef: React.RefObject<HTMLInputE
             />
             {!query && <Kbd keys="/" className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />}
           </div>
-          <div role="group" aria-label="Category" className="-mx-3 flex gap-1 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {(['all', ...PERSONA_CATEGORIES.map((c) => c.id)] as const).map((c) => {
-              const Icon = CATEGORY_ICONS[c]
-              const on = category === c
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={on}
-                  data-category={c}
-                  onClick={() => setCategory(c)}
-                  className={cn(
-                    'flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors duration-[var(--dur-fast)] active:scale-[0.97]',
-                    on ? 'border-accent/40 bg-accent/10 text-fg' : 'border-line text-fg-muted hover:bg-hover hover:text-fg'
-                  )}
-                >
-                  <Icon aria-hidden className={cn('size-3.5', on ? 'text-accent' : 'text-fg-subtle')} />
-                  {c === 'all' ? 'All' : categoryLabel(c)}
-                </button>
-              )
-            })}
-          </div>
+          <CategoryChips value={category} onChange={setCategory} />
         </div>
         <div ref={list} id={listId} role="listbox" aria-label="Templates" data-testid="persona-gallery-list" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {groups.length === 0 && <p className="px-2 py-6 text-center text-sm text-fg-muted">No template matches “{query.trim()}”.</p>}
@@ -244,6 +224,67 @@ function Gallery({ searchRef, picking }: { searchRef: React.RefObject<HTMLInputE
   )
 }
 
+/**
+ * The category filter: one row that scrolls sideways when it does not fit (a mouse wheel scrolls it
+ * too). The edge that hides chips fades out, so the row reads as "more this way".
+ */
+function CategoryChips({ value, onChange }: { value: PersonaCategory | 'all'; onChange: (c: PersonaCategory | 'all') => void }): React.JSX.Element {
+  const row = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState({ start: false, end: false })
+  const measure = () => {
+    const el = row.current
+    if (!el) return
+    const start = el.scrollLeft > 1
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }))
+  }
+  useLayoutEffect(() => {
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (row.current) ro.observe(row.current)
+    return () => ro.disconnect()
+  }, [])
+  const mask = `linear-gradient(to right, ${edge.start ? 'transparent, black 24px' : 'black, black'}, ${edge.end ? 'black calc(100% - 32px), transparent' : 'black'})`
+  return (
+    <div
+      ref={row}
+      role="group"
+      aria-label="Category"
+      onScroll={measure}
+      onWheel={(e) => {
+        if (row.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.current.scrollLeft += e.deltaY
+      }}
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+      // 3 px above and below: room for the focus ring, which the scroller would clip.
+      className="-mx-3 -my-[3px] flex gap-1 overflow-x-auto px-3 py-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {(['all', ...PERSONA_CATEGORIES.map((c) => c.id)] as const).map((c) => {
+        const Icon = CATEGORY_ICONS[c]
+        const on = value === c
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={on}
+            data-category={c}
+            onClick={(e) => {
+              onChange(c)
+              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }}
+            className={cn(
+              'flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors duration-[var(--dur-fast)] active:scale-[0.97]',
+              on ? 'border-accent/40 bg-accent/10 text-fg' : 'border-line text-fg-muted hover:bg-hover hover:text-fg'
+            )}
+          >
+            <Icon aria-hidden className={cn('size-3.5', on ? 'text-accent' : 'text-fg-subtle')} />
+            {c === 'all' ? 'All' : categoryLabel(c)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function TemplateRow({ t, id, selected, use, picking, onSelect }: { t: PersonaTemplate; id: string; selected: boolean; use: TemplateUse; picking: boolean; onSelect: () => void }): React.JSX.Element {
   const readOnly = !t.comesWith.includes('change')
   return (
@@ -265,7 +306,9 @@ function TemplateRow({ t, id, selected, use, picking, onSelect }: { t: PersonaTe
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 truncate text-sm font-semibold text-fg">{t.name}</span>
-          {!picking && use.kind !== 'create' && <Badge tone={use.kind === 'active' ? 'accent' : 'neutral'}>{use.kind === 'active' ? 'active' : 'added'}</Badge>}
+          {!picking && use.kind === 'active' && <Badge tone="accent">active</Badge>}
+          {/* The four built-ins are always in the menu: "added" only marks a persona you made from a template. */}
+          {!picking && use.kind === 'switch' && !builtinPersona(t.id) && <Badge>added</Badge>}
           {readOnly && <Badge className="max-[1000px]:hidden">Read-only</Badge>}
         </div>
         <div className="truncate text-xs text-fg-muted">{t.description}</div>
@@ -343,7 +386,11 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
         </Button>
         {!picking && use.kind !== 'create' && (
           <p className="text-center text-xs text-fg-muted">
-            {use.kind === 'active' ? <>“{use.persona.name}” is the active persona.</> : <>You already have “{use.persona.name}” from this template.</>}
+            {use.kind === 'active'
+              ? <>“{use.persona.name}” is the active persona.</>
+              : builtinPersona(t.id)
+                ? <>“{use.persona.name}” is built in: it is always in the persona menu.</>
+                : <>You already have “{use.persona.name}” from this template.</>}
           </p>
         )}
       </div>
@@ -356,10 +403,8 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
             {t.example.ask}
           </div>
           <div className="space-y-0.5 border-t border-line pt-3">
-            <div className="flex items-center gap-1.5 text-2xs font-medium text-fg-subtle">
-              <PersonaAvatar avatar={t.avatar} size={14} />
-              {t.name}
-            </div>
+            {/* As the real transcript: the persona's name, no avatar (VISUAL-DIRECTION). */}
+            <div className="text-2xs font-medium text-fg-subtle">{t.name}</div>
             <Markdown text={t.example.answer} />
           </div>
         </div>

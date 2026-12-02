@@ -2,7 +2,6 @@ import { CornerDownLeft } from 'lucide-react'
 import { personaTemplate } from '@shared/persona'
 import { useUi } from '../../store'
 import { useDrafts } from './drafts'
-import { PersonaAvatar } from './PersonaDialog'
 import { usePersonas } from './personas'
 
 /**
@@ -30,7 +29,6 @@ export function StarterPrompt({ tabId }: { tabId: string }): React.JSX.Element |
       }}
       className="group flex w-full items-start gap-2 rounded-md border border-line px-2.5 py-2 text-left transition-colors duration-[var(--dur-fast)] hover:border-line-strong hover:bg-hover active:bg-active"
     >
-      <PersonaAvatar avatar={active.avatar} size={16} className="mt-px" />
       <span className="min-w-0 flex-1">
         <span className="block text-2xs font-medium text-fg-subtle">Start with {active.name}</span>
         <span className="block text-xs text-fg">{starter}</span>
