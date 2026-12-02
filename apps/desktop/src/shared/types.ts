@@ -1005,6 +1005,8 @@ export interface NetairaApi {
       /** Main's save dialog; false when cancelled. */
       export(sets: import('./highlight-rules').HighlightRuleSet[]): Promise<boolean>
     }
+    /** Main's file picker, then the persona schema with a fresh `user:` id. Null when cancelled. Nothing is stored. */
+    importPersona(): Promise<Persona | null>
     /** `netaira://settings/<section>/<key>` from the OS, validated in main. */
     onDeepLink(cb: (link: import('./settings-registry').DeepLink) => void): () => void
   }

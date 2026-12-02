@@ -394,6 +394,7 @@ const api: NetairaApi = {
       import: () => inv('ux:rules:import'),
       export: (sets) => inv('ux:rules:export', sets)
     },
+    importPersona: () => inv('ux:persona:import'),
     onDeepLink: (cb) => on<[DeepLink]>('app:deep-link', cb)
   },
   ...(__NETAIRA_DEV_LAB__ ? { lab: {

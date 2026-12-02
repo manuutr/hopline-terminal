@@ -3,6 +3,18 @@ import aira from '../../assets/avatars/aira.svg'
 import reviewer from '../../assets/avatars/reviewer.svg'
 import teacher from '../../assets/avatars/teacher.svg'
 import terse from '../../assets/avatars/terse.svg'
+import bgp from '../../assets/avatars/bgp.svg'
+import interfaces from '../../assets/avatars/interfaces.svg'
+import wireless from '../../assets/avatars/wireless.svg'
+import vpn from '../../assets/avatars/vpn.svg'
+import capture from '../../assets/avatars/capture.svg'
+import mop from '../../assets/avatars/mop.svg'
+import rollback from '../../assets/avatars/rollback.svg'
+import hardening from '../../assets/avatars/hardening.svg'
+import firewall from '../../assets/avatars/firewall.svg'
+import docs from '../../assets/avatars/docs.svg'
+import handover from '../../assets/avatars/handover.svg'
+import translator from '../../assets/avatars/translator.svg'
 
 /**
  * The built-in persona avatars, keyed by id (`builtin:aira`…). Original art made for Netaira; swap
@@ -13,7 +25,19 @@ export const AVATARS: Record<BuiltinAvatar, { src: string; label: string }> = {
   'builtin:aira': { src: aira, label: 'Aira' },
   'builtin:reviewer': { src: reviewer, label: 'Reviewer' },
   'builtin:teacher': { src: teacher, label: 'Teacher' },
-  'builtin:terse': { src: terse, label: 'Terminal' }
+  'builtin:terse': { src: terse, label: 'Terminal' },
+  'builtin:bgp': { src: bgp, label: 'BGP' },
+  'builtin:interfaces': { src: interfaces, label: 'Interfaces' },
+  'builtin:wireless': { src: wireless, label: 'Wireless' },
+  'builtin:vpn': { src: vpn, label: 'VPN' },
+  'builtin:capture': { src: capture, label: 'Capture' },
+  'builtin:mop': { src: mop, label: 'MOP' },
+  'builtin:rollback': { src: rollback, label: 'Rollback' },
+  'builtin:hardening': { src: hardening, label: 'Hardening' },
+  'builtin:firewall': { src: firewall, label: 'Firewall' },
+  'builtin:docs': { src: docs, label: 'Docs' },
+  'builtin:handover': { src: handover, label: 'Handover' },
+  'builtin:translator': { src: translator, label: 'Translator' }
 }
 
 /** The image for a persona's avatar: a built-in, an uploaded PNG data URL, or Aira's for anything else. */

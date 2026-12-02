@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { open, writeFile } from 'node:fs/promises'
 import { toRulesFile } from '@shared/highlight-rules'
 import { parseThemeFile, themeFileLimit } from '@shared/theme-file'
+import { parsePersonaFile, PERSONA_FILE_MAX_BYTES } from '../agent/persona'
 import type { SimulatorLab } from '../lab'
 import { CustomThemeSchema, CustomThemes, ExportRuleSets, HighlightRuleSets, LayoutStoreSchema, Onboarding, OverrideStoreSchema, parseRulesFile, RULES_FILE_MAX_BYTES, type UxStore } from '../ux'
 import { handler as h, registerAll, type Handler } from '.'
@@ -17,6 +18,8 @@ export interface UxPickers {
   openRules(): Promise<string | null>
   /** Where to save exported highlight rules; null when cancelled. */
   saveRules(defaultName: string): Promise<string | null>
+  /** Pick a persona JSON file, or null when cancelled. */
+  openPersona?(): Promise<string | null>
 }
 
 /** Read at most `limit` bytes of a picked file, refusing anything larger or not a plain file. */
@@ -83,6 +86,13 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
       if (!path) return false
       await writeFile(path, JSON.stringify(toRulesFile(sets), null, 2) + '\n', 'utf8')
       return true
+    }),
+    /** Persona templates › From a file: main's picker, then the settings schema with a fresh id. Nothing is stored. */
+    'ux:persona:import': h(none, async () => {
+      const path = await pickers.openPersona?.()
+      if (!path) return null
+      const bytes = await readCapped(path, PERSONA_FILE_MAX_BYTES, 'That file is too large for a persona')
+      return parsePersonaFile(bytes.toString('utf8'), `user:${randomUUID()}`)
     }),
     ...(__NETAIRA_DEV_LAB__ && lab ? {
       'lab:info': h(none, () => lab.info()),
