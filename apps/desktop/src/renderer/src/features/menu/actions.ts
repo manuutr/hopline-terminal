@@ -26,6 +26,7 @@ import { applyTheme, getThemePref, type ThemePref } from '../../design/theme'
 import { activeTab, activeWorkspace, useUi } from '../../store'
 import { openImport } from '../import/store'
 import { explainSelection } from '../terminal/TerminalView'
+import { openPersonaGallery } from '../ai/personas'
 import { useFiles } from '../files/store'
 import { useSnippets } from '../snippets/store'
 import { useTrust } from '../trust/store'
@@ -327,6 +328,7 @@ export const MENU_ACTIONS: Action[] = [
       )
     }
   },
+  { id: 'ai.personaTemplates', title: 'Browse persona templates', category: 'Assistant', keywords: 'persona template gallery bot assistant style bgp vpn mop', run: openPersonaGallery },
   { id: 'ai.settings', title: 'AI settings…', category: 'Assistant', keywords: 'provider model api key ollama anthropic openai gemini', run: () => openSettings('assistant') }
 ]
 

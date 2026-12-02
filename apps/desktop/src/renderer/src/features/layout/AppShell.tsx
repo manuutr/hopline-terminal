@@ -1,4 +1,5 @@
 import { PersonaDialog } from '../ai/PersonaDialog'
+import { PersonaGallery } from '../ai/PersonaGallery'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { reducedMotion } from '../../design/theme'
@@ -250,6 +251,7 @@ export function AppShell(): React.JSX.Element {
       <BufferView />
       <PromptHost />
       <OverridesDialog />
+      <PersonaGallery />
       <PersonaDialog />
       <ConfirmHost />
     </div>

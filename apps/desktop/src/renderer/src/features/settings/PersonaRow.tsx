@@ -1,8 +1,8 @@
 import { isBuiltinPersona, isEdited } from '@shared/persona'
-import { Plus } from 'lucide-react'
+import { LayoutGrid, Plus } from 'lucide-react'
 import { Badge, Button } from '../../design'
 import { PersonaAvatar } from '../ai/PersonaDialog'
-import { activatePersona, deletePersona, duplicatePersona, resetPersona, usePersonaDialog, usePersonas } from '../ai/personas'
+import { activatePersona, deletePersona, duplicatePersona, openPersonaGallery, resetPersona, usePersonaDialog, usePersonas } from '../ai/personas'
 import { askConfirm } from '../../lib/confirm'
 import { Row } from './parts'
 
@@ -40,7 +40,10 @@ export function PersonaRow(): React.JSX.Element {
           )
         })}
       </ul>
-      <Button size="sm" className="mt-1.5" data-testid="persona-new" onClick={() => dialog.set({ mode: 'new' })}><Plus /> New persona</Button>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <Button size="sm" data-testid="persona-new" onClick={() => dialog.set({ mode: 'new' })}><Plus /> New persona</Button>
+        <Button size="sm" data-testid="persona-browse" onClick={openPersonaGallery}><LayoutGrid /> Browse templates</Button>
+      </div>
     </Row>
   )
 }
