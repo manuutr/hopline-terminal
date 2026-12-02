@@ -24,6 +24,8 @@ import { StepRow } from './StepRow'
 import { liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
 import { UserText } from './UserText'
+import { PersonaMenu } from './PersonaMenu'
+import { usePersonas } from './personas'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { useLocks } from '../trust/store'
@@ -69,6 +71,7 @@ export function AiPanel(): React.JSX.Element {
   const tab = useUi(activeTab)
   const { settings, sessions, quick, aiOpen } = useUi()
   const thread = useAi((s) => (tab ? s.byTab[tab.tabId] : undefined))
+  const persona = usePersonas().active
   const reset = useAi((s) => s.reset)
   const scroller = useRef<HTMLDivElement>(null)
   const session = tab && sessionById({ sessions, quick }, tab.sessionId)
@@ -128,7 +131,7 @@ export function AiPanel(): React.JSX.Element {
       if (files[0]) void attachCapture(files[0])
     }}>
       {draggingCapture && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">Drop a PCAP or PCAPNG</div>}
-      <PanelHeader title="Assistant" titleClassName="mr-auto flex-none" className="@container gap-1 px-2">
+      <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className="@container gap-1 px-2">
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><Paperclip /></Button></Tooltip>
         {settings?.aiConfigured && <ModelChip settings={settings} />}
         {settings && conversation === 'device' && (
@@ -212,7 +215,7 @@ export function AiPanel(): React.JSX.Element {
                 case 'assistant':
                   return (
                     <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-fade-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
-                      {(i === 0 || entries[i - 1]?.kind === 'user') && <div className="-mb-1 text-2xs font-medium text-fg-subtle">Assistant</div>}
+                      {(i === 0 || entries[i - 1]?.kind === 'user') && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona?.name ?? persona.name}</div>}
                       {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
                     </div>

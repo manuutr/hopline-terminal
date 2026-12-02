@@ -58,7 +58,10 @@ async function headerWhole(page: Page): Promise<void> {
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
   await notTruncated(page.getByTestId('ai-provider').locator('span'))
-  await notTruncated(page.locator('[data-panel-title]').filter({ hasText: 'Assistant' }))
+  await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
+  // The header shows the persona (avatar and name) where it said "Assistant".
+  await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
+  await notTruncated(page.getByTestId('ai-persona').locator('span'))
 }
 
 async function connectModel(hop: Netaira, model = 'qwen3:8b', readOnly = false): Promise<Locator> {
@@ -228,7 +231,7 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     [900, 640]
   ] as const) {
     await sizeWindow(hop.app, page, w, h)
-    const header = page.locator('[data-panel-title]').filter({ hasText: 'Assistant' })
+    const header = page.locator('aside[aria-label=Assistant] [data-panel-title]')
     await notTruncated(header)
     await headerWhole(page)
     await oneLine(page.getByTestId('ai-readonly'), 24)

@@ -1,3 +1,4 @@
+import { PersonaRow } from './PersonaRow'
 import { isAccount, isKeyProvider } from '@shared/providers'
 import { BellRing, CircleHelp, Compass, DatabaseBackup, Keyboard, KeyRound, Network, Palette, PanelsTopLeft, Search, ShieldCheck, SquareTerminal, X, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -390,6 +391,9 @@ export function SettingsDialog(): React.JSX.Element {
             <>
               <Section id="assistant" title="Model connection">
                 <AssistantSection form={form} up={up} apiKey={key} setApiKey={setKey} onRemoveKey={() => void removeKey()} vaultMode={vault?.mode} vaultLocked={vault?.locked} />
+              </Section>
+              <Section title="Persona">
+                <PersonaRow />
               </Section>
               <Section title="Permissions and limits">
                 <Row k="aiReadOnly" essential label="Read-only mode" hint="Restricts automated commands and blocks file uploads. You can still type in the terminal.">

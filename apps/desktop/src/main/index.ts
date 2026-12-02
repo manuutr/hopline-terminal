@@ -21,6 +21,7 @@ import { registerAgentIpc } from './ipc/agent'
 import { registerBlocksIpc } from './ipc/blocks'
 import { Agent } from './agent/agent'
 import { WorkspaceChat } from './agent/workspace-chat'
+import { personaBlock } from './agent/persona'
 import { workspaceChatHandlers } from './ipc/workspace-chat'
 import { PlatformDetector } from './detect'
 import { AiService } from './llm/service'
@@ -766,7 +767,8 @@ if (primary) void app.whenReady().then(async () => {
   registerAll(workspaceChatHandlers((wc) => new WorkspaceChat(
     devices.inventory,
     () => ai.provider(),
-    (e) => { if (!wc.isDestroyed()) wc.send('workspaceChat:progress', e) }
+    (e) => { if (!wc.isDestroyed()) wc.send('workspaceChat:progress', e) },
+    () => personaBlock(settings.get())
   )))
   // Phase 4: keymap, snippets and the button bar, send-to-many and multi-device runs.
   const productivity = new ProductivityStore(repo)
@@ -787,7 +789,7 @@ if (primary) void app.whenReady().then(async () => {
       download: (id) => files.transfers.captureDownload(wc, id),
       destination: (tabId, path) => files.transfers.captureDestination(tabId, wc, path),
       receive: (tabId, path, signal, stage) => files.transfers.receiveCapture(tabId, wc, path, signal, stage),
-      provider: () => ai.provider(), sessions: devices.listSessions
+      provider: () => ai.provider(), sessions: devices.listSessions, persona: () => personaBlock(settings.get())
     })
     packetWindows.set(wc, workspace)
     const release = () => workspace.close()

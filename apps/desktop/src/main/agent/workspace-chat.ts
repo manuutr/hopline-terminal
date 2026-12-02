@@ -142,7 +142,8 @@ export class WorkspaceChat {
   private privacy = new NetworkPrivacy()
   private active?: AbortController
 
-  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>, private readonly progress?: (e: ChatProgress) => void) {}
+  /** `persona`: the active persona's prompt block (main/agent/persona.ts), appended after the fixed instructions. */
+  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>, private readonly progress?: (e: ChatProgress) => void, private readonly persona: () => string = () => '') {}
 
   cancel(): void {
     this.active?.abort(new Error('Workspace question cancelled.'))
@@ -180,7 +181,7 @@ export class WorkspaceChat {
       }
       for (const f of inventory.folders) if (f.name && lower.includes(f.name.toLowerCase())) privacy.remember(f.name, 'label')
       const count = inventoryQuestion.test(question) ? ' Total saved sessions: ' + inventory.sessions.length + '.' : ''
-      const system = instructions + '\nCurrent saved candidates: ' + JSON.stringify(entries) + count
+      const system = instructions + '\nCurrent saved candidates: ' + JSON.stringify(entries) + count + this.persona()
       const input = message('user', untrustedText(question).text)
       const { messages } = fitContext(system, [...this.history, input], [], inner.capabilities?.maxContext ?? 32_000)
       const result = await safeProvider(inner, { privacy }).turn({

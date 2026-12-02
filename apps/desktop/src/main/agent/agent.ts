@@ -15,6 +15,7 @@ import { clampRunBudget, firstTurnTooLargeMessage } from './run-budget'
 import { classifySuggestions, extractCommandBlocks, SUGGEST_RULES, SUMMON_RULES, SuggestionStore } from './suggest'
 import { CLI_FENCE } from '@shared/cli-extract'
 import { systemPrompt } from './system-prompt'
+import { withPersona } from './persona'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -247,7 +248,8 @@ export class Agent {
       system: () => {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
-        return systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : '')
+        // The persona goes last, after every fixed rule (suggest and summon rules included).
+        return withPersona(systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get())
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

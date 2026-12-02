@@ -1,5 +1,12 @@
 # Technical follow-ups
 
+- **Owner test reports (2026-12-02).**
+  - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
+  - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.
+  - The assistant needs more personality: a persona with a name, avatar and description, like a "New bot" dialog. Done in the assistant persona PR (Aira by default, three built-in templates, user personas).
+  - Paste images into the assistant for analysis (screenshots of topology, error dialogs, graphs). Planned as the next PR.
+- **Persona policy lock.** A team policy cannot restrict personas today (personas never change what the assistant may do, and imports and sync cannot carry them). A `personas: "builtin"` lock that hides custom personas and ignores stored ones would suit regulated teams; it needs the policy schema, the settings overlay, Managed-by-policy in the Persona row and docs/POLICY.md.
+
 - **SecureCRT keyword highlighting import.** Highlight rule sets import Netaira JSON only. Reading SecureCRT keyword `.ini` files would convert their keywords (and regex keywords, through the same safe-subset validator) into a rule set; a sanitized sample file with its colours is needed.
 - **Session imports.** SecureCRT session imports read connection settings. A sanitized button-bar export and its expected snippet mapping would help extend the importer to saved buttons.
 - **On-device verification.** Real Junos commit-history samples can help validate how Netaira identifies pending and confirmed commits across releases. Include both the command and a sanitized result.

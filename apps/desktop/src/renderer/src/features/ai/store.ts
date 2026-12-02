@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { activePersona } from '@shared/persona'
 import type { AgentEvent, AgentSuggestion, ChangeNet, ChangeUpdate, StepStatus } from '@shared/types'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
@@ -10,7 +11,8 @@ import { foldedSteps } from './fold'
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
   | { kind: 'user'; id: string; text: string; display?: string; selection?: boolean }
-  | { kind: 'assistant'; id: string; text: string; thinking: string }
+  /** `persona`: who answered, captured when the run started (older entries fall back to the current persona). */
+  | { kind: 'assistant'; id: string; text: string; thinking: string; persona?: PersonaStamp }
   | { kind: 'step'; id: string; command: string; status: StepStatus; cmdKind?: string; reason?: string; durationMs?: number; bytes?: number; preview?: string; filter?: string; filterNote?: string }
   | {
       kind: 'proposal'
@@ -38,6 +40,17 @@ export type Entry =
   /** Suggest mode: commands the model proposed; each runs (in main, by id) only when clicked. */
   | { kind: 'suggestions'; id: string; items: AgentSuggestion[]; ran: string[] }
 
+/** The persona that answers a run: its name and avatar id at the moment the run started. */
+export interface PersonaStamp {
+  name: string
+  avatar: string
+}
+export function personaStamp(): PersonaStamp {
+  const s = useUi.getState().settings
+  const p = activePersona({ assistantPersonas: s?.assistantPersonas, assistantPersonaId: s?.assistantPersonaId })
+  return { name: p.name, avatar: p.avatar }
+}
+
 /** The per-run token budget meter (Trust UX). */
 export interface RunUsage {
   used: number
@@ -63,7 +76,7 @@ interface Thread {
    * `wait`: a model request is open (main's `turn` start), with the time anything last arrived
    * from the provider: the "No response from …" notice reads it. `model`: what answers.
    */
-  run?: { at: number; from: number; wait?: { provider: string; last: number }; model?: RunModel }
+  run?: { at: number; from: number; wait?: { provider: string; last: number }; model?: RunModel; persona?: PersonaStamp }
   /** Stop was asked before main returned the run id: cancel as soon as it does. */
   stopAsked?: boolean
   /** The last run that answered without an error: "Answered in 6.2s · 3 steps · gpt-6.2-sol · medium" after `entryId`. */
@@ -174,7 +187,7 @@ export const useAi = create<AiState>((set, get) => {
     patch(tabId, (t) => ({ ...t, stopAsked: false }))
     void window.netaira.agent.cancel(runId)
   }
-  const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length })
+  const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length, persona: personaStamp() })
 
   return {
     byTab: {},
@@ -309,7 +322,7 @@ export const useAi = create<AiState>((set, get) => {
           case 'text':
           case 'thinking': {
             const target =
-              last?.kind === 'assistant' ? { ...last } : ({ kind: 'assistant', id: uid(), text: '', thinking: '' } as Extract<Entry, { kind: 'assistant' }>)
+              last?.kind === 'assistant' ? { ...last } : ({ kind: 'assistant', id: uid(), text: '', thinking: '', ...(t.run?.persona ? { persona: t.run.persona } : {}) } as Extract<Entry, { kind: 'assistant' }>)
             if (e.type === 'text') target.text += e.text
             else if (target.thinking.length < MAX_PANEL_THINKING) target.thinking += e.text.slice(0, MAX_PANEL_THINKING - target.thinking.length)
             if (last?.kind === 'assistant') entries[entries.length - 1] = target
