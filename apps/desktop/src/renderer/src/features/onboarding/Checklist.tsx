@@ -55,10 +55,12 @@ export function Checklist(): React.JSX.Element | null {
         >
           {/* Fits whole at the narrowest sidebar (180 px; review P2: "Getting start…"). */}
           <span className="truncate text-xs @min-[200px]/checklist:text-sm">Getting started</span>
+          {/* Pips where there is room, a compact count at the narrowest sidebar (the label stays whole). */}
           <Pips done={done} total={total} className="hidden @min-[175px]/checklist:flex" />
-          <span className="shrink-0 text-xs text-fg-subtle">
-            {done} of {total}
+          <span aria-hidden className="shrink-0 text-xs tabular-nums text-fg-subtle @min-[175px]/checklist:hidden">
+            {done}/{total}
           </span>
+          <span className="sr-only">{done} of {total}</span>
           <ChevronRight aria-hidden className={cn('ml-auto hidden size-4 shrink-0 text-fg-subtle @min-[200px]/checklist:block transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out-quint)]', expanded && '-rotate-90')} />
         </button>
         <Tooltip label="Close (reopen from the palette)" side="top">
