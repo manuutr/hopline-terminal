@@ -68,7 +68,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
-| Show Aira | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
+| Show or hide Aira | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
 | Ask Aira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
 | Stop Aira | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
 | New conversation with Aira | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |

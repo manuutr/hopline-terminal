@@ -313,10 +313,11 @@ export const BUILTIN_ACTIONS: Action[] = [
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.toggle',
-    title: 'Show Aira',
+    // Says what it will do: 'Show Aira' with her panel open read as a no-op (second pass).
+    title: () => (ui().aiOpen ? 'Hide Aira' : 'Show Aira'),
     category: 'Assistant',
     icon: PanelRight,
-    keywords: 'toggle hide assistant ai panel',
+    keywords: 'toggle show hide assistant ai panel',
     keys: ['Mod+I'],
     noRepeat: true,
     run: () => ui().set({ aiOpen: !ui().aiOpen })

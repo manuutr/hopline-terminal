@@ -211,7 +211,8 @@ const TITLE_OVERRIDES: Record<string, string> = {
   'fleet.investigate': 'Investigate across devices…',
   'device.neighbors': 'CDP/LLDP neighbors: show or hide',
   'ai.scope.device': 'Assistant: the active device',
-  'a11y.screenReader': 'Turn screen reader mode on or off'
+  'a11y.screenReader': 'Turn screen reader mode on or off',
+  'ai.toggle': 'Show or hide Aira'
 }
 
 /** Keys given by an expression rather than a literal: [Windows/Linux, macOS]. */
