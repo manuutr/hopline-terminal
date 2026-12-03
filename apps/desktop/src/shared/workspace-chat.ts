@@ -1,3 +1,5 @@
+import type { AgentImage } from './images'
+
 export const WORKSPACE_QUESTION_MAX = 4000
 
 export interface WorkspaceDeviceSuggestion {
@@ -20,7 +22,8 @@ export interface WorkspaceChatReply {
 export type ChatProgress = { kind: 'thinking'; text: string } | { kind: 'writing' } | { kind: 'activity' }
 
 export interface WorkspaceChatApi {
-  ask(req: { question: string }): Promise<WorkspaceChatReply>
+  /** `images`: at most 4, as in a device question (shared/images.ts). */
+  ask(req: { question: string; images?: AgentImage[] }): Promise<WorkspaceChatReply>
   cancel(): Promise<void>
   reset(): Promise<void>
   onProgress(cb: (e: ChatProgress) => void): () => void

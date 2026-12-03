@@ -9,6 +9,7 @@
 - **Neighbors on IOS XR, AOS-CX and VRP.** The neighbor view and the fleet topology walk read LLDP detail on IOS XR, Aruba AOS-CX (`show lldp neighbor-info detail`) and Huawei VRP (`display lldp neighbor`), with both ports and the management address. A neighbor that sends its MAC as its port ID (an access point) shows its port description instead. AOS-CX LLDP neighbor names are now aliased before anything reaches the model.
 - **A quiet caret stops blinking** after 5 seconds with nothing typed or printed, and wakes when you type.
 - **The strip says how to stop Aira.** While she thinks or works on a device, its strip shows your Stop Aira key ("Ctrl+Shift+. to stop", ⌘. on a Mac), which works from the terminal too.
+- **Images in the workspace chat.** Paste a screenshot, drop image files or choose **Attach image** in the **Workspace** conversation too, with the same limits, checks, vision refusal, "what left this machine" placeholders and `assistantImages` policy as the device chat. Images dropped while the workspace chat is showing stay there instead of switching to the device chat.
 
 ## 1.8.0 · 2026-12-03
 

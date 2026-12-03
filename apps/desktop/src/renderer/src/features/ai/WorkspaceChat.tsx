@@ -13,6 +13,8 @@ import { usePersonas } from './personas'
 import { ModelPill } from './ModelMenu'
 import { staggerIn } from './motion'
 import { AiraGreeting } from './AiraGreeting'
+import { WORKSPACE_DRAFT } from './drafts'
+import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from './ImageAttachments'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
@@ -74,6 +76,9 @@ export function WorkspaceChat() {
   const [modelSetup, setModelSetup] = useState(false)
   const setup = !configured && (modelSetup || waitingForModel || setupRequest)
   const input = useRef<HTMLTextAreaElement>(null)
+  const focusInput = () => input.current?.focus()
+  // Images pasted, dropped (AiPanel.tsx) or attached here go with the next question.
+  const { blind } = useDraftImages(WORKSPACE_DRAFT)
   const log = useRef<HTMLDivElement>(null)
   useStickToBottom(log, pendingId ?? turns.length)
   useEffect(() => {
@@ -105,6 +110,11 @@ export function WorkspaceChat() {
       </div>}
       {turns.map((turn) => <div key={turn.id} className="min-w-0 space-y-2 border-t border-line pt-3 animate-evidence-in first:border-0 first:pt-0">
         <div className="text-2xs font-medium text-fg-subtle">You</div>
+        {turn.images && turn.images.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-testid="user-images">
+            {turn.images.map((src, n) => <img key={n} src={src} alt={`Attached image ${n + 1}`} className="h-16 max-w-28 rounded-sm border border-line object-cover" />)}
+          </div>
+        )}
         <p className="selectable whitespace-pre-wrap break-words text-sm text-fg">{turn.question}</p>
         {turn.reply && <div className="space-y-2 pt-1 animate-evidence-in">
           {/* The header names the persona; a reply names it only when another persona gave it. */}
@@ -126,20 +136,26 @@ export function WorkspaceChat() {
           setModelSetup(false)
         }}>{waitingForModel ? 'Cancel question' : 'Back to chat'}</Button>
       </> : <>
+        <ImageChips draftKey={WORKSPACE_DRAFT} focus={focusInput} />
         <form className={cn('ai-focus relative', composerField)} onSubmit={(e) => { e.preventDefault(); askWorkspace(draft) }}>
           <textarea ref={input} rows={1} aria-label="Workspace question" placeholder="Ask about your network…" maxLength={WORKSPACE_QUESTION_MAX} value={draft}
             className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
+            onPaste={(e) => pasteImages(e, WORKSPACE_DRAFT)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); askWorkspace(draft) }
               if (e.key === 'Escape' && pendingId && !waitingForModel) { e.preventDefault(); void stopWorkspaceQuestion() }
             }} />
           {pendingId ? <Button size="icon-sm" aria-label="Stop" onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
-            <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}
+            <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || resetting || !!blind}><ArrowUp /></Button>}
         </form>
-        {!configured && <Button variant="ghost" size="sm" onClick={() => setModelSetup(true)}><MessageSquare />Connect a model</Button>}
+        <ImageStatus draftKey={WORKSPACE_DRAFT} />
         {/* F18: the composer is the one place to pick the model, here as in a device conversation. */}
-        {configured && settings && <div className="flex min-w-0 items-center"><ModelPill settings={settings} /></div>}
+        <div className="@container/attach flex min-w-0 items-center gap-1">
+          <AttachImageButton draftKey={WORKSPACE_DRAFT} focus={focusInput} />
+          {!configured && <Button variant="ghost" size="sm" onClick={() => setModelSetup(true)}><MessageSquare />Connect a model</Button>}
+          {configured && settings && <ModelPill settings={settings} />}
+        </div>
       </>}
     </div>
   </section>

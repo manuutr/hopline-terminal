@@ -43,7 +43,7 @@ const EXEMPT_RADIUS = /rounded-\[22%\]$/
  */
 const RADIUS_ALLOWED: Record<string, number> = {
   'features/ai/AiPanel.tsx': 1,
-  'features/ai/AssistantComposer.tsx': 2,
+  'features/ai/AssistantComposer.tsx': 1,
   'features/ai/ProposalCard.tsx': 1,
   'features/ai/StepRow.tsx': 1,
   'features/ai/Suggestions.tsx': 1,

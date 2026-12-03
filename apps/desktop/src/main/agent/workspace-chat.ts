@@ -1,13 +1,18 @@
 import { isIP } from 'node:net'
 import { SESSION_PLATFORM_LABELS } from '@netaira/guard'
 import type { Folder, Session } from '@shared/types'
+import { historyNoVisionMessage, IMAGES_POLICY_OFF, noVisionMessage, type AgentImage } from '@shared/images'
+import type { PolicyLocks } from '@shared/policy'
+import { providerName } from '@shared/providers'
 import type { ChatProgress, WorkspaceChatReply, WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
 import { chatProgress } from '../llm/chat-progress'
 import { z } from 'zod'
 import { fitContext } from '../llm/context'
 import { NetworkPrivacy } from '../llm/network-privacy'
 import { safeProvider } from '../llm/safe'
+import { checkImages } from '../llm/images'
 import type { ChatMessage, LlmProvider } from '../llm/types'
+import { capImages } from './loop'
 import { untrustedText } from './untrusted'
 
 type Inventory = { sessions: Session[]; folders: Folder[] }
@@ -142,8 +147,11 @@ export class WorkspaceChat {
   private privacy = new NetworkPrivacy()
   private active?: AbortController
 
-  /** `persona`: the active persona's prompt block (main/agent/persona.ts), appended after the fixed instructions. */
-  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>, private readonly progress?: (e: ChatProgress) => void, private readonly persona: () => string = () => '') {}
+  /**
+   * `persona`: the active persona's prompt block (main/agent/persona.ts), appended after the fixed instructions.
+   * `locks`: the team policy's (docs/POLICY.md); `assistantImagesDisabled` refuses images, as in the device chat.
+   */
+  constructor(private readonly inventory: () => Inventory, private readonly provider: () => Promise<LlmProvider>, private readonly progress?: (e: ChatProgress) => void, private readonly persona: () => string = () => '', private readonly locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'>) {}
 
   cancel(): void {
     this.active?.abort(new Error('Workspace question cancelled.'))
@@ -157,13 +165,22 @@ export class WorkspaceChat {
     this.privacy = new NetworkPrivacy()
   }
 
-  async ask(question: string): Promise<WorkspaceChatReply> {
+  async ask(question: string, attached?: readonly AgentImage[]): Promise<WorkspaceChatReply> {
     if (this.active) throw new Error('A workspace question is already in progress.')
+    // Images are checked before anything else, as in Agent.start: the team policy, then every image's bytes.
+    if (attached?.length && this.locks?.().assistantImagesDisabled) throw new Error(IMAGES_POLICY_OFF)
+    const images = checkImages(attached)
     const controller = new AbortController()
     this.active = controller
     try {
       const inner = await this.provider()
       controller.signal.throwIfAborted()
+      // A model that can't read images gets none: refused before anything is sent, never dropped
+      // silently. That covers images earlier in this conversation too (the model was switched).
+      if (inner.capabilities?.vision !== true && (images.length || this.history.some(m => m.parts.some(p => p.type === 'image')))) {
+        const model = inner.selection?.model || providerName(inner.id)
+        throw new Error(images.length ? noVisionMessage(model) : historyNoVisionMessage(model))
+      }
       const inventory = this.inventory()
       const available = candidates(inventory, question, this.previous)
       const privacy = this.privacy
@@ -182,8 +199,13 @@ export class WorkspaceChat {
       for (const f of inventory.folders) if (f.name && lower.includes(f.name.toLowerCase())) privacy.remember(f.name, 'label')
       const count = inventoryQuestion.test(question) ? ' Total saved sessions: ' + inventory.sessions.length + '.' : ''
       const system = instructions + '\nCurrent saved candidates: ' + JSON.stringify(entries) + count + this.persona()
-      const input = message('user', untrustedText(question).text)
-      const { messages } = fitContext(system, [...this.history, input], [], inner.capabilities?.maxContext ?? 32_000)
+      // Images go before the question's text, as in the device chat.
+      const input: ChatMessage = { role: 'user', parts: [...images, { type: 'text', text: untrustedText(question).text }] }
+      // History keeps the last few images (agent/loop.ts); older ones become a text placeholder. A copy:
+      // the stored history only changes once this question is answered.
+      const sending = { messages: [...this.history, input].map(m => ({ ...m, parts: [...m.parts] })) }
+      capImages(sending)
+      const { messages } = fitContext(system, sending.messages, [], inner.capabilities?.maxContext ?? 32_000)
       const result = await safeProvider(inner, { privacy }).turn({
         system, messages, tools: [], signal: controller.signal, ...chatProgress(this.progress), meta: { source: 'workspace' }
       })
@@ -228,7 +250,7 @@ export class WorkspaceChat {
         }
       }
       const answer = [text.slice(0, 6000), ...devices.map(d => d.name + ' — ' + d.question)].join('\n')
-      this.history = [...this.history, input, message('assistant', answer)].slice(-2 * MAX_EXCHANGES)
+      this.history = [...sending.messages, message('assistant', answer)].slice(-2 * MAX_EXCHANGES)
       if (devices.length) this.previous = devices.map(d => d.sessionId)
       return { text, devices }
     } finally {

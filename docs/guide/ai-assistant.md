@@ -86,7 +86,7 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 - **Explain output:** select text in the terminal, right-click › **Explain this output**. Netaira sends whole lines (so a selection that starts after a secret's keyword is still redacted), with terminal escapes removed.
 - **Ask your own question about output.** Choose **Attach command output** below the message box. It captures the command selected with prompt navigation, or the most recent completed command. Review the command name, type your question and choose **Send**. You can remove or replace the attachment before sending.
 - **Ask about a block:** the command block toolbar's **Ask AI about this block**, or the terminal's right-click menu.
-- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. See [Images](#images).
+- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. This works in the device and workspace conversations alike. See [Images](#images).
 
 ### Images
 
@@ -95,10 +95,11 @@ Use images for what the terminal can't show: a device's web GUI, a topology diag
 - **Text in an image is not masked.** Hostnames, IP addresses and configuration in a screenshot reach the provider as they are, unlike typed text and device output. The note under the thumbnails says so. Crop what you don't want to send, or use a model on this machine.
 - **Prepared on this machine.** An image is scaled so its long side is at most 1,568 px and re-encoded (PNG, or JPEG when that is much smaller, for photos), which also removes EXIF and location data. At most 2 MB each after that.
 - **Models that read images:** Anthropic, OpenAI and Gemini models, and Ollama models whose server lists "vision" (the model picker shows it). ChatGPT and GitHub Copilot sign-in don't take images. With any other model the question is refused before anything is sent ("… can't read images. Pick a model that can, or remove the image."); the message box says so before you send when it can tell. A conversation that already has images is refused the same way after you switch to such a model; start a new conversation to go on without them.
-- **History.** Images stay in the tab's conversation, so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
+- **Where a drop goes.** Images dropped on the panel go to the conversation on screen: the device conversation, or the **Workspace** one (a drop never switches away from it). Dropped while a capture is showing, they go to the device conversation, or to the workspace one when no session is open.
+- **History.** Images stay in the conversation (the tab's, or the workspace's), so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
 - **Budgets** count an image by its size in pixels (one token per 28×28 px patch, so at most 3,136 at the 1,568 px limit), never by its file size.
 - **What left this machine** stores a placeholder for each image (type, size, bytes, SHA-256), never the image.
-- A team policy can turn images off (`assistantImages: false`). Images aren't available in the workspace and capture chats yet.
+- A team policy can turn images off (`assistantImages: false`), in every conversation. Images aren't available in the capture chat yet.
 
 With no model connected, `@ai` and Explain open the panel at setup and keep the question; it is sent once a model is connected.
 
