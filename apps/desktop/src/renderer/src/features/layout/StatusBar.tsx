@@ -225,9 +225,8 @@ export function StatusBar(): React.JSX.Element {
           <TabPlatformChip tab={tab} />
         </span>
       ) : (
-        <span className="flex items-center gap-1.5">
-          Empty pane · <Kbd keys={sc('session.switcher') ?? 'Mod+P'} /> to connect
-        </span>
+        // The pane's own launcher already says how to connect (with the same keys): the bar just names the state.
+        <span className="flex items-center gap-1.5 text-fg-subtle">No connection</span>
       )}
       <span className="flex-1" />
       {/* Groups with a hairline between them (styles.css .status-group): activity, the live session, views, safety. */}
