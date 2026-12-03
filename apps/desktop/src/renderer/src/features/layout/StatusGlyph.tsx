@@ -43,7 +43,8 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
       case 'reconnecting':
         return <RefreshCw className="size-3.5 animate-spin text-warn [animation-duration:1.6s] motion-reduce:animate-none" />
       case 'config':
-        return <span className="rounded-sm bg-warn-soft px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-warn">CFG</span>
+        // Review F06: the status-bar size, no extra tracking; it fades in as the mode starts.
+        return <span className="animate-fade-in rounded-sm bg-warn-soft px-1 text-2xs font-semibold leading-[14px] text-warn">CFG</span>
       case 'unknown':
         return <ShieldOff className="size-3.5 text-warn" />
       case 'bell':

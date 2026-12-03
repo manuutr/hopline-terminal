@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
-import { Button, Kbd, Tooltip } from '../../design'
+import { Button, Kbd, Tooltip, cn } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
-import { elapsed, useSignals } from './liveness'
+import { useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
 
@@ -86,28 +86,39 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const lost = tab.state === 'down' || retry !== null
   const connecting = !lost && (tab.state === 'connecting' || tab.state === 'reconnecting')
   const steps = v?.steps ?? []
-  const detail = /authentication failed/i.test(tab.detail ?? '') && session
-    ? 'Authentication failed for ' + (session.username ? session.username + '@' : '') + session.name + '. Check the credentials or the device’s AAA configuration.'
-    : tab.detail?.split('; retry in')[0]
+  // Terse state, detail in the tooltip (review F21): the host sends the reason only, the countdown
+  // comes from `retryAt`/`retryWait` (one source, shown here and nowhere else).
+  const auth = /authentication failed/i.test(tab.detail ?? '') && session
+  const detail = auth ? 'Authentication failed for ' + (session.username ? session.username + '@' : '') + session.name : tab.detail
+  const detailHint = auth ? detail + '. Check the credentials or the device’s AAA configuration.' : detail
+  const wait = v?.retryWait ? v.retryWait / 1000 : retry || 1
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
+  // State text cross-fades as it changes (connecting → connected → lost): keyed, so each new text
+  // fades in. Opacity only, never inside the xterm canvas. TODO(batch1): a shared crossfade token.
+  const fadeIn = 'animate-fade-in'
   return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     <StatusDot state={tab.state} />
     {lost ? <>
-      <span className="min-w-0 flex-1 truncate" title={detail}><strong className="font-medium text-fg">{retry !== null ? 'Connection lost' : 'Disconnected'}</strong> · {detail}</span>
-      {retry !== null && <span className="inline-flex items-center gap-1 whitespace-nowrap"><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / Number(/retry in (\d+)s/.exec(tab.detail ?? '')?.[1] || retry || 1)) + ' 100'} transform="rotate(-90 8 8)" /></svg>Retry in {retry}s</span>}
+      <span key={retry !== null ? 'retry' : 'down'} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
+        {retry !== null
+          ? <strong data-retry className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-fg"><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>Reconnecting in {retry}s</strong>
+          : <strong className="shrink-0 font-medium text-fg">Disconnected</strong>}
+        {detail && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
+      </span>
       <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
       {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
       <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
     </> : <>
-      {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane. */}
-      {session && <span className="flex h-5 shrink-0 items-center rounded-md bg-hover px-1.5 font-mono uppercase text-fg-muted">{session.protocol}</span>}
-      {session && <span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span>}
+      {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
+          is cut at its end, the full name in the tooltip. */}
+      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 font-mono text-fg-muted">{session.protocol}</span>}
+      {session && <Tooltip label={session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span></Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
-      </> : <Tooltip label={steps.join(' → ')}><span className="hidden min-w-0 truncate @min-[300px]/strip:block" role="status">{status}</span></Tooltip>}
+      </> : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
       <span className="ml-auto flex min-w-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
@@ -118,7 +129,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           </Tooltip>
         )}
         {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
-        <Tooltip label="Session uptime"><span className="shrink-0 font-mono tabular-nums">{v?.connectedAt ? elapsed(now - v.connectedAt) : ''}</span></Tooltip>
+        {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
         {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>
     </>}

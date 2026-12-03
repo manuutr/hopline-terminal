@@ -58,13 +58,14 @@ export function Launcher({
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
     <div className="@container/launcher flex h-full w-full overflow-auto bg-term" data-launcher="">
-      <div className={cn('w-full max-w-[680px] animate-workspace-in', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
+      <div className={cn('mx-auto w-full max-w-[680px] animate-workspace-in', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
         {privacyFirst && <FirstRun lead />}
         {!compact && (
           <div className="mb-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <SquareTerminal aria-hidden className="size-5 shrink-0 text-accent" />
-              <h2 className="mr-auto text-lg font-semibold tracking-tight text-fg">Connect to a session</h2>
+              {/* TODO(batch1): text-title (17/22, page headings only); text-base is the nearest existing step. */}
+              <h2 className="mr-auto text-base font-semibold text-fg">Connect to a session</h2>
               <Button size="sm" variant="secondary" onClick={showWorkspaceChat}><MessageSquare />Ask assistant</Button>
               <Button size="sm" variant="ghost" onClick={showOverview}><PanelsTopLeft />Session overview</Button>
             </div>
@@ -161,10 +162,9 @@ export function Launcher({
                   <span className="truncate">{quick ? `Add host ${q.trim()}…` : 'New host…'}</span>
                 </Command.Item>
                 {!q && (
-                  <Command.Item value="import sessions" onSelect={() => openImport()} className={commandRow}>
+                  <Command.Item value="import sessions" keywords={['securecrt', 'mobaxterm', 'putty', 'ssh_config', 'csv', 'netbox']} onSelect={() => openImport()} className={commandRow}>
                     <Import />
                     <span className="truncate">Import sessions…</span>
-                    <span className="ml-auto truncate pl-2 text-2xs text-fg-subtle">SecureCRT, MobaXterm, PuTTY, ssh_config, CSV, NetBox</span>
                   </Command.Item>
                 )}
               </Command.Group>
@@ -172,9 +172,6 @@ export function Launcher({
           </Command.List>
         </Command>
         <div className="mt-1 flex flex-wrap border-t border-line pt-2 items-center gap-x-4 gap-y-1.5 text-2xs text-fg-subtle">
-          <span className="flex items-center gap-1.5">
-            <Kbd keys="Enter" /> select
-          </span>
           <span className="flex items-center gap-1.5">
             <Kbd keys={sc('session.switcher') ?? 'Mod+P'} /> go to session
           </span>

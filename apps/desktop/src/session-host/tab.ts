@@ -31,6 +31,17 @@ const NOTICE_QUIET_MS = 150
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, '')
 /** Keys typed while a paced paste runs are held (and sent after it) up to this many characters. */
 const MAX_HELD = 4096
+/** A folded capture that returned without the prompt back (timeout, cap) unfolds after this long at most. */
+const FOLD_MAX_MS = 30_000
+
+/** The one line a folded backup capture leaves in the terminal (review F20). */
+export function foldSummary(r: { status: string; output: string } | undefined): string {
+  if (!r || r.status !== 'ok') return `Running config not captured for backup (${r?.status ?? 'error'})`
+  const text = cleanTerminalText(r.output).replace(/\r/g, '').replace(/^\n+|\n+$/g, '')
+  const n = text ? text.split('\n').length : 0
+  return `Running config captured for backup (${n} ${n === 1 ? 'line' : 'lines'})`
+}
+
 const DIM = (s: string) => `\r\n\x1b[2m[netaira] ${s}\x1b[0m\r\n`
 
 /** Port-like object (Electron's MessagePortMain in the host, a fake in tests). */
@@ -234,7 +245,12 @@ export class HostTab implements ExecTarget {
       delete this.vitals.echoRtt
       delete this.vitals.sampledAt
     }
-    if (state !== 'reconnecting') delete this.vitals.retryAt
+    // The connection dropped during a folded capture: say so instead of folding what comes next.
+    if (state !== 'connected') this.endFold()
+    if (state !== 'reconnecting') {
+      delete this.vitals.retryAt
+      delete this.vitals.retryWait
+    }
     this.publishVitals()
     this.detail = detail
     this.hooks.state(dropped ? { ...this.info(), dropped: true } : this.info())
@@ -446,6 +462,7 @@ export class HostTab implements ExecTarget {
       this.lock?.onInterrupt()
       this.modem?.cancel('The connection closed')
       if (this.disposed) return
+      this.endFold()
       this.logger?.note(`disconnected: ${reason ?? 'closed'}`)
       const { text, deliberate } = closeKind(reason, Date.now() - this.lastUserInput)
       if (text && !deliberate && this.spec.settings.autoReconnect) this.scheduleReconnect(text, true)
@@ -464,10 +481,14 @@ export class HostTab implements ExecTarget {
       this.setState('down', reason)
       return
     }
+    const first = this.retry === 0
     const wait = BACKOFF[this.retry++]!
-    this.output(DIM(`${reason}. Reconnecting in ${wait}s… (Ctrl-C to cancel)`))
+    // One line in the terminal per outage (review F21); the countdown lives in the pane's strip
+    // only, from `retryAt` (and `retryWait` for its ring), never parsed out of the detail text.
+    if (first) this.output(DIM(`Connection lost: ${reason}. Reconnecting… (Ctrl-C to cancel)`))
+    this.vitals.retryWait = wait * 1000
     this.vitals.retryAt = Date.now() + wait * 1000
-    this.setState('reconnecting', `${reason}; retry in ${wait}s`, dropped)
+    this.setState('reconnecting', reason, dropped)
     this.retryTimer = setTimeout(() => void this.connect().catch(() => {}), wait * 1000)
   }
 
@@ -517,18 +538,22 @@ export class HostTab implements ExecTarget {
     const nl = text.lastIndexOf('\n')
     this.line = (nl >= 0 ? text.slice(nl + 1) : this.line + text).slice(-400)
     this.seeEcho(text)
-    this.output(text)
+    this.output(text, !!this.fold)
     this.pacer.output(text)
+    // A folded capture that already returned ends once the device shows its prompt again.
+    if (this.fold?.summary != null && this.atPrompt()) this.endFold()
   }
 
   /** Device output (or our own status lines) → log, taps, tail, renderer. */
-  private output(text: string): void {
+  private output(text: string, folded = false): void {
     if (!text || this.disposed) return
-    this.logger?.write(text)
+    if (!folded) this.logger?.write(text)
     this.tail = (this.tail + text).slice(-TAIL_CHARS)
     this.lastOutput = Date.now()
     if (this.firstOutput.length < FIRST_OUTPUT_CHARS) this.firstOutput = (this.firstOutput + text).slice(0, FIRST_OUTPUT_CHARS)
     for (const tap of this.taps) tap(text)
+    // Folded (a backup on this tab): the executor's tap has it; the terminal and the log do not.
+    if (folded) return
     this.batch += text
     // Coalesce bursts into ~8 ms batches to keep message overhead low. After a quiet spell (an echo,
     // a prompt) the batch goes on the next turn of the event loop instead: waiting 8 ms there only
@@ -565,6 +590,65 @@ export class HostTab implements ExecTarget {
     const now = Date.now()
     const ident = (this.transport as { serverIdent?: string } | null)?.serverIdent
     return { sshServerVersion: ident, banner: this.firstOutput, tail: this.tail, quietMs: now - this.lastOutput, idleMs: now - this.lastUserInput }
+  }
+
+  /**
+   * A folded capture (review F20): device bytes go to the taps and the tail only, until the
+   * command is over and the device shows its prompt again. `summary` is set once the command
+   * returned; Netaira's own lines (notices, "Session closed") are never folded.
+   */
+  private fold: { command: string; summary: string | null; timer?: NodeJS.Timeout } | null = null
+
+  /** The device's current line is an idle prompt (nothing typed after it). */
+  private atPrompt(): boolean {
+    const p = promptState(this.line, this.spec.session.platform)
+    return p.mode !== 'unknown' && !p.pending.trim()
+  }
+
+  /**
+   * Run a backup capture on this tab with its output folded (review F20): the running config, with
+   * its community strings and keys, never reaches the terminal, its scrollback or the session log.
+   * The prompt the user saw stays on screen; afterwards the command, one dim summary line and the
+   * prompt again are written in its place. A capture that stops early (timeout, cap, cancel) stays
+   * folded until the prompt is back, so the rest of the config never streams in either; the
+   * connection dropping, or FOLD_MAX_MS without a prompt, ends it.
+   */
+  async folded<R extends { status: string; output: string; hostname?: string }>(command: string, run: () => Promise<R>): Promise<R> {
+    if (this.fold) return run()
+    // Anything already batched for the window goes first, so nothing before the command is lost.
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer)
+      this.flush()
+    }
+    const fold: NonNullable<HostTab['fold']> = { command, summary: null }
+    this.fold = fold
+    let r: R | undefined
+    try {
+      r = await run()
+      return r
+    } finally {
+      if (this.fold === fold) {
+        // Refused before anything was typed (no idle prompt): nothing to fold, nothing to say.
+        const typed = !!r && (r.status === 'ok' || r.hostname !== undefined)
+        if (!typed) this.fold = null
+        else {
+          fold.summary = foldSummary(r)
+          if (this.atPrompt() || !this.connected) this.endFold()
+          else fold.timer = setTimeout(() => this.endFold(), FOLD_MAX_MS)
+        }
+      }
+    }
+  }
+
+  /** The fold is over: the command, its one summary line, and the prompt when the device shows one. */
+  private endFold(): void {
+    const f = this.fold
+    if (!f) return
+    this.fold = null
+    clearTimeout(f.timer)
+    if (this.disposed) return
+    const summary = f.summary ?? 'Running config not captured for backup (the connection closed)'
+    this.output(`${f.command}\r\n\x1b[2m[netaira] ${summary}\x1b[0m\r\n${this.atPrompt() ? this.line : ''}`)
   }
 
   addTap(fn: (t: string) => void): () => void {

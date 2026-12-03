@@ -56,7 +56,7 @@ function SessionOverview(): React.JSX.Element {
             if (tab) useUi.getState().activate(tab.tabId)
             else focusOrOpen(session)
           }}>
-            <span className="w-12 shrink-0 rounded border border-line-strong py-0.5 text-center font-mono text-2xs uppercase text-fg-muted">{session.protocol}</span>
+            <span className="w-12 shrink-0 rounded-sm border border-line-strong py-0.5 text-center font-mono text-2xs text-fg-muted">{session.protocol}</span>
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-fg">{tab?.title ?? session.name}</span>
               <span className="block truncate font-mono text-2xs text-fg-muted">{session.host}{session.protocol !== 'serial' && ' · ' + session.port}</span></span>
             {folder && <span title={folder} className="hidden w-[24%] min-w-0 items-center gap-1.5 text-xs text-fg-muted @[570px]:flex"><Folder aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{folder}</span></span>}

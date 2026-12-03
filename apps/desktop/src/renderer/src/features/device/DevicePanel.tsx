@@ -86,7 +86,7 @@ export function DevicePanel(): React.JSX.Element {
         {view === 'notes' && session ? (
           <Notes sessionId={session.id} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
         ) : !tab || !connected ? (
-          <p className="text-fg-muted">Connect to a device to read its neighbors, check a change or watch a command.</p>
+          <p className="text-fg-muted">Connect to use the device tools.</p>
         ) : view === 'neighbors' ? (
           <Neighbors tabId={tab.tabId} session={session?.name ?? ''} />
         ) : view === 'check' ? (
@@ -214,9 +214,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   const before = plan.before
   return (
     <div className="space-y-3">
-      <p className="text-xs text-fg-muted">
-        {before ? 'Make your change in the terminal, then compare.' : 'Take a snapshot before you change this device, then compare after.'} Read-only commands, run on this tab and kept in memory until Netaira quits.
-      </p>
+      <p className="text-xs text-fg-muted">{before ? 'Make your change, then compare.' : 'Snapshot, make your change, then compare.'}</p>
       <ul aria-label="Checks" className="space-y-0.5">
         {plan.checks.map((c) => {
           const b = before?.checks.find((x) => x.id === c.id)
@@ -249,7 +247,9 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardBefore(tabId)}>Discard</Button>
           </>
         ) : (
-          <Button variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
+          <Tooltip label="Read-only commands on this tab. Kept in memory until Netaira quits.">
+            <Button variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
+          </Tooltip>
         )}
       </div>
       <Status tabId={tabId} />
@@ -345,7 +345,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
   const start = (inTab = false) => canStart && void startWatch(tabId, command.trim(), interval, inTab)
   return (
     <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), start())}>
-      <p className="text-xs text-fg-muted">Run a show command again every few seconds and see what changed. It runs on a second connection to this device, so your terminal stays quiet, and stops after an hour.</p>
+      <p className="text-xs text-fg-muted">Repeats a show command and marks what changed. Stops after an hour.</p>
       <label className="block space-y-1">
         <span className="text-xs font-medium text-fg-muted">Show command</span>
         <Input value={command} maxLength={512} spellCheck={false} className="w-full font-mono" placeholder="e.g. show interfaces Gi1/0/1 | include rate|errors" onChange={(e) => setCommand(e.target.value)} />
@@ -357,7 +357,13 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
         </Select>
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={!canStart}>Start watching</Button>
+        {/* Review F02: a disabled start says why. TODO(batch1): Button disabledReason. */}
+        <Tooltip label={canStart ? 'Runs on a second connection, so your terminal stays quiet' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>
+          <span className="inline-flex">
+            <Button type="submit" variant="primary" size="sm" disabled={!canStart} aria-describedby={canStart ? undefined : 'watch-start-why'}>Start watching</Button>
+          </span>
+        </Tooltip>
+        {!canStart && <span id="watch-start-why" className="sr-only">{busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}</span>}
         {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
       <Status tabId={tabId} />

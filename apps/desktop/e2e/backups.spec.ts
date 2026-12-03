@@ -116,3 +116,33 @@ test('R2: a session without a tab is backed up over a background connection; fol
   // Focus moving around never scrolls the window sideways.
   expect(await page.evaluate(() => [scrollX, document.documentElement.scrollLeft, document.body.scrollLeft, document.getElementById('root')!.scrollLeft])).toEqual([0, 0, 0, 0])
 })
+
+test('F20: a backup from a connected tab never prints the running config into it', async ({ hop }) => {
+  const { page } = hop
+  // SSH with a stored credential: the background connection is used, the tab is never typed at.
+  await hop.connect('core-sw1')
+  const ssh = await hop.termText()
+  await page.getByRole('tab', { selected: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await expect(page.getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
+  expect(await hop.termText()).toBe(ssh)
+
+  // Telnet signs in at the device, so no background connection: the capture runs on the tab,
+  // folded into one line. The config (with its community string and tacacs key) never shows.
+  await treeRow(page, 'core-sw1 (telnet)').first().dblclick()
+  await expect.poll(hop.termText).toMatch(/Username:\s*$/)
+  await page.locator('.xterm').first().click()
+  await page.keyboard.type('admin\r')
+  await expect.poll(hop.termText).toMatch(/Password:\s*$/)
+  await page.keyboard.type('admin\r')
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await page.getByRole('tab', { selected: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await expect(page.getByText(/Backed up core-sw1 \(telnet\)/).first()).toBeVisible({ timeout: 30_000 })
+  await expect.poll(hop.termText).toMatch(/show running-config\s+\[netaira\] Running config captured for backup \(\d+ lines\)\s+core-sw1#\s*$/)
+  expect(await hop.termText()).not.toMatch(/snmp-server community|key 7 104D000A0618|Building configuration/)
+  // The tab still works as usual afterwards.
+  await page.locator('.xterm').first().click()
+  await page.keyboard.type('show clock\r')
+  await expect.poll(hop.termText).toMatch(/show clock[\s\S]*core-sw1#\s*$/)
+})

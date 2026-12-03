@@ -3,6 +3,8 @@ import { ConnectionDetails } from './ConnectionDetails'
 import { providerLabel } from '../ai/setup-parts'
 import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
+import { READ_ONLY_COPY, ReadOnlyConfirm, readOnlyStateText, useReadOnlyToggle } from '../ai/read-only-toggle'
+import { useActivityList } from '../activity/store'
 import { FocusedVitals } from '../liveness/StatusVitals'
 import { ArrowUpCircle, Laptop, Loader2, Lock, LockOpen, Network, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert } from 'lucide-react'
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
@@ -16,7 +18,6 @@ import { detectedText, openSetPlatform, useTabPlatform } from '../sessions/Platf
 import { openSettings } from '../../lib/settings-nav'
 import { openUnlock } from '../vault/UnlockDialog'
 import { useShortcutMap } from '../../lib/actions'
-import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { useTrust } from '../trust/store'
 import { localOnlySource, localOnlyTooltip } from '@shared/local-only'
 import { isRunning, useFleet } from '../fleet/store'
@@ -171,8 +172,9 @@ export function StatusBar(): React.JSX.Element {
   const filesOpen = useFiles((s) => s.open)
   const deviceOpen = useDevice((s) => s.open)
   const focusedTab = useUi(activeTab)
-  const { settings, vault, sessions, quick } = useUi()
-  const readOnlyLocked = useTrust((s) => s.policy.locks.readOnly)
+  const { settings, vault, sessions, quick, aiOpen } = useUi()
+  // The "needs you" pill scales in when its count leaves zero (keyed: it remounts only then).
+  const needsYou = useActivityList().needs.length > 0
   const policyLocalOnly = useTrust((s) => s.policy.locks.assistantLocalOnly)
   const policyName = useTrust((s) => (s.policy.state === 'active' ? s.policy.name : null))
   // Shown while a rule keeps the assistant on-device (main enforces it; this only says so).
@@ -191,20 +193,20 @@ export function StatusBar(): React.JSX.Element {
     try { await writeClipboard(address); toast.success('Connection address copied') }
     catch (err) { notifyError('Could not copy the connection address', err) }
   }
-  const toggleReadOnly = async () => {
-    if (!settings) return
-    if (readOnlyLocked) return void toast.info('Read-only mode is managed by policy', { description: 'Your administrator turned it on. Ask them to change it.' })
-    try { useUi.getState().setSettings(await window.netaira.settings.update({ aiReadOnly: !settings.aiReadOnly })) }
-    catch (err) { notifyError('Could not change read-only mode', err) }
-  }
-  const model = settings?.aiConfigured ? providerLabel(settings) : null
+  // Review F01: the shared read-only flow (features/ai/read-only-toggle): tightening is one click and
+  // a toast, loosening asks in a popover anchored to this control.
+  const ro = useReadOnlyToggle()
+  // Review F18: the model shows here only while the assistant panel (which names it) is closed.
+  const model = settings?.aiConfigured && !aiOpen ? providerLabel(settings) : null
   return (
     <div className="status-bar flex h-6 shrink-0 items-center gap-3 bg-app px-2 text-2xs text-fg-subtle">
       {tab && session ? (
-        <span className="flex items-center gap-1.5">
-          <ConnectionDetails tab={tab} name={session.name} />
+        <span className="flex min-w-0 items-center gap-1.5">
+          {/* The name lives in the pane's strip (one home): here the state dot opens the details,
+              the address copies. A launcher pane in focus names the session it describes. */}
+          <ConnectionDetails tab={tab} name={session.name} compact={!fallback && tab.state === 'connected'} />
           {fallback && <span>(other pane)</span>}
-          <Tooltip label="Copy address" side="top">
+          <Tooltip label={'Copy ' + address} side="top">
             <button className={cn(item, 'min-w-0 shrink font-mono')} aria-label={'Copy connection address ' + address} onClick={() => void copyAddress()}><span className="min-w-0 truncate">{address}</span></button>
           </Tooltip>
           {tab.logPath && (
@@ -223,7 +225,8 @@ export function StatusBar(): React.JSX.Element {
       <span className="flex-1" />
       {/* Groups with a hairline between them (styles.css .status-group): activity, the live session, views, safety, commands. */}
       <span className="status-groups flex min-w-0 items-center">
-      <span className="status-group"><ActivityStatus className={item} /></span>
+      {/* TODO(batch1): a dedicated scale-in token; pop-in is the nearest existing one. */}
+      <span key={needsYou ? 'needs' : 'quiet'} className={cn('status-group', needsYou && 'animate-pop-in')}><ActivityStatus className={item} /></span>
       <span className="status-group">
       {focusedTab && <FocusedVitals tab={focusedTab} />}
       {model && (
@@ -285,30 +288,26 @@ export function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
       {settings && (
-        // One control (review: the icon toggled, the word beside it opened Settings). A click turns
-        // read-only mode on or off; the tooltip names where the setting lives. Locked by policy, it
-        // changes nothing and says so.
-        <Tooltip
-          label={
-            readOnlyLocked
-              ? `${READ_ONLY_ON} Managed by policy.`
-              : `${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF} Click to turn it ${settings.aiReadOnly ? 'off' : 'on'}. Also in Settings → Assistant → Read-only mode.`
-          }
-          side="top"
-        >
-          <button
-            data-testid="read-only-status"
-            data-managed={readOnlyLocked || undefined}
-            aria-label={`Read-only mode: ${settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}`}
-            aria-pressed={settings.aiReadOnly}
-            aria-disabled={readOnlyLocked || undefined}
-            onClick={() => void toggleReadOnly()}
-            className={cn(item, settings.aiReadOnly ? 'text-accent hover:text-accent' : 'text-warn hover:text-warn', readOnlyLocked && 'cursor-default')}
-          >
-            {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
-            {settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}
-          </button>
-        </Tooltip>
+        // One switch (review F01): on means the assistant can propose changes. Locked by policy, it
+        // changes nothing and says so. Without room, the icon stays and the tooltip names the state.
+        <ReadOnlyConfirm state={ro} side="top">
+          <Tooltip label={`${readOnlyStateText(ro.readOnly)}. ${ro.hint}${ro.locked ? '' : ' Also in Settings → Assistant → Read-only mode.'}`} side="top" disabled={ro.confirming}>
+            <button
+              type="button"
+              data-testid="read-only-status"
+              data-managed={ro.locked || undefined}
+              role="switch"
+              aria-checked={!ro.readOnly}
+              aria-label={READ_ONLY_COPY.label}
+              aria-disabled={ro.locked || undefined}
+              onClick={() => (ro.locked ? void toast.info('Read-only mode is managed by policy', { description: 'Your administrator turned it on. Ask them to change it.' }) : ro.toggle())}
+              className={cn(item, ro.readOnly ? 'text-accent hover:text-accent' : 'text-warn hover:text-warn', ro.locked && 'cursor-default', ro.confirming && 'bg-hover')}
+            >
+              {ro.readOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
+              <span className="max-[1000px]:hidden">{readOnlyStateText(ro.readOnly)}</span>
+            </button>
+          </Tooltip>
+        </ReadOnlyConfirm>
       )}
       </span>
       <span className="status-group max-[1000px]:hidden">

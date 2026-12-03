@@ -69,8 +69,9 @@ const sep = menuSeparator
 /** Folder and section chevrons: a quarter turn over 150 ms (PREMIUM-POLISH: collapsibles). */
 const chevronMotion = 'transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out-quint)]'
 /** A hover-revealed row action (connect in split, more): a 20 px square on the row's patch. */
+// Review F27: a 20 px face with a 24 px hit area (the ::after reaches 2 px past every edge).
 const rowAction =
-  'relative flex size-5 items-center justify-center rounded-sm text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5'
+  "relative flex size-5 items-center justify-center rounded-sm text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active [&_svg]:size-3.5 after:absolute after:-inset-0.5 after:content-['']"
 
 /** Pointer events that start on a row's hover actions are theirs, not the row's (select, drag, connect). */
 const fromRowActions = (e: React.SyntheticEvent): boolean => !!(e.target as Element).closest?.('[data-row-actions]')
@@ -774,7 +775,8 @@ export function SessionTree(): React.JSX.Element {
     }
     const rowCls = cn(
       'group relative flex h-7 w-full cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-left text-sm outline-none',
-      'focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring transition-colors duration-[var(--dur-fast)]',
+      // Review F27: rows take the 2 px inset ring. TODO(batch1): the ring width token.
+      'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring transition-colors duration-[var(--dur-fast)]',
       // Selected: the bg-active pill; the twin of the row you are on a quieter step.
       twin ? 'bg-hover text-fg' : isSel ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
       dropHere && drop.zone === 'inside' && (drop.valid ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'ring-1 ring-inset ring-danger/60'),
@@ -874,6 +876,7 @@ export function SessionTree(): React.JSX.Element {
               {...common}
               onClick={(e) => !suppressClick.current && !fromRowActions(e) && selectRow(r, e)}
               onDoubleClick={(e) => !fromRowActions(e) && openSession(s)}
+              // A session arriving in Recent slides and fades in (mount only). TODO(batch1): a list-enter token.
               className={rowCls}
               style={{ paddingLeft: pad + 14 }}
             >
@@ -882,11 +885,8 @@ export function SessionTree(): React.JSX.Element {
               {label ?? (
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
                   <span aria-hidden className="contents">
-                    {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : (
-                      <span className="inline-flex min-w-0">
-                        <span className="truncate">{s.name.slice(0, -3)}</span><span className="shrink-0">{s.name.slice(-3)}</span>
-                      </span>
-                    )}
+                    {/* Review F22: cut at the end; the row's tooltip has the whole name. */}
+                    {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : <span className="truncate">{s.name}</span>}
                   </span>
                   <span data-tree-label className="sr-only">{s.name}</span>
                   {why && <Marked className={cn('truncate text-2xs text-fg-subtle', why.mono && 'font-mono')} parts={why.parts} />}
@@ -908,9 +908,11 @@ export function SessionTree(): React.JSX.Element {
                       <TagChip tag={hitTag} words={words} />
                     </span>
                   )}
-                  {r.section === 'recent' && !!s.lastConnectedAt && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{elapsed(Date.now() - s.lastConnectedAt)} ago</time>}
+                  {/* Review F29: an open session shows no age (its dot says it is live); under a minute is "just now". */}
+                  {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{Date.now() - s.lastConnectedAt < 60_000 ? 'just now' : elapsed(Date.now() - s.lastConnectedAt) + ' ago'}</time>}
                   <SessionStatus tabs={live} />
-                  <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
+                  {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
+                  <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
                   {!ghost && (
                     // Pointer shortcuts over the badge area, on an opaque patch so nothing shifts. Hidden
                     // from the tree's accessible names; Alt+Enter and the context menu key are the keyboard way.

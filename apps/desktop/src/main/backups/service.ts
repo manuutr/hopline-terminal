@@ -22,7 +22,8 @@ export interface BackupDeps {
     tabsOf(sessionId: string): AgentTab[]
     /**
      * The multi-device background connection (stored credentials only, no prompts, no reconnect,
-     * no window). Used when the session has no connected tab; always closed after the capture.
+     * no window). Preferred even when a tab is connected (it keeps the config out of the user's
+     * terminal); always closed after the capture.
      */
     openBackground?(sessionId: string, signal?: AbortSignal): Promise<AgentTab>
     close?(tabId: string): void
@@ -111,7 +112,7 @@ export class BackupService {
   }
 
   /** Run the platform's backup command on a connected tab of the session. Audits failures. */
-  private async capture(sessionId: string, why: string, owner?: unknown, accept?: string): Promise<Capture> {
+  private async capture(sessionId: string, why: string, owner?: unknown, accept?: string, viaTab = false): Promise<Capture> {
     const s = this.d.repo.getSession(sessionId)
     if (!s) return { ok: false, result: { sessionId, sessionName: '(deleted)', outcome: 'skipped', reason: 'the session no longer exists' } }
     const fail = (outcome: 'failed' | 'skipped', reason: string): Capture => ({ ok: false, result: { sessionId, sessionName: s.name, outcome, reason } })
@@ -131,8 +132,24 @@ export class BackupService {
     // A request from a window only uses that window's tabs; another window's tab is not its to drive.
     const tabs = this.d.host.tabsOf(sessionId).filter((t) => owner === undefined || !!this.d.host.ownedBy?.(t.tabId, owner))
     if (!tabs.length) return this.captureInBackground(s, v.command, platform, why, accept)
+    // A connected tab is the user's working terminal (review F20): the background connection goes
+    // first whenever the session allows one, so the configuration never scrolls through it. Only a
+    // session that can't (telnet, serial, quick connect, no stored credentials) uses the tab, and
+    // there the output is folded into one summary line.
+    let tabWhy = why
+    // Only with a stored credential or the SSH agent: a session signed in with a typed password
+    // would only add a failed login on the device (and count toward an AAA lockout).
+    const signsInAlone = !!s.credentialId || !!s.options?.ssh?.useAgent
+    if (!viaTab && signsInAlone && !this.backgroundRefusal(s)) {
+      const bg = await this.captureInBackground(s, v.command, platform, why, accept, true)
+      if (bg?.ok) return bg
+      // It didn't connect, or it reached the device but got nothing to store (a stored login that
+      // lands at ">" while the user's tab is enabled, a timeout): the user's tab, folded. The
+      // background attempt's own failure is already audited by finish().
+      tabWhy = `${why}, on the open tab (background connection: ${bg ? (bg.result.reason ?? bg.result.outcome) : 'could not connect'})`
+    }
     const st = this.d.settings()
-    const opts = { timeoutMs: Math.max(st.commandTimeoutMs, MIN_TIMEOUT_MS), capBytes: Math.max(st.outputCapBytes, MIN_CAP_BYTES) }
+    const opts = { timeoutMs: Math.max(st.commandTimeoutMs, MIN_TIMEOUT_MS), capBytes: Math.max(st.outputCapBytes, MIN_CAP_BYTES), fold: 'backup' as const }
     let last: Awaited<ReturnType<TabControl['exec']>> | null = null
     let tab = tabs[0]!
     for (const t of tabs) {
@@ -140,10 +157,11 @@ export class BackupService {
       last = await this.d.host.exec(t, v.command, 'read', opts)
       if (!(last.status === 'error' && /not connected/.test(last.error ?? ''))) break
     }
-    const c = this.finish(s, v.command, platform, why, tab, last!, false, await this.ranAt(tab, last!), accept)
+    const c = this.finish(s, v.command, platform, tabWhy, tab, last!, false, await this.ranAt(tab, last!), accept)
     // The tab shows another device (a hop, or a rename the tab can't tell apart): the background
     // connection goes straight to the session's host instead, where the binding is checked again.
-    if (!c.ok && c.otherDevice && !this.backgroundRefusal(s)) return this.captureInBackground(s, v.command, platform, `${why}, the tab shows another device`, accept)
+    // (Only reached when the background connection wasn't tried first: onConnected.)
+    if (!c.ok && c.otherDevice && viaTab && !this.backgroundRefusal(s)) return this.captureInBackground(s, v.command, platform, `${why}, the tab shows another device`, accept)
     return c
   }
 
@@ -172,7 +190,10 @@ export class BackupService {
    * No connected tab: connect in the background like a multi-device run (stored credentials only,
    * never a prompt), run the same guarded read, and always close the connection.
    */
-  private async captureInBackground(s: Session, command: string, platform: PlatformId, why: string, accept?: string): Promise<Capture> {
+  private async captureInBackground(s: Session, command: string, platform: PlatformId, why: string, accept?: string): Promise<Capture>
+  /** `orTab`: a connected tab is there to fall back on; a connection that fails returns null, unaudited. */
+  private async captureInBackground(s: Session, command: string, platform: PlatformId, why: string, accept: string | undefined, orTab: true): Promise<Capture | null>
+  private async captureInBackground(s: Session, command: string, platform: PlatformId, why: string, accept?: string, orTab = false): Promise<Capture | null> {
     const fail = (reason: string, outcome: 'failed' | 'skipped' = 'skipped'): Capture => ({ ok: false, result: { sessionId: s.id, sessionName: s.name, outcome, reason } })
     const refusal = this.backgroundRefusal(s)
     if (refusal) {
@@ -183,6 +204,7 @@ export class BackupService {
     try {
       tab = await this.d.host.openBackground!(s.id)
     } catch (e) {
+      if (orTab) return null
       const reason = `not connected: a background connection failed (${e instanceof Error ? e.message : String(e)})`
       this.audit(s, command, 'refused', `${why}: ${reason}`)
       return fail(reason)
@@ -270,9 +292,9 @@ export class BackupService {
   }
 
   /** Back up one session and store the version unless it is unchanged. */
-  async takeOne(sessionId: string, trigger: BackupTrigger, owner?: unknown, accept?: string): Promise<BackupResult> {
+  async takeOne(sessionId: string, trigger: BackupTrigger, owner?: unknown, accept?: string, viaTab = false): Promise<BackupResult> {
     const why = `config backup (${trigger})`
-    const c = await this.capture(sessionId, why, owner, accept)
+    const c = await this.capture(sessionId, why, owner, accept, viaTab)
     if (!c.ok) return c.result
     const s = c.tab.session
     if (c.accepted)
@@ -386,7 +408,8 @@ export class BackupService {
     const attempt = async (i: number): Promise<BackupResult | undefined> => {
       await new Promise((r) => setTimeout(r, delays[i]))
       if (!this.pending.has(sessionId)) return undefined
-      const r = await this.takeOne(sessionId, 'scheduled')
+      // Pending because the background connection failed: straight to the tab that just connected.
+      const r = await this.takeOne(sessionId, 'scheduled', undefined, undefined, true)
       if (r.outcome === 'saved' || r.outcome === 'unchanged' || i + 1 >= delays.length) {
         this.pending.delete(sessionId)
         if (r.outcome === 'saved') this.d.changed?.()
