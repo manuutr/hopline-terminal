@@ -26,6 +26,22 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
   // Aira listens while the composer has focus and text (one boolean, set only when it flips).
   const [focused, setFocused] = useState(false)
   const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  // The "@ adds devices" hint only while the field is wide enough to keep the placeholder on one
+  // line (second pass): a wrapped placeholder makes an empty composer look two lines tall.
+  const [roomy, setRoomy] = useState(true)
+  const asking = `Ask about ${sessionName}${readOnly ? ' (read-only)' : ''}…`
+  useEffect(() => {
+    const el = input.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    // The full placeholder's width in the field's own font (measured once per text, not per resize).
+    const ctx = document.createElement('canvas').getContext('2d')
+    const cs = getComputedStyle(el)
+    if (ctx) ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+    const need = (ctx?.measureText(`${asking} @ adds devices`).width ?? 300) + 4
+    const ro = new ResizeObserver(([e]) => setRoomy((e?.contentRect.width ?? 0) >= need))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [asking])
   const composer = useDrafts((s) => s.byTab[tabId])
   const draft = composer?.text ?? ''
   const hasText = !!draft.trim()
@@ -181,7 +197,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
             if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
-          placeholder={readOnly ? `Ask about ${sessionName} (read-only)… @ adds devices` : `Ask about ${sessionName}… @ adds devices`}
+          placeholder={`${asking}${roomy ? ' @ adds devices' : ''}`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
         />
         {running ? (
