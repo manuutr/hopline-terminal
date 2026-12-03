@@ -6,7 +6,10 @@ import { errorText } from '../../lib/errors'
 import { markChecklist } from '../../lib/checklist'
 import { activeTab, useUi, type Tab } from '../../store'
 import { usePackets } from '../packets/store'
-import { useDrafts } from './drafts'
+import type { AgentImage } from '@shared/images'
+import { useTrust } from '../trust/store'
+import { useDrafts, WORKSPACE_DRAFT } from './drafts'
+import { visionBlock, wireImage } from './images'
 import { personaStamp, useAi, type PersonaStamp } from './store'
 
 // A live connection can outlive edits to its saved endpoint. Reuse only a matching connection.
@@ -22,6 +25,8 @@ type Handoff = { tabId: string; status: 'waiting' | 'sent' | 'failed'; error?: s
 export interface WorkspaceTurn {
   id: string
   question: string
+  /** Small data: URL thumbnails of the attached images (the images themselves are not kept here). */
+  images?: string[]
   reply?: WorkspaceChatReply
   error?: string
   handoffs: Record<string, Handoff>
@@ -35,6 +40,8 @@ interface WorkspaceChatState {
   scope: 'workspace' | 'device'
   focusRequest: boolean
   pendingId: string | null
+  /** The pending question's images, until it is sent (it can wait for a model connection). */
+  pendingImages: AgentImage[]
   waitingForModel: boolean
   resetting: boolean
   /** Show the model setup in the workspace chat (Ask Netaira's "Connect a model" without a tab). */
@@ -42,7 +49,7 @@ interface WorkspaceChatState {
 }
 
 export const useWorkspaceChat = create<WorkspaceChatState>(() => ({
-  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, waitingForModel: false, resetting: false, setupRequest: false
+  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, pendingImages: [], waitingForModel: false, resetting: false, setupRequest: false
 }))
 
 export function showWorkspaceChat() {
@@ -61,10 +68,11 @@ function updateTurn(id: string, edit: (t: WorkspaceTurn) => WorkspaceTurn) {
 }
 
 async function dispatchWorkspaceQuestion(id: string, question: string) {
-  useWorkspaceChat.setState({ waitingForModel: false })
+  const images = useWorkspaceChat.getState().pendingImages
+  useWorkspaceChat.setState({ waitingForModel: false, pendingImages: [] })
   try {
     markChecklist('assistant')
-    const reply = await window.netaira.workspaceChat.ask({ question })
+    const reply = await window.netaira.workspaceChat.ask({ question, ...(images.length ? { images } : {}) })
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, reply }))
   } catch (err) {
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, error: errorText(err) }))
@@ -77,11 +85,16 @@ export function askWorkspace(text: string) {
   const state = useWorkspaceChat.getState()
   const question = text.trim()
   if (!question || question.length > WORKSPACE_QUESTION_MAX || state.pendingId || state.resetting) return
+  // The composer's images (ImageAttachments.tsx); not sent when the window can tell the model can't read them.
+  const images = useDrafts.getState().byTab[WORKSPACE_DRAFT]?.images ?? []
+  if (images.length && visionBlock(useUi.getState().settings, useTrust.getState().health)) return
   const id = crypto.randomUUID()
   const waitingForModel = !useUi.getState().settings?.aiConfigured
   useWorkspaceChat.setState({
-    turns: [...state.turns, { id, question, handoffs: {}, persona: personaStamp() }], draft: '', pendingId: id, waitingForModel
+    turns: [...state.turns, { id, question, handoffs: {}, persona: personaStamp(), ...(images.length ? { images: images.map((i) => i.thumb) } : {}) }],
+    draft: '', pendingId: id, pendingImages: images.map(wireImage), waitingForModel
   })
+  useDrafts.getState().clear(WORKSPACE_DRAFT)
   if (!waitingForModel) void dispatchWorkspaceQuestion(id, question)
 }
 
@@ -92,7 +105,7 @@ export async function stopWorkspaceQuestion() {
     if (!waitingForModel) await window.netaira.workspaceChat.cancel()
     if (useWorkspaceChat.getState().pendingId !== pendingId) return
     updateTurn(pendingId, (t) => ({ ...t, error: 'Question stopped.' }))
-    useWorkspaceChat.setState({ pendingId: null, waitingForModel: false })
+    useWorkspaceChat.setState({ pendingId: null, pendingImages: [], waitingForModel: false })
   } catch (e) { notifyError('Could not stop the question', e) }
 }
 
@@ -103,6 +116,7 @@ export async function resetWorkspaceChat() {
   try {
     await window.netaira.workspaceChat.reset()
     useWorkspaceChat.setState({ turns: [], draft: '' })
+    useDrafts.getState().clear(WORKSPACE_DRAFT)
   } catch (e) { notifyError('Could not start a new conversation', e) }
   finally { useWorkspaceChat.setState({ resetting: false }) }
 }

@@ -1,4 +1,4 @@
-import { ArrowUp, CircleStop, ImagePlus, Paperclip, Terminal, TriangleAlert, X } from 'lucide-react'
+import { ArrowUp, CircleStop, Paperclip, Terminal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
@@ -13,9 +13,7 @@ import { askWithMentions, hasMentions } from '../fleet/mentions'
 import { ModelPill } from './ModelMenu'
 import { useAi } from './store'
 import { useDrafts } from './drafts'
-import { attachImages, isImageFile, visionBlock } from './images'
-import { IMAGE_LIMITS, IMAGE_MEDIA_TYPES, IMAGE_NOTICE } from '@shared/images'
-import { useLocks, useTrust } from '../trust/store'
+import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from './ImageAttachments'
 import { setComposerListening } from './useAiraState'
 
 export function AssistantComposer({ tabId, sessionName, running }: { tabId: string; sessionName: string; running: boolean }): React.JSX.Element {
@@ -48,17 +46,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
   useEffect(() => setComposerListening(focused && hasText), [focused, hasText])
   useEffect(() => () => setComposerListening(false), [])
   const attachment = composer?.attachment
-  const images = composer?.images ?? []
-  const imageNote = composer?.imageNote
-  const locks = useLocks()
-  const health = useTrust((s) => s.health)
-  const imageFile = useRef<HTMLInputElement>(null)
-  // The model can't read images, when the window can tell (account clients, an Ollama model without "vision").
-  const blind = images.length ? visionBlock(settings, health) : null
-  const removeImage = (id: string) => {
-    useDrafts.getState().edit(tabId, { images: images.filter((i) => i.id !== id), imageNote: undefined })
-    input.current?.focus()
-  }
+  const { images, blind } = useDraftImages(tabId)
+  const focusInput = () => input.current?.focus()
   const setDraft = (text: string) => useDrafts.getState().edit(tabId, { text })
   const [needsCommand, setNeedsCommand] = useState(false)
   const attach = () => {
@@ -135,21 +124,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
           }}><X /></Button>
         </div>
       )}
-      {images.length > 0 && (
-        <div data-testid="image-chips" className="mb-1.5 animate-evidence-in">
-          <ul className="flex flex-wrap gap-1.5" aria-label="Attached images">
-            {images.map((img, i) => (
-              <li key={img.id} data-testid="image-chip" className="group relative size-14 overflow-hidden rounded border border-line bg-raised">
-                <img src={img.thumb} alt={`Attached image ${i + 1}, ${img.width}×${img.height}`} title={`${img.width}×${img.height}`} className="size-full object-cover" />
-                <Button variant="secondary" size="icon-sm" aria-label={`Remove image ${i + 1}`} className="absolute right-0.5 top-0.5 size-5" onClick={() => removeImage(img.id)}><X /></Button>
-              </li>
-            ))}
-          </ul>
-          <p data-testid="image-notice" className="mt-1 flex items-start gap-1 px-0.5 text-xs text-warn">
-            <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />{IMAGE_NOTICE}
-          </p>
-        </div>
-      )}
+      <ImageChips draftKey={tabId} focus={focusInput} />
       {/* Dropped images reach this draft through the panel's drop handler (AiPanel.tsx). */}
       <div className={cn('ai-focus relative', composerField)}>
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
@@ -170,14 +145,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
           onSelect={(e) => syncCaret(e.currentTarget)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onPaste={(e) => {
-            // Text with an image beside it (cells from a spreadsheet, a word processor): the text is what was meant.
-            if (e.clipboardData.types.includes('text/plain')) return
-            const files = [...e.clipboardData.items].flatMap((it) => (it.kind === 'file' && isImageFile(it) ? [it.getAsFile()].filter((f): f is File => !!f) : []))
-            if (!files.length) return
-            e.preventDefault()
-            void attachImages(tabId, files)
-          }}
+          onPaste={(e) => pasteImages(e, tabId)}
           onKeyDown={(e) => {
             if (mOpen && active) {
               const k = mentionKey(e.nativeEvent, Math.min(mIndex, Math.max(0, mItems.length - 1)), mItems.length, mentionComplete(active.query, mItems))
@@ -215,8 +183,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       {(attachment || images.length > 0) && hasMentions(draft) && (
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the {attachment ? 'attachment' : 'images'} to ask across devices.</p>
       )}
-      {blind && <p role="status" data-testid="image-blind" className="mt-1 px-1.5 text-xs text-warn">{blind}</p>}
-      {imageNote && <p role="status" data-testid="image-note" className="mt-1 px-1.5 text-xs text-fg-muted">{imageNote}</p>}
+      <ImageStatus draftKey={tabId} />
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
       {/* The attach row: icon and label; icons only when the panel is narrow (the label stays for screen readers, a tooltip for the pointer). */}
       <div className="@container/attach mt-1 flex min-w-0 items-center gap-1">
@@ -225,20 +192,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             <Paperclip aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
           </button>
         </Tooltip>
-        {!locks.assistantImagesDisabled && (
-          <>
-            <Tooltip label="Attach image" side="top">
-              <button type="button" disabled={images.length >= IMAGE_LIMITS.perMessage} className={attachButton} onClick={() => imageFile.current?.click()}>
-                <ImagePlus aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">Attach image</span>
-              </button>
-            </Tooltip>
-            <input ref={imageFile} data-testid="image-file" type="file" multiple accept={IMAGE_MEDIA_TYPES.join(',')} className="hidden" onChange={(e) => {
-              const files = [...(e.currentTarget.files ?? [])]
-              e.currentTarget.value = ''
-              void attachImages(tabId, files).then(() => input.current?.focus())
-            }} />
-          </>
-        )}
+        <AttachImageButton draftKey={tabId} focus={focusInput} />
         {settings?.aiConfigured && <ModelPill settings={settings} />}
       </div>
     </>
