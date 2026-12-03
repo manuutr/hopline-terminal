@@ -10,7 +10,7 @@ import { isMac, inTerminal } from '../../lib/keys'
 import { registerActions, setMenuMeta, type Action, type MenuMeta } from '../../lib/actions'
 import { readClipboard, writeClipboard } from '../../lib/clipboard'
 import { requestCloseWorkspace } from '../../lib/confirm'
-import { openSession } from '../../lib/connect'
+import { openAnother, openSession } from '../../lib/connect'
 import { panes } from '../../lib/layout'
 import { askText } from '../../lib/prompt'
 import { openSettings } from '../../lib/settings-nav'
@@ -287,7 +287,7 @@ export const MENU_ACTIONS: Action[] = [
     run: () => {
       const t = activeTab(ui())
       const s = t && ui().sessions.find((x) => x.id === t.sessionId)
-      if (s) openSession(s)
+      if (s) openAnother(s)
     }
   },
   // ------------------------------------------------------------ assistant
