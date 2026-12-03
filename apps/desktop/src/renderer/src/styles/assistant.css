@@ -13,3 +13,20 @@
   from { grid-template-rows: 0fr; opacity: 0; }
   to { grid-template-rows: 1fr; opacity: 1; }
 }
+
+/* The live step timeline (features/ai/StepTimeline.tsx, owner item 6): the steps of a live run on
+ * one thin rail through their icons, running on into the live status line, the rail's last row. */
+.step-timeline[data-live] { position: relative; }
+.step-timeline[data-live]::before {
+  content: '';
+  position: absolute;
+  left: 6.5px;
+  top: 14px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--color-line);
+}
+.step-timeline[data-live] > * { position: relative; }
+/* The rail passes behind each icon, never through it. */
+.step-timeline[data-live] button > span:first-child { background: var(--color-surface); border-radius: 50%; }
+.step-timeline-tail { padding-left: 3px; }

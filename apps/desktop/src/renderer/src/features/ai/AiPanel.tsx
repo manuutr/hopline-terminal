@@ -20,7 +20,7 @@ import { resetWorkspaceChat, selectDeviceChat, useWorkspaceChat } from './worksp
 import { DeviceFindings } from './DeviceFindings'
 import { foldedSteps } from './fold'
 import { LiveStatus, RunSummary } from './LiveStatus'
-import { StepRow } from './StepRow'
+import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
 import { UserText } from './UserText'
@@ -92,6 +92,7 @@ export function AiPanel(): React.JSX.Element {
   const readOnly = settings?.aiReadOnly ?? true
   const airaState = conversation === 'device' ? deviceAira : conversation === 'workspace' ? workspaceAira : captureBusy ? 'thinking' : readOnly ? 'readonly' : 'idle'
   const folded = foldedSteps(entries)
+  const runFrom = thread?.run?.from ?? 0
   const lastRun = thread?.lastRun
   // The status line's phase and its own timer (usePhaseSince).
   const phase = liveVerb(entries.slice(thread?.run?.from ?? 0), session?.name)
@@ -206,7 +207,11 @@ export function AiPanel(): React.JSX.Element {
               </div>
             )}
 
-            {entries.map((e, i) => {
+            {groupSteps(entries, folded).map((item) => {
+              // Owner item 6: consecutive device commands are one timeline (open while its run is live).
+              if (item.kind === 'steps') return <StepTimeline key={item.steps[0]!.id} steps={item.steps} live={running && item.index >= runFrom} device={session.name} />
+              const e = item.entry
+              const i = item.index
               switch (e.kind) {
                 case 'user':
                   return (
@@ -235,8 +240,8 @@ export function AiPanel(): React.JSX.Element {
                     </div>
                   )
                 case 'step':
-                  // An approved card's own lines are shown in the card, not again as rows.
-                  return folded.has(e.id) ? null : <StepRow key={e.id} s={e} device={session.name} attrs={{ 'data-step': e.status }} />
+                  // Grouped above; an approved card's own lines are shown in the card, not again as rows.
+                  return null
                 case 'proposal':
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} />
                 case 'suggestions':
@@ -264,18 +269,20 @@ export function AiPanel(): React.JSX.Element {
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
               </div>
             )}
+            {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
+                answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
+            {running && (
+              <LiveStatus
+                className="step-timeline-tail"
+                verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(runFrom))}
+                since={phaseSince}
+                noTime={waitingForYou}
+                link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
+                hint={applying || waitingForYou ? undefined : 'Esc to stop'}
+              />
+            )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
           </div>
-          {running && (
-            <LiveStatus
-              className={cn('border-t border-line', AI_INSET)}
-              verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
-              since={waitingForYou ? (thread?.run?.at ?? phaseSince) : phaseSince}
-              frozenAt={waitingForYou ? phaseSince : undefined}
-              link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
-              hint={applying || waitingForYou ? undefined : 'Esc to stop'}
-            />
-          )}
 
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />
