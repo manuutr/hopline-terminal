@@ -58,7 +58,62 @@ Still open from that round:
 
 ## Audit: ranked gaps
 
-_Next step: a fresh capture of current main, used as a network engineer would use it._
+I used the app the way a network engineer would: quick connects, saved sessions on IOS-XE, EOS, Junos and NX-OS, splits, a link drop, a wrong password, troubleshooting with Aira (ask, stream, propose, approve, reject, read-only), the device panel, the palette, Settings, the status bar at narrow and wide widths, and light theme. The screenshots are in [`docs/ui-polish/before/`](ui-polish/before/), and "shot NN" refers to them.
+
+The list is ranked by how much each gap hurts trust or the daily flow. Status is updated as the work lands.
+
+| # | Sev | Gap | Evidence | Status |
+|---|---|---|---|---|
+| G1 | P1 | Opening a session never reuses its tab: tree double-click, tree Enter, palette Connect, menus and first run all call `openSession`. A split row takes the name of its focused pane, so the same host appears two or three times in Open connections and Mod+P. | shots 07, 09–11, 37; `lib/connect.ts:9`, `StatusGlyph.tsx:103` | open |
+| G2 | P1 | Aira is a static 28 px image. The empty state uses a generic icon. She has no visible states: offline is a bare red dot, and "waiting for you" and "done" don't show. First run never introduces her. | 17, 18, 20, 21 | open |
+| G3 | P1 | A proposal shows only the added lines, with no before/after against the running config. | 22, 40 | open |
+| G4 | P1 | Turning read-only on leaves a pending card armed. Main does refuse at run time, but the card still offers Approve or Run disruptive. | 25, 26; `ProposalCard.tsx` | open |
+| G5 | P2 | The provider health dot is the same red as "session lost", has no words, and the provider name is cut to "cloud". | 27, 38; `TrustBar.tsx:79` | open |
+| G6 | P2 | A quick connect stays named `admin@127.0.0.1:42173` after the device announces its hostname, and is cut at 900 px. | 06, 36 | open |
+| G7 | P2 | Reconnect and auth failure are noisy. The strip shows a spinner and a ring. The terminal prints "Connection lost: connection lost." and one failure line per retry, never "Reconnected". The password dialog stacks over the quick-connect panel. | 13–16 | open |
+| G8 | P2 | Onboarding has three systems, and its progress ring looks like a spinner. | 01–04 | partly fixed by the dialogs batch (one flow, pips). Aira's introduction is still missing. |
+| G9 | P2 | The status bar has up to 13 items, 9 of them unlabeled abbreviations. It leads with `admin@127.0.0.1:44279`, not the device. | 35, 36 | open |
+| G10 | P2 | Read-only shows twice permanently (header and status bar), and the toast lands on its own confirm popover. | 25–27, 37 | open |
+| G11 | P2 | Settings mix Cancel/Save with "saved at once". | 33, 34 | fixed by the dialogs batch |
+| G12 | P2 | Device-panel reads (CDP/LLDP and snapshots) scroll the user's live terminal away. | 28, 29 | open |
+| G13 | P2 | Four names for the assistant (AI panel, Ask Netaira, Assistant, Ask AI), inconsistent chord shapes, and no `?` to open the shortcut sheet. | 32, 36 | open |
+| G14 | P3 | One session can show three times in the tree: Favorites, Recent and its folder. | 07 | open |
+| G15 | P3 | Platform chips borrow the accent (EOS) and warning (FortiOS) colours. | `styles.css:783` | open |
+| G16 | P3 | Monospace is used for labels (chips, "cloud", "priv", RTT, pills): 204 uses in 70 files. Times mix 12 h and 24 h. | — | open |
+| G17 | P3 | The Open connections count counts rows, not sessions. | 09 | open |
+| G18 | P3 | Rejected proposal cards stay fully expanded. | 24 | open |
+
+The goal's own list maps onto these:
+- duplicate Open connections → G1
+- rainbow badges → G15 (three borrowed tones, not a rainbow)
+- truncated labels → G6 and the Neighbors diagram (`NeighborDiagram.tsx` `fit()` measures mono widths for sans text)
+- the red "Anthropic cloud" dot → G5
+- Read-only twice → G10
+- the status bar → G9
+- inconsistent controls → the foundation step (icon sizes 10/12/14/16 at strokes 2/2.5/3, and Reject drawn three ways)
+
+**Hopline check.** There is no visible "Hopline" UI text. The edge cases are:
+- the import picker's `*.hopline` filter label
+- the sync file name `hopline-sync.hopline`
+- a legacy policy path shown only when a pre-1.7 policy is active
+- the Windows toast AppUserModelID `dev.hopline.app`
+
+The file names and IDs are storage contracts, so they stay. The picker label and the policy path display get Netaira wording where that is display-only.
+
+## Plan
+
+1. **Foundation (serial, one branch).**
+   - One token file.
+   - The system UI font policy, with mono only for terminal, code, commands and hosts.
+   - Neutral platform chips (G15).
+   - One time formatter (G16).
+   - Icon size and stroke scale.
+   - One button treatment per role.
+2. **Then three non-overlapping tracks in parallel:**
+   - **A, sessions and connections:** G1, G6, G7, G12, G14, G17, and the diagram labels.
+   - **B, Aira and the assistant:** G2, G3, G4, G5, G10, G18, and the live step timeline.
+   - **C, status bar, shortcuts and palette:** G9, G13, the palette Connect list from G1, and Aira's introduction in onboarding once Track B's component exists.
+3. **Second pass** from fresh after-screenshots.
 
 ## Decisions log
 
