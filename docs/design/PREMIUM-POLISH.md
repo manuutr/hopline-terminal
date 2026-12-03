@@ -23,7 +23,7 @@ The owner asked for Netaira to feel as premium as Orca: calmer surfaces, crisper
 | Toasts | Netaira motion tokens instead of Sonner's defaults, 8 px radius, shadow ring only, one surface step lighter than the canvas. | Crisp floating card. |
 | Scrollbars | 6 px thumb, `fg-subtle/28`, `/48` on hover, transparent track. | Quiet. |
 | Theme swap | Transitions are disabled for one frame while the theme class changes. | Avoids staged colour changes. |
-| Reduced motion | Every new animation honours both `prefers-reduced-motion` and `[data-reduce-motion]`: opacity-only or instant. | Existing rule. |
+| Reduced motion | Every new animation honours both `prefers-reduced-motion` and `[data-reduce-motion]`. Reduced motion is not "off": nothing moves, scales or slides, and a surface that appears or leaves (popovers, dialogs, the scrim, the palette, a disclosure body, a card arriving) cross-fades in 120 ms (`--dur-fast`, linear) instead. Colour and opacity changes still ease, so state changes still read. Loops stop. | Motion that moves can make people ill; a change that pops in with no transition is hard to follow. A short fade keeps the cause visible without movement. |
 | Light / contrast themes | Every token change ships for light, dark and both high-contrast themes, and `test/design-tokens.test.ts` contrast checks must pass. | Orca's values are dark-only. |
 
 ## Motion (1.4)
@@ -61,4 +61,4 @@ The owner asked for more motion. The rules stay: the terminal text never animate
 - `npm run typecheck` and `npm test` pass.
 - `a11y-axe`, `a11y-keyboard` and `a11y-dividers` e2e specs pass.
 - No raw hex in components, no `transition-all`, durations and easings from tokens.
-- Reduced motion honoured through the media query and `[data-reduce-motion]`.
+- Reduced motion honoured through the media query and `[data-reduce-motion]`: a 120 ms opacity fade instead of movement, never an abrupt swap for a surface that appears or leaves.

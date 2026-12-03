@@ -2,7 +2,7 @@
 
 Netaira is a terminal that network engineers keep open all day. The window should look like a well-made instrument: the terminal fills it, the chrome is quiet, and colour appears only when it means something. The reference for feel is a minimal, terminal-first window like Hyper. Nothing is copied from it: no name, logo, assets or layout measurements.
 
-Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only the semantic names (`bg-surface`, `text-fg-muted`, `border-line`), never raw hex. This document is the rulebook, and the CSS is the source of truth for values.
+Every token lives in one file, `apps/desktop/src/renderer/src/styles/tokens.css` (colour, spacing, type, radius, elevation, icons, motion, focus, and the Tailwind `@theme` wiring); `styles.css` imports it and holds the rules that use them. Components read only the semantic names (`bg-surface`, `text-fg-muted`, `border-line`), never raw hex. This document is the rulebook, and the CSS is the source of truth for values.
 
 ## Principles
 
@@ -42,15 +42,17 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 Amended in the 2026-12 premium pass: the UI face now follows the OS, and tracking is set per size.
 
-- **UI face, per OS.** The preload sets `html[data-os]` before the first paint, and `styles.css` picks the stack (`--font-ui`):
+- **UI face, per OS.** The preload sets `html[data-os]` before the first paint, and `styles/tokens.css` picks the stack (`--font-ui`). The UI uses the platform's own face where it has one:
 
 | OS | Stack |
 |---|---|
 | macOS | `-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui` |
 | Windows | `'Segoe UI Variable Text', 'Segoe UI Variable', 'Inter Variable', 'Segoe UI'`, optical sizing auto |
-| Linux, and anywhere without `data-os` | `'Inter Variable'` (bundled), with `cv11` (single-storey a) |
+| Linux, and anywhere without `data-os` | `'Inter Variable'` (bundled), with `cv11` (single-storey a). Linux has no one system UI face (Cantarell, Ubuntu, Noto Sans, DejaVu Sans depending on the desktop), so the bundled Inter keeps the layout and metrics the same on every distribution |
 
-- **Mono:** JetBrains Mono (bundled) on every OS, for the terminal, commands, hosts and code. It is never used as decoration for labels. Lowercase protocol pills (`ssh`, `telnet`) are mono.
+- **Mono:** JetBrains Mono (bundled) on every OS, only for what the engineer types or reads off a device: the terminal, code blocks, commands, config lines, hostnames, IP addresses, ports, interface names, file paths, keys and fingerprints (`dataText` in `design/typography.tsx`). Everything that labels the UI is the UI face, even when it is short, uppercase or technical-looking: platform chips (`XE`, `EOS`), protocol pills (`ssh`, `telnet`), the CLI mode (`exec`, `config`), "local" and "cloud", DTR/RTS, durations and counts. In a line that mixes the two ("Type **core-sw1** to run", "TFTP **10.0.0.5:69** · 12:41"), only the data is mono. `test/typography.test.ts` guards the common slips and ratchets the number of `font-mono` uses down.
+- **Numbers in the UI** that tick or line up (RTT, uptime, durations, token counts, timestamps in a list) use the UI face with tabular figures (`uiNum`: `font-sans tabular-nums`), not mono.
+- **Times:** one formatter, `lib/time` (`fmtTime`, `fmtWhen`, `ago`, `elapsed`, `clock`). Clock times are 24-hour in every locale ("22:35", "today 22:35", "Mon 1 Dec 02:30"): they sit next to device output, syslog and NTP time, which are 24-hour. Day and month names follow the locale. Nothing formats a time by hand (`test/when.test.ts`).
 - **Weights:** 400 and 500. Use 600 only for dialog titles, page titles, the sidebar's section headers and the persona name in the assistant header. Never use 700.
 - **Figures** are proportional by default, so "1.7.0", "2.3k / 200k" and "2/4" don't gap. Counters, timers, uptime and table columns opt in with `tabular-nums` (`Roll` and `CountBadge` already do).
 - **Scale.** Tracking applies to Inter only; SF and Segoe use `normal`, because they carry their own tracking tables (`--track-*`).
@@ -139,6 +141,20 @@ Never set `outline: none` without one of these rings.
   - danger and ok: their soft tint with an `fg-subtle` label
   - secondary and ghost: `fg-subtle`, with no fill (ghost) or `bg-hover` (secondary)
 - **Saying why:** a disabled button says why with `disabledReason` ("Type core-sw1 to run", "Enter a host"). It shows as the tooltip and is read through `aria-describedby`.
+
+#### Buttons: one treatment per role
+
+| Role | Variant | Examples |
+|---|---|---|
+| Reject or cancel a change, close a dialog without acting | `secondary` (never red, never a bare ghost) | Reject on every proposal, Cancel in every dialog footer |
+| Approve or confirm a change, the dialog's main action | `primary` | Approve, Apply, Confirm, Run on N, Send to N, Save |
+| Run a disruptive change (after the typed hostname) | `danger-solid` | Run disruptive, in the proposal and the snippet confirmation alike |
+| Destroy or disrupt (delete, discard, stop, close a live session) | `danger` | Delete, Discard, Stop run, Close anyway |
+| A quiet tool in a header or toolbar | `ghost` | New conversation, Show tips |
+
+Red is only for what destroys or disrupts. A safe action is never red, whatever the risk of the change it belongs to: Reject on a disruptive proposal and Reject on a configuration proposal look the same. Confirm dialogs (`askConfirm`) default to `danger`; a safe go-ahead (Connect all, Insert line, Open link) passes `tone: 'primary'`. After a change fails verification, Roll back becomes the primary step and Confirm secondary; Roll back restores the saved config, so it is never red. `test/button-roles.test.ts` guards this.
+
+Every control has hover, focus-visible, active (press) and disabled states: Button, Toggle (track brightens or firms its edge; a disabled track is a faint form of its state, never opacity), Segmented (hover and press tint the segments you can move to; one look everywhere, labels truncate inside their segment), SelectMenu, Input and Select (hover firms the border; disabled is `bg-hover` with `fg-subtle` text), menu items and tree rows (`bg-hover`, `bg-active`, the inset ring).
 
 ### Motion
 
@@ -234,7 +250,7 @@ These are the primitives for new UI. Use one of them before writing new motion.
 | Keep safety surfaces loud: the approval card's danger/warn frame, the typed hostname, the read-only and "Platform unknown" indicators | Quieten safety UX along with everything else |
 | Show AI messages as a transcript: a "You" label or the persona's name, then text. A persona avatar appears only in the assistant header and the persona menu, dialog, templates gallery and settings list (amended for personas) | Use chat bubbles, avatars in the transcript, or sparkles |
 | Show commands as monospace rows | Put each command in its own card |
-| Use one line icon set (lucide), 1.5 stroke: 16 px in panel chrome (headers, title bar, composer controls), 14 px inline in rows and chips, 12 px in the 11 px status bar; only where it adds meaning | Use oversized icons, emoji, or illustrations in empty states (a suggestion chip's small icon is fine: it is an action) |
+| Use one line icon set (lucide) on one scale (`--icon-*` in `tokens.css`): 16 px at stroke 1.5 in panel chrome (headers, title bar, composer controls), 14 px inline in rows, buttons and chips and 12 px in the 11 px status bar, both at stroke 1.75 so they read at the same weight; only where it adds meaning. The global `svg.lucide` rules set the stroke; never pass `strokeWidth`. The one 10 px glyph is the hand inside the 14 px approval disc (`.icon-micro`); a check inside a drawn box is `CheckMark` | Use oversized icons, emoji, or illustrations in empty states (a suggestion chip's small icon is fine: it is an action) |
 | Write empty states as one line of text plus the shortcut (`EmptyState` with `title`, `hint` and `shortcut`, an action id whose current key it shows) | Use hero empty states with illustrations or centred marketing copy, or a button where a key does the same |
 | Give every hint on chrome the themed `Tooltip` (with its shortcut). A disabled button says why with `disabledReason` (tooltip and `aria-describedby`); other disabled controls get the tooltip on a wrapper | Use a native `title` as a hint, or both at once. `title` is only the overflow reveal on truncated names, paths and commands |
 | Give each icon one meaning (a paperclip attaches output to the message; `FileUp` brings in a capture file) | Reuse an icon for a different action |
@@ -252,7 +268,7 @@ The owner asked for a more premium, finished window. The sidebar, the terminal a
 - **Geometry.** `--panel-gap` is 4 px: the space above the panels (under the title bar) and at the window's left and right. The resize handles are the gaps between panels: transparent, with a 2 px line in the middle on hover (after 200 ms), while dragging and on keyboard focus. A collapsed side panel takes its handle to zero width, so the window edge keeps one gap. There is no gap above the status bar: its 24 px already leave room. `--panel-radius` is 8 px.
 - **Edge.** `.panel-card` clips its contents to the radius and draws `--c-panel-edge` as an inset ring on a pseudo-element above them, so it takes no pixels from the terminal grid. Split panes, the files and device splits, pane zoom and the focus frame live inside the terminal card unchanged.
 - **Cost.** Measured with `e2e/refresh-capture.spec.ts`: 112 × 40 → 110 × 40 at 1440 × 900 and 85 × 30 → 83 × 30 at 1100 × 700.
-- **Inside the panels.** The connection strip shows the protocol and session name as quiet pills (`bg-hover`, `bg-active`), the uptime, the wrap control and an info button that opens the session details. The assistant puts every row on one 12 px column (`AI_INSET`), shows the persona avatar at 28 px, the model and the mode as matching `headerPill`s, suggestions as `suggestionChip`s with a 14 px icon, and the composer as a 12 px-radius field with the send button inside (`features/ai/look.ts`). The status bar groups its items with a 12 px hairline (`.status-group`) and shows "N needs you" as an accent-soft pill.
+- **Inside the panels.** The connection strip shows the protocol and session name as quiet pills (`bg-hover`, `bg-active`), the uptime, the wrap control and an info button that opens the session details. The assistant puts every row on one 12 px column (`AI_INSET`), shows the persona avatar at 28 px and the read-only switch as a `headerPill` (the header no longer shows the model: the model is in the status bar, and a click on it opens Settings › Assistant), suggestions as `suggestionChip`s with a 14 px icon, and the composer as a 12 px-radius field with the send button inside (`features/ai/look.ts`). The status bar groups its items with a 12 px hairline (`.status-group`) and shows "N needs you" as an accent-soft pill.
 
 ## AI colour and glass (1.4)
 
