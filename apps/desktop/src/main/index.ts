@@ -825,7 +825,7 @@ if (primary) void app.whenReady().then(async () => {
   registerProductivityIpc({ ...keymapHandlers(productivity), ...snippetHandlers(productivity, snippets, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)), ...multiHandlers(multi) })
   registerBlocksIpc({ term, audit, settings, owns: (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents) })
   // Live neighbours and change checks of the open tab (read-only, through the guard, kept in memory).
-  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
+  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices, host: term }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
   // Watch a show command (read-only, through the guard; a background connection unless asked otherwise).
   watch = new WatchService({ host: term, runner, emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('watch:event', ev) })
   registerAll(watchHandlers(watch, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))

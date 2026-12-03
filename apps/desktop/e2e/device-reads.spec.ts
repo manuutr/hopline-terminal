@@ -4,6 +4,7 @@ import { axeCheck } from './support/axe'
 test('neighbors beside the terminal: one row per link, matched sessions connect; read-only and audited', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
+  const shown = await hop.termText()
   await page.getByRole('button', { name: 'Show the device panel' }).click()
   const panel = page.getByRole('region', { name: 'Device' })
   // The diagram (default): one box per neighbor, its cables' ports in the name; saved ones connect.
@@ -12,6 +13,10 @@ test('neighbors beside the terminal: one row per link, matched sessions connect;
   await expect(diagram.getByRole('img')).toHaveCount(2)
   await expect(diagram.getByRole('button', { name: 'dist-eos1 10.255.0.10 Connect (saved as dist-eos1; Gi1/0/48 to Ethernet48)' })).toBeVisible()
   await expect(diagram.getByRole('img', { name: /^AP-3F-East, .* not saved$/ })).toBeVisible()
+  // G12: the read never scrolled the live terminal: no CDP/LLDP output there, at most one line.
+  const after = await hop.termText()
+  expect(after).not.toMatch(/show cdp neighbors|Device ID|System Name/)
+  expect(after.replace(/^.*\[netaira\] Device panel read .*$\n?/m, '')).toBe(shown)
   await axeCheck(page, 'device panel: neighbor diagram')
 
   // The list: one row per link.

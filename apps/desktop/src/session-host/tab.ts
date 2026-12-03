@@ -191,6 +191,12 @@ export class HostTab implements ExecTarget {
     setTimeout(flush, NOTICE_QUIET_MS)
   }
 
+  /** A status line from main (a folded batch of device-panel reads, G12), written like a notice. */
+  note(text: string): void {
+    if (this.disposed || this.state !== 'connected') return
+    this.notice(text)
+  }
+
   /** When the device last sent output. */
   private lastData = 0
   private vitals: SessionVitals = { steps: [] }
@@ -633,7 +639,7 @@ export class HostTab implements ExecTarget {
    * command is over and the device shows its prompt again. `summary` is set once the command
    * returned; Netaira's own lines (notices, "Session closed") are never folded.
    */
-  private fold: { command: string; summary: string | null; timer?: NodeJS.Timeout } | null = null
+  private fold: { command: string; summary: string | null; kind?: 'backup' | 'read'; timer?: NodeJS.Timeout } | null = null
 
   /** The device's current line is an idle prompt (nothing typed after it). */
   private atPrompt(): boolean {
@@ -649,14 +655,14 @@ export class HostTab implements ExecTarget {
    * folded until the prompt is back, so the rest of the config never streams in either; the
    * connection dropping, or FOLD_MAX_MS without a prompt, ends it.
    */
-  async folded<R extends { status: string; output: string; hostname?: string }>(command: string, run: () => Promise<R>): Promise<R> {
+  async folded<R extends { status: string; output: string; hostname?: string }>(command: string, run: () => Promise<R>, kind: 'backup' | 'read' = 'backup'): Promise<R> {
     if (this.fold) return run()
     // Anything already batched for the window goes first, so nothing before the command is lost.
     if (this.flushTimer) {
       clearTimeout(this.flushTimer)
       this.flush()
     }
-    const fold: NonNullable<HostTab['fold']> = { command, summary: null }
+    const fold: NonNullable<HostTab['fold']> = { command, summary: null, kind }
     this.fold = fold
     let r: R | undefined
     try {
@@ -683,6 +689,9 @@ export class HostTab implements ExecTarget {
     this.fold = null
     clearTimeout(f.timer)
     if (this.disposed) return
+    // A device-panel read leaves the terminal exactly as it was: the prompt the user saw is still
+    // the device's line. Its caller writes one line for the whole batch (`note`).
+    if (f.kind === 'read') return
     const summary = f.summary ?? 'Running config not captured for backup (the connection closed)'
     this.output(`${f.command}\r\n\x1b[2m[netaira] ${summary}\x1b[0m\r\n${this.atPrompt() ? this.line : ''}`)
   }

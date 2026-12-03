@@ -33,8 +33,8 @@ export interface ExecOpts {
    * checks it against the platform's fixed net templates instead of the deny-list. Config kind only.
    */
   net?: boolean
-  /** Fold the output on a tab the user sees (backups, review F20): see ExecSpec.fold. */
-  fold?: 'backup'
+  /** Fold the output on a tab the user sees (backups, review F20; device-panel reads, G12): see ExecSpec.fold. */
+  fold?: 'backup' | 'read'
 }
 export type ExecKind = 'read' | 'config' | 'disruptive'
 export interface TabControl {
@@ -44,6 +44,8 @@ export interface TabControl {
   mode(tab: AgentTab): Promise<PromptMode>
   /** The device prompt now (mode, text, hostname), for commit-when checks and disruptive confirmations. */
   prompt(tab: AgentTab): Promise<PromptInfo>
+  /** One status line on a tab the user sees ("[netaira] …", above the prompt). */
+  note?(tab: AgentTab, text: string): void
   /** The team policy's extra blocked commands (exec refuses them too; callers use this to show the refusal early). */
   readonly policyRules?: Readonly<Record<string, readonly string[]>>
 }
@@ -681,6 +683,12 @@ export class SessionHostClient implements TabControl {
 
   prompt(tab: AgentTab): Promise<PromptInfo> {
     return this.rpc<PromptInfo>((id) => ({ t: 'prompt', id, tabId: tab.tabId, platform: this.platformOf(tab) })).catch(() => ({ mode: 'unknown' as const, prompt: '', hostname: '' }))
+  }
+
+  note(tab: AgentTab, text: string): void {
+    const t = this.tabs.get(tab.tabId)
+    if (!t || !t.wc || t.generation !== this.generation) return
+    this.post({ t: 'note', tabId: tab.tabId, text: text.slice(0, 300) })
   }
 
   mode(tab: AgentTab): Promise<PromptMode> {
