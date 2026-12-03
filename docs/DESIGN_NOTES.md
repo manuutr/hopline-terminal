@@ -373,7 +373,7 @@ Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and
 
 **Ask Aira ranks last for a strong match.** · It already did (`askScore` 0.01). A unit test and an e2e now hold it: an exact command title puts the command first and Ask Aira last, and Enter runs the command.
 
-**Toasts never cover a popover's or dialog's primary action.** · What: `lib/toast-avoid.ts`. Any design `PopoverContent` or `Dialog` registers as an obstacle; the toast stack moves left of it if that clears everything, else up. It uses one CSS `translate` with the spring timing, so reduced motion makes it instant. The observer runs only while an obstacle is open. · Why: the read-only confirm and a copy toast landed on each other at 1100 px. · Not sure: a toast that cannot clear both ways (a full-height dialog at a tiny window) still overlaps; it moves up as far as it can.
+**Toasts never cover a popover's or dialog's primary action.** · What: `lib/toast-avoid.ts`. Any design `PopoverContent` or `Dialog` registers as an obstacle; the toast stack moves left of it if that clears everything, else up. It uses one CSS `translate` with the spring timing, so reduced motion makes it instant. The observer watches only the toast region (and, since C2, the obstacles' sizes), and only while an obstacle is mounted. Aira's panel stays mounted, so in practice it is on whenever the app is. · Why: the read-only confirm and a copy toast landed on each other at 1100 px. · Not sure: a toast that cannot clear both ways (a full-height dialog at a tiny window) still overlaps; it moves up as far as it can.
 
 **User-visible Hopline strings.** · What: a policy found at the legacy `…/hopline/policy.json` path is labelled "(legacy location)"; the banner says Aira is off under an invalid policy. Storage paths are unchanged (ground rule).
 
@@ -436,4 +436,4 @@ Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and
 | flood other tab max | 60.70 | 73.40 | 63.60 | 70.10 |
 | flood other tab recv p50 | 27.50 | 28.10 | 26.20 | 25.60 |
 
-The medians are flat. The flood p95 and max move ±15 ms between runs on this WSL machine in either direction (the "after" dom p95 is lower than "before"). `bench/compare.mjs` reports 0 regressions over 15 % against `bench/baseline.json`. Nothing in this pass touches the terminal write path. Aira's rail and the toast avoidance only change CSS on their own elements, and the avoidance observer runs only while a dialog, popover or her panel is open.
+The medians are flat. The flood p95 and max move ±15 ms between runs on this WSL machine in either direction (the "after" dom p95 is lower than "before"). `bench/compare.mjs` reports 0 regressions over 15 % against `bench/baseline.json`. Nothing in this pass touches the terminal write path. Aira's rail and the toast avoidance only change CSS on their own elements. The avoidance observer watches only the toast region and the obstacles' sizes, never the terminal.
