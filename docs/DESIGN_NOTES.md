@@ -64,23 +64,23 @@ The list is ranked by how much each gap hurts trust or the daily flow. Status is
 
 | # | Sev | Gap | Evidence | Status |
 |---|---|---|---|---|
-| G1 | P1 | Opening a session never reuses its tab: tree double-click, tree Enter, palette Connect, menus and first run all call `openSession`. A split row takes the name of its focused pane, so the same host appears two or three times in Open connections and Mod+P. | shots 07, 09–11, 37; `lib/connect.ts:9`, `StatusGlyph.tsx:103` | open |
+| G1 | P1 | Opening a session never reuses its tab: tree double-click, tree Enter, palette Connect, menus and first run all call `openSession`. A split row takes the name of its focused pane, so the same host appears two or three times in Open connections and Mod+P. | shots 07, 09–11, 37; `lib/connect.ts:9`, `StatusGlyph.tsx:103` | fixed (Track A): focus or open, numbered copies, split rows named from all panes |
 | G2 | P1 | Aira is a static 28 px image. The empty state uses a generic icon. She has no visible states: offline is a bare red dot, and "waiting for you" and "done" don't show. First run never introduces her. | 17, 18, 20, 21 | fixed (Track B): animated `Aira` from one state machine; header, empty states, setup |
 | G3 | P1 | A proposal shows only the added lines, with no before/after against the running config. | 22, 40 | fixed (Track B): before/after against the running config, interface stanzas on IOS-family, NX-OS, EOS, ASA, AOS-CX |
 | G4 | P1 | Turning read-only on leaves a pending card armed. Main does refuse at run time, but the card still offers Approve or Run disruptive. | 25, 26; `ProposalCard.tsx` | fixed (Track B): Approve and Run disruptive disabled, "Allow changes" link, Aira read-only |
 | G5 | P2 | The provider health dot is the same red as "session lost", has no words, and the provider name is cut to "cloud". | 27, 38; `TrustBar.tsx:79` | fixed (Track B): words and one fix; warn colour unless unreachable; provider name at narrow widths |
-| G6 | P2 | A quick connect stays named `admin@127.0.0.1:42173` after the device announces its hostname, and is cut at 900 px. | 06, 36 | open |
-| G7 | P2 | Reconnect and auth failure are noisy. The strip shows a spinner and a ring. The terminal prints "Connection lost: connection lost." and one failure line per retry, never "Reconnected". The password dialog stacks over the quick-connect panel. | 13–16 | open |
+| G6 | P2 | A quick connect stays named `admin@127.0.0.1:42173` after the device announces its hostname, and is cut at 900 px. | 06, 36 | fixed (Track A): hostname from the prompt, saved name for a saved host, Save as <hostname> |
+| G7 | P2 | Reconnect and auth failure are noisy. The strip shows a spinner and a ring. The terminal prints "Connection lost: connection lost." and one failure line per retry, never "Reconnected". The password dialog stacks over the quick-connect panel. | 13–16 | fixed (Track A): one line in and out, one indicator, a gave-up panel, no stacked dialogs |
 | G8 | P2 | Onboarding has three systems, and its progress ring looks like a spinner. | 01–04 | partly fixed by the dialogs batch (one flow, pips). Aira's introduction is still missing. |
 | G9 | P2 | The status bar has up to 13 items, 9 of them unlabeled abbreviations. It leads with `admin@127.0.0.1:44279`, not the device. | 35, 36 | open |
 | G10 | P2 | Read-only shows twice permanently (header and status bar), and the toast lands on its own confirm popover. | 25–27, 37 | fixed (Track B side): header switch removed, lock badge on Aira, toast never over the confirm. Status bar is Track C |
 | G11 | P2 | Settings mix Cancel/Save with "saved at once". | 33, 34 | fixed by the dialogs batch |
-| G12 | P2 | Device-panel reads (CDP/LLDP and snapshots) scroll the user's live terminal away. | 28, 29 | open |
+| G12 | P2 | Device-panel reads (CDP/LLDP and snapshots) scroll the user's live terminal away. | 28, 29 | fixed (Track A): background connection, or folded with one line |
 | G13 | P2 | Four names for the assistant (AI panel, Ask Netaira, Assistant, Ask AI), inconsistent chord shapes, and no `?` to open the shortcut sheet. | 32, 36 | open |
-| G14 | P3 | One session can show three times in the tree: Favorites, Recent and its folder. | 07 | open |
+| G14 | P3 | One session can show three times in the tree: Favorites, Recent and its folder. | 07 | fixed (Track A): Recent leaves out favorites and open sessions |
 | G15 | P3 | Platform chips borrow the accent (EOS) and warning (FortiOS) colours. | `styles.css:783` | fixed (foundation): one neutral `PlatformChip` |
 | G16 | P3 | Monospace is used for labels (chips, "cloud", "priv", RTT, pills): 204 uses in 70 files. Times mix 12 h and 24 h. | — | fixed (foundation): labels in the UI face (207 → 186 `font-mono`), one time formatter |
-| G17 | P3 | The Open connections count counts rows, not sessions. | 09 | open |
+| G17 | P3 | The Open connections count counts rows, not sessions. | 09 | fixed (Track A): counts connections (already so since F24); now tested |
 | G18 | P3 | Rejected proposal cards stay fully expanded. | 24 | fixed (Track B): folds to "Rejected · …", opens on a click |
 
 The goal's own list maps onto these:
@@ -277,3 +277,54 @@ Danger colour (and the red dot) only for `network`; everything else is warn. The
 **One name: Aira.** In Track B's files: the palette actions (for Track C's G13), "Aira can propose changes", "Let Aira propose changes?", and "Aira is read-only. She can read and explain, not change." · The persona menu's accessible name keeps "Assistant persona: …", because the panel's landmark is still "Assistant".
 
 **Skipped / left as is.** These still say "assistant": internal comments, the `aside[aria-label=Assistant]` landmark, and copy in files other tracks own. A contact sheet of the states is made from the pose files plus in-app captures; the design page (`DesignPreview.tsx`) was not touched.
+
+### Track A: sessions and connections (branch `trackA`, from `ui-polish`)
+
+**Opening a session focuses its tab (G1).** `openSession` focuses the open tab or split pane of the same saved session (the active one first) and opens a new tab only when there is none. Every caller (tree double-click and Enter, palette, menus, first run, deep link, neighbour Connect) gets this without being touched. `openAnother` opens a copy on purpose: the tab menu's Duplicate, the tree's Shift+Enter, and a tree menu item "Open another connection" shown when the session is open. · One device in two tabs by accident was the most common duplicate in Open connections and Mod+P. · **Not sure about:**
+- A tab that is down is focused, not reconnected. Its strip and panel offer Reconnect, and Enter in it reconnects. Reconnecting on a double-click felt like a hidden side effect.
+- The tree's Alt+Enter was already "Connect in split", so the second connection is Shift+Enter.
+- The tab menu keeps the label "Duplicate", because it matches the app menu's "Duplicate tab" (Track C's `actions.ts`).
+
+**A tab is reused only while its endpoint still matches.** Each tab records the endpoint it was opened with: protocol, host, port, user and jump chain (`lib/endpoint.ts`). Once the saved session is edited to point somewhere else, opening it starts a new tab. · The coordinator asked for this at the source: a stale tab would connect to the old address, and that is wrong for every caller, not just the workspace chat's recommended device. `workspace-chat.ts` is unchanged. · **Not sure about:** a tab opened before this change has no endpoint recorded, so it counts as matching.
+
+**Copies are numbered; a split is titled from all its panes.** Every new terminal gets a title no open tab shows: "core-sw1 · 2", then the lowest free number. This covers `openAnother`, split panes, Mod+T reopen and saved layouts (`store.ts` `newTab`). The Open connections row of a split reads "core-sw1 + dist-eos1", in reading order, each name once (`StatusGlyph.useWorkspaceSummary`). · Before, a split row took its focused pane's name, so the same host showed two or three times. · **Not sure about:**
+- The row no longer says which pane is focused. The pane's accent edge does that.
+- Numbering goes by the shown name, not the session id, so a quick connect named after a saved session is numbered against it.
+
+**Mod+P.** "Open sessions" is now "Open connections". Hosts that already have an open connection are not listed again under Hosts. · One name across the sidebar and the switcher. The palette is Track C's and still needs the same rename.
+
+**The Open connections count (G17).** It already counted connections, not rows (review F24). A split row with two panes counts 2, and an empty "Connect to…" pane counts 0. It is now one helper (`connectionCount`) with a test. · The badge counts what you could close: connections.
+
+**Quick-connect names (G6).** The renderer tracks which quick sessions are still named by their address. Once the tab's prompt shows a hostname (from an idle prompt, read in the existing rAF check in `TerminalHost`, never on the data path), the tab takes that hostname:
+- once only
+- never if the user renamed the tab
+- cleaned of control characters and capped at 64
+
+The address stays in the strip's tooltip and the row's tooltip ("quick connect to admin@127.0.0.1:42173, not saved"). The tab menu offers "Save as edge-r7…", prefilled with the hostname. A quick connect to a saved session's protocol, host (any case) and port, with default ports, shows under the saved name. · The address is how you reached the device, not what it is. · **Not sure about:**
+- After a hop (`ssh` to another box from that tab) the name stays the first device's. That is deliberate: titles don't flicker.
+- The status bar still leads with the address. It is Track C's (G9).
+
+**Calm link loss (G7).**
+- **Terminal.** It prints "Connection lost. Reconnecting…" once and "Reconnected after 9s" once. Each failed attempt and each repeated routine sign-in line ("authenticated with password", "via jump1") goes to the session log only. Anything else, such as a changed host key or a login prompt, is still shown.
+- **Strip.** It keeps one layout for the whole outage and one indicator: the countdown ring while waiting, the spinner while an attempt runs, the dot otherwise.
+- **Giving up.** After the last attempt the pane shows one panel: "Could not reconnect to core-sw1 · Tried 10 times over 5m 01s. Last error: …" with Close, Edit session and Reconnect (R or Enter). The strip drops its own buttons then.
+- **Prompts.** A sign-in prompt now closes the quick-connect panel first, so the password dialog never stacks on it (`PromptDialog`).
+
+· **Why:** the outage used to print one line per retry and never said it was over. · **Not sure about:**
+- "(Ctrl-C to cancel)" is gone from the line. Ctrl-C still cancels, and the strip's Close is the visible way out.
+- The failed-connect panel inside the quick-connect surface is Track C's and is unchanged.
+
+**Device-panel reads stay out of the terminal (G12).** Neighbour and change-check reads use a background connection to the same session, the one Watch and backups use, when the session signs in on its own: SSH with a stored credential or the agent, never a quick connect. The connection must also land on the hostname and privilege the tab shows, and it is always closed after. Otherwise the reads run on the tab with the output folded (`fold: 'read'`, read verdicts only), and the terminal gets one line for the batch: "Device panel read 2 show commands here; output in the panel". Everything still goes through `GuardedRunner`: classified, read-only and audited (the audit reason names the background connection). Configuration mode on the tab still refuses a read. · **Why:** shot 28; the CDP output scrolled the user's prompt away. · **Not sure about:**
+- A background read costs an SSH login per Refresh, a few hundred ms to a few seconds.
+- Each such login shows in the device's AAA log, like a backup.
+
+**Neighbour diagram labels.** Labels are measured with canvas `measureText` in the faces they are drawn in, read from the SVG and the body, and measured again after `document.fonts.ready`. The boxes are sized to the longest name or detail, up to what leaves the cables room for their longest port. What still doesn't fit is shortened:
+- a fully qualified name drops its domain first ("edge-r1")
+- a detail drops the platform before the address
+- otherwise the text is cut at the end
+
+The full text stays in the tooltip or accessible name. The panel's "Read just now · CDP and LLDP" wraps instead of cutting. · **Not sure about:** names and ports stay mono (device data), as the foundation step decided.
+
+**The tree (G14).** Recent leaves out sessions pinned to Favorites and sessions with an open connection, so one session shows at most twice: a section and its folder. Its "… ago" uses `lib/time`'s `ago`. · **Not sure about:** a Recent row disappears when you open it. The open connection is listed above.
+
+**Handoff outside Track A's files.** One line in `features/menu/actions.ts`: Duplicate tab now calls `openAnother`. It was approved by the coordinator and sits in its own commit. `store.ts`, `SessionSwitcher.tsx` and `PromptDialog.tsx` aren't on any track's list; I kept their edits minimal.
