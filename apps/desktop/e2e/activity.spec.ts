@@ -81,6 +81,64 @@ test('a background approval: "1 needs you", the list jumps to the card, and noth
 
 // Review F01: one switch ("Aira can propose changes"). Loosening asks first; tightening is one
 // click and says so.
+test('the session Aira acts on is marked: pane edge, strip, Open connections, Mod+P and the palette', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push(
+    // A slow read (an unreachable ping: 400 ms a probe), so "reading" is on screen long enough to see.
+    { tools: [{ name: 'run_show_command', arguments: { command: 'ping 192.0.2.1 repeat 8', reason: 'check reachability' } }], delayMs: 1500 },
+    { tools: [{ name: 'propose_config_change', arguments: { commands: ['interface Gi1/0/2', 'description E2E-MARK'], rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show running-config interface Gi1/0/2', expect: 'description E2E-MARK' }] } }] },
+    { text: 'Not applied.' }
+  )
+  const composer = await connectModel(hop, 'core-sw1')
+  await hop.connect('dist-eos1')
+  await page.getByRole('tab', { name: /core-sw1/ }).click()
+  const rail = page.locator('[data-agent-rail]')
+  const wheel = page.locator('[data-agent-wheel]')
+  const row = page.getByRole('tab', { name: /core-sw1/ })
+  await expect(rail).toHaveCount(0)
+
+  await composer.fill('is the uplink reachable?')
+  await composer.press('Enter')
+  // Thinking: the pane's edge, the strip's words, and her mark on the row.
+  await expect(rail).toHaveAttribute('data-aira-on', 'thinking')
+  await expect(wheel).toHaveText('Aira is thinking…')
+  await expect(row.locator('[data-aira-on="thinking"]')).toBeVisible()
+  // The other connection carries nothing.
+  await expect(page.getByRole('tab', { name: /dist-eos1/ }).locator('[data-aira-on]')).toHaveCount(0)
+
+  // Reading on the device: the command in the strip, the glow breathes.
+  await expect(wheel).toHaveText(/^Aira is reading\s*ping 192\.0\.2\.1 repeat 8$/, { timeout: 15_000 })
+  await expect(rail).toHaveAttribute('data-aira-on', 'working')
+  await expect(row.locator('[data-aira-on="working"]')).toBeVisible()
+
+  // A card waits for you: the same words everywhere, and the row keeps the approval hook.
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(rail).toHaveAttribute('data-aira-on', 'waiting')
+  await expect(wheel).toHaveText('Aira is waiting for you')
+  await expect(row.locator('[data-glyph="approval"][data-aira-on="waiting"]')).toBeVisible()
+  await expect(row).toHaveAttribute('aria-description', /Aira is waiting for you/)
+
+  // Mod+P and the palette's Open connections carry the same mark.
+  await page.keyboard.press(`${MOD}+P`)
+  const switcher = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') })
+  await expect(switcher.locator('[cmdk-item]').filter({ hasText: 'core-sw1' }).locator('[data-aira-on="waiting"]').first()).toBeVisible()
+  await expect(switcher.locator('[cmdk-item]').filter({ hasText: 'dist-eos1' }).locator('[data-aira-on]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(switcher).toBeHidden()
+  await page.keyboard.press(`${MOD}+K`)
+  const palette = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') })
+  await expect(palette.locator('[cmdk-item]').filter({ hasText: 'core-sw1' }).locator('[data-aira-on="waiting"]').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
+
+  // Done: every mark leaves with the run.
+  await card.getByRole('button', { name: 'Reject' }).click()
+  await expect(rail).toHaveCount(0, { timeout: 15_000 })
+  await expect(wheel).toHaveCount(0)
+  await expect(row.locator('[data-aira-on]')).toHaveCount(0)
+})
+
 test('the read-only control is one switch: loosening asks, tightening is one click', async ({ hop }) => {
   const { page } = hop
   const ctl = page.getByTestId('read-only-status')

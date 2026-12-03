@@ -14,6 +14,7 @@ import { attachTerminal, TerminalHost } from './TerminalHost'
 import { useShortcutMap } from '../../lib/actions'
 import { CatchUpRow } from '../liveness/CatchUpRow'
 import { SummonEdge } from '../summon/SummonEdge'
+import { useAiraActivity } from '../ai/useAiraState'
 
 /** Pane minimum, about 20 columns × 5 rows of 13 px JetBrains Mono plus padding. */
 export const PANE_MIN = { w: 180, h: 96 } as const
@@ -37,7 +38,7 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
   const focused = ws.focusedPaneId === node.id
   const zoomed = ws.zoomedPaneId === node.id
   // Assistant at the wheel: a 2 px accent rail down the pane's left edge while it drives this tab.
-  const agentBusy = useUi((s) => !!node.tabId && !!s.tabs.find((t) => t.tabId === node.tabId)?.agentBusy)
+  const aira = useAiraActivity(node.tabId ? [node.tabId] : [])
 
   // A pane the split just created wipes in from its divider (lib/pane-motion).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once per pane mount
@@ -85,7 +86,15 @@ function PaneSlot({ ws, node, multi }: { ws: Workspace; node: PaneNode; multi: b
       </div>
       {multi && !focused && <div aria-hidden className="pane-shade pointer-events-none absolute inset-0" />}
       {node.tabId && <CatchUpRow tabId={node.tabId} />}
-      {agentBusy && <div aria-hidden data-agent-rail="" className="agent-rail ai-rail pointer-events-none absolute inset-y-0 left-0 z-10 w-0.5" />}
+      {/* Owner requirement 5: the pane Aira acts on carries her edge (her colours, not the focus
+          accent) and a faint glow beside it that breathes only while she runs a command. An overlay,
+          never a border: the terminal slot keeps its size, so the device sees no window change. */}
+      {aira && (
+        <div aria-hidden data-agent-rail="" data-aira-on={aira.phase} className="agent-rail pointer-events-none absolute inset-0 z-10">
+          <span className="agent-rail-glow" />
+          <span className="agent-rail-line ai-rail" />
+        </div>
+      )}
       <SummonEdge paneId={node.id} />
       {zoomed && (
         <div className="pointer-events-none absolute right-3 top-2 z-10 flex animate-fade-in items-center gap-1.5 rounded-md bg-overlay/90 px-2 py-0.5 text-2xs text-fg-muted shadow-menu">

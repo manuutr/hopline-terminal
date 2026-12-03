@@ -92,6 +92,12 @@
 .aira[data-aira-state='success'] .aira-ring { box-shadow: 0 0 0 1.5px var(--color-ok); }
 .aira[data-aira-state='warning'] .aira-ring { box-shadow: 0 0 0 1.5px var(--color-warn); }
 .aira[data-aira-state='error'] .aira-ring { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-danger) 70%, transparent); }
+/*
+ * The row mark (AiraMark): a 16 px Aira on the connection she acts on. Waiting for you adds an
+ * accent ring that nudges twice (the "needs approval" attention), then holds still.
+ */
+.aira-mark-wait { box-shadow: 0 0 0 1.5px var(--color-accent); }
+
 /* Another persona does not bob or breathe: only Aira's art moves. */
 .aira:not([data-aira-art]) .aira-body { animation: none !important; transform: none; }
 

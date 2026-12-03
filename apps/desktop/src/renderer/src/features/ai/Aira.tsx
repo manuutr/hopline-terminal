@@ -16,7 +16,7 @@ import readonly from '../../assets/aira/readonly.webp'
 
 export type { AiraState } from './aira-state'
 export { AIRA_STATES, deriveAiraState } from './aira-state'
-export { useAiraState, useWorkspaceAiraState, setComposerListening } from './useAiraState'
+export { useAiraState, useWorkspaceAiraState, setComposerListening, useAiraActivity } from './useAiraState'
 
 /** The pose for each state: nine matched tiles, one framing, so a cross-fade never moves her (docs/ui-polish/aira-states.png). */
 export const AIRA_POSES: Record<AiraState, string> = { idle, listening, thinking, working, success, warning, error, readonly }

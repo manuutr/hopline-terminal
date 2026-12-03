@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry } from '../src/renderer/src/features/ai/store'
-import { AIRA_STATES, deriveAiraState, lastRunFailed, providerStatus, runPhase, type AiraInputs } from '../src/renderer/src/features/ai/aira-state'
+import { activityKey, AIRA_STATES, airaActivity, airaActivityState, airaActivityText, deriveAiraState, lastRunFailed, parseActivityKey, providerStatus, runPhase, type AiraInputs } from '../src/renderer/src/features/ai/aira-state'
 
 const rest: AiraInputs = { configured: true, provider: 'none', readOnly: false, phase: null, listening: false, failed: false, succeeded: false }
 const at = (o: Partial<AiraInputs>) => deriveAiraState({ ...rest, ...o })
@@ -68,4 +68,42 @@ describe('providerStatus (G5: words, never a bare dot)', () => {
   it('a missing key is a warning you can fix', () => expect(providerStatus({ ok: false, code: 'no_key', provider: 'openai' }, 'OpenAI')).toMatchObject({ level: 'warn', text: 'No API key', actionLabel: 'Add' }))
   it('an account that is not signed in', () => expect(providerStatus({ ok: false, code: 'no_key', provider: 'codex' as never }, 'ChatGPT', true)).toMatchObject({ level: 'warn', text: 'Not signed in' }))
   it('no code (an older main) is a calm warning, not danger', () => expect(providerStatus({ ok: false, provider: 'anthropic' }, 'Anthropic').level).toBe('warn'))
+})
+
+describe('airaActivity (owner requirement 5: the session she acts on)', () => {
+  const thread = (entries: Entry[], runId?: string, from = 0) => ({ entries, ...(runId ? { runId } : {}), run: { from, persona: { avatar: 'builtin:aira' } } })
+  it('nothing without an open run, even with a pending card left over', () => {
+    expect(airaActivity(undefined)).toBeNull()
+    expect(airaActivity(thread([user, card('pending')]))).toBeNull()
+  })
+  it('thinking, then reading a command, then writing', () => {
+    expect(airaActivity(thread([user], 'r1'))).toMatchObject({ phase: 'thinking' })
+    expect(airaActivity(thread([user, step('running')], 'r1'))).toEqual({ phase: 'working', command: 'show version', read: true, avatar: 'builtin:aira' })
+    expect(airaActivity(thread([user, step('ok'), answer('ok')], 'r1'))).toMatchObject({ phase: 'writing' })
+  })
+  it('a configuration line runs; a pending card waits for you', () => {
+    const cfg: Entry = { kind: 'step', id: 'c', command: 'interface Gi1/0/2', status: 'running', cmdKind: 'config' }
+    expect(airaActivity(thread([user, cfg], 'r1'))).toMatchObject({ phase: 'working', read: false })
+    expect(airaActivity(thread([user, card('pending')], 'r1'))).toMatchObject({ phase: 'waiting' })
+  })
+  it('only the current run counts: an older running step before `run.from` is ignored', () => {
+    expect(airaActivity(thread([user, step('running'), user], 'r2', 2))).toMatchObject({ phase: 'thinking' })
+  })
+  it('the key round-trips, so a selector can return a primitive', () => {
+    for (const a of [null, { phase: 'thinking' as const }, { phase: 'working' as const, command: 'show ip bgp summary', read: true, avatar: 'builtin:aira' }, { phase: 'working' as const, command: 'no shutdown', read: false }])
+      expect(parseActivityKey(activityKey(a))).toEqual(a)
+  })
+  it('one wording everywhere', () => {
+    expect(airaActivityText({ phase: 'thinking' })).toBe('Aira is thinking…')
+    expect(airaActivityText({ phase: 'writing' })).toBe('Aira is writing…')
+    expect(airaActivityText({ phase: 'working', command: 'show version', read: true })).toBe('Aira is reading show version')
+    expect(airaActivityText({ phase: 'working', command: 'no shutdown', read: false })).toBe('Aira is running no shutdown')
+    expect(airaActivityText({ phase: 'waiting' })).toBe('Aira is waiting for you')
+  })
+  it('her pose while acting: working, thinking, waiting (read-only when the card is disarmed)', () => {
+    expect(airaActivityState({ phase: 'working' }, false)).toBe('working')
+    expect(airaActivityState({ phase: 'writing' }, false)).toBe('thinking')
+    expect(airaActivityState({ phase: 'waiting' }, false)).toBe('warning')
+    expect(airaActivityState({ phase: 'waiting' }, true)).toBe('readonly')
+  })
 })

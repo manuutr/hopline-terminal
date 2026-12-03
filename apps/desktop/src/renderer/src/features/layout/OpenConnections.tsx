@@ -19,7 +19,9 @@ import { MODEM_ENTRIES, startModem } from '../files/modem'
 import { backupNow, openBackups } from '../backups/store'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
-import { GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
+import { airaMarkWins, GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
+import { AiraMark } from '../ai/AiraMark'
+import { airaActivityText } from '../ai/aira-state'
 import { useShortcutMap } from '../../lib/actions'
 import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
@@ -47,7 +49,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   onPointerDown: (event: React.PointerEvent, ws: Workspace) => void
 }): React.JSX.Element {
   const sc = useShortcutMap()
-  const { title, glyph, focused } = useWorkspaceSummary(ws)
+  const { title, glyph, focused, activity } = useWorkspaceSummary(ws)
+  const aira = airaMarkWins(activity, glyph) ? activity : null
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
@@ -62,7 +65,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -118,7 +121,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       )}
     >
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
-        {glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
+        {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
       {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
       <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>

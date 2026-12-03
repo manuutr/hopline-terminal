@@ -8,6 +8,7 @@ import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
+import { useAiraActivity } from '../ai/useAiraState'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
 import { elapsed, fmtTime } from '../../lib/time'
 
@@ -75,6 +76,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const session = useUi((s) => sessionById(s, tab.sessionId))
   const v = useSignals((s) => s[tab.tabId]?.vitals)
   const paste = useSignals((s) => s[tab.tabId]?.paste)
+  const aira = useAiraActivity([tab.tabId])
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!visible || (!v?.retryAt && !v?.connectedAt)) return
@@ -143,7 +145,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
             </button>
           </Tooltip>
         )}
-        {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
+        {aira ? <AgentAtWheel activity={aira} /> : <RunTimer tabId={tab.tabId} now={now} />}
         {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
         {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>

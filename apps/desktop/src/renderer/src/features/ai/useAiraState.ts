@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { isAccount, modelFor, providerName } from '@shared/providers'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
-import { deriveAiraState, lastRunFailed, providerStatus, runPhase, SUCCESS_MS, type AiraState, type ProviderProblem } from './aira-state'
+import { activityKey, airaActivity, deriveAiraState, lastRunFailed, parseActivityKey, providerStatus, runPhase, SUCCESS_MS, type AiraActivity, type AiraState, type ProviderProblem } from './aira-state'
 import { useAi } from './store'
 import { useWorkspaceChat } from './workspace-chat'
 
@@ -64,6 +64,21 @@ export function useAiraState(tabId: string | undefined): AiraState {
   const doneBlip = useBlip(answered)
   const verifyBlip = useBlip(verified ? `v${verified}` : null)
   return deriveAiraState({ configured, provider, readOnly, phase, listening, failed: !running && lastRunFailed(entries), succeeded: doneBlip || verifyBlip })
+}
+
+/**
+ * What Aira is doing on any of these tabs (the first one she acts on), or null. Selected as one
+ * primitive, so a streamed token re-renders nothing; only a change of phase or command does.
+ */
+export function useAiraActivity(tabIds: readonly string[]): AiraActivity | null {
+  const key = useAi((s) => {
+    for (const id of tabIds) {
+      const k = activityKey(airaActivity(s.byTab[id]))
+      if (k) return k
+    }
+    return ''
+  })
+  return useMemo(() => parseActivityKey(key), [key])
 }
 
 /** Aira's state in the workspace conversation (one-shot questions: thinking, then an answer or an error). */

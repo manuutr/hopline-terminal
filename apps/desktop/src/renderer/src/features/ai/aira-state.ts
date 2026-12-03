@@ -123,3 +123,80 @@ export function providerStatus(h: Pick<AiHealth, 'ok' | 'code' | 'provider'> | n
       return { level: 'warn', text: `${name} didn't answer the check`, action: 'retry', actionLabel: 'Retry' }
   }
 }
+
+/**
+ * What Aira is doing on one device right now (owner requirement 5): a run is open on the tab's
+ * thread and she is thinking, writing, running a command there, or waiting for you. Null when she
+ * is not acting on it. One derivation feeds every marker (the pane edge, the strip, Open
+ * connections, Mod+P and the palette), so they always agree.
+ */
+export interface AiraActivity {
+  phase: RunPhase
+  /** The command on the device, while `phase` is `working`. */
+  command?: string
+  /** That command only reads (a show command); false for a configuration line. */
+  read?: boolean
+  /** The persona that runs it (its avatar id), when the run recorded one. */
+  avatar?: string
+}
+
+/** The open run on a thread, as an activity. `run.from` is where the run's entries start. */
+export function airaActivity(thread: { runId?: string; entries: readonly Entry[]; run?: { from: number; persona?: { avatar: string } } } | undefined): AiraActivity | null {
+  if (!thread?.runId) return null
+  const run = thread.entries.slice(thread.run?.from ?? 0)
+  const phase = runPhase(run)
+  const out: AiraActivity = { phase }
+  if (phase === 'working') {
+    for (let i = run.length - 1; i >= 0; i--) {
+      const e = run[i]!
+      if (e.kind === 'step' && e.status === 'running') {
+        out.command = e.command
+        out.read = e.cmdKind === 'read' || !e.cmdKind
+        break
+      }
+    }
+  }
+  if (thread.run?.persona?.avatar) out.avatar = thread.run.persona.avatar
+  return out
+}
+
+const SEP = '\u0001'
+
+/** One primitive per activity, so a store selector re-renders only when it changes (never per streamed token). */
+export function activityKey(a: AiraActivity | null): string {
+  return a ? [a.phase, a.read ? 'r' : 'w', a.avatar ?? '', a.command ?? ''].join(SEP) : ''
+}
+
+export function parseActivityKey(key: string): AiraActivity | null {
+  if (!key) return null
+  const [phase, read, avatar, ...rest] = key.split(SEP)
+  const command = rest.join(SEP)
+  return { phase: phase as RunPhase, ...(command ? { command, read: read === 'r' } : {}), ...(avatar ? { avatar } : {}) }
+}
+
+/**
+ * The one wording for what Aira is doing on a device: the strip, the row tooltips and the
+ * accessible names all say this.
+ */
+export function airaActivityText(a: AiraActivity): string {
+  switch (a.phase) {
+    case 'waiting':
+      return 'Aira is waiting for you'
+    case 'working':
+      return a.command ? `${airaVerb(a)} ${a.command}` : 'Aira is working…'
+    case 'writing':
+      return 'Aira is writing…'
+    case 'thinking':
+      return 'Aira is thinking…'
+  }
+}
+
+/** The words before a command ("Aira is reading"), so a view can set the command apart (mono). */
+export function airaVerb(a: AiraActivity): string {
+  return a.read === false ? 'Aira is running' : 'Aira is reading'
+}
+
+/** Her pose while acting: the same precedence as `deriveAiraState` for an open run. */
+export function airaActivityState(a: AiraActivity, readOnly: boolean): AiraState {
+  return deriveAiraState({ configured: true, provider: 'none', readOnly, phase: a.phase, listening: false, failed: false, succeeded: false })
+}
