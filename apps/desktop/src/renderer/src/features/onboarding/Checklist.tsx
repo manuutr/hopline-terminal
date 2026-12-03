@@ -7,6 +7,7 @@ import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
 import { startTour } from './tour'
 import { MeetAiraCard } from './MeetAira'
+import { useUi } from '../../store'
 
 /** Progress as one pip per item; a pip fills as its item is done (colour fades, never loops). */
 export function Pips({ done, total, className }: { done: number; total: number; className?: string }): React.JSX.Element {
@@ -33,6 +34,9 @@ const ITEMS: { id: ChecklistItem; label: string; how: (sc: (id: string) => strin
  */
 export function Checklist(): React.JSX.Element | null {
   const { state, loaded, expanded, dismiss } = useOnboarding()
+  const meetAira = useOnboarding((s) => s.meetAira)
+  const aiOpen = useUi((s) => s.aiOpen)
+  const meeting = meetAira && !aiOpen
   const sc = useShortcutMap()
   const { done, total } = checklistProgress(state)
   const previous = useRef(done)
@@ -45,10 +49,12 @@ export function Checklist(): React.JSX.Element | null {
     }
   }, [done, total, loaded, dismiss])
   if (!loaded || !state.stepsDone) return null
-  if (state.checklistDismissed) return <MeetAiraCard />
+  // One onboarding card at a time (second pass): Meet Aira, the last first-run step, comes first;
+  // Getting started follows once she is met. Two cards with two progress rows crowded the session
+  // list out of a 700 px window and read as two different progress systems.
+  if (state.checklistDismissed || meeting) return <MeetAiraCard />
   return (
     <>
-    <MeetAiraCard />
     <section aria-label="Getting started" data-checklist className={cn('@container/checklist m-2 shrink-0 rounded-lg border border-line bg-raised p-1', done === total && 'animate-evidence-in')}>
       <div className="flex h-7 items-center gap-0.5">
         <button
@@ -74,7 +80,7 @@ export function Checklist(): React.JSX.Element | null {
         </Tooltip>
       </div>
       {expanded && (
-        <ul className="mt-0.5 flex animate-evidence-in flex-col pb-1">
+        <ul className="mt-0.5 flex max-h-[40vh] animate-evidence-in flex-col overflow-y-auto pb-1">
           {ITEMS.map((it) => {
             const ok = !!state.done[it.id]
             return (

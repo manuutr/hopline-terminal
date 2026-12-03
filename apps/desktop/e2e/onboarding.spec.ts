@@ -41,6 +41,8 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   await expect(meet).toContainText('Step 3 of 3')
   await expect(meet).toContainText('Nothing runs without your OK.')
   await expect(page.locator('[data-meet-aira-card] :focus')).toHaveCount(0)
+  // One onboarding card at a time: Getting started waits until she is met.
+  await expect(page.locator('[data-checklist]')).toHaveCount(0)
   // Ask Aira: her panel opens (no model yet, so it offers to connect one; nothing is asked), and the card leaves.
   await meet.getByRole('button', { name: 'Ask Aira' }).click()
   await expect(meet).toHaveCount(0)
@@ -116,6 +118,8 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     const termText = termTextOf(page)
     await expect.poll(termText, { timeout: 20_000 }).toMatch(prompt)
     await showSessions(page)
+    // Meet Aira comes first; Getting started follows once she is met.
+    await page.getByRole('region', { name: 'Meet Aira' }).getByRole('button', { name: 'Done' }).click()
     const list = page.locator('[data-checklist]')
     await expect(list).toContainText('1 of 4')
 

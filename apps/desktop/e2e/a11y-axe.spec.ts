@@ -241,6 +241,12 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
 
   await hop.connect('core-sw1')
   await showSessions(page)
+  // One onboarding card at a time: Meet Aira first, then Getting started.
+  const meet = page.getByRole('region', { name: 'Meet Aira' })
+  if (await meet.isVisible()) {
+    await axeCheck(page, 'meet aira card')
+    await meet.getByRole('button', { name: 'Done' }).click()
+  }
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
   // The first connection hands off from the first run to the checklist, already open (F13).
