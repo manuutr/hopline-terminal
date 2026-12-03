@@ -18,7 +18,7 @@ describe('palette lists (G1, G13)', () => {
   })
 
   it('an exact command or device name outranks Ask Aira, so Enter runs the obvious match', () => {
-    for (const [value, q] of [['action Show Aira ai.toggle', 'Show Aira'], ['tab core-sw1 t1', 'core-sw1'], ['session core-sw1 s1', 'core-sw1'], ['action Split right pane.split', 'split']])
+    for (const [value, q] of [['action Show Aira ai.toggle', 'Show Aira'], ['tab core-sw1 t1', 'core-sw1'], ['session core-sw1 s1', 'core-sw1'], ['action Split right pane.split', 'split']] as const)
       expect(defaultFilter(value, q)).toBeGreaterThan(askScore(q))
   })
 })
