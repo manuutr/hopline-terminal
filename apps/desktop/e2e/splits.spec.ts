@@ -71,13 +71,14 @@ test('split panes keep terminals alive, move focus, zoom, close and Ctrl+Tab', a
   expect(await xtermTagged(page, core)).toBe(true)
   expect(await mounts(page)).toMatchObject({ [core]: 1, [eos]: 1 })
   await expect(page.getByRole('tab')).toHaveCount(1)
-  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('dist-eos1')
+  // G1: a split's row names all its panes, so it never reads like a second copy of one device.
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('core-sw1 + dist-eos1')
 
-  // Move focus left with Ctrl+Alt+Arrow; typing now goes to core-sw1, and the tab shows it.
+  // Move focus left with Ctrl+Alt+Arrow; typing now goes to core-sw1.
   await expect(focusedPane(page)).toHaveAttribute('data-tab-id', eos)
   await page.keyboard.press('Control+Alt+ArrowLeft')
   await expect(focusedPane(page)).toHaveAttribute('data-tab-id', core)
-  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('core-sw1')
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('core-sw1 + dist-eos1')
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(async () => (await textOf(page, core)).match(new RegExp(marker, 'g'))?.length).toBe(2)
   expect(await textOf(page, eos)).not.toMatch(marker)
