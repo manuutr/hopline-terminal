@@ -62,7 +62,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -171,7 +171,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         <CM.Content {...menuSurface} className={menuContent}>
           {focused && (
             <>
-              {quick && <ContextItem label="Save as session…" onSelect={() => void saveQuickSession(focused.sessionId)} />}
+              {quick && <ContextItem label={focused.title !== session?.name ? `Save as ${focused.title}…` : 'Save as session…'} onSelect={() => void saveQuickSession(focused.sessionId)} />}
               <ContextItem
                 label="Rename…"
                 onSelect={() =>

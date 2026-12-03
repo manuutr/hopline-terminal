@@ -127,7 +127,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
           is cut at its end, the full name in the tooltip. */}
       {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted">{session.protocol}</span>}
-      {session && <Tooltip label={session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span></Tooltip>}
+      {/* A quick connect shows the name its tab took (the device's hostname, G6); the address stays in the tooltip. */}
+      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.ephemeral ? tab.title : session.name}</span></span></Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>

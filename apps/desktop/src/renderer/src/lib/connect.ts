@@ -4,7 +4,7 @@ import { useUi } from '../store'
 import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
-import { uniqueTitle } from './tab-title'
+import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
 import { endpointOf } from './endpoint'
 
 /**
@@ -82,8 +82,13 @@ export async function createQuickSession(target: QuickTarget): Promise<Session |
     t = { ...t, username: user, label: `${user}@${t.label}` }
   }
   try {
-    const s = await window.netaira.sessions.createEphemeral(quickSessionInput(t))
+    let s = await window.netaira.sessions.createEphemeral(quickSessionInput(t))
     const ui = useUi.getState()
+    // G6: a quick connect to a saved session's host and port shows under that session's name; any
+    // other is named by its address until the device's prompt shows a hostname.
+    const saved = savedFor(ui.sessions, s)
+    if (saved) s = { ...s, name: saved.name }
+    else markAddressNamed(s.id)
     // Callers open a tab right away (same tick): the store drops quick sessions no tab uses.
     ui.set({ quick: [...ui.quick, s] })
     rememberEndpoint(t)
@@ -94,12 +99,23 @@ export async function createQuickSession(target: QuickTarget): Promise<Session |
   }
 }
 
+const DEFAULT_PORT: Partial<Record<Session['protocol'], number>> = { ssh: 22, telnet: 23 }
+
+/** The saved session a quick connect goes to: same protocol, host (any case) and port. */
+export function savedFor(sessions: Session[], q: Pick<Session, 'protocol' | 'host' | 'port'>): Session | undefined {
+  if (q.protocol === 'serial') return undefined
+  const port = (s: Pick<Session, 'protocol' | 'port'>) => s.port || DEFAULT_PORT[s.protocol] || 0
+  return sessions.find((s) => s.protocol === q.protocol && s.host.toLowerCase() === q.host.toLowerCase() && port(s) === port(q))
+}
+
 /** Tab context menu: keep a quick-connect session. The tab stays connected; it now points at the saved one. */
 export async function saveQuickSession(id: string): Promise<void> {
   const ui = useUi.getState()
   const q = ui.quick.find((x) => x.id === id)
   if (!q) return
-  const name = (await askText('Save as session', q.name, { description: `${q.protocol.toUpperCase()} ${q.host}${q.port ? ':' + q.port : ''}` }))?.trim()
+  // G6: the name the tab shows (the device's hostname once its prompt showed one), not the address.
+  const shown = ui.tabs.find((t) => t.sessionId === id)?.title
+  const name = (await askText('Save as session', shown && baseTitle(shown) ? baseTitle(shown) : q.name, { description: `${q.protocol.toUpperCase()} ${q.username ? q.username + '@' : ''}${q.host}${q.port ? ':' + q.port : ''}` }))?.trim()
   if (!name) return
   try {
     const saved = await window.netaira.sessions.saveEphemeral(id, { name, folderId: null })

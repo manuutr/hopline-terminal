@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { detectConfigMode, findPane, panes } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
-import { activeWorkspace, useUi } from '../../store'
+import { activeWorkspace, sessionById, useUi } from '../../store'
+import { promptState, type AnyPlatform } from '@shared/cli'
+import { forgetAddressNamed, isAddressNamed, promptTitle } from '../../lib/tab-title'
 import { TerminalView } from './TerminalView'
 import { watchLiveness } from '../liveness/watch'
 
@@ -102,8 +104,19 @@ function Watch({ tabId }: { tabId: string }): null {
         const line = buf.getLine(y)?.translateToString(true) ?? ''
         const above = buf.getLine(y - 1)?.translateToString(true) ?? ''
         const cfg = detectConfigMode(line, above)
-        const patch: { configMode?: boolean; unread?: boolean } = {}
+        const patch: { configMode?: boolean; unread?: boolean; title?: string } = {}
         if (cfg !== undefined && cfg !== !!tab.configMode) patch.configMode = cfg
+        // G6: a quick connect named by its address takes the device's hostname once its prompt shows.
+        if (tab.state === 'connected' && isAddressNamed(tab.sessionId)) {
+          const session = sessionById(s, tab.sessionId)
+          if (session) {
+            const title = promptTitle(tab, session.name, promptState(line, session.platform as AnyPlatform), s.tabs.filter((t) => t.tabId !== tabId).map((t) => t.title))
+            if (title) {
+              patch.title = title
+              forgetAddressNamed(tab.sessionId)
+            } else if (tab.title !== session.name) forgetAddressNamed(tab.sessionId)
+          }
+        }
         if (!tab.unread && !isVisible(tabId)) patch.unread = true
         if (Object.keys(patch).length) s.updateTab({ tabId, ...patch })
       }
