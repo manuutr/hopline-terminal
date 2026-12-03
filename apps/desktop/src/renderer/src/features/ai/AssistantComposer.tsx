@@ -207,7 +207,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             </Button>
           </Tooltip>
         ) : (
-          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || !!blind} onClick={() => send()}>
+          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg disabled:bg-hover disabled:text-fg-subtle" disabled={!draft.trim() || !!blind} onClick={() => send()}>
             <ArrowUp />
           </Button>
         )}
