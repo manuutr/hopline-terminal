@@ -22,7 +22,7 @@ export interface SimDevice {
   device?: Device
 }
 
-const SIM: Partial<Record<SessionPlatform, Parameters<typeof makeDevice>[0]>> = { iosxe: 'ios', ios: 'ios', eos: 'eos', nxos: 'nxos', junos: 'junos', iosxr: 'iosxr', panos: 'panos', fortios: 'fortios' }
+const SIM: Partial<Record<SessionPlatform, Parameters<typeof makeDevice>[0]>> = { iosxe: 'ios', ios: 'ios', eos: 'eos', nxos: 'nxos', junos: 'junos', iosxr: 'iosxr', panos: 'panos', fortios: 'fortios', aoscx: 'aoscx', vrp: 'vrp' }
 
 export function session(name: string, platform: SessionPlatform, port: number, extra: Partial<Session> = {}): Session {
   return {

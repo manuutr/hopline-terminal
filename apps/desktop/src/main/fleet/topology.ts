@@ -21,6 +21,9 @@ export const TOPOLOGY_COMMANDS: Partial<Record<SessionPlatform, string[]>> = {
   eos: ['show lldp neighbors detail'],
   junos: ['show lldp neighbors'],
   panos: ['show lldp neighbors all'],
+  // The detail forms: the AOS-CX and VRP summaries have no management address.
+  aoscx: ['show lldp neighbor-info detail'],
+  vrp: ['display lldp neighbor'],
   // FortiOS 7.6.3 renamed the command (`lldp rx`); the older spelling is tried first, the other fails harmlessly.
   fortios: ['diagnose lldprx neighbor summary', 'diagnose lldp rx neighbor summary']
 }
@@ -73,7 +76,10 @@ function fromTemplate(platform: SessionPlatform, command: string, text: string):
   return p.rows.map((r) => ({ raw: cell(r[iName]), ip: iIp >= 0 ? validIp(cell(r[iIp])) : undefined })).filter((n) => n.raw.trim()).map((n) => ({ name: normaliseName(n.raw), shown: cleanShown(n.raw), ...(n.ip ? { ip: n.ip } : {}) }))
 }
 
-/** Neighbours from the detail formats by their labels (Device ID, System Name, and the address lines after them). */
+/**
+ * Neighbours from the detail formats by their labels (Device ID, System Name, AOS-CX `Neighbor
+ * Chassis-Name`, and the address lines after them). Also the fallback when a template rejects the output.
+ */
 function fromLabels(text: string): Neighbor[] {
   const out: Neighbor[] = []
   let cur: { raw: string; ip?: string } | null = null
@@ -82,13 +88,14 @@ function fromLabels(text: string): Neighbor[] {
     cur = null
   }
   for (const line of text.split(/\r?\n/)) {
-    const name = /^\s*(?:-\s*)?(?:Device ID|System Name)\s*:\s*(.+?)\s*$/i.exec(line)
+    const name = /^\s*(?:-\s*)?(?:Device ID|System Name|Neighbor (?:Chassis|System)-Name)\s*:\s*(.+?)\s*$/i.exec(line)
     if (name) {
       push()
       cur = { raw: name[1]! }
       continue
     }
-    const ip = /^\s*(?:-\s*)?(?:IP(?:v4)? address|IP|Management Address(?:es)?|IPv4 Address)\s*:\s*(\d{1,3}(?:\.\d{1,3}){3})\s*$/i.exec(line)
+    // VRP prints `Management address :` or `Management address value :`, AOS-CX `Neighbor Management-Address :`.
+    const ip = /^\s*(?:-\s*)?(?:IP(?:v4)? address|IP|Management Address(?:es)?(?: value)?|Neighbor Management-Address|IPv4 Address)\s*:\s*(\d{1,3}(?:\.\d{1,3}){3})\s*$/i.exec(line)
     if (ip && cur && !cur.ip) cur.ip = validIp(ip[1])
   }
   push()
@@ -187,6 +194,8 @@ const port = (s: string): string | undefined => {
   return v && v !== '-' ? v : undefined
 }
 const firstCol = (headers: string[], names: string[]) => names.map((n) => headers.indexOf(n)).find((i) => i >= 0) ?? -1
+/** A port ID that is only a MAC address (access points and hosts often send one): `70:3a:0e:cd:41:fe`, `f55f-c2c5-e180`. */
+const MAC_ID = /^(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}$|^[0-9a-f]{4}([.-])[0-9a-f]{4}\1[0-9a-f]{4}$/i
 
 /**
  * Links in one command's (redacted) output: the bundled template gives the ports and the platform;
@@ -201,6 +210,8 @@ export function parseLinks(platform: SessionPlatform, command: string, text: str
   const iIp = firstCol(p.headers, ['MGMT_ADDRESS', 'MANAGEMENT_IP'])
   const iLocal = firstCol(p.headers, ['LOCAL_INTERFACE'])
   const iRemote = firstCol(p.headers, ['NEIGHBOR_PORT_ID', 'NEIGHBOR_INTERFACE'])
+  // The port description, shown instead of a MAC port ID (`eth0` says more than the AP's MAC).
+  const iRemoteDesc = iRemote === p.headers.indexOf('NEIGHBOR_PORT_ID') ? p.headers.indexOf('NEIGHBOR_INTERFACE') : -1
   const iPlatform = firstCol(p.headers, ['PLATFORM'])
   const out: LinkEntry[] = []
   for (const r of p.rows) {
@@ -208,7 +219,9 @@ export function parseLinks(platform: SessionPlatform, command: string, text: str
     if (!raw.trim()) continue
     const ip = iIp >= 0 ? validIp(cell(r[iIp])) : undefined
     const localPort = iLocal >= 0 ? port(cell(r[iLocal])) : undefined
-    const remotePort = iRemote >= 0 ? port(cell(r[iRemote])) : undefined
+    const id = iRemote >= 0 ? cell(r[iRemote]).trim() : ''
+    const desc = MAC_ID.test(id) && iRemoteDesc >= 0 ? port(cell(r[iRemoteDesc])) : undefined
+    const remotePort = desc ?? (id ? port(id) : undefined)
     const plat = iPlatform >= 0 ? cleanShown(cell(r[iPlatform])).replace(/^cisco\s+/i, '').slice(0, 40) : ''
     out.push({ name: normaliseName(raw), shown: cleanShown(raw), ...(ip ? { ip } : {}), ...(localPort ? { localPort } : {}), ...(remotePort ? { remotePort } : {}), ...(plat ? { platform: plat } : {}) })
   }
