@@ -134,7 +134,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await expect(thinking).toContainText('Reading the interface table')
 
     // Local only: the picker offers nothing for a refused provider and says why.
-    await chip.click()
+    await pill.click()
     await menu.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await settings.getByTestId('settings-search').fill('keep the assistant')
@@ -147,7 +147,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('local-only-status')).toHaveText('Local only')
     // The panel falls back to Connect a model (ChatGPT off), so the picker is gone, and main lists nothing.
-    await expect(chip).toHaveCount(0)
+    await expect(pill).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'ChatGPT' })).toBeDisabled()
     await expect(page.evaluate(() => window.netaira.ai.models('chatgpt'))).resolves.toMatchObject({ source: 'curated', note: expect.stringMatching(/^Local only/) })
   } finally {

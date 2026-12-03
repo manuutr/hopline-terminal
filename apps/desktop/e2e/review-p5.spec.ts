@@ -146,8 +146,12 @@ test('P1-2..6: the proposal card at 900 px, keyboard to Confirm, and the arming 
   // P1-4: the host name is shown whole at 900 px.
   await notTruncated(card.getByTestId('proposal-host'))
   await expect(card.getByTestId('proposal-host')).toHaveText('core-sw1')
-  // P1-3: the focus ring is drawn outside the frame, in the risk colour.
-  expect(await card.getAttribute('class')).toMatch(/focus-visible:ring-offset-2.*focus-visible:ring-warn|focus-visible:ring-warn.*focus-visible:ring-offset-2/)
+  // P1-3 and UX audit F07: one edge in the risk colour; focus thickens that same edge (a flush ring
+  // in the risk colour), never a teal ring or a second, offset frame.
+  const cls = (await card.getAttribute('class'))!
+  expect(cls).toMatch(/border-warn\/60/)
+  expect(cls).toMatch(/focus-visible:ring-warn/)
+  expect(cls).not.toMatch(/ring-offset/)
   // P1-5: the hint has its own full-width line.
   const actions = card.getByTestId('proposal-actions')
   const hint = actions.getByTestId('decision-hint')
