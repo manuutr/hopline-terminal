@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../design'
 import { reducedMotion } from '../../design/theme'
 import { avatarSrc } from './avatars'
+import { AIRA_PLATE, AIRA_POSE_LAYERS, avatarLayers } from './mascot-layers'
+import { useAmbient, useIdleGesture, usePointerLean } from './mascot-motion'
 import type { AiraState } from './aira-state'
 import idle from '../../assets/aira/idle.webp'
 import blink from '../../assets/aira/blink.webp'
@@ -67,17 +69,19 @@ function useBlink(on: boolean): boolean {
 }
 
 /**
- * Aira, animated (G2). `state` comes from `useAiraState` (the real assistant state), never chosen
- * for decoration. Motion is opacity and transform only, on the compositor, and in CSS
- * (styles/aira.css), so the app's reduced-motion rule turns it into fades:
- *  - the poses cross-fade on the smooth spring's duration;
- *  - success: one breath and a check that rises and fades;
- *  - listening: a slight tilt;
- *  - working: a gentle bob, the one loop, because it shows real work;
- *  - warning and error: no motion (calmer, not louder).
- * Nothing animates on mount: the one-shot effects play only on a change seen after mount.
- *
- * Another persona's avatar keeps its own picture, with a thin state ring from the same state.
+ * Aira, and every built-in mascot, animated (G2). `state` comes from `useAiraState` (the real
+ * assistant state), never chosen for decoration. Each mascot is two layers (mascot-layers.ts): a
+ * still plate and the character over it, so the animal moves, not the tile. Motion is transform
+ * and opacity only, in CSS (styles/aira.css), anchored at the bottom edge where every character is
+ * cropped. Reduced motion turns it into cross-fades.
+ *  - State changes: the poses cross-fade, and the character answers once: a hop on success, a
+ *    shake on error, a nudge when something needs you, leaning in to listen, settling when read-only.
+ *  - Real work loops: a slow sway while thinking, a typing bob while working on the device.
+ *  - `ambient` (one large mascot at a time: the greeting, onboarding, a gallery detail): breathing
+ *    and a small gesture now and then, only while it is on screen in a focused window.
+ *  - `follow`: it leans toward the pointer.
+ * Nothing plays on mount: one-shot effects need a change seen after mount. An uploaded picture
+ * has no layers: it stays still, with a thin state ring.
  *
  * Sizes: 20, 28 and 56 px, or any number for the empty state and onboarding (96, 120).
  */
@@ -87,7 +91,9 @@ export function Aira({
   avatar = AIRA_AVATAR,
   lock = false,
   className,
-  label
+  label,
+  ambient = false,
+  follow = false
 }: {
   state: AiraState
   size?: number
@@ -98,26 +104,49 @@ export function Aira({
   className?: string
   /** An accessible name, when the avatar stands alone (it is hidden when a labelled control holds it). */
   label?: string
+  /** Breathe and gesture while idle (one large mascot on screen). */
+  ambient?: boolean
+  /** Lean toward the pointer. */
+  follow?: boolean
 }): React.JSX.Element {
   const art = avatar === AIRA_AVATAR
+  const layers = art ? { plate: AIRA_PLATE, fg: AIRA_POSE_LAYERS.idle } : avatarLayers(avatar)
+  const ref = useRef<HTMLSpanElement>(null)
   // One-shot effects only after the first change, so opening the panel never replays a success.
   const first = useRef(state)
   const [live, setLive] = useState(false)
   useEffect(() => {
     if (state !== first.current) setLive(true)
   }, [state])
+  // A persona switch: the new animal pops in (not on mount).
+  const firstAvatar = useRef(avatar)
+  const [entered, setEntered] = useState(0)
+  useEffect(() => {
+    if (avatar !== firstAvatar.current) setEntered((n) => n + 1)
+  }, [avatar])
   // Count successes so each one replays the burst.
   const [beat, setBeat] = useState(0)
   useEffect(() => {
     if (live && state === 'success') setBeat((b) => b + 1)
   }, [state, live])
+  const moving = !!layers
+  const still = useAmbient(ref, moving && ambient)
+  // At rest is idle, or read-only (the default): both breathe and gesture.
+  const rest = state === 'idle' || state === 'readonly'
+  const gesture = useIdleGesture(still && rest)
+  usePointerLean(ref, moving && follow && still)
   const shut = useBlink(art && state === 'idle')
   const badge = Math.max(10, Math.round(size * 0.36))
   return (
     <span
+      ref={ref}
       data-aira-state={state}
       data-aira-art={art || undefined}
+      data-aira-layers={moving || undefined}
       data-aira-live={live || undefined}
+      data-aira-ambient={still || undefined}
+      data-aira-gesture={gesture}
+      data-aira-small={size < 28 || undefined}
       role={label ? 'img' : undefined}
       aria-label={label ? `${label}: ${AIRA_STATE_TEXT[state]}${lock && state !== 'readonly' ? ', read-only' : ''}` : undefined}
       aria-hidden={label ? undefined : true}
@@ -125,16 +154,21 @@ export function Aira({
       style={{ width: size, height: size, ['--aira-size' as string]: `${size}px` }}
     >
       <span className="aira-body absolute inset-0 overflow-hidden rounded-[22%]">
-        {art ? (
-          <>
-            {(Object.keys(AIRA_POSES) as AiraState[]).map((s) => (
-              <img key={s} src={AIRA_POSES[s]} alt="" draggable={false} className="aira-pose" data-on={s === state} />
-            ))}
-            <img src={blink} alt="" draggable={false} className="aira-pose aira-blink" data-on={shut} />
-          </>
-        ) : (
-          <img src={avatarSrc(avatar)} alt="" draggable={false} className="aira-pose" data-on />
-        )}
+        {layers && <img src={layers.plate} alt="" draggable={false} className="aira-plate" />}
+        <span className="aira-lean">
+          <span key={entered} className="aira-rig" data-entered={entered > 0 || undefined}>
+            {art ? (
+              <>
+                {(Object.keys(AIRA_POSES) as AiraState[]).map((s) => (
+                  <img key={s} src={AIRA_POSE_LAYERS[s]} alt="" draggable={false} className="aira-pose" data-on={s === state} />
+                ))}
+                <img src={AIRA_POSE_LAYERS.blink} alt="" draggable={false} className="aira-pose aira-blink" data-on={shut} />
+              </>
+            ) : (
+              <img src={layers?.fg ?? avatarSrc(avatar)} alt="" draggable={false} className="aira-pose" data-on />
+            )}
+          </span>
+        </span>
       </span>
       {!art && <span className="aira-ring" />}
       {beat > 0 && state === 'success' && (
@@ -149,6 +183,40 @@ export function Aira({
           <Lock />
         </span>
       )}
+    </span>
+  )
+}
+
+/**
+ * A persona's mascot as a still picture with a body: the same two layers, no state. It leans in
+ * when the row or card holding it is hovered or focused (`.group`), and an upload stays flat.
+ */
+export function MascotTile({ avatar, size = 20, className, ambient = false }: { avatar: string | undefined; size?: number; className?: string; ambient?: boolean }): React.JSX.Element {
+  const layers = avatarLayers(avatar ?? AIRA_AVATAR)
+  const ref = useRef<HTMLSpanElement>(null)
+  const still = useAmbient(ref, !!layers && ambient)
+  const gesture = useIdleGesture(still)
+  if (!layers) return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-[22%] object-cover', className)} style={{ width: size, height: size }} />
+  return (
+    <span
+      ref={ref}
+      aria-hidden
+      data-aira-layers=""
+      data-aira-tile=""
+      data-aira-ambient={still || undefined}
+      data-aira-gesture={gesture}
+      data-aira-small={size < 28 || undefined}
+      className={cn('aira relative inline-block shrink-0', className)}
+      style={{ width: size, height: size, ['--aira-size' as string]: `${size}px` }}
+    >
+      <span className="aira-body absolute inset-0 overflow-hidden rounded-[22%]">
+        <img src={layers.plate} alt="" draggable={false} className="aira-plate" />
+        <span className="aira-lean">
+          <span className="aira-rig">
+            <img src={layers.fg} alt="" draggable={false} className="aira-pose" data-on />
+          </span>
+        </span>
+      </span>
     </span>
   )
 }

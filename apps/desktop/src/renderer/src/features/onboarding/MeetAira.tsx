@@ -14,7 +14,7 @@ export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: nu
   return (
     <div data-meet-aira className="flex items-start gap-3">
       {/* Idle: she blinks and waits. Decorative here; the line beside her names her. */}
-      <Aira state="idle" size={size} />
+      <Aira state="idle" size={size} ambient follow />
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
         <div className="flex items-center gap-2">

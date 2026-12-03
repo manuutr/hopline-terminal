@@ -16,7 +16,7 @@ export function AiraGreeting({ tabId, children }: { tabId?: string; children: Re
   const workspace = useWorkspaceAiraState()
   return (
     <div data-testid="aira-greeting" className="flex items-center gap-3">
-      <Aira state={tabId ? device : workspace} avatar={persona.avatar} size={AIRA_HERO} />
+      <Aira state={tabId ? device : workspace} avatar={persona.avatar} size={AIRA_HERO} ambient follow />
       <p className="min-w-0 text-base leading-snug text-fg">
         Hi, I'm {persona.name}.
         <br />

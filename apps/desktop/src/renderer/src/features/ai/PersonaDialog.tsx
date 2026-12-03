@@ -4,11 +4,12 @@ import { BUILTIN_AVATARS, isBuiltinPersona, PERSONA_LIMITS, personaProblem, type
 import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
+import { MascotTile } from './Aira'
 import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
 
 /** A persona's avatar: always an <img>, a rounded square (22%, the mascot tiles' own corner), decorative next to its name. */
-export function PersonaAvatar({ avatar, size = 20, className }: { avatar: string | undefined; size?: number; className?: string }): React.JSX.Element {
-  return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-[22%] object-cover', className)} style={{ width: size, height: size }} />
+export function PersonaAvatar({ avatar, size = 20, className, ambient }: { avatar: string | undefined; size?: number; className?: string; ambient?: boolean }): React.JSX.Element {
+  return <MascotTile avatar={avatar} size={size} className={className} ambient={ambient} />
 }
 
 /**

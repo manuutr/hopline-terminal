@@ -58,8 +58,9 @@ describe('persona templates: data', () => {
 
   it('the mascot tiles are 256 px WebPs, small enough to ship as files', () => {
     const dir = join(__dirname, '../src/renderer/src/assets/avatars')
-    expect(readdirSync(dir).sort()).toEqual(BUILTIN_AVATARS.map((id) => `${id.slice('builtin:'.length)}.webp`).sort())
-    for (const f of readdirSync(dir)) {
+    const tiles = readdirSync(dir).filter((f) => f.endsWith('.webp'))
+    expect(tiles.sort()).toEqual(BUILTIN_AVATARS.map((id) => `${id.slice('builtin:'.length)}.webp`).sort())
+    for (const f of tiles) {
       const b = readFileSync(join(dir, f))
       expect(b.subarray(0, 4).toString('latin1') + b.subarray(8, 16).toString('latin1'), f).toBe('RIFFWEBPVP8X')
       // VP8X: alpha flag (the corners are transparent), then canvas width-1 and height-1 as 24-bit LE.
@@ -67,6 +68,18 @@ describe('persona templates: data', () => {
       expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1], f).toEqual([256, 256])
       expect(b.length, f).toBeLessThan(24_000)
     }
+  })
+
+  it('every mascot has its two layers, so it can move (scripts/mascot-cutout.py)', () => {
+    const avatars = readdirSync(join(__dirname, '../src/renderer/src/assets/avatars/layers'))
+    for (const id of BUILTIN_AVATARS) {
+      const name = id.slice('builtin:'.length)
+      expect(avatars, name).toContain(`${name}-plate.webp`)
+      expect(avatars, name).toContain(`${name}-fg.webp`)
+    }
+    const aira = readdirSync(join(__dirname, '../src/renderer/src/assets/aira/layers'))
+    for (const pose of ['idle', 'blink', 'listening', 'thinking', 'working', 'success', 'warning', 'error', 'readonly']) expect(aira).toContain(`${pose}-fg.webp`)
+    expect(aira).toContain('idle-plate.webp')
   })
 
   it('every category and capability is known, and each category has a template', () => {
