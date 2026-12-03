@@ -108,6 +108,11 @@ test('menu bar: the read-only checkbox follows the setting and toggles it; a mod
   await expect(item).toHaveAttribute('role', 'menuitemcheckbox')
   await expect(item).toHaveAttribute('aria-checked', 'true')
   await item.click()
+  // Loosening asks first, at the status bar's switch (G10): the menu is not a quieter route.
+  const ask = page.getByTestId('read-only-confirm')
+  await expect(ask).toBeVisible()
+  expect(await readOnly()).toBe(true)
+  await ask.getByRole('button', { name: 'Allow changes' }).click()
   await expect.poll(readOnly).toBe(false)
   await openTop(page, 'Session')
   await expect(cmd(page, 'ai.readOnly')).toHaveAttribute('aria-checked', 'false')
