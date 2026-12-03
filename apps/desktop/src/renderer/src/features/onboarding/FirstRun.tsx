@@ -155,7 +155,8 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
       <ol className="flex flex-col">
         {STEPS.map((s, i) => {
           const current = i === step
-          const isDone = i === 0 ? reviewed : i < step
+          // Only privacy can be finished here: a skipped step is not ticked, and connecting closes the launcher.
+          const isDone = i === 0 && reviewed
           // The privacy step is answered once, here or in its dialog; until then nothing else opens.
           const locked = !reviewed && i > 0
           return (

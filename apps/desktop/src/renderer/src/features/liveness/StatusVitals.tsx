@@ -62,12 +62,13 @@ function SessionRows({ tab }: { tab: Tab }): React.JSX.Element {
           </dd>
         </div>
       )}
-      {vitals?.steps.map((step, i) => (
-        <div key={step + i} className={row}>
-          <dt className="text-fg-subtle">{i === 0 ? 'Connection' : ''}</dt>
-          <dd className="text-fg-muted">{step}</dd>
+      {/* Where the connection got to (the last step: "Authenticated as admin"), not every step. */}
+      {vitals?.steps.length ? (
+        <div className={row}>
+          <dt className="text-fg-subtle">Connection</dt>
+          <dd className="text-fg-muted">{vitals.steps.at(-1)}</dd>
         </div>
-      ))}
+      ) : null}
       <div className={row}><dt className="text-fg-subtle">Encoding</dt><dd className="text-fg-muted">UTF-8</dd></div>
     </dl>
   )

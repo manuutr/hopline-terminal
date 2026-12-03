@@ -30,6 +30,10 @@ test('status bar, Session popover, read-only, palette, cheat sheet', async ({ ho
   await hop.connect('core-sw1')
   await page.keyboard.type('show interfaces status\r', { delay: 15 })
   await expect.poll(hop.termText).toContain('Duplex')
+  for (const c of ['show clock', 'show version | include uptime', 'show ip interface brief']) {
+    await page.keyboard.type(c + '\r', { delay: 15 })
+    await page.waitForTimeout(500)
+  }
   await page.waitForTimeout(1500)
   await shot(page, 'statusbar-wide', await bottom(page))
   await shot(page, 'main-wide')
@@ -37,7 +41,7 @@ test('status bar, Session popover, read-only, palette, cheat sheet', async ({ ho
   // The Session popover.
   await page.getByTestId('session-item').click()
   await expect(page.getByRole('dialog', { name: /^Session details/ })).toBeVisible()
-  await shot(page, 'session-popover', { x: 840, y: 640, width: 600, height: 260 })
+  await shot(page, 'session-popover', { x: 760, y: 620, width: 680, height: 280 })
   await page.keyboard.press('Escape')
 
   // Configuration mode: CFG stays in the bar.
@@ -58,6 +62,8 @@ test('status bar, Session popover, read-only, palette, cheat sheet', async ({ ho
   await shot(page, 'readonly-changes-allowed', await bottom(page))
   await ro.click()
   await page.mouse.move(10, 10)
+  // Let the "read-only again" toast time out before the next shots.
+  await page.waitForTimeout(5000)
 
   // Narrow: the state items keep their words; only the view buttons become icons.
   await sizeWindow(app, page, 900, 640)
@@ -91,7 +97,7 @@ test('status bar, Session popover, read-only, palette, cheat sheet', async ({ ho
   await page.keyboard.press('Escape')
 })
 
-test('first run: three steps, and Meet Aira beside the terminal', async () => {
+test('first run: three steps, and Meet Aira at the foot of the sidebar', async () => {
   mkdirSync(OUT, { recursive: true })
   const frames = process.env['NETAIRA_FRAMES']
   if (frames) (rmSync(frames, { recursive: true, force: true }), mkdirSync(frames, { recursive: true }))
@@ -123,13 +129,12 @@ test('first run: three steps, and Meet Aira beside the terminal', async () => {
     await frame(3)
     await steps.getByRole('button', { name: 'Connect to core-sw1' }).click()
     const pw = page.locator('[role=dialog] input[type=password]')
-    const termText = () => page.evaluate(() => [...document.querySelectorAll('.xterm-rows')].map((r) => r.textContent).join('\n'))
-    await expect.poll(async () => (await pw.isVisible()) || /core-sw1#/.test(await termText()), { timeout: 20_000 }).toBe(true)
+    const meet = page.getByRole('region', { name: 'Meet Aira' })
+    await expect.poll(async () => (await pw.isVisible()) || (await meet.isVisible()), { timeout: 30_000 }).toBe(true)
     if (await pw.isVisible()) {
       await pw.fill('admin')
       await pw.press('Enter')
     }
-    const meet = page.getByRole('region', { name: 'Meet Aira' })
     await expect(meet).toBeVisible({ timeout: 20_000 })
     await page.waitForTimeout(600)
     await frame(4)
