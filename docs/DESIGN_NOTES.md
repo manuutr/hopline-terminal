@@ -1,6 +1,6 @@
 # Design notes: ui-polish
 
-> The overnight `ui-polish` pass: 84 local commits on top of `main` (`f23c3fdc`). Nothing is pushed or merged. The ranked audit, the plan and every decision (**what** · why · not sure about) follow the first five sections.
+> The overnight `ui-polish` pass: 84 commits on top of `main` (`f23c3fdc`), released in 1.8.0. The ranked audit, the plan and every decision (**what** · why · not sure about) follow the first five sections.
 
 ## Summary
 
