@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SquareActivity } from 'lucide-react'
 import { cn, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { uiNum } from '../../design/typography'
 import { cliModeLabel } from '../../lib/layout'
@@ -94,8 +95,10 @@ export function SessionItem({ tab, name, className }: { tab: Tab; name: string; 
       <Popover open={open} onOpenChange={setOpen}>
         <Tooltip label={tip ? `Session · ${tip}` : 'Session'} side="top" disabled={open}>
           <PopoverTrigger data-testid="session-item" aria-label={label} className={cn(className, 'data-[state=open]:bg-active data-[state=open]:text-fg')}>
+            {/* An icon like its neighbours (Overview, Files, Device); the label folds with theirs below 1000 px. */}
+            <SquareActivity aria-hidden className="size-3" />
+            <span className="max-[1000px]:hidden">Session</span>
             <Activity id={tab.tabId} />
-            Session
             {mode === 'config' && (
               <span data-cfg-badge className="rounded-sm bg-warn-soft px-1 text-2xs font-medium text-warn">CFG</span>
             )}
