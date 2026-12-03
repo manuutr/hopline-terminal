@@ -26,7 +26,8 @@ createRoot(document.getElementById('root')!).render(
       {/* A toast's action (Undo, Reopen) stays clickable over an open dialog: a modal dialog turns off
           pointer events outside itself and closes on a press outside, so the toasts opt back in and keep
           that press to themselves. */}
-      <div className="contents" style={{ pointerEvents: 'auto' }} onPointerDown={(e) => e.stopPropagation()}>
+      {/* #toast-region: lib/toast-avoid watches only this subtree to keep toasts off open popovers and dialogs. */}
+      <div id="toast-region" className="contents" style={{ pointerEvents: 'auto' }} onPointerDown={(e) => e.stopPropagation()}>
         <Toaster
           position="bottom-right"
           swipeDirections={['right', 'left', 'bottom']}

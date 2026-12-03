@@ -503,6 +503,8 @@
 [data-sonner-toaster] [data-sonner-toast] { transition-duration: var(--spring-smooth-duration); transition-timing-function: var(--spring-smooth); }
 [data-sonner-toaster] [data-sonner-toast][data-removed=true] { transition-duration: var(--dur-exit); transition-timing-function: var(--ease-in); }
 [data-sonner-toaster] [data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false] { transition-duration: var(--dur-exit); }
+/* The stack steps aside from an open popover or dialog (lib/toast-avoid.ts): a translate on Sonner's list, on the smooth spring. */
+[data-sonner-toaster] { translate: var(--toast-avoid-x, 0) var(--toast-avoid-y, 0); transition: translate var(--spring-smooth-duration) var(--spring-smooth); }
 @keyframes toast-ack {
   from { transform: scale(.72); opacity: .4; }
   65% { transform: scale(1.08); }
