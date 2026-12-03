@@ -24,7 +24,6 @@ async function login(page: Page, name: string, text: () => Promise<string>) {
 test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, remembered after a reload', async ({ hop }) => {
   // Known issue (docs/BACKLOG.md, "Divider toggle desync"): after Home then Enter the panel reopens but its
   // toggle can stay off, intermittently on every OS. Fix planned for 1.6.1.
-  test.fixme(true, 'divider toggle desync after Home then Enter; see docs/BACKLOG.md')
   const { page } = hop
   const sep = page.getByRole('separator', { name: 'Resize session sidebar' })
   const sidebar = page.locator('#sidebar')
