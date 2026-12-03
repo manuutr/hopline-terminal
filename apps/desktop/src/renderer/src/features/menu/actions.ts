@@ -293,9 +293,9 @@ export const MENU_ACTIONS: Action[] = [
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.focus',
-    title: 'Ask the assistant',
+    title: 'Ask Aira in the panel',
     category: 'Assistant',
-    keywords: 'ai question chat composer',
+    keywords: 'ai assistant question chat composer',
     run: () => {
       ui().set({ aiOpen: true })
       // The panel expands on the next frame; then its composer takes the keyboard.
@@ -377,7 +377,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'terminal.clear': t('C&lear scrollback'),
   'palette.open': t('&Command palette…'),
   'view.sidebar': t('&Sidebar', { kind: 'checkbox', checked: () => ui().sidebarOpen }),
-  'ai.toggle': t('&Assistant', { kind: 'checkbox', checked: () => ui().aiOpen }),
+  'ai.toggle': t('&Aira', { kind: 'checkbox', checked: () => ui().aiOpen }),
   'view.buttonBar': t('&Button bar', {
     kind: 'checkbox',
     checked: () => {
@@ -418,8 +418,8 @@ export const MENU_META: Record<string, MenuMeta> = {
   'backups.takeActive': t('Back up &config now'),
   'backups.open': t('Compare bac&kups…'),
   'ai.readOnly': t('Read-on&ly mode', { kind: 'checkbox', checked: () => useTrust.getState().policy.locks.readOnly || settingOn('aiReadOnly')() }),
-  'ai.summon': t('Ask &Netaira'),
-  'ai.focus': t('&Ask the assistant'),
+  'ai.summon': t('&Ask Aira'),
+  'ai.focus': t('Ask Aira in the &panel'),
   'ai.explainSelection': t('&Explain selection'),
   'fleet.investigate': t('&Investigate across devices…'),
   'egress.open': t('&What left this machine'),

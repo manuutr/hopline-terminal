@@ -157,7 +157,7 @@ test('attach and drop appliance captures into chat without a terminal session', 
   await waitForWorkspace(page)
   await page.keyboard.press(MOD + '+K')
   const palette = page.getByRole('combobox', { name: 'Command palette' })
-  await palette.fill('Ask the assistant')
+  await palette.fill('Ask Aira in the panel')
   await palette.press('Enter')
   const attach = page.getByRole('button', { name: 'Attach packet capture' })
   const file = join(hop.dir, 'bigip.pcap')

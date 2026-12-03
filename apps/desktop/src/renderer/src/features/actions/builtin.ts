@@ -313,22 +313,22 @@ export const BUILTIN_ACTIONS: Action[] = [
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.toggle',
-    title: 'Toggle AI panel',
+    title: 'Show Aira',
     category: 'Assistant',
     icon: PanelRight,
-    keywords: 'assistant',
+    keywords: 'toggle hide assistant ai panel',
     keys: ['Mod+I'],
     noRepeat: true,
     run: () => ui().set({ aiOpen: !ui().aiOpen })
   },
   {
-    // Ask Netaira (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
+    // Ask Aira (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
     // keymap rules keep for the device (Ctrl+Space is NUL), and ⌘Space is Spotlight on macOS.
     id: 'ai.summon',
-    title: 'Ask Netaira',
+    title: 'Ask Aira',
     category: 'Assistant',
     icon: MessageSquare,
-    keywords: 'ask assistant ai summon question quick inline siri',
+    keywords: 'ask assistant ai netaira summon question quick inline siri',
     keys: ['Mod+L'],
     noRepeat: true,
     run: toggleSummon

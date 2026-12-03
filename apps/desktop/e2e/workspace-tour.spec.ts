@@ -18,7 +18,7 @@ test('tour visits the workspace, restores the layout, and can be skipped and rep
   await expect(tour).toContainText('1 of 4')
   await tour.getByRole('button', { name: 'Next' }).click()
   await tour.getByRole('button', { name: 'Next' }).click()
-  await expect(tour.getByRole('heading', { name: 'Ask the assistant' })).toBeVisible()
+  await expect(tour.getByRole('heading', { name: 'Ask Aira' })).toBeVisible()
   await tour.getByRole('button', { name: 'Next' }).click()
   await expect(tour).toContainText('Analyze a packet capture')
   const attach = page.locator('#ai [aria-label="Attach packet capture"]')

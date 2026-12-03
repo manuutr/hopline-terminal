@@ -68,8 +68,8 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
-| Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
-| Ask Netaira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
+| Show Aira | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
+| Ask Aira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
 | Stop Aira | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
 | New conversation with Aira | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
 | Aira: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |

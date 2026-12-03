@@ -21,7 +21,7 @@ export function Pips({ done, total, className }: { done: number; total: number; 
 const ITEMS: { id: ChecklistItem; label: string; how: (sc: (id: string) => string | undefined) => React.ReactNode }[] = [
   { id: 'connect', label: 'Connect to a device', how: () => 'Double-click a saved session to connect' },
   { id: 'palette', label: 'Try the command palette', how: (sc) => <Kbd keys={sc('palette.open') ?? 'Mod+K'} /> },
-  { id: 'assistant', label: 'Ask the assistant', how: (sc) => <>Type <span className="font-mono">@ai</span> at a prompt, or <Kbd keys={sc('ai.toggle') ?? 'Mod+I'} /></> },
+  { id: 'assistant', label: 'Ask Aira', how: (sc) => <>Type <span className="font-mono">@ai</span> at a prompt, or <Kbd keys={sc('ai.toggle') ?? 'Mod+I'} /></> },
   { id: 'multi', label: 'Run on many devices', how: () => 'Select sessions, then Run on many devices… from the palette' }
 ]
 

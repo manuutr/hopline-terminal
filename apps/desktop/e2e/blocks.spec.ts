@@ -182,7 +182,7 @@ test('command blocks: Ask AI sends the block to the assistant panel', async ({ h
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
   await expect.poll(async () => (await blocks(page)).length).toBe(1)
   await page.keyboard.press(`${MOD}+ArrowUp`)
-  await page.getByTestId('block-toolbar').getByRole('button', { name: 'Ask AI about this block' }).click()
+  await page.getByTestId('block-toolbar').getByRole('button', { name: 'Ask Aira about this block' }).click()
   await expect(page.getByText('Explain this output', { exact: false }).first()).toBeVisible()
 })
 

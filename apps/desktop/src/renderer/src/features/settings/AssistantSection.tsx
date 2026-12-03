@@ -225,7 +225,7 @@ function DoubleTapRow(): React.JSX.Element {
   const on = useSyncExternalStore(subscribeSummonPrefs, doubleTapEnabled)
   const label = isMac ? 'Double-tap ⌘ to ask' : 'Double-tap Ctrl to ask'
   return (
-    <Row k="summonDoubleTap" label={label} hint="Opens Ask Netaira.">
+    <Row k="summonDoubleTap" label={label} hint="Opens Ask Aira.">
       <Toggle label={label} checked={on} onChange={setDoubleTap} />
     </Row>
   )

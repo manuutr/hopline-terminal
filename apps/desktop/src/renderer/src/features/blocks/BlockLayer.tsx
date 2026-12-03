@@ -272,9 +272,9 @@ function Toolbar({
         useDrafts.getState().edit(ctl.tabId, { attachment: ctl.attachment(block) })
         useUi.getState().set({ aiOpen: true })
       }}>Attach</button>}
-      <Tooltip label="Ask AI about this block" shortcut={keys.ask}>
-        <button type="button" aria-label={error ? 'Ask AI why' : 'Ask AI about this block'} className={cn(toolBtn, 'text-accent hover:text-accent')} onClick={() => ctl.ask(block)}>
-          <MessageSquareText />{showLabels && <span>{error ? 'Ask AI why' : 'Ask AI'}</span>}
+      <Tooltip label="Ask Aira about this block" shortcut={keys.ask}>
+        <button type="button" aria-label={error ? 'Ask Aira why' : 'Ask Aira about this block'} className={cn(toolBtn, 'text-accent hover:text-accent')} onClick={() => ctl.ask(block)}>
+          <MessageSquareText />{showLabels && <span>{error ? 'Ask Aira why' : 'Ask Aira'}</span>}
         </button>
       </Tooltip>
       {rows !== undefined && (

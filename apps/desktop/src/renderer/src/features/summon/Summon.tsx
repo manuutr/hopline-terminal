@@ -285,7 +285,7 @@ function SummonBar(): React.JSX.Element | null {
   if (collapsed)
     return (
       <div className="summon-layer pointer-events-none fixed flex justify-center px-4" style={place}>
-        <section ref={root} aria-label="Ask Netaira" data-summon="collapsed" data-ai-busy={busy || undefined} onKeyDown={onKeyDown} className={cn(glass, 'ai-rim hop-pop pointer-events-auto relative flex h-8 min-w-0 max-w-[560px] items-center gap-1 rounded-xl pl-3 pr-1')}>
+        <section ref={root} aria-label="Ask Aira" data-summon="collapsed" data-ai-busy={busy || undefined} onKeyDown={onKeyDown} className={cn(glass, 'ai-rim hop-pop pointer-events-auto relative flex h-8 min-w-0 max-w-[560px] items-center gap-1 rounded-xl pl-3 pr-1')}>
           {busy ? (
             <LiveStatus
               testId="summon-status"
@@ -301,7 +301,7 @@ function SummonBar(): React.JSX.Element | null {
             Show
           </Button>
           <Tooltip label="Close">
-            <Button size="icon-sm" variant="ghost" aria-label="Close Ask Netaira" onClick={() => closeSummon()}>
+            <Button size="icon-sm" variant="ghost" aria-label="Close Ask Aira" onClick={() => closeSummon()}>
               <X />
             </Button>
           </Tooltip>
@@ -309,13 +309,13 @@ function SummonBar(): React.JSX.Element | null {
       </div>
     )
 
-  const placeholder = deviceScope && session ? `Ask about ${session.name}…` : 'Ask Netaira…'
+  const placeholder = deviceScope && session ? `Ask about ${session.name}…` : 'Ask Aira…'
   const showCard = entries.length > 0 || turns.length > 0
   return (
     <div className="summon-layer pointer-events-none fixed flex justify-center px-4" style={place}>
       <section
         ref={root}
-        aria-label="Ask Netaira"
+        aria-label="Ask Aira"
         data-summon="open"
         data-ai-busy={busy || undefined}
         onKeyDown={onKeyDown}
@@ -323,7 +323,7 @@ function SummonBar(): React.JSX.Element | null {
       >
         {!configured ? (
           <div className="flex h-11 items-center gap-2 px-3 text-sm text-fg-muted">
-            <span className="min-w-0 flex-1">Connect a model to ask Netaira.</span>
+            <span className="min-w-0 flex-1">Connect a model to ask Aira.</span>
             <Button
               size="sm"
               variant="primary"
@@ -373,7 +373,7 @@ function SummonBar(): React.JSX.Element | null {
                 ref={input}
                 value={draft}
                 rows={1}
-                aria-label="Ask Netaira"
+                aria-label="Ask Aira"
                 placeholder={placeholder}
                 onChange={(e) => useSummon.setState({ draft: e.target.value })}
                 onKeyDown={(e) => {

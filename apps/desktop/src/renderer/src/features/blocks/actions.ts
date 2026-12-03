@@ -29,7 +29,7 @@ export const BLOCK_ACTIONS: readonly BlockAction[] = [
   { id: 'blocks.copyCommand', title: 'Copy block command', keywords: 'block copy command', needsBlock: true, run: withBlock((c, b) => void c.copyCommand(b)) },
   { id: 'blocks.copyReport', title: 'Copy block for ticket', keywords: 'incident handoff evidence report markdown redacted', needsBlock: true, run: withBlock((c, b) => void c.copyForTicket(b)) },
   { id: 'blocks.rerun', title: 'Re-run block command', keywords: 'block rerun repeat again command', needsBlock: true, run: withBlock((c, b) => void c.rerun(b)) },
-  { id: 'blocks.ask', title: 'Ask AI about this block', keywords: 'block ai explain assistant output', needsBlock: true, run: withBlock((c, b) => c.ask(b)) },
+  { id: 'blocks.ask', title: 'Ask Aira about this block', keywords: 'block ai explain assistant output', needsBlock: true, run: withBlock((c, b) => c.ask(b)) },
   { id: 'blocks.table', title: 'Show block as table', keywords: 'block table textfsm parse rows csv', keys: 'Mod+Alt+T', needsBlock: true, run: withBlock((c, b) => c.openTable(b)) }
 ]
 

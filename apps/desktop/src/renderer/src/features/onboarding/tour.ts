@@ -4,8 +4,8 @@ import { useUi } from '../../store'
 export const tourStops = [
   { selector: '#session-search', title: 'Find a device', text: 'Search your saved sessions here. Double-click a device to connect. Open connections stay above the list.' },
   { selector: '[data-terminal-area]', title: 'Work in the terminal', text: 'Type commands here once connected. Select lines of output and choose Explain this output to ask about what you see.' },
-  { selector: '#ai aside', title: 'Ask the assistant', text: 'Start in Workspace, even before connecting. Try “Which device should I check for a failing VPN?”' },
-  { selector: '#ai [aria-label="Attach packet capture"]', title: 'Analyze a packet capture', text: 'Drop a PCAP or PCAPNG into the assistant, or choose the paperclip. Ask which frames explain the failure.' }
+  { selector: '#ai aside', title: 'Ask Aira', text: 'Start in Workspace, even before connecting. Try “Which device should I check for a failing VPN?”' },
+  { selector: '#ai [aria-label="Attach packet capture"]', title: 'Analyze a packet capture', text: 'Drop a PCAP or PCAPNG into the chat with Aira, or choose the paperclip. Ask which frames explain the failure.' }
 ] as const
 
 interface TourState {
