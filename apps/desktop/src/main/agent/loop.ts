@@ -1,5 +1,5 @@
 import type { AgentEventBody } from '@shared/types'
-import { IMAGE_LIMITS, noVisionMessage, removedImageText } from '@shared/images'
+import { historyNoVisionMessage, IMAGE_LIMITS, noVisionMessage, removedImageText } from '@shared/images'
 import { providerName } from '@shared/providers'
 import { describeLlmError } from '../llm/anthropic'
 import type { NetworkPrivacy } from '../llm/network-privacy'
@@ -160,7 +160,7 @@ export class AgentLoop {
       if (provider.capabilities?.vision !== true && conv.messages.some((m) => m.parts.some((p) => p.type === 'image'))) {
         const model = provider.selection?.model || providerName(provider.id)
         repair(conv, asked)
-        return done(asked.length > 1 ? noVisionMessage(model) : `This conversation has images, and ${model} can't read them. Pick a model that can, or start a new conversation.`)
+        return done(asked.length > 1 ? noVisionMessage(model) : historyNoVisionMessage(model))
       }
       capImages(conv)
       for (let i = 0; i < maxIterations; i++) {

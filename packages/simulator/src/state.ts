@@ -204,6 +204,8 @@ export interface LldpNeighbor {
   sysDescr?: string
   /** LLDP chassis id as the platform prints it. */
   chassisId?: string
+  /** Remote port description, when it differs from the port ID (an AP sends its MAC as the ID, `eth0` here). */
+  portDesc?: string
   /** Local parent (LAG) interface, '-' when none (Junos). */
   parent?: string
 }

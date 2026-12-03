@@ -5,10 +5,21 @@ import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverCo
 import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
 import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
+import { AIRA_CLIPS, personaClip, useClipsOn } from './aira-clips'
+import { AIRA_AVATAR } from './Aira'
 
 /** A persona's avatar: always an <img>, a rounded square (22%, the mascot tiles' own corner), decorative next to its name. */
-export function PersonaAvatar({ avatar, size = 20, className }: { avatar: string | undefined; size?: number; className?: string }): React.JSX.Element {
-  return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-[22%] object-cover', className)} style={{ width: size, height: size }} />
+export function PersonaAvatar({ avatar, size = 20, className, animate = false }: { avatar: string | undefined; size?: number; className?: string; animate?: boolean }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null)
+  const loop = animate ? (avatar === AIRA_AVATAR ? AIRA_CLIPS.idle : personaClip(avatar)) : undefined
+  const on = useClipsOn(ref, !!loop)
+  if (!animate) return <img src={avatarSrc(avatar)} alt="" aria-hidden draggable={false} width={size} height={size} className={cn('shrink-0 rounded-[22%] object-cover', className)} style={{ width: size, height: size }} />
+  return (
+    <span ref={ref} aria-hidden className={cn('relative inline-block shrink-0 overflow-hidden rounded-[22%]', className)} style={{ width: size, height: size }}>
+      <img src={avatarSrc(avatar)} alt="" draggable={false} width={size} height={size} className="size-full rounded-[22%] object-cover" />
+      {on && loop && <img src={loop} alt="" draggable={false} data-persona-clip="" className="absolute inset-0 size-full object-cover" />}
+    </span>
+  )
 }
 
 /**

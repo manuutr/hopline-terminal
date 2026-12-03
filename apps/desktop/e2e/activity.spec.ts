@@ -102,6 +102,8 @@ test('the session Aira acts on is marked: pane edge, strip, Open connections, Mo
   // Thinking: the pane's edge, the strip's words, and her mark on the row.
   await expect(rail).toHaveAttribute('data-aira-on', 'thinking')
   await expect(wheel).toHaveText('Aira is thinking…')
+  // The strip says how to stop her from here (Stop Aira's key, not Esc, which goes to the device).
+  await expect(page.locator('[data-agent-stop-hint]')).toContainText('to stop')
   await expect(row.locator('[data-aira-on="thinking"]')).toBeVisible()
   // The other connection carries nothing.
   await expect(page.getByRole('tab', { name: /dist-eos1/ }).locator('[data-aira-on]')).toHaveCount(0)

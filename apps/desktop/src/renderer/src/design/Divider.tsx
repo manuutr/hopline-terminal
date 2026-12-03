@@ -66,6 +66,7 @@ export function Divider({
   horizontal,
   collapsible,
   onKeyboardResize,
+  onCollapsedChange,
   panel,
   panelSide = 'before',
   className,
@@ -87,6 +88,8 @@ export function Divider({
   panelSide?: 'before' | 'after'
   /** Called with the layout a key produced (the library reports it as not user-made). */
   onKeyboardResize?: (layout: Layout) => void
+  /** A key collapsed or expanded `collapsible`: called at once, before the library reports the resize. */
+  onCollapsedChange?: () => void
   className?: string
   disabled?: boolean
   id?: string
@@ -102,6 +105,7 @@ export function Divider({
       e.stopPropagation()
       if (p.isCollapsed()) p.expand()
       else p.collapse()
+      onCollapsedChange?.()
       onKeyboardResize?.(g.getLayout())
       return
     }
@@ -114,11 +118,13 @@ export function Divider({
       if (px === null) return
       e.preventDefault()
       e.stopPropagation()
+      const was = p.isCollapsed()
       if (px <= 0 && collapsible?.current === p) p.collapse()
       else {
         if (p.isCollapsed()) p.expand()
         p.resize(Math.max(1, px))
       }
+      if (p.isCollapsed() !== was) onCollapsedChange?.()
       return
     }
     const next = keyboardLayout(g.getLayout(), e.key, e.shiftKey, { before, after, horizontal, axisPx: box ? (horizontal ? box.width : box.height) : 0 })

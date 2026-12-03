@@ -91,16 +91,16 @@ export async function prepareImage(file: Blob): Promise<DraftImage> {
 export const wireImage = (i: DraftImage): AgentImage => ({ mediaType: i.mediaType, data: i.data })
 
 /**
- * Add image files to a tab's draft: the team policy first, then at most IMAGE_LIMITS.perMessage
+ * Add image files to a draft (a tab's, or WORKSPACE_DRAFT): the team policy first, then at most IMAGE_LIMITS.perMessage
  * images. A problem shows under the composer (`imageNote`); nothing is dropped without saying so.
  */
-export async function attachImages(tabId: string, files: readonly File[]): Promise<void> {
+export async function attachImages(draftKey: string, files: readonly File[]): Promise<void> {
   const drafts = useDrafts.getState()
-  const note = (imageNote: string | undefined) => useDrafts.getState().edit(tabId, { imageNote })
+  const note = (imageNote: string | undefined) => useDrafts.getState().edit(draftKey, { imageNote })
   const images = files.filter(isImageFile)
   if (!images.length) return
   if (useTrust.getState().policy.locks.assistantImagesDisabled) return note(IMAGES_POLICY_OFF)
-  const have = drafts.byTab[tabId]?.images?.length ?? 0
+  const have = drafts.byTab[draftKey]?.images?.length ?? 0
   const room = Math.max(0, IMAGE_LIMITS.perMessage - have)
   const take = images.slice(0, room)
   let problem = images.length > room ? `At most ${IMAGE_LIMITS.perMessage} images per message: ${images.length - room === 1 ? 'one was' : `${images.length - room} were`} not attached.` : undefined
@@ -112,8 +112,8 @@ export async function attachImages(tabId: string, files: readonly File[]): Promi
       problem = e instanceof Error ? e.message : String(e)
     }
   }
-  const current = useDrafts.getState().byTab[tabId]?.images ?? []
-  useDrafts.getState().edit(tabId, { images: [...current, ...ready].slice(0, IMAGE_LIMITS.perMessage), imageNote: problem })
+  const current = useDrafts.getState().byTab[draftKey]?.images ?? []
+  useDrafts.getState().edit(draftKey, { images: [...current, ...ready].slice(0, IMAGE_LIMITS.perMessage), imageNote: problem })
 }
 
 /**

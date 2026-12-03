@@ -1,7 +1,7 @@
 import { Cable, Columns2, Maximize2, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn, CountBadge, PanelHeader, StatusDot, Tooltip } from '../../design'
+import { cn, CountBadge, Halo, PanelHeader, StatusDot, Tooltip } from '../../design'
 import { SelectionIndicator } from '../../design/SelectionIndicator'
 import { useListMotion } from '../../design/useListMotion'
 import { panes } from '../../lib/layout'
@@ -120,6 +120,9 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         dragging && 'opacity-50'
       )}
     >
+      {/* Aira is acting on a connection you are not looking at: the light runs along its row. On the
+          current tab the light is in her panel instead (one light, one place). */}
+      {aira && !active && (aira.phase === 'thinking' || aira.phase === 'working') && <Halo mode="run" />}
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
         {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../design'
 import { reducedMotion } from '../../design/theme'
 import { avatarSrc } from './avatars'
+import { AIRA_CLIPS, personaClip, useClipsOn } from './aira-clips'
 import type { AiraState } from './aira-state'
 import idle from '../../assets/aira/idle.webp'
 import blink from '../../assets/aira/blink.webp'
@@ -111,12 +112,21 @@ export function Aira({
   useEffect(() => {
     if (live && state === 'success') setBeat((b) => b + 1)
   }, [state, live])
-  const shut = useBlink(art && state === 'idle')
+  // Her animated pose, where one exists, at 28 px and up (smaller, the motion is lost).
+  const ref = useRef<HTMLSpanElement>(null)
+  // Another persona has one loop; it plays in every state but a problem (warning, error keep the still
+  // tile and the coloured ring, so a problem reads at a glance).
+  const ownClip = art ? undefined : state === 'warning' || state === 'error' ? undefined : personaClip(avatar)
+  const clips = useClipsOn(ref, (art || !!ownClip) && size >= 28)
+  const clip = !clips ? undefined : art ? AIRA_CLIPS[state] : ownClip
+  const shut = useBlink(art && state === 'idle' && !clip)
   const badge = Math.max(10, Math.round(size * 0.36))
   return (
     <span
+      ref={ref}
       data-aira-state={state}
       data-aira-art={art || undefined}
+      data-aira-clip={clip ? state : undefined}
       data-aira-live={live || undefined}
       role={label ? 'img' : undefined}
       aria-label={label ? `${label}: ${AIRA_STATE_TEXT[state]}${lock && state !== 'readonly' ? ', read-only' : ''}` : undefined}
@@ -131,9 +141,14 @@ export function Aira({
               <img key={s} src={AIRA_POSES[s]} alt="" draggable={false} className="aira-pose" data-on={s === state} />
             ))}
             <img src={blink} alt="" draggable={false} className="aira-pose aira-blink" data-on={shut} />
+            {/* Keyed by state: a new state starts its loop from its first frame, the still pose. */}
+            {clip && <img key={state} src={clip} alt="" draggable={false} className="aira-pose aira-clip" data-on />}
           </>
         ) : (
-          <img src={avatarSrc(avatar)} alt="" draggable={false} className="aira-pose" data-on />
+          <>
+            <img src={avatarSrc(avatar)} alt="" draggable={false} className="aira-pose" data-on />
+            {clip && <img src={clip} alt="" draggable={false} className="aira-pose aira-clip" data-on />}
+          </>
         )}
       </span>
       {!art && <span className="aira-ring" />}

@@ -29,6 +29,7 @@ import { usePersonas } from './personas'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { attachImages, isImageFile } from './images'
+import { WORKSPACE_DRAFT } from './drafts'
 import { AI_INSET } from './look'
 import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
@@ -75,10 +76,8 @@ export function AiPanel(): React.JSX.Element {
   const notConfigured = !!settings && !settings.aiConfigured
   const waiting = !!thread?.waiting
   const silence = useSilence(tab?.tabId)
-  /** What a drag would do: attach images to this tab's question, or open a packet capture. */
+  /** What a drag would do: attach images to a question, or open a packet capture. */
   const [dragging, setDragging] = useState<'capture' | 'images' | null>(null)
-  /** Why dropped images were not attached (no device conversation). Cleared by the next drag. */
-  const [dropNote, setDropNote] = useState<string | null>(null)
   const captureChat = usePackets((s) => s.chat)
   const captureBusy = usePackets((s) => s.busy)
   const captureId = usePackets((s) => s.view?.id)
@@ -86,6 +85,9 @@ export function AiPanel(): React.JSX.Element {
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
   const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
+  // Where dropped images go: the device question when the device chat is showing (or a capture is, over
+  // a device conversation), otherwise the workspace question. A drop never switches away from the workspace chat.
+  const imagesTo = conversation === 'device' || (conversation === 'capture' && tab && session) ? 'device' : 'workspace'
   // Aira's state follows the conversation on screen (G2): the device thread, the workspace chat, or a capture being read.
   const deviceAira = useAiraState(tab?.tabId)
   const workspaceAira = useWorkspaceAiraState()
@@ -127,12 +129,11 @@ export function AiPanel(): React.JSX.Element {
     <div className="relative flex h-full flex-col bg-surface" onDragOver={(e) => {
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
-      // Images go to this tab's question (when there is a device conversation); anything else is a capture.
-      const images = !!tab && !!session && [...e.dataTransfer.items].some((it) => it.kind === 'file' && isImageFile(it))
+      // Images go to a question (imagesTo); anything else is a capture.
+      const images = [...e.dataTransfer.items].some((it) => it.kind === 'file' && isImageFile(it))
       const busy = !images && captureBusy
       e.dataTransfer.dropEffect = busy ? 'none' : 'copy'
       setDragging(busy ? null : images ? 'images' : 'capture')
-      setDropNote(null)
     }} onDragLeave={(e) => {
       if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(null)
     }} onDrop={(e) => {
@@ -141,14 +142,16 @@ export function AiPanel(): React.JSX.Element {
       e.preventDefault()
       const all = [...e.dataTransfer.files]
       const images = all.filter(isImageFile)
-      if (images.length && tab && session) {
-        // Switch to the device conversation, where the composer shows the chips.
+      if (images.length && imagesTo === 'device' && tab) {
+        // Back to the device conversation (from a capture), where the composer shows the chips.
         usePackets.setState({ chat: false })
         selectDeviceChat()
         void attachImages(tab.tabId, images)
       } else if (images.length) {
-        // No device conversation to attach them to: say so rather than treat a screenshot as a capture.
-        setDropNote('Images can be attached in a device conversation. Open a session, then drop them again.')
+        // The workspace chat is showing, or a capture with no device conversation behind it: the workspace question.
+        usePackets.setState({ chat: false })
+        useWorkspaceChat.setState({ scope: 'workspace' })
+        void attachImages(WORKSPACE_DRAFT, images)
       }
       if (images.length === all.length) return
       const rest = all.filter((f) => !isImageFile(f))
@@ -156,7 +159,7 @@ export function AiPanel(): React.JSX.Element {
       if (rest.length !== 1) { usePackets.setState({ chat: true, error: 'Attach one PCAP or PCAPNG at a time.' }); return }
       if (rest[0]) void attachCapture(rest[0])
     }}>
-      {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
+      {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${imagesTo === 'device' && session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
       <PanelHeader title={<PersonaMenu state={airaState} readOnly={readOnly} />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
         {/* G10: read-only has one control, in the status bar; here it shows as Aira's lock and pose. The model is picked only in the composer (F18). */}
@@ -173,7 +176,6 @@ export function AiPanel(): React.JSX.Element {
           </Tooltip>
         )}
       </PanelHeader>
-      {dropNote && <p role="status" data-testid="drop-note" className={cn('border-b border-line py-1.5 text-xs text-fg-muted', AI_INSET)}>{dropNote}</p>}
       {(session || captureId || captureChat) && <div className={cn('flex min-w-0 border-b border-line py-1.5', AI_INSET)}>
         <Segmented<'workspace' | 'device' | 'capture'>
           label="Assistant conversation scope" size="sm" value={conversation}

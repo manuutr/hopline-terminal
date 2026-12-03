@@ -1,0 +1,52 @@
+import type { Terminal } from '@xterm/xterm'
+import { bufferLines, findCited, MIN_CITE } from './cite-match'
+import { terminals } from './terminals'
+import { useUi } from '../store'
+
+export { MIN_CITE }
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+// One snapshot per tab, reused until the terminal prints again: an answer can hold many spans. Not
+// keyed on the buffer's length: once the scrollback is full, length and baseY stop changing while
+// the rows still shift.
+const cache = new Map<string, { term: Terminal; dirty: boolean; lines: { row: number; text: string }[] }>()
+
+function snapshot(tabId: string, term: Terminal, fresh = false): { row: number; text: string }[] {
+  let snap = cache.get(tabId)
+  if (!snap || snap.term !== term) {
+    const entry = { term, dirty: true, lines: [] as { row: number; text: string }[] }
+    term.onWriteParsed(() => { entry.dirty = true })
+    snap = entry
+    cache.set(tabId, snap)
+  }
+  if (snap.dirty || fresh) {
+    snap.lines = bufferLines(term)
+    snap.dirty = false
+  }
+  return snap.lines
+}
+
+/** Where `text` is in the tab's terminal, or null (no terminal, too short, not there). */
+export function citeRow(tabId: string | undefined, text: string, fresh = false): number | null {
+  if (!tabId || norm(text).length < MIN_CITE) return null
+  const term = terminals.get(tabId)?.term
+  if (!term) return null
+  return findCited(snapshot(tabId, term, fresh), text)
+}
+
+/** Show the cited line: its tab comes forward, the row scrolls into view and is selected. */
+export function revealCite(tabId: string, text: string): boolean {
+  // Read the buffer again at the click: rows may have moved since the answer was drawn.
+  const row = citeRow(tabId, text, true)
+  const handle = terminals.get(tabId)
+  if (row === null || !handle) return false
+  const ui = useUi.getState()
+  if (ui.activeTabId !== tabId) ui.activate(tabId)
+  requestAnimationFrame(() => {
+    const { term } = handle
+    term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 2)))
+    term.selectLines(row, row)
+  })
+  return true
+}

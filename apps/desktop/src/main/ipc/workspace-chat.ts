@@ -1,8 +1,16 @@
 import { z } from 'zod'
 import type { WebContents } from 'electron'
 import { WORKSPACE_QUESTION_MAX } from '@shared/workspace-chat'
+import { IMAGE_LIMITS } from '@shared/images'
 import { handler as h } from '.'
+import { AgentImage } from './schemas'
 import type { WorkspaceChat } from '../agent/workspace-chat'
+
+/** Images: the same shape and limits as a device question (`AgentRequest.images`); main checks the bytes again. */
+export const WorkspaceQuestion = z.strictObject({
+  question: z.string().trim().min(1).max(WORKSPACE_QUESTION_MAX),
+  images: z.array(AgentImage).min(1).max(IMAGE_LIMITS.perMessage).optional()
+})
 
 export function workspaceChatHandlers(create: (wc: WebContents) => WorkspaceChat) {
   const conversations = new WeakMap<WebContents, WorkspaceChat>()
@@ -18,7 +26,7 @@ export function workspaceChatHandlers(create: (wc: WebContents) => WorkspaceChat
     return conversation
   }
   return {
-    'workspaceChat:ask': h(z.strictObject({ question: z.string().trim().min(1).max(WORKSPACE_QUESTION_MAX) }), (req, e) => chat(e.sender).ask(req.question)),
+    'workspaceChat:ask': h(WorkspaceQuestion, (req, e) => chat(e.sender).ask(req.question, req.images)),
     'workspaceChat:cancel': h(z.undefined(), (_, e) => conversations.get(e.sender)?.cancel()),
     'workspaceChat:reset': h(z.undefined(), (_, e) => conversations.get(e.sender)?.reset())
   }

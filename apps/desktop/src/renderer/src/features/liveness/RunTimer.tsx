@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { cn, Tooltip } from '../../design'
+import { cn, Kbd, Tooltip } from '../../design'
+import { useShortcut } from '../../lib/actions'
 import { clock, elapsed } from '../../lib/time'
 import { airaActivityText, airaVerb, type AiraActivity } from '../ai/aira-state'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
@@ -60,18 +61,28 @@ export function RunTimer({ tabId, now }: { tabId: string; now: number }): React.
  * Aira at the wheel (docs/design/LIVENESS-AI.md §6, owner requirement 5): what she is doing on this
  * device, in the one wording every marker uses ("Aira is reading show ip bgp summary", "Aira is
  * waiting for you"). No "Esc to take over": Esc in the terminal goes to the device, it does not stop
- * the run (Stop is in Aira's panel).
+ * the run. While she thinks or works, the strip shows the user's Stop Aira key (`ai.stop`, Mod+. by
+ * default), which works from the terminal too; not while she waits for you (nothing is running).
  */
 export function AgentAtWheel({ activity }: { activity: AiraActivity }): React.JSX.Element {
   const text = airaActivityText(activity)
   const command = activity.phase === 'working' ? activity.command : undefined
+  const stop = useShortcut('ai.stop')
   return (
-    <Tooltip label={text} side="bottom">
-      {/* Keyed by phase: a new phase cross-fades in (opacity only, so the same under reduced motion). */}
-      <span key={activity.phase} data-agent-wheel="" data-aira-on={activity.phase} role="status" className="hop-xfade-in flex min-w-0 flex-1 items-center gap-1">
-        <span className={cn('text-accent', command ? 'shrink-0' : 'min-w-0 truncate')}>{command ? airaVerb(activity) : text}</span>
-        {command && <span className="min-w-0 truncate font-mono text-fg-muted">{command}</span>}
-      </span>
-    </Tooltip>
+    <>
+      <Tooltip label={text} side="bottom">
+        {/* Keyed by phase: a new phase cross-fades in (opacity only, so the same under reduced motion). */}
+        <span key={activity.phase} data-agent-wheel="" data-aira-on={activity.phase} role="status" className="hop-xfade-in flex min-w-0 flex-1 items-center gap-1">
+          <span className={cn('text-accent', command ? 'shrink-0' : 'min-w-0 truncate')}>{command ? airaVerb(activity) : text}</span>
+          {command && <span className="min-w-0 truncate font-mono text-fg-muted">{command}</span>}
+        </span>
+      </Tooltip>
+      {/* Outside the live region: the hint is not news. The first thing a narrow strip drops. */}
+      {stop && activity.phase !== 'waiting' && (
+        <span data-agent-stop-hint="" className="flex shrink-0 items-center gap-1 text-fg-subtle @max-[520px]/strip:hidden">
+          <Kbd keys={stop} /> to stop
+        </span>
+      )}
+    </>
   )
 }

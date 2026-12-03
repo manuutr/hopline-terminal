@@ -1,4 +1,5 @@
 import { PersonaDialog } from '../ai/PersonaDialog'
+import { installMakeRoom, narrowestPane, shrinkToMin } from './make-room'
 import { PersonaGallery } from '../ai/PersonaGallery'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
@@ -88,6 +89,20 @@ export function AppShell(): React.JSX.Element {
     shown.current.ai = open
     setShownAi(open)
   }
+  // A divider (drag or key) collapsed or expanded a panel: the store follows the panel's live state.
+  // Never the resize report itself: under load a report can arrive after the next key (Home then
+  // Enter), and a stale "collapsed" would leave the toggle off on an open panel. A panel that agrees
+  // with what this component last showed changes nothing, so a resize while our own open or close
+  // transition plays (store already moved, panel not yet) cannot undo it.
+  const syncFromPanel = (which: 'sidebar' | 'ai') => {
+    const p = (which === 'sidebar' ? left : right).current
+    if (!p) return
+    const open = !p.isCollapsed()
+    const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
+    if (open === shown.current[which] || open === useUi.getState()[key]) return
+    shown.current[which] = open
+    useUi.getState().set({ [key]: open })
+  }
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
@@ -116,6 +131,18 @@ export function AppShell(): React.JSX.Element {
   useEffect(() => {
     if (!useUi.getState().sidebarOpen) left.current?.collapse()
     if (!useUi.getState().aiOpen) right.current?.collapse()
+  }, [])
+  // A panel opened on a narrow window: the sidebar makes room for the terminals (C11).
+  useEffect(() => {
+    // Like the device panel's: the saved width survives the squeeze (make-room.ts).
+    shrinkToMin.ai = () => {
+      if (!right.current || right.current.isCollapsed()) return
+      const keep = panelSize('ai', 380, 300, 720)
+      right.current.resize(300)
+      setTimeout(() => savePanelSize('ai', keep, 300), 400)
+    }
+    const off = installMakeRoom(narrowestPane)
+    return () => { off(); shrinkToMin.ai = undefined }
   }, [])
   // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
   useEffect(
@@ -182,15 +209,9 @@ export function AppShell(): React.JSX.Element {
           collapsedSize={0}
           // The panel clips; its own contents scroll (a scrollable wrapper with nothing to focus fails axe).
           style={{ overflow: 'hidden' }}
-          onResize={(size, _id, previous) => {
+          onResize={(size) => {
             savePanelSize('sidebar', size.inPixels, 180)
-            const open = size.inPixels > 0
-            // Only a real collapse or expand (a divider drag) updates the store: a resize while the
-            // close fade plays must not reopen it.
-            if (previous && (previous.inPixels === 0) === open && open !== shown.current.sidebar && open !== useUi.getState().sidebarOpen) {
-              shown.current.sidebar = open
-              useUi.getState().set({ sidebarOpen: open })
-            }
+            syncFromPanel('sidebar')
           }}
         >
           {/* Collapsed to zero width, its contents stay mounted: inert keeps Tab and screen readers out. */}
@@ -207,7 +228,7 @@ export function AppShell(): React.JSX.Element {
           </aside>
         </Panel>
         {/* A collapsed panel leaves no hairline at the window edge. */}
-        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} className={cn(handle, !shownSidebar && 'w-0')} />
+        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} onCollapsedChange={() => syncFromPanel('sidebar')} className={cn(handle, !shownSidebar && 'w-0')} />
         <Panel id="main" minSize={360} style={{ overflow: 'hidden' }}>
           <section aria-label="Terminals" data-vt-main="" className="panel-card flex h-full flex-col bg-term">
             <h1 className="sr-only">Netaira</h1>
@@ -222,7 +243,7 @@ export function AppShell(): React.JSX.Element {
             </div>
           </section>
         </Panel>
-        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
+        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
         <Panel
           id="ai"
           panelRef={right}
@@ -232,13 +253,9 @@ export function AppShell(): React.JSX.Element {
           collapsible
           collapsedSize={0}
           style={{ overflow: 'hidden' }}
-          onResize={(size, _id, previous) => {
+          onResize={(size) => {
             savePanelSize('ai', size.inPixels, 300)
-            const open = size.inPixels > 0
-            if (previous && (previous.inPixels === 0) === open && open !== shown.current.ai && open !== useUi.getState().aiOpen) {
-              shown.current.ai = open
-              useUi.getState().set({ aiOpen: open })
-            }
+            syncFromPanel('ai')
           }}
         >
           {/* Toasts stay off Aira's panel (her composer and card actions): they sit beside it (lib/toast-avoid). */}

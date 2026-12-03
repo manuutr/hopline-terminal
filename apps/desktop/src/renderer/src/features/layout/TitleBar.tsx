@@ -1,7 +1,8 @@
 import { Columns2, Copy, Minus, PanelLeft, PanelRight, Rows2, Square, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FrameState } from '@shared/types'
-import { Button, cn, Tooltip } from '../../design'
+import { Button, cn, Halo, Tooltip } from '../../design'
+import { useAiraActivity } from '../ai/useAiraState'
 import { isMac } from '../../lib/keys'
 import { useShortcutMap } from '../../lib/actions'
 import { useUi } from '../../store'
@@ -13,6 +14,15 @@ export function TitleBar(): React.JSX.Element {
   const hasWs = useUi((s) => s.workspaces.length > 0)
   const sidebarOpen = useUi((x) => x.sidebarOpen)
   const aiOpen = useUi((x) => x.aiOpen)
+  // Aira finishes on this tab while her panel is closed: one lap of light on the button that opens it.
+  const activeTabId = useUi((u) => u.activeTabId)
+  const activity = useAiraActivity(activeTabId ? [activeTabId] : [])
+  const busy = useRef(false)
+  const [lap, setLap] = useState(0)
+  useEffect(() => {
+    if (busy.current && !activity && !aiOpen) setLap((n) => n + 1)
+    busy.current = !!activity
+  }, [activity, aiOpen])
   const frame = useFrame()
   const mac = frame ? frame.platform === 'darwin' : isMac
   const wide = useWide(INLINE_MENUS_MIN_WIDTH)
@@ -74,9 +84,10 @@ export function TitleBar(): React.JSX.Element {
             aria-label="Toggle assistant"
             aria-controls="ai"
             aria-pressed={aiOpen}
-            className={cn('h-7 gap-1.5 rounded-md px-2 [-webkit-app-region:no-drag]', aiOpen && 'bg-active text-fg')}
+            className={cn('relative h-7 gap-1.5 rounded-md px-2 [-webkit-app-region:no-drag]', aiOpen && 'bg-active text-fg')}
             onClick={() => useUi.getState().set({ aiOpen: !aiOpen })}
           >
+            {lap > 0 && !aiOpen && <Halo key={lap} mode="once" />}
             <PanelRight /> Assistant
           </Button>
         </Tooltip>

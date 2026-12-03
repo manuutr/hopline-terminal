@@ -550,6 +550,7 @@ export class VrpPersonality implements Personality {
     D('vlan', 'VLAN information', () => R.displayVlan(live()), {
       children: [prm(int(1, 4094), 'VLAN ID', { name: 'vid', run: (c) => (this.d.vlans.some((v) => String(v.id) === c.args['vid']) ? R.displayVlan(this.d, Number(c.args['vid'])) : 'Error: The VLAN does not exist.') })]
     })
+    D('lldp neighbor', 'Neighbor information', () => R.lldpNeighbor(live()))
     D('lldp neighbor brief', 'Brief information of neighbors', () => R.lldpBrief(live()))
     D('cpu-usage', 'CPU usage information', () => R.cpuUsage(live()))
     D('clock', 'Clock status and configuration information', () => R.displayClock(live()))

@@ -129,3 +129,60 @@
 /* ---------- Assistant at the wheel ---------- */
 
 .ai-rail { background: linear-gradient(180deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4)); }
+
+/* ---------- Halo (design/Halo.tsx) ---------- */
+
+/*
+ * One light that runs along a control's edge: a conic gradient that is dark for most of the turn,
+ * then rises through the AI hues to a near-white head, masked to a thin ring (and a thicker,
+ * blurred ring for the bloom). Only the registered --halo-angle and opacity animate.
+ */
+@property --halo-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+@keyframes halo-turn { to { --halo-angle: 360deg; } }
+@keyframes halo-lap {
+  from { --halo-angle: 0deg; opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  to { --halo-angle: 380deg; opacity: 0; }
+}
+.halo {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  --halo-light: conic-gradient(
+    from var(--halo-angle),
+    transparent 0deg 215deg,
+    color-mix(in srgb, var(--ai-1) 70%, transparent) 265deg,
+    var(--ai-2) 295deg,
+    var(--ai-3) 330deg,
+    var(--ai-4) 348deg,
+    color-mix(in srgb, white 85%, var(--ai-4)) 356deg,
+    transparent 360deg
+  );
+}
+.halo > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--halo-light);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.halo-ring { padding: 1.5px; }
+.halo-bloom { padding: 4px; filter: blur(6px); opacity: calc(var(--ai-glow-opacity) + 0.1); }
+.halo[data-halo='run'] { animation: halo-turn 2.4s linear infinite, rm-fade-in var(--dur-slow) var(--ease-std); }
+.halo[data-halo='once'] { opacity: 0; animation: halo-lap 1.4s var(--ease-std) 1 forwards; }
+
+/* Reduced motion: no light travels. A running halo is a still ring in the AI hues; once is nothing. */
+@media (prefers-reduced-motion: reduce) {
+  .halo[data-halo='run'] > i { background: var(--ai-gradient); }
+  .halo[data-halo='run'] .halo-bloom { display: none; }
+}
+[data-reduce-motion] .halo[data-halo='run'] > i { background: var(--ai-gradient); }
+[data-reduce-motion] .halo[data-halo='run'] .halo-bloom { display: none; }

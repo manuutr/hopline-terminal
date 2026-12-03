@@ -254,6 +254,39 @@ export function showLldp(d: Device, port?: string): string {
   ].join('\n')
 }
 
+const CX_CAPS: Record<string, string> = { B: 'Bridge', R: 'Router', W: 'WLAN', S: 'Station', T: 'Telephone' }
+const cxCaps = (caps: string): string => caps.split(/,\s*/).map((c) => CX_CAPS[c] ?? c).join(', ')
+
+/** `show lldp neighbor-info detail`, in the layout of the ntc-templates aruba_aoscx sample. */
+export function showLldpDetail(d: Device): string {
+  const ns = d.lldp.filter((n) => !n.noLldp).filter((n) => {
+    const i = d.interfaces.find((x) => x.name === n.local)
+    return !!i && isUp(i)
+  })
+  const rule = '-'.repeat(80)
+  const out = ['LLDP Neighbor Information', '=========================', `Total Neighbor Entries          : ${ns.length}`, 'Total Neighbor Entries Deleted  : 0', 'Total Neighbor Entries Dropped  : 0', 'Total Neighbor Entries Aged-Out : 0']
+  for (const n of ns)
+    out.push(
+      rule,
+      `Port                           : ${n.local}`,
+      'Neighbor Entries               : 1',
+      'Neighbor Entries Deleted       : 0',
+      'Neighbor Entries Dropped       : 0',
+      'Neighbor Entries Aged-Out      : 0',
+      `Neighbor Chassis-Name          : ${n.device}`,
+      `Neighbor Chassis-Description   : ${n.sysDescr ?? ''}`,
+      `Neighbor Chassis-ID            : ${n.chassisId ?? ''}`,
+      `Neighbor Management-Address    : ${n.ip ?? ''}`,
+      `Chassis Capabilities Available : ${cxCaps(n.caps ?? 'R')}`,
+      `Chassis Capabilities Enabled   : ${cxCaps(n.caps ?? 'R')}`,
+      `Neighbor Port-ID               : ${n.port}`,
+      `Neighbor Port-Desc             : ${n.portDesc ?? n.port}`,
+      'Neighbor Port VLAN ID          : ',
+      `TTL                            : ${n.holdtime ?? 120}`
+    )
+  return out.join('\n')
+}
+
 interface CxRoute {
   prefix: string
   mask: number

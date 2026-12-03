@@ -1,0 +1,37 @@
+import type { Terminal } from '@xterm/xterm'
+
+/**
+ * Citations: an answer's inline `code` that is a line of this session's output (or a command it
+ * ran) links back to the terminal, so a finding can be checked against the device's own words.
+ * Matching ignores runs of spaces (models re-space table columns) and case, and needs at least
+ * MIN_CITE characters so `up` or `Gi0/1` alone never link.
+ */
+export const MIN_CITE = 8
+/** How far back to look: a citation is about the investigation, not last week's scrollback. */
+const SCAN_ROWS = 5000
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** Rows of a buffer, newest last, as plain text; wrapped rows are joined to their line. */
+export function bufferLines(term: Pick<Terminal, 'buffer'>, rows = SCAN_ROWS): { row: number; text: string }[] {
+  const buf = term.buffer.active
+  const out: { row: number; text: string }[] = []
+  const start = Math.max(0, buf.length - rows)
+  for (let y = start; y < buf.length; y++) {
+    const line = buf.getLine(y)
+    if (!line) continue
+    const text = line.translateToString(true)
+    const last = out.at(-1)
+    if (line.isWrapped && last) last.text += text
+    else out.push({ row: y, text })
+  }
+  return out
+}
+
+/** The newest row whose line contains `needle` (spacing and case aside), or null. */
+export function findCited(lines: readonly { row: number; text: string }[], needle: string): number | null {
+  const want = norm(needle)
+  if (want.length < MIN_CITE) return null
+  for (let i = lines.length - 1; i >= 0; i--) if (norm(lines[i]!.text).includes(want)) return lines[i]!.row
+  return null
+}

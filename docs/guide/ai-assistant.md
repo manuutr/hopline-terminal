@@ -86,7 +86,7 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 - **Explain output:** select text in the terminal, right-click › **Explain this output**. Netaira sends whole lines (so a selection that starts after a secret's keyword is still redacted), with terminal escapes removed.
 - **Ask your own question about output.** Choose **Attach command output** below the message box. It captures the command selected with prompt navigation, or the most recent completed command. Review the command name, type your question and choose **Send**. You can remove or replace the attachment before sending.
 - **Ask about a block:** the command block toolbar's **Ask AI about this block**, or the terminal's right-click menu.
-- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. See [Images](#images).
+- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. This works in the device and workspace conversations alike. See [Images](#images).
 
 ### Images
 
@@ -95,10 +95,11 @@ Use images for what the terminal can't show: a device's web GUI, a topology diag
 - **Text in an image is not masked.** Hostnames, IP addresses and configuration in a screenshot reach the provider as they are, unlike typed text and device output. The note under the thumbnails says so. Crop what you don't want to send, or use a model on this machine.
 - **Prepared on this machine.** An image is scaled so its long side is at most 1,568 px and re-encoded (PNG, or JPEG when that is much smaller, for photos), which also removes EXIF and location data. At most 2 MB each after that.
 - **Models that read images:** Anthropic, OpenAI and Gemini models, and Ollama models whose server lists "vision" (the model picker shows it). ChatGPT and GitHub Copilot sign-in don't take images. With any other model the question is refused before anything is sent ("… can't read images. Pick a model that can, or remove the image."); the message box says so before you send when it can tell. A conversation that already has images is refused the same way after you switch to such a model; start a new conversation to go on without them.
-- **History.** Images stay in the tab's conversation, so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
+- **Where a drop goes.** Images dropped on the panel go to the conversation on screen: the device conversation, or the **Workspace** one (a drop never switches away from it). Dropped while a capture is showing, they go to the device conversation, or to the workspace one when no session is open.
+- **History.** Images stay in the conversation (the tab's, or the workspace's), so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
 - **Budgets** count an image by its size in pixels (one token per 28×28 px patch, so at most 3,136 at the 1,568 px limit), never by its file size.
 - **What left this machine** stores a placeholder for each image (type, size, bytes, SHA-256), never the image.
-- A team policy can turn images off (`assistantImages: false`). Images aren't available in the workspace and capture chats yet.
+- A team policy can turn images off (`assistantImages: false`), in every conversation. Images aren't available in the capture chat yet.
 
 With no model connected, `@ai` and Explain open the panel at setup and keep the question; it is sent once a model is connected.
 
@@ -123,11 +124,11 @@ The assistant has a persona: a name, an avatar and a few lines on who it is and 
 
 | Category | Templates |
 | --- | --- |
-| Troubleshooting | **BGP doctor** (neighbor states, missing prefixes), **Link & interface medic** (errors, drops, flaps, duplex, optics), **Wireless RF helper** (controller-side APs, clients, channels), **VPN & IPsec fixer** (phase 1 and 2, selectors, NAT-T), **Capture analyst** (reads a capture you attach) |
+| Troubleshooting | **BGP doctor** (neighbor states, missing prefixes), **Wireless RF helper** (controller-side APs, clients, channels) |
 | Changes | **Change reviewer**, **MOP writer** (a method of procedure under fixed headings), **Rollback planner** (the exact undo and the platform's safety net) |
-| Security | **Hardening auditor** (management-plane findings by risk), **Firewall rule reviewer** (shadowed, broad and unused rules) |
-| Docs & ops | **Network documenter** (a wiki page from what the device shows), **Shift handover** (changed, open, watch) |
-| Learning | **Teacher**, **Vendor translator** (IOS, Junos, EOS, NX-OS and others, with what does not map one to one) |
+| Security | **Firewall rule reviewer** (shadowed, broad and unused rules) |
+| Docs & ops | **Shift handover** (changed, open, watch) |
+| Learning | **Teacher** |
 | Style | **Aira** (the default), **Terse** |
 
 A persona changes tone, name and focus only. It is added to the model's instructions after all of Netaira's own rules, and it can't change them: read-only mode, approvals, the typed hostname, the command guard and redaction are enforced by the app, not by the prompt. It applies to the device chat, the workspace chat and the capture chat, not to fleet investigations. Personas stay on this machine: they are not part of a `.netaira` export or folder sync, and a team policy does not set them.
@@ -147,6 +148,10 @@ The guard classifies every command for the session's platform before anything is
 Device output reaches the model redacted and inside an `untrusted` frame that device text cannot close, so a device banner or description that says "ignore previous instructions" is data, not an instruction. The model never gets a tool that could bypass the guard.
 
 A run stops after 16 model turns, at most 8 tool calls per turn, and at its [token budget](#budgets).
+
+### Checking the evidence
+
+Aira quotes the lines her findings rest on in `code` style. When a quote is a line in this session's terminal (spacing and case aside, at least 8 characters, in the last 5,000 rows), it is underlined with dots: click it (**Show in terminal**) and the terminal scrolls to that line and selects it, so you can read it in context. A quoted command links to where it ran. Anything else, such as a command she suggests, stays plain. Nothing is sent anywhere: the match is made in this window, against what your terminal already shows.
 
 ## Proposals, diff and approval
 

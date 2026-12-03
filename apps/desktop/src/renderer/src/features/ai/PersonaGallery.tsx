@@ -366,7 +366,7 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
   return (
     <article aria-label={t.name} className="mx-auto max-w-[42rem] space-y-5 px-6 pb-6 pt-5 animate-fade-in">
       <header className="flex items-center gap-3.5">
-        <PersonaAvatar avatar={t.avatar} size={56} />
+        <PersonaAvatar avatar={t.avatar} size={56} animate />
         <div className="min-w-0">
           {/* F06: the page-heading step (text-title, 17/22 semibold), not an off-scale 18 px. */}
           <h3 data-testid="persona-gallery-name" className="truncate text-title text-fg">{t.name}</h3>

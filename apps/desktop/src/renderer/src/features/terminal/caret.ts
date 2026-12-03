@@ -1,6 +1,9 @@
 import type { Terminal } from '@xterm/xterm'
 import { reducedMotion } from '../../design/theme'
 
+/** How long a session stays quiet before its caret stops blinking. */
+export const IDLE_MS = 5000
+
 /** The WebGL and DOM renderers share one composited caret for the normal, focused bar cursor. */
 export function installCaret(term: Terminal, smooth: () => boolean) {
   const screen = term.element?.querySelector<HTMLElement>('.xterm-screen')
@@ -48,7 +51,19 @@ export function installCaret(term: Terminal, smooth: () => boolean) {
     caret.style.transform = `translate(${Math.min(term.cols - 1, buf.cursorX) * width / term.cols}px,${y * h}px)`
     caret.dataset.smooth = String(smooth())
   }
+  // Idle: nothing typed or printed for IDLE_MS, so the caret stops blinking and stays lit (a blink
+  // that never ends is noise on a quiet session). Typing or output wakes it. Not onRender: a
+  // renderer may repaint on its own and would keep it awake.
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const wake = () => {
+    delete caret.dataset.idle
+    clearTimeout(idle)
+    idle = setTimeout(() => { caret.dataset.idle = '' }, IDLE_MS)
+  }
+  wake()
   bounds.observe(screen)
   const sub = term.onRender(draw)
-  return () => { bounds.disconnect(); sub.dispose(); caret.remove() }
+  const typed = term.onData(wake)
+  const printed = term.onWriteParsed(wake)
+  return () => { clearTimeout(idle); bounds.disconnect(); sub.dispose(); typed.dispose(); printed.dispose(); caret.remove() }
 }

@@ -1,8 +1,9 @@
+import { useArrives } from '../liveness/arrival'
 import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
-import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
+import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
@@ -175,8 +176,15 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
     target?.scrollIntoView?.({ block: 'nearest' })
   }, [open, armed, card, phase])
   const now = useNow(!!ch?.deadline && (ch.phase === 'awaiting' || ch.phase === 'unknown'))
+  // How long the device's rollback window was when this card first saw it, for the draining bar.
+  const [rollbackSpan, setRollbackSpan] = useState<{ deadline: number; ms: number }>()
+  const deadline = ch?.deadline
+  useEffect(() => {
+    if (deadline && rollbackSpan?.deadline !== deadline) setRollbackSpan({ deadline, ms: Math.max(1000, deadline - Date.now()) })
+  }, [deadline, rollbackSpan?.deadline])
   if (!ch) return null
   const left = ch.deadline ? Math.max(0, Math.round((ch.deadline - now) / 1000)) : null
+  const share = ch.deadline && rollbackSpan ? Math.max(0, Math.min(1, (ch.deadline - now) / rollbackSpan.ms)) : null
   const run = async (action: 'confirm' | 'rollback') => {
     // Both actions are armed: a single stray click must not roll back either (Phase 5 review L6).
     if (busy || !armed) return
@@ -205,6 +213,15 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
         )}
         {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{PHASE_LABEL[ch.phase]}</RiskLabel>}
       </div>
+      {/* The rollback window, draining: the time left at a glance, amber in the last 30 seconds. */}
+      {share !== null && left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
+        <div data-testid="change-window" aria-hidden className="mx-3 mb-1.5 h-0.5 overflow-hidden rounded-full bg-line">
+          <div
+            className={cn('h-full origin-left rounded-full transition-[transform,background-color] duration-1000 ease-linear', left <= 30 ? 'bg-warn' : 'bg-accent')}
+            style={{ transform: `scaleX(${share})` }}
+          />
+        </div>
+      )}
       {ch.message && (
         <div data-testid="change-message" role="status" className="px-3 pb-1.5 text-xs text-fg-muted">
           {ch.message}
@@ -336,6 +353,8 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
   const net = e.net
+  // A card that needs you rises into place when it arrives (not when the panel reopens).
+  const arrives = useArrives('proposal:' + e.id, e.state === 'pending')
   // G18: a rejected card folds to one line; a click opens it as it was.
   if (e.state === 'rejected' && !unfolded)
     return (
@@ -367,10 +386,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
         // A card: radius lg (8), the card step of the radius scale.
-        'overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
+        'relative overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
+        arrives && 'arrive-rise',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >
+      {/* It arrives with one lap of light around its edge, then holds still. */}
+      {arrives && <Halo mode="once" />}
       {/* The header carries the risk tint while a decision or the change is open. */}
       <div className={cn('@container flex h-8 items-center gap-2 border-b px-3 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
         {d ? <OctagonAlert className="size-3.5 shrink-0 text-danger" /> : <ShieldAlert className="size-3.5 shrink-0 text-warn" />}

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { compareCheck, compareSnapshots, durationSeconds, keyColumns, type CheckRead } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
-import { parseLinks, portKey, shortPort } from '../src/main/fleet/topology'
+import { parseLinks, parseNeighbors, portKey, shortPort, TOPOLOGY_COMMANDS } from '../src/main/fleet/topology'
 import { parseSafe } from '../src/main/parse/safe'
 import { registerParser } from '../src/main/productivity/parsers'
 import { GuardedRunner } from '../src/main/productivity/runner'
@@ -197,7 +197,7 @@ describe('live reads on a simulated switch', () => {
 })
 
 describe('live reads on every simulated platform with neighbor or check commands', () => {
-  const PLATFORMS = ['eos', 'nxos', 'junos', 'iosxr', 'panos', 'fortios'] as const
+  const PLATFORMS = ['eos', 'nxos', 'junos', 'iosxr', 'panos', 'fortios', 'aoscx', 'vrp'] as const
   let host: SimHost
   beforeAll(async () => {
     registerParser((p, c, t, o) => parseSafe(p, c, t, o?.budgetMs, o?.budget))
@@ -216,6 +216,10 @@ describe('live reads on every simulated platform with neighbor or check commands
     // A command the device refuses (no CDP on the simulated IOS XR) is a reported step, not an error.
     if (v.supported) for (const l of v.links) expect([l.localPort, l.remotePort].every(Boolean), JSON.stringify(l)).toBe(true)
     if (platform !== 'iosxr') expect(v.steps.every((s) => s.status === 'ok'), JSON.stringify(v.steps)).toBe(true)
+    else expect(v.steps.find((s) => /lldp/.test(s.command))?.status).toBe('ok')
+    // Every simulated device has LLDP neighbours, so an empty view is a parse failure, not a quiet device.
+    expect(v.links.length, JSON.stringify(v.steps)).toBeGreaterThan(0)
+    if (platform === 'iosxr' || platform === 'aoscx' || platform === 'vrp') expect(v.links.some((l) => l.ip), JSON.stringify(v.links)).toBe(true)
     const checks = checkCommands(platform)
     if (checks.length) {
       await reads.before(tabId)
@@ -228,6 +232,73 @@ describe('live reads on every simulated platform with neighbor or check commands
     expect(host.sent.filter((s) => s.device === `dev-${platform}`).every((s) => s.kind === 'read')).toBe(true)
     host.close(tabId)
   }, 30_000)
+})
+
+describe('LLDP detail on IOS XR, AOS-CX and VRP (ntc-templates samples in packages/parsers)', () => {
+  const FIX = join(__dirname, '../../../packages/parsers/test/fixtures')
+  const raw = (path: string) => readFileSync(join(FIX, path), 'utf8')
+  const links = (platform: 'iosxr' | 'aoscx' | 'vrp', path: string) =>
+    parseLinks(platform, TOPOLOGY_COMMANDS[platform]![TOPOLOGY_COMMANDS[platform]!.length - 1]!, raw(path)).map((l) => [l.localPort, l.shown, l.remotePort, l.ip])
+
+  it('IOS XR: show lldp neighbors detail', () => {
+    expect(TOPOLOGY_COMMANDS.iosxr).toContain('show lldp neighbors detail')
+    expect(links('iosxr', 'cisco_xr/show_lldp_neighbors_detail/cisco_xr_show_lldp_neighbors_detail_01.raw')).toEqual([
+      ['FourHundredGigE0/0/0/0', 'router-400.router.com', 'Fou1/0/22', '172.1.1.79'],
+      ['FourHundredGigE0/0/0/28', 'router2.com', 'FourHundredGigE0/0/0/28', '172.1.1.64'],
+      ['FourHundredGigE0/0/0/29', 'router66.router.com', 'FourHundredGigE0/0/0/29', '172.1.1.66'],
+      ['Hu0/0/0/30', 'otter-buffy', 'Eth1/4', '172.1.1.158'],
+      ['Hu0/0/0/31', 'onyx.mgmt.com', 'Eth2/4', '172.1.1.158']
+    ])
+  })
+
+  it('AOS-CX: show lldp neighbor-info detail; an access point shows its port description, not its MAC', () => {
+    expect(TOPOLOGY_COMMANDS.aoscx).toEqual(['show lldp neighbor-info detail'])
+    const got = links('aoscx', 'aruba_aoscx/show_lldp_neighbors-info_detail/show_lldp_neighbors-info_detail.raw')
+    expect(got.slice(0, 3)).toEqual([
+      ['1/1/1', 'ap-9999-335-fe', 'eth0', '10.252.99.12'],
+      ['1/1/2', 'ap-9999-535-fe', 'eth0', '10.252.99.11'],
+      ['1/1/52', 'rtr-agg-0620-a', '1/1/1', '10.252.15.17']
+    ])
+    expect(got).toHaveLength(6)
+    // The newer `Neighbor System-Name` label.
+    expect(links('aoscx', 'aruba_aoscx/show_lldp_neighbors-info_detail/show_lldp_neighbors-info_detail_issue1453.raw').map((l) => [l[0], l[1], l[3]])).toEqual([
+      ['1/1/10', 'SYSNAME_TEXT', '123.123.123.123'],
+      ['1/1/11', 'AP3-4-3', '123.123.123.123'],
+      ['1/1/12', 'SYSNAME_TEXT', '123.123.123.123']
+    ])
+  })
+
+  it('VRP: display lldp neighbor, both the S-series and CloudEngine layouts', () => {
+    expect(TOPOLOGY_COMMANDS.vrp).toEqual(['display lldp neighbor'])
+    expect(links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor.raw')).toEqual([
+      ['Gi0/0/1', 'tsa-2960-sw01', 'Gi1/0/1', '192.168.0.240'],
+      ['Gi0/0/8', 'tsa-2960-sw01', 'Gi1/0/2', '192.168.0.241']
+    ])
+    expect(links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor1.raw')).toEqual([['XGigabitEthernet0/0/1', 'ROUTER2', 'XGigabitEthernet0/0/2', '169.254.1.2']])
+    expect(links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor3.raw')).toEqual([['GE1/0/25', 'something.example.com', 'Gi2/0/10', '1.1.1.1']])
+    // A MAC management address (all802) is no IP; a MAC port ID with no description stays the MAC.
+    const six = links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor6.raw')
+    expect(six[0]).toEqual(['XGigabitEthernet0/0/1', 'XXXX', 'Ten-GigabitEthernet1/0/23', undefined])
+    expect(six.find((l) => l[3])).toEqual(['XGigabitEthernet0/0/6', 'XXXXXXXXXX', 'XGigabitEthernet0/0/1', '20.20.20.20'])
+  })
+
+  it('the topology walk reads the same names and addresses (labels, including VRP `Management address value`)', () => {
+    const names = (platform: 'iosxr' | 'aoscx' | 'vrp', command: string, path: string) => parseNeighbors(platform, command, raw(path)).map((n) => [n.name, n.ip])
+    expect(names('vrp', 'display lldp neighbor', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor1.raw')).toEqual([['router2', '169.254.1.2']])
+    expect(names('vrp', 'display lldp neighbor', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor4.raw')).toEqual([['ap_principal', '1.1.1.1'], ['sw_380_1', '10.11.11.11']])
+    expect(names('aoscx', 'show lldp neighbor-info detail', 'aruba_aoscx/show_lldp_neighbors-info_detail/show_lldp_neighbors-info_detail.raw')).toEqual([
+      ['ap-9999-335-fe', '10.252.99.12'],
+      ['ap-9999-535-fe', '10.252.99.11'],
+      ['rtr-agg-0620-a', '10.252.15.17'],
+      ['rtr-agg-0620-b', '10.252.15.18']
+    ])
+    expect(names('iosxr', 'show lldp neighbors detail', 'cisco_xr/show_lldp_neighbors_detail/cisco_xr_show_lldp_neighbors_detail_01.raw')[0]).toEqual(['router-400', '172.1.1.79'])
+  })
+
+  it('AOS-CX names survive a line the template rejects (labels only, no ports)', () => {
+    const text = raw('aruba_aoscx/show_lldp_neighbors-info_detail/show_lldp_neighbors-info_detail.raw') + '\nSome new firmware line\n'
+    expect(parseLinks('aoscx', 'show lldp neighbor-info detail', text).map((l) => [l.shown, l.ip, l.localPort])[2]).toEqual(['rtr-agg-0620-a', '10.252.15.17', undefined])
+  })
 })
 
 describe('FortiOS LLDP summary (verified samples, Fortinet community articles 240590 and 401594)', () => {

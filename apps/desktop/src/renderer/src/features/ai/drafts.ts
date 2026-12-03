@@ -10,6 +10,9 @@ interface Draft {
   imageNote?: string
 }
 
+/** The workspace chat's images live here too, under this key (its text is in workspace-chat.ts). Never a tab id. */
+export const WORKSPACE_DRAFT = '@workspace'
+
 interface DraftState {
   byTab: Record<string, Draft>
   edit(tabId: string, patch: Partial<Draft>): void
