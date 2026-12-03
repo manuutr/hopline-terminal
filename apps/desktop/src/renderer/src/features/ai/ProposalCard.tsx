@@ -1,3 +1,4 @@
+import { useArrives } from '../liveness/arrival'
 import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
@@ -336,6 +337,8 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
   const net = e.net
+  // A card that needs you rises into place when it arrives (not when the panel reopens).
+  const arrives = useArrives('proposal:' + e.id, e.state === 'pending')
   // G18: a rejected card folds to one line; a click opens it as it was.
   if (e.state === 'rejected' && !unfolded)
     return (
@@ -368,6 +371,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
         // A card: radius lg (8), the card step of the radius scale.
         'overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
+        arrives && 'arrive-rise',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >

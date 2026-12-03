@@ -30,3 +30,13 @@
 /* The rail passes behind each icon, never through it. */
 .step-timeline[data-live] button > span:first-child { background: var(--color-surface); border-radius: 50%; }
 .step-timeline-tail { padding-left: 3px; }
+
+/*
+ * A proposal arriving (features/liveness/arrival.ts): a card that needs you rises into place on the
+ * sheet spring. Once, on arrival only (not when the panel reopens); reduced motion drops it.
+ */
+.arrive-rise { animation: arrive-rise var(--spring-sheet-duration) var(--spring-sheet) both; transform-origin: 50% 100%; }
+@keyframes arrive-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}

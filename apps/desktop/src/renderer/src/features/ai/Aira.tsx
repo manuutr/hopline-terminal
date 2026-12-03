@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../design'
 import { reducedMotion } from '../../design/theme'
 import { avatarSrc } from './avatars'
+import { AIRA_CLIPS, useClipsOn } from './aira-clips'
 import type { AiraState } from './aira-state'
 import idle from '../../assets/aira/idle.webp'
 import blink from '../../assets/aira/blink.webp'
@@ -111,12 +112,18 @@ export function Aira({
   useEffect(() => {
     if (live && state === 'success') setBeat((b) => b + 1)
   }, [state, live])
-  const shut = useBlink(art && state === 'idle')
+  // Her animated pose, where one exists, at 28 px and up (smaller, the motion is lost).
+  const ref = useRef<HTMLSpanElement>(null)
+  const clips = useClipsOn(ref, art && size >= 28)
+  const clip = clips ? AIRA_CLIPS[state] : undefined
+  const shut = useBlink(art && state === 'idle' && !clip)
   const badge = Math.max(10, Math.round(size * 0.36))
   return (
     <span
+      ref={ref}
       data-aira-state={state}
       data-aira-art={art || undefined}
+      data-aira-clip={clip ? state : undefined}
       data-aira-live={live || undefined}
       role={label ? 'img' : undefined}
       aria-label={label ? `${label}: ${AIRA_STATE_TEXT[state]}${lock && state !== 'readonly' ? ', read-only' : ''}` : undefined}
@@ -131,6 +138,8 @@ export function Aira({
               <img key={s} src={AIRA_POSES[s]} alt="" draggable={false} className="aira-pose" data-on={s === state} />
             ))}
             <img src={blink} alt="" draggable={false} className="aira-pose aira-blink" data-on={shut} />
+            {/* Keyed by state: a new state starts its loop from its first frame, the still pose. */}
+            {clip && <img key={state} src={clip} alt="" draggable={false} className="aira-pose aira-clip" data-on />}
           </>
         ) : (
           <img src={avatarSrc(avatar)} alt="" draggable={false} className="aira-pose" data-on />

@@ -107,3 +107,6 @@
 }
 [data-reduce-motion] .aira-body { transform: none !important; }
 [data-reduce-motion] .aira-burst { animation: rm-fade-out 1.6s linear forwards !important; }
+
+/* An animated pose (aira-clips.ts) moves on its own: the body keeps still under it. */
+.aira[data-aira-clip] .aira-body { animation: none !important; transform: none !important; }
