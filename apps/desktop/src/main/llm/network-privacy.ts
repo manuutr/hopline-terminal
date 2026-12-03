@@ -33,6 +33,10 @@ const stockVlan = /^(?:default|vlan\d+|(?:fddi|token-ring|fddinet|trnet|trcrf|tr
 const roleVlan = /^(?:management|mgmt|voice|data|users?|guests?|servers?|web|native|printers?|wifi|wireless|lab|dmz|iot|storage|backup|vmotion|cameras?|security|transit|uplink)$/i
 // Junos `show lldp neighbors`: the system name is the last column.
 const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
+// An interface name. LLDP and CDP port descriptions are often just the port's own name
+// ("GigabitEthernet1/0/1", "ge-0/0/3", "1/1/1"): aliasing that as a label would rewrite the
+// interface in every line ("label-2 is up") and hide nothing private.
+const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|et|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)[ -]?)?\d+(?:[/.:][\w]+)*$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -52,6 +56,7 @@ export class NetworkPrivacy {
     const existing = this.aliases.get(key)
     if (existing) return existing
     if (!key || /^[-–]+$/.test(key) || key === '<redacted>' || this.issued.has(key)) return value
+    if (kind === 'label' && interfaceName.test(key)) return value
     // Never send a partially protected request when a dump exceeds the dictionary budget.
     if (this.aliases.size >= 4096 || this.size + key.length > 128_000) {
       throw new Error('Too many private network labels in this conversation. Start a new chat with a smaller selection.')

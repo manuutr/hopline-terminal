@@ -143,6 +143,26 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('Neighbor Port-Desc             : eth0')
   })
 
+  it('keeps a port description that is only an interface name, so the interface stays readable', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'Device ID: edge-r9',
+      'Port Description: GigabitEthernet1/0/1',
+      'Port Description: ge-0/0/3',
+      'Port description: Ethernet3/29/1',
+      'Port Description: MgmtEth0/RP0/CPU0/0',
+      'Port Description: Acme payroll uplink',
+      'Port Description: Customer 42',
+      '',
+      'GigabitEthernet1/0/1 is up, line protocol is up'
+    ].join('\n'))
+    expect(out).toContain('GigabitEthernet1/0/1 is up, line protocol is up')
+    expect(out).toContain('Port Description: ge-0/0/3')
+    expect(out).toContain('Port description: Ethernet3/29/1')
+    expect(out).toContain('MgmtEth0/RP0/CPU0/0')
+    expect(out).not.toMatch(/edge-r9|Acme payroll|Customer 42/)
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)
