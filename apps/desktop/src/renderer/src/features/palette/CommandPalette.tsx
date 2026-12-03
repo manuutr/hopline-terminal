@@ -3,18 +3,20 @@ import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
 import { Command, defaultFilter } from 'cmdk'
-import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
-import { cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
+import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
-import { openSession, quickConnect } from '../../lib/connect'
+import { focusOrOpen, quickConnect } from '../../lib/connect'
 import { parseQuickConnect } from '../../lib/quickconnect'
 import { allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
 import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
+import { openSummon, useSummon } from '../summon/store'
+import { ASK, askScore, closedSessions } from './rank'
 
 function Item({ onSelect, icon, children, shortcut, value, keywords, enter }: { onSelect: () => void; icon: ReactNode; children: ReactNode; shortcut?: string; value: string; keywords?: string[]; enter?: number }): React.JSX.Element {
   // On open only, the first rows rise in one after another: 15 ms apart, 105 ms at most.
@@ -45,6 +47,8 @@ const QUICK = '__quick-connect__'
  */
 const filter = (bare: boolean) => (value: string, search: string, keywords?: string[]) => {
   if (value === QUICK) return bare ? 0.05 : 2
+  // Ask Aira always stays, last: Enter picks it only when nothing else matches.
+  if (value.startsWith(ASK)) return askScore(parsePalette(search).query)
   if (value.startsWith('__help')) return 1
   const q = parsePalette(search).query
   if (!q) return 1
@@ -156,17 +160,42 @@ export function CommandPalette(): React.JSX.Element | null {
   const browsing = mode === 'all' && !search.trim()
   const live = tabs.some((t) => t.tabId === useUi.getState().activeTabId && t.state === 'connected')
   const suggested = browsing ? (live ? SUGGEST_LIVE : SUGGEST_IDLE).flatMap((id) => actions.filter((a) => a.id === id)).slice(0, 5) : []
-  // Browsing shows the suggestions instead of the full list; typing searches every command.
-  const shownActions = browsing ? [] : actions
   let order = 0
   const enter = () => (entering && browsing && order < 8 ? order++ : undefined)
   const normalized = (label: string) => label.replace(/[…&]/g, '').trim().toLowerCase()
   const matchingAction = actions.some((a) => normalized(titleOf(a)) === normalized(search))
   const settingRows = matchingAction ? SETTINGS.filter((def) => normalized(def.label) !== normalized(search)) : SETTINGS
   const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b))
+  // G1: a device with an open tab is listed once, under Open connections; picking it focuses that tab.
+  const devices = closedSessions(sessions, tabs)
+  const query = parsePalette(search).query.trim()
+  const searching = mode === 'all' && !!search.trim()
+  const ask = () => {
+    // Into the Ask Aira bar for the focused device, as a draft: nothing is sent until Enter there.
+    openSummon()
+    useSummon.setState({ draft: query })
+  }
+  const tabRows = tabs.map((t) => {
+    const s = sessions.find((x) => x.id === t.sessionId)
+    return (
+      <Item key={t.tabId} enter={enter()} value={`tab ${t.title} ${t.tabId}`} keywords={s ? [s.name, s.host, s.username ?? '', s.platform, ...s.tags] : undefined} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
+        {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
+      </Item>
+    )
+  })
+  const actionRows = (list: typeof actions) =>
+    list.map((a) => {
+      const Icon = a.icon ?? CircleHelp
+      const t = titleOf(a)
+      return (
+        <Item key={a.id} value={`${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
+          {t}
+        </Item>
+      )
+    })
   const sessionRows = (list: Session[]) =>
     list.map((s) => (
-      <Item key={s.id} enter={enter()} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => openSession(s))}>
+      <Item key={s.id} enter={enter()} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
         {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
       </Item>
     ))
@@ -207,7 +236,7 @@ export function CommandPalette(): React.JSX.Element | null {
           />
         </CommandInputRow>
         <Command.List className="max-h-[min(440px,56vh)] overflow-auto p-1">
-          <Command.Empty><EmptyState title="Nothing found." hint="Go to a session or host instead" shortcut="session.switcher" /></Command.Empty>
+          <Command.Empty><EmptyState title="Nothing matches." action={<Button size="sm" onClick={() => setSearch(mode === 'all' ? '' : search.slice(0, 1))}>Clear search</Button>} /></Command.Empty>
           {picked ? (
             <>
               <PaletteGroupActions group={picked} onDone={close} />
@@ -233,7 +262,7 @@ export function CommandPalette(): React.JSX.Element | null {
                 </Command.Group>
               )}
               {suggested.length > 0 && (
-                <Command.Group heading="Suggested commands" className={group}>
+                <Command.Group heading="Suggested" className={group}>
                   {suggested.map((a) => {
                     const Icon = a.icon ?? CircleHelp
                     const t = titleOf(a)
@@ -262,19 +291,26 @@ export function CommandPalette(): React.JSX.Element | null {
                   )}
                 </Command.Group>
               )}
-              {show.sessions && tabs.length > 0 && (
-                <Command.Group heading="Open tabs" className={group}>
-                  {tabs.map((t) => (
-                    <Item key={t.tabId} enter={enter()} value={`tab ${t.title} ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
-                      {t.title}
-                    </Item>
-                  ))}
+              {searching ? (
+                // G13: one ranked list while typing: open connections, devices and commands compete on score.
+                <Command.Group heading="Results" className={group}>
+                  {tabRows}
+                  {sessionRows(devices)}
+                  {actionRows(actions)}
                 </Command.Group>
-              )}
-              {show.sessions && (
-                <Command.Group heading="Connect" className={group}>
-                  {sessionRows(sessions)}
-                </Command.Group>
+              ) : (
+                <>
+                  {show.sessions && tabs.length > 0 && (
+                    <Command.Group heading="Open connections" className={group}>
+                      {tabRows}
+                    </Command.Group>
+                  )}
+                  {show.sessions && devices.length > 0 && (
+                    <Command.Group heading="Devices" className={group}>
+                      {sessionRows(devices)}
+                    </Command.Group>
+                  )}
+                </>
               )}
               {mode === 'groups' && (
                 <>
@@ -311,17 +347,9 @@ export function CommandPalette(): React.JSX.Element | null {
                   terminals.get(h.id)?.term.paste(h.command)
                 })}><span className="font-mono">{h.command}</span> <span className="ml-2 text-xs text-fg-subtle">{h.name} · Insert</span></Item>)}
               </Command.Group>}
-              {show.actions && shownActions.length > 0 && (
-                <Command.Group heading="Actions" className={group}>
-                  {shownActions.map((a) => {
-                    const Icon = a.icon ?? CircleHelp
-                    const t = titleOf(a)
-                    return (
-                      <Item key={a.id} value={`${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
-                        {t}
-                      </Item>
-                    )
-                  })}
+              {mode === 'commands' && (
+                <Command.Group heading="Commands" className={group}>
+                  {actionRows(actions)}
                 </Command.Group>
               )}
               {mode === 'all' && !!search.trim() && <Command.Group heading="Settings" className={group}>
@@ -333,6 +361,13 @@ export function CommandPalette(): React.JSX.Element | null {
                 <Command.Group heading="Quick connect" className={group}>
                   <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
                     Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
+                  </Item>
+                </Command.Group>
+              )}
+              {searching && query.length > 1 && (
+                <Command.Group heading="Aira" className={group}>
+                  <Item value={`${ASK} ${query}`} icon={<MessageSquare />} onSelect={run(ask)}>
+                    Ask Aira: <span className="ml-1 text-fg-muted">“{query}”</span>
                   </Item>
                 </Command.Group>
               )}

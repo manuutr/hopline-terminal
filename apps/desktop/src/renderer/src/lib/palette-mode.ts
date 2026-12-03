@@ -21,7 +21,7 @@ export function parsePalette(search: string): { mode: PaletteMode; query: string
 }
 
 export const PLACEHOLDER: Record<PaletteMode, string> = {
-  all: 'Connect to a session, user@host, or run a command…  (? for help)',
+  all: 'Devices, commands, user@host, or ask Aira…',
   commands: 'Run a command…',
   sessions: 'Go to a session or open tab…',
   groups: 'Pick a tag or folder…',

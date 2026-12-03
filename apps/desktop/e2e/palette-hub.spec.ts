@@ -1,0 +1,61 @@
+import { expect, MOD, test } from './fixtures'
+
+/**
+ * The palette as the hub (Track C): with nothing typed, Suggested, Open connections, then Devices;
+ * an open device is listed once and picking it focuses its tab (G1); typing ranks devices and
+ * commands together; a question offers "Ask Aira", which only drafts it in the Ask Aira bar.
+ */
+test('palette: open devices listed once and focused, one ranked list, Ask Aira drafts without sending', async ({ hop }) => {
+  const { page } = hop
+  const asked: string[] = []
+  await page.evaluate(
+    (url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }),
+    hop.llm.ollama.url
+  )
+  hop.llm.ollama.route.fn = (body) => {
+    asked.push(JSON.stringify(body))
+    return { text: 'ok' }
+  }
+  await page.reload()
+  await hop.connect('core-sw1')
+  const tabsBefore = await page.evaluate(() => document.querySelectorAll('[data-pane-id]').length)
+
+  await page.keyboard.press(`${MOD}+K`)
+  const input = page.getByRole('combobox', { name: 'Command palette' })
+  const list = page.locator('[cmdk-list]')
+  const headings = list.locator('[cmdk-group-heading]')
+  await expect(headings.nth(0)).toHaveText('Suggested')
+  await expect(headings.nth(1)).toHaveText('Open connections')
+  await expect(headings.nth(2)).toHaveText('Devices')
+  // core-sw1 is open: it is under Open connections only.
+  await expect(list.locator('[cmdk-group]', { hasText: 'Devices' }).getByRole('option', { name: /^core-sw1 \d/ })).toHaveCount(0)
+  await expect(list.locator('[cmdk-group]', { hasText: 'Devices' }).getByRole('option', { name: /dist-eos1/ })).toHaveCount(1)
+
+  // Typing: one ranked list. The open device appears once and Enter focuses its tab.
+  await input.fill('core-sw1')
+  await expect(headings.first()).toHaveText('Results')
+  await expect(page.getByRole('option', { name: /core-sw1 Open$/ })).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveCount(0)
+  expect(await page.evaluate(() => document.querySelectorAll('[data-pane-id]').length)).toBe(tabsBefore)
+
+  // A question: Ask Aira is offered last; it drafts the question in the bar and sends nothing.
+  await page.keyboard.press(`${MOD}+K`)
+  await input.fill('why is the bgp neighbor flapping')
+  const askRow = page.getByRole('option', { name: 'Ask Aira: “why is the bgp neighbor flapping”' })
+  await expect(askRow).toBeVisible()
+  await askRow.click()
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
+  await expect(bar.getByRole('textbox', { name: 'Ask Aira' })).toHaveValue('why is the bgp neighbor flapping')
+  await page.waitForTimeout(500)
+  expect(asked).toEqual([])
+  expect(await hop.termText()).not.toMatch(/flapping/)
+  await page.keyboard.press('Escape')
+
+  // No match in a prefixed mode: one line and one action.
+  await page.keyboard.press(`${MOD}+K`)
+  await input.fill('>qqqzzz')
+  await expect(page.locator('[cmdk-empty]')).toContainText('Nothing matches.')
+  await page.locator('[cmdk-empty]').getByRole('button', { name: 'Clear search' }).click()
+  await expect(input).toHaveValue('>')
+})

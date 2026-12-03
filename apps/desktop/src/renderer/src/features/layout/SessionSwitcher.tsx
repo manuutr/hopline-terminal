@@ -19,6 +19,7 @@ import { useFleet } from '../fleet/store'
 import { fleetSummary } from '../fleet/summary'
 import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
+import { closedSessions } from '../palette/rank'
 
 const row = commandRow
 const group = commandGroup
@@ -182,7 +183,7 @@ export function SessionSwitcher(): React.JSX.Element {
               </Command.Group>
               <Command.Group heading="Hosts" className={group}>
                 {/* A host with an open connection is already listed above, under the name its tab shows (G1). */}
-                {sessions.filter((s) => !tabs.some((t) => t.sessionId === s.id)).map((s) => (
+                {closedSessions(sessions, tabs).map((s) => (
                   <Command.Item
                     key={s.id}
                     value={`host:${s.id}`}
