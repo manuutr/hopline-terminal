@@ -103,7 +103,7 @@ export function BulkEditDialog(): React.JSX.Element {
       description="Only the fields you tick change. Every other value stays as it is on each session."
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!changes || saving || !list.length} onClick={() => void apply()}>

@@ -148,7 +148,7 @@ export function SessionDialog(): React.JSX.Element {
       title={form.id ? `Edit ${form.name}` : 'New session'}
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Tooltip label={why ?? ''} disabled={!why}>

@@ -64,7 +64,7 @@ export function SelectMenu<V extends string>({
         className={cn(
           'group flex h-7 w-full min-w-0 items-center gap-2 rounded-md border border-line-input bg-surface pl-2.5 pr-2 text-left text-sm text-fg',
           'transition-[color,border-color,box-shadow] duration-[var(--dur-fast)] hover:border-fg-subtle/60 focus:outline-none focus-visible:border-accent focus-visible:shadow-ring data-[state=open]:border-accent/60',
-          'disabled:text-fg-subtle data-[placeholder]:text-fg-subtle',
+          'disabled:border-line disabled:bg-hover disabled:text-fg-subtle data-[placeholder]:text-fg-subtle',
           className
         )}
       >

@@ -665,7 +665,7 @@ export function MultiDialog(): React.JSX.Element {
                 { value: 'send', label: 'Send commands' }
               ]}
             />
-            <Button variant="ghost" onClick={close}>Cancel</Button>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
             {/* F02: a disabled button says why. TODO(batch1): Button disabledReason. */}
             <Tooltip label={previewWhy ?? ''} disabled={!previewWhy}>
               <span className="inline-flex">
@@ -687,10 +687,11 @@ export function MultiDialog(): React.JSX.Element {
             >
               <ArrowLeft /> Back
             </Button>
-            <Button variant="ghost" onClick={close}>Cancel</Button>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
             <Tooltip label={startWhy ?? ''} disabled={!startWhy}>
               <span className="inline-flex">
-                <Button variant={preview?.needsConfirm ? 'danger' : 'primary'} disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} aria-description={startWhy} onClick={() => void start()}>
+                {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
+                <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} aria-description={startWhy} onClick={() => void start()}>
                   <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
                 </Button>
               </span>

@@ -106,7 +106,7 @@ export function SnippetVarsDialog(): React.JSX.Element {
       className="w-[min(520px,92vw)]"
       footer={
         <>
-          <Button variant="ghost" onClick={close}>Cancel</Button>
+          <Button variant="secondary" onClick={close}>Cancel</Button>
           <Button variant="primary" disabled={!ok} onClick={submit}>
             {req?.snippet.mode === 'insert' ? 'Insert' : 'Continue'}
           </Button>
@@ -153,10 +153,10 @@ export function SnippetConfirmDialog(): React.JSX.Element {
       footer={
         <>
           <span className="mr-auto self-center text-2xs text-fg-subtle">Logged in the audit log with your name.</span>
-          <Button variant="ghost" onClick={() => decide(false)}>
+          <Button variant="secondary" onClick={() => decide(false)}>
             <X /> Cancel
           </Button>
-          <Button ref={approve} variant={disruptive ? 'danger' : 'primary'} disabled={!confirmed || (disruptive && !plan?.confirm)} onClick={() => decide(true)}>
+          <Button ref={approve} variant={disruptive ? 'danger-solid' : 'primary'} disabled={!confirmed || (disruptive && !plan?.confirm)} onClick={() => decide(true)}>
             <Check /> {disruptive ? 'Run disruptive' : 'Apply'}
           </Button>
         </>

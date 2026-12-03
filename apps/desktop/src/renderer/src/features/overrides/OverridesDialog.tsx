@@ -176,7 +176,7 @@ export function OverridesDialog(): React.JSX.Element | null {
           <Button variant="ghost" className="mr-auto" disabled={!Object.keys(draft).length} onClick={() => setDraft({})}>
             Inherit all
           </Button>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button variant="primary" onClick={() => void save()}>

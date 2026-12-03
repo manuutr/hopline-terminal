@@ -74,13 +74,15 @@ export function Segmented<V extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(it.value)}
             className={cn(
-              'relative z-[1] inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap rounded-sm text-xs transition-colors duration-[var(--dur-fast)] disabled:text-fg-subtle [&_svg]:size-3.5 [&_svg]:shrink-0',
+              'relative z-[1] inline-flex h-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm text-xs transition-colors duration-[var(--dur-fast)] focus-visible:outline-offset-0 disabled:text-fg-subtle [&_svg]:size-3.5 [&_svg]:shrink-0',
               iconOnly ? 'aspect-square' : 'px-2',
-              on ? 'font-medium text-fg' : 'text-fg-muted hover:text-fg'
+              // Hover and press tint only the segments you can move to; the selected one has its face.
+              on ? 'font-medium text-fg' : 'text-fg-muted enabled:hover:bg-hover enabled:hover:text-fg enabled:active:bg-active'
             )}
           >
             {it.icon}
-            {!iconOnly && it.label}
+            {/* A long label (a device name) truncates inside its segment instead of each caller restyling the buttons. */}
+            {!iconOnly && <span className="min-w-0 truncate">{it.label}</span>}
           </button>
         )
         return iconOnly ? (

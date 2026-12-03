@@ -156,6 +156,7 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
     }
   }
   const tone = ch.phase === 'confirmed' ? 'ok' : ch.phase === 'unknown' ? 'danger' : ch.phase === 'failed' || ch.phase === 'expired' || ch.phase === 'rolled-back' ? 'warn' : 'neutral'
+  const unverified = !!ch.judgement && !ch.judgement.verified
   return (
     <div data-testid="change-panel" data-phase={ch.phase} className="mt-2 border-t border-line">
       <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
@@ -194,10 +195,12 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for the assistant\'s judgement. You can decide now.'}
           </span>
-          <Button variant={ch.judgement && !ch.judgement.verified ? 'danger' : 'secondary'} disabled={busy || !armed} onClick={() => void run('rollback')}>
+          {/* The recommended step is the primary one: Confirm normally, Roll back once the change failed
+              verification. Rolling back restores the saved config, so it is never red. */}
+          <Button variant={unverified ? 'primary' : 'secondary'} disabled={busy || !armed} onClick={() => void run('rollback')}>
             <RotateCcw /> Roll back
           </Button>
-          <ArmedButton armed={armed} ref={confirmBtn} variant="ok" disabled={busy || !armed} onClick={() => void run('confirm')}>
+          <ArmedButton armed={armed} ref={confirmBtn} variant={unverified ? 'secondary' : 'primary'} disabled={busy || !armed} onClick={() => void run('confirm')}>
             <Check /> Confirm
           </ArmedButton>
         </div>
@@ -454,14 +457,15 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
           </span>
           {approveBlocked && <span id={`${e.id}-why`} className="sr-only">{approveBlocked}</span>}
-          <Button variant={d ? 'secondary' : 'danger'} disabled={busy} onClick={() => void answer(false)}>
+          {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
+          <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
             <X /> Reject
           </Button>
           {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button.
               F02: the tooltip says why it is disabled. TODO(batch1): pass it as the Button's disabledReason. */}
           <Tooltip label={approveBlocked ?? ''} disabled={!approveBlocked}>
             <span className="inline-flex">
-              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} aria-describedby={approveBlocked ? `${e.id}-why` : undefined} onClick={() => void answer(true)}>
+              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'primary'} disabled={busy || !confirmed || !armed || !picked.length} aria-describedby={approveBlocked ? `${e.id}-why` : undefined} onClick={() => void answer(true)}>
                 <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
               </ArmedButton>
             </span>

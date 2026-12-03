@@ -280,7 +280,7 @@ function ImportPassphraseDialog({ file, onClose }: { file: ImportFile | null; on
       description={file ? `${file.file} · exported ${fmtWhen(file.createdAt)}` : ''}
       footer={
         <>
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!pass || busy} onClick={() => void open()}>
@@ -352,7 +352,7 @@ export function ImportReviewDialog(): React.JSX.Element {
       className="w-[min(600px,94vw)]"
       footer={
         <>
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
           <Button variant={mode === 'replace' ? 'danger' : 'primary'} disabled={busy} onClick={() => void apply()}>

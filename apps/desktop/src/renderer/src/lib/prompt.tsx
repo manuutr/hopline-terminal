@@ -31,7 +31,7 @@ export function PromptHost(): React.JSX.Element {
       description={req?.description}
       footer={
         <>
-          <Button variant="ghost" onClick={() => done(null)}>Cancel</Button>
+          <Button variant="secondary" onClick={() => done(null)}>Cancel</Button>
           <Button variant="primary" onClick={() => done(current())}>OK</Button>
         </>
       }

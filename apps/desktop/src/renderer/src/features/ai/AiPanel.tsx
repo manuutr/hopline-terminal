@@ -172,7 +172,7 @@ export function AiPanel(): React.JSX.Element {
       {(session || captureId || captureChat) && <div className={cn('flex min-w-0 border-b border-line py-1.5', AI_INSET)}>
         <Segmented<'workspace' | 'device' | 'capture'>
           label="Assistant conversation scope" size="sm" value={conversation}
-          className="max-w-full [&>button]:block [&>button]:min-w-0 [&>button]:truncate"
+          className="max-w-full"
           items={[
             { value: 'workspace', label: 'Workspace' },
             ...(session ? [{ value: 'device' as const, label: session.name }] : []),

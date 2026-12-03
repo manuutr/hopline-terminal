@@ -257,7 +257,7 @@ export function SessionTree(): React.JSX.Element {
 
   /** More than a handful at once (Enter on a big selection) is asked first. */
   const connectAll = async (list: Session[]) => {
-    if (list.length > 5 && !(await askConfirm(`Connect to ${list.length} sessions?`, `This opens ${list.length} tabs and logs in to every selected device.`, 'Connect all'))) return
+    if (list.length > 5 && !(await askConfirm(`Connect to ${list.length} sessions?`, `This opens ${list.length} tabs and logs in to every selected device.`, 'Connect all', { tone: 'primary' }))) return
     list.forEach((s) => openSession(s))
   }
 

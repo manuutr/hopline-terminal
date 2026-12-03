@@ -64,7 +64,7 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
         <LayoutGrid /> Templates…
       </Button>
       <span className="mr-auto" />
-      <Button variant="ghost" onClick={onDone}>Cancel</Button>
+      <Button variant="secondary" onClick={onDone}>Cancel</Button>
       {/* F02: say why it is disabled. TODO(batch1): the Button's disabledReason prop. */}
       <Tooltip label="Enter a name" disabled={busy || !!name.trim()}>
         <span className="inline-flex">

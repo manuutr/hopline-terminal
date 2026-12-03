@@ -11,7 +11,8 @@ import { toast } from './notify'
 import { useLive } from '../features/liveness/store'
 
 export interface ConfirmOptions {
-  /** 'danger' (default) for destructive actions, 'primary' for a plain go-ahead. */
+  /** 'danger' (default) for actions that destroy or disrupt (delete, discard, stop, close a live session);
+   *  'primary' for a safe go-ahead (connect, insert, open). A safe action is never red. */
   tone?: 'danger' | 'primary'
   /** Monospace preview under the description (e.g. the lines about to be pasted). */
   preview?: string

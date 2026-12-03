@@ -229,7 +229,7 @@ export function ImportWizard(): React.JSX.Element {
       title={preview ? (plan.resync ? 'Re-sync from NetBox' : 'Review import') : 'Import sessions'}
       description={preview ? plan.label : 'From another terminal, an ssh_config, a spreadsheet or your source of truth.'}
       className="w-[min(920px,95vw)]"
-      footer={preview ? <ReviewFooter review={review} /> : <Button variant="ghost" onClick={closeImport}>Cancel</Button>}
+      footer={preview ? <ReviewFooter review={review} /> : <Button variant="secondary" onClick={closeImport}>Cancel</Button>}
     >
       {preview ? <ReviewBody review={review} /> : <SourceStep />}
     </Dialog>
