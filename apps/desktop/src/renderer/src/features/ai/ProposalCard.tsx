@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Clock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
@@ -7,6 +7,39 @@ import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
+import { useUi } from '../../store'
+import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
+
+/** Why a pending card can't be approved while read-only is on (G4). Main refuses too. */
+export const READ_ONLY_REASON = 'Read-only is on.'
+
+/**
+ * G4: while read-only is on, a pending card says so in one quiet line, with the one way out: "Allow
+ * changes" opens the shared confirm (the status bar's). Under the policy lock there is no way out
+ * here, and the line says who decided.
+ */
+function ReadOnlyNotice(): React.JSX.Element {
+  const ro = useReadOnlyToggle()
+  return (
+    <div data-testid="proposal-read-only" role="status" className="flex w-full items-center gap-1.5 text-2xs text-fg-muted">
+      <Lock aria-hidden className="size-3 shrink-0 text-accent" />
+      <span>{ro.locked ? 'Read-only is on, set by your team policy.' : READ_ONLY_REASON}</span>
+      {!ro.locked && (
+        <ReadOnlyConfirm state={ro} side="top" align="start">
+          <button type="button" data-testid="proposal-allow-changes" onClick={ro.toggle} className="rounded-sm text-accent underline-offset-2 hover:underline focus-visible:outline-ring">
+            Allow changes
+          </button>
+        </ReadOnlyConfirm>
+      )}
+    </div>
+  )
+}
+
+/** G18: a rejected card's one line: "Rejected · label the port". */
+export function rejectedSummary(e: { rationale: string; commands: string[] }): string {
+  const why = e.rationale.split('\n')[0]!.trim()
+  return `Rejected · ${why || e.commands.find((c) => !/^(interface|configure|conf t)\b/i.test(c)) || e.commands[0] || 'change'}`
+}
 
 /** The approved mark: a check that draws in once (reduced motion: shown at once). */
 function DrawnCheck(): React.JSX.Element {
@@ -234,7 +267,11 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
   const [ticked, setTicked] = useState<boolean[]>(() => e.commands.map(() => true))
   const d = e.disruptive
   const pending = e.state === 'pending'
-  const armed = useArmed(pending)
+  // G4: read-only disarms the card. Turning it off arms Approve again only after the usual delay,
+  // so a double click on "Allow changes" can't land on Approve.
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  const armed = useArmed(pending && !readOnly)
+  const [unfolded, setUnfolded] = useState(false)
   const confirmed = !d || sameHost(typed, d.confirm)
   const perLine = !e.exec && e.commands.length > 1
   const picked = ticked.map((t, i) => (t ? i : -1)).filter((i) => i >= 0)
@@ -259,10 +296,11 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
   }, [pending])
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
-    if (busy || (approve && (!armed || !confirmed || !picked.length))) return
+    // Read-only gates it here too (Enter in the hostname field); main refuses as well.
+    if (busy || (approve && (readOnly || !armed || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -297,6 +335,23 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
   const net = e.net
+  // G18: a rejected card folds to one line; a click opens it as it was.
+  if (e.state === 'rejected' && !unfolded)
+    return (
+      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
+        <button
+          type="button"
+          data-testid="proposal-folded"
+          aria-expanded={false}
+          onClick={() => setUnfolded(true)}
+          className="-mx-1.5 flex h-7 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active"
+        >
+          <X aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+          <span className="min-w-0 flex-1 truncate">{rejectedSummary(e)}</span>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        </button>
+      </div>
+    )
   return (
     <div
       ref={card}
@@ -333,7 +388,12 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             <RiskLabel tone="ok">approved</RiskLabel>
           </span>
         )}
-        {e.state === 'rejected' && <span className="inline-flex animate-fade-in"><RiskLabel tone="danger">rejected</RiskLabel></span>}
+        {e.state === 'rejected' && (
+          <button type="button" aria-expanded onClick={() => setUnfolded(false)} aria-label="Fold the rejected card" className="inline-flex items-center gap-1 rounded-sm animate-fade-in">
+            <RiskLabel tone="neutral">rejected</RiskLabel>
+            <ChevronRight aria-hidden className="size-3.5 rotate-90 text-fg-subtle" />
+          </button>
+        )}
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
       {e.state === 'expired' && e.closed && (
@@ -451,6 +511,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
         <div data-testid="proposal-actions" className="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+          {readOnly && <ReadOnlyNotice />}
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
             {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
@@ -461,7 +522,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
           </Button>
           {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
               passed, so the wrapper never remounts the button when it arms. */}
-          <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'primary'} disabled={busy || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
             <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
           </ArmedButton>
         </div>

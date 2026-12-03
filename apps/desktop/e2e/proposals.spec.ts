@@ -187,3 +187,45 @@ test('proposal: a line copied from recent device output is flagged', async ({ ho
   await card.getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByText('Not applied.')).toBeVisible()
 })
+
+test('read-only disarms a pending card (G4); a rejected card folds to one line (G18)', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-READONLY') }] }, { text: 'Not applied.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 5000 })
+  await expect(page.getByTestId('ai-persona')).toHaveAttribute('data-aira-header', 'warning')
+
+  // Read-only on (the status bar's one control): the card says so, Approve is off, Aira shows read-only.
+  await page.getByTestId('read-only-status').click()
+  await expect(card.getByTestId('proposal-read-only')).toContainText('Read-only is on.')
+  await expect(approve).toBeDisabled()
+  await expect(approve).toHaveAccessibleDescription(/Read-only is on\./)
+  await expect(page.getByTestId('ai-persona')).toHaveAttribute('data-aira-header', 'readonly')
+  await expect(page.getByTestId('ai-persona').getByTestId('aira-lock')).toBeVisible()
+  // Enter in the card can't approve either; nothing reached the device.
+  await card.focus()
+  await page.keyboard.press('Enter')
+  expect(await hop.termText()).not.toMatch(/E2E-READONLY/)
+
+  // "Allow changes" opens the shared confirm; once allowed, Approve arms again after the delay.
+  await card.getByTestId('proposal-allow-changes').click()
+  const confirm = page.getByTestId('read-only-confirm')
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Allow changes' }).click()
+  await expect(card.getByTestId('proposal-read-only')).toHaveCount(0)
+  await expect(approve).toBeDisabled()
+  await expect(approve).toBeEnabled({ timeout: 5000 })
+
+  // Reject: the card folds to one line, and opens again on a click.
+  await card.getByRole('button', { name: 'Reject' }).click()
+  await expect(page.getByText('Not applied.')).toBeVisible()
+  const folded = card.getByTestId('proposal-folded')
+  await expect(folded).toHaveText('Rejected · label the port')
+  await expect(card.getByTestId('plan-lines')).toHaveCount(0)
+  await folded.click()
+  await expect(card.getByTestId('plan-lines')).toContainText('description E2E-READONLY')
+})
