@@ -149,7 +149,10 @@ export function liveReason(tabIds: string[]): string | undefined {
   const config = connected.filter((t) => t.configMode)
   if (config.length > 1) return `${config.length} sessions are in configuration mode. Closing drops anything not yet committed.`
   if (config.length) return `${config[0]!.title} is in configuration mode. Closing drops anything not yet committed.`
-  const running = connected.filter((t) => live[t.tabId]?.run)
+  // A run under two seconds old is usually a command that just returned and whose prompt the
+  // tracker has not parsed yet; asking then would be noise, and Reopen covers the rest.
+  const now = Date.now()
+  const running = connected.filter((t) => { const r = live[t.tabId]?.run; return !!r && now - r.startedAt >= 2000 })
   if (running.length > 1) return `${running.length} sessions are still running a command.`
   const cmd = live[running[0]?.tabId ?? '']?.run?.command.trim() ?? ''
   if (running.length) return `${running[0]!.title} is still running ${cmd ? `“${cmd.length > 40 ? cmd.slice(0, 39) + '…' : cmd}”` : 'a command'}.`
