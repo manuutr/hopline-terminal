@@ -86,7 +86,7 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     // Skip: Aira's step, in the launcher, with her avatar and one line.
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 3 of 3')
-    await expect(steps.locator('[data-meet-aira] img')).toHaveCount(1)
+    await expect(steps.locator('[data-meet-aira] [data-aira-state="idle"]')).toHaveCount(1)
     await expect(steps.getByRole('button', { name: 'Ask Aira' })).toBeVisible()
     await steps.getByRole('button', { name: 'Skip setup' }).click()
     await expect(steps).toHaveCount(0)

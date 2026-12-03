@@ -2,8 +2,7 @@ import { useEffect } from 'react'
 import { Button, cn } from '../../design'
 import { useUi } from '../../store'
 import { runAction } from '../../lib/actions'
-// TODO(trackB): animated Aira (features/ai/Aira.tsx, `<Aira state="idle" size={…} label="Aira" />`).
-import { PersonaAvatar } from '../ai/PersonaDialog'
+import { Aira } from '../ai/Aira'
 import { Pips } from './Checklist'
 import { useOnboarding } from './store'
 
@@ -11,10 +10,11 @@ import { useOnboarding } from './store'
 export const AIRA_INTRO = 'Aira reads your sessions with you and proposes changes. Nothing runs without your OK.'
 
 /** Step 3's content: her avatar, one line, Ask Aira or Done. */
-export function AiraIntro({ onDone, size = 40 }: { onDone: () => void; size?: number }): React.JSX.Element {
+export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: number }): React.JSX.Element {
   return (
     <div data-meet-aira className="flex items-start gap-3">
-      <PersonaAvatar avatar="builtin:aira" size={size} />
+      {/* Idle: she blinks and waits. Decorative here; the line beside her names her. */}
+      <Aira state="idle" size={size} />
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
         <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ export function MeetAiraCard(): React.JSX.Element | null {
         <Pips done={2} total={3} className="ml-auto" />
         <span className="sr-only">Step 3 of 3</span>
       </div>
-      <AiraIntro onDone={close} size={32} />
+      <AiraIntro onDone={close} size={40} />
     </section>
   )
 }

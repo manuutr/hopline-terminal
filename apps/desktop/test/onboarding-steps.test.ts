@@ -15,7 +15,8 @@ describe('first run (G8): three short steps', () => {
     const line = /AIRA_INTRO = '([^']+)'/.exec(meet)![1]!
     expect(line.length).toBeLessThan(100)
     expect(line).toMatch(/Nothing runs without your OK/)
-    expect(meet).toMatch(/avatar="builtin:aira"/)
+    expect(meet).toMatch(/<Aira state="idle"/)
+    expect(meet).not.toMatch(/TODO\(trackB\)/)
     expect(meet).not.toMatch(/autoFocus/)
   })
 

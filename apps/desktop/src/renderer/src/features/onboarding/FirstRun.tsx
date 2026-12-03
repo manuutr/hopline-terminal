@@ -108,7 +108,7 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
   )
   const body = (i: Step) => {
     if (i === 0) return <PrivacyStep submitLabel="Continue" />
-    if (i === 2) return <AiraIntro onDone={finishSteps} size={36} />
+    if (i === 2) return <AiraIntro onDone={finishSteps} size={56} />
     return (
       <div className="space-y-2">
         <p className="text-xs text-fg-muted">{STEPS[1]!.body}</p>
