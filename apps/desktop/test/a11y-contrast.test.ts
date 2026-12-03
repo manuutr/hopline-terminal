@@ -10,7 +10,8 @@ import { TERM_MIN_CONTRAST } from '../src/renderer/src/features/terminal/theme'
  * layers. Colours are composited exactly as the browser does: rgba layers over their surface.
  */
 const root = join(__dirname, '../src/renderer/src')
-const css = readFileSync(join(root, 'styles.css'), 'utf8')
+// Tokens first (styles/tokens.css), then the rules that use them (styles.css).
+const css = ['styles/tokens.css', 'styles.css'].map((f) => readFileSync(join(root, f), 'utf8')).join('\n')
 const button = readFileSync(join(root, 'design/Button.tsx'), 'utf8')
 
 function block(selector: string): Record<string, string> {

@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SPRINGS, describeSpring, springEasing } from '../src/renderer/src/design/spring'
 
-const css = readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'styles.css'), 'utf8')
+// The tokens (springs, durations) live in styles/tokens.css; the reduced-motion rules in styles.css.
+const css = ['styles/tokens.css', 'styles.css'].map((f) => readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', f), 'utf8')).join('\n')
 const motionCss = readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'styles', 'motion.css'), 'utf8')
 
 describe('motion tokens (VISUAL-DIRECTION.md, Motion vocabulary)', () => {
