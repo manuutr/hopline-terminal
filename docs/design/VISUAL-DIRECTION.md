@@ -109,6 +109,7 @@ Each surface has one edge: a hairline or a ring shadow, never both, and never a 
 - **macOS:** the session sidebar uses the native sidebar material. The window has `vibrancy: 'sidebar'` and `visualEffectState: 'followWindow'`, and is transparent behind the page (`main/ipc/window.ts`). The preload marks `html[data-vibrancy]`.
   - The sidebar shows the material through its surface at 72 %, and so do the 4 px gaps between panels.
   - The title bar, status bar, terminal, assistant, dialogs and menus stay opaque.
+  - The material follows the macOS appearance, not the app theme, so it only shows when the two match. A dark app on a light Mac stays solid.
   - *Not yet checked on a Mac.*
 - **Windows and Linux:** everything is opaque, with no backdrop blur on menus, the palette or their scrim.
 - **AI surfaces** keep their glass (see "AI colour and glass (1.4)"). Never put glass on glass.
@@ -133,7 +134,7 @@ Never set `outline: none` without one of these rings.
 - **Destructive:** `danger` and `danger-solid` never scale (`.hop-press-flat`); they only darken.
 - **Rows and menu items** change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is for pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
 - **Disabled buttons** keep a faint form of their variant, so a disabled primary never looks like an enabled secondary:
-  - primary: `accent/25` with an `fg-muted` label
+  - primary: `accent/20` with an `fg-muted` label
   - danger-solid: `danger/25` with an `fg-muted` label
   - danger and ok: their soft tint with an `fg-subtle` label
   - secondary and ghost: `fg-subtle`, with no fill (ghost) or `bg-hover` (secondary)

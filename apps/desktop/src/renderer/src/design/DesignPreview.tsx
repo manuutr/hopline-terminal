@@ -1,7 +1,7 @@
 import { Check, Loader2, Moon, ShieldAlert, Sun, Terminal, X } from 'lucide-react'
 import { toast } from '../lib/notify'
 import { useState } from 'react'
-import { Badge, Button, Checkbox, CrossFade, Disclosure, EmptyState, Input, Kbd, Label, PanelHeader, Roll, StatusDot, Tooltip, type ConnState } from '.'
+import { AutoHeight, Badge, Button, Checkbox, CrossFade, Disclosure, EmptyState, Input, Kbd, Label, PanelHeader, Presence, Roll, StatusDot, Tooltip, type ConnState } from '.'
 import { toggleTheme } from './theme'
 
 const swatches = [
@@ -32,6 +32,8 @@ function MotionDemo(): React.JSX.Element {
   const [step, setStep] = useState(0)
   const [count, setCount] = useState(3)
   const [agent, setAgent] = useState(true)
+  const [notice, setNotice] = useState(false)
+  const [lines, setLines] = useState(1)
   const state = CONN_STEPS[step % CONN_STEPS.length]!
   return (
     <div className="max-w-md space-y-3">
@@ -54,6 +56,20 @@ function MotionDemo(): React.JSX.Element {
         </div>
       </Disclosure>
       <Button variant="primary" disabled disabledReason="Enter a host">Add session</Button>
+      <div className="flex items-center gap-2">
+        <Button size="sm" onClick={() => setNotice((n) => !n)}>{notice ? 'Dismiss notice' : 'Show notice'}</Button>
+        <Button size="sm" onClick={() => setLines((l) => (l >= 4 ? 1 : l + 1))}>More lines</Button>
+      </div>
+      <Presence show={notice}>
+        <div data-demo="presence" className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg-muted">core-sw1 is in configuration mode.</div>
+      </Presence>
+      <AutoHeight deps={lines} className="rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs">
+        <div data-demo="auto-height">
+          {Array.from({ length: lines }, (_, i) => (
+            <div key={i}>interface Gi1/0/{i + 1}</div>
+          ))}
+        </div>
+      </AutoHeight>
     </div>
   )
 }

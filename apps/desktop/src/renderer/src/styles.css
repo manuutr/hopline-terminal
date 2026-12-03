@@ -263,13 +263,19 @@
  * material behind the page (main/ipc/window.ts), and the preload sets data-vibrancy. The session
  * sidebar lets it through (surface at 72 %) and so do the 4 px gaps between panels; the title bar,
  * status bar, terminal, assistant, dialogs and menus stay opaque. Reduced transparency, increased
- * contrast and the high-contrast theme keep everything solid. Not tested on a Mac yet.
+ * contrast and the high-contrast theme keep everything solid. The material follows the macOS
+ * appearance, not the app theme, so it only shows when the two agree (a dark app on a light Mac
+ * stays solid instead of turning grey). Not tested on a Mac yet.
  */
-@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
-  :root[data-vibrancy]:not(.contrast) body,
-  :root[data-vibrancy]:not(.contrast) #root > .bg-app { background: transparent; }
-  :root[data-vibrancy]:not(.contrast) :is([data-titlebar], [data-statusbar]) { background: var(--c-app); }
-  :root[data-vibrancy]:not(.contrast) .side-dock { background: color-mix(in srgb, var(--c-surface) 72%, transparent); }
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (prefers-color-scheme: dark) {
+  :root[data-vibrancy].dark:not(.contrast) :is(body, #root > .bg-app) { background: transparent; }
+  :root[data-vibrancy].dark:not(.contrast) :is([data-titlebar], [data-statusbar]) { background: var(--c-app); }
+  :root[data-vibrancy].dark:not(.contrast) .side-dock { background: color-mix(in srgb, var(--c-surface) 72%, transparent); }
+}
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (prefers-color-scheme: light) {
+  :root[data-vibrancy]:not(.dark) :is(body, #root > .bg-app) { background: transparent; }
+  :root[data-vibrancy]:not(.dark) :is([data-titlebar], [data-statusbar]) { background: var(--c-app); }
+  :root[data-vibrancy]:not(.dark) .side-dock { background: color-mix(in srgb, var(--c-surface) 72%, transparent); }
 }
 
 /* The hairline ring: .5 px where the screen can draw it (2x and up); 1 px solid in high contrast. */

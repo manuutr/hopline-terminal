@@ -58,7 +58,9 @@ export function Disclosure({
     }
     if (!el) return
     const running = el.getAnimations().find((a) => a.id === 'hop-disclosure')
+    // Where it is on screen now (mid-fold included), read before the running fold is cancelled.
     const from = el.getBoundingClientRect().height
+    const opacity = getComputedStyle(el).opacity
     running?.cancel()
     if (reducedMotion()) {
       if (open) el.animate({ opacity: [0, 1] }, { duration: 120, easing: 'linear' })
@@ -68,12 +70,12 @@ export function Disclosure({
     if (open) {
       const to = el.scrollHeight
       el.animate(
-        { height: [`${running ? from : 0}px`, `${to}px`], opacity: [running ? getComputedStyle(el).opacity : '0', '1'], overflow: ['clip', 'clip'] },
+        { height: [`${running ? from : 0}px`, `${to}px`], opacity: [running ? opacity : '0', '1'], overflow: ['clip', 'clip'] },
         { ...springTiming('smooth'), id: 'hop-disclosure' }
       )
     } else {
       const a = el.animate(
-        { height: [`${from}px`, '0px'], opacity: [getComputedStyle(el).opacity, '0'], overflow: ['clip', 'clip'] },
+        { height: [`${from}px`, '0px'], opacity: [opacity, '0'], overflow: ['clip', 'clip'] },
         { duration: 160, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards', id: 'hop-disclosure' }
       )
       void a.finished.then(() => {
@@ -102,7 +104,7 @@ export function Disclosure({
         </button>
         {actions}
       </div>
-      <div ref={body} id={id} role="region" aria-labelledby={`${id}-summary`} hidden={hidden} className={bodyClassName}>
+      <div ref={body} id={id} hidden={hidden} className={bodyClassName}>
         {children}
       </div>
     </div>

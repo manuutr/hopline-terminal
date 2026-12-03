@@ -47,7 +47,7 @@ const dotTone: Record<ConnState, string> = {
  */
 function RingSpinner({ state, className }: { state: ConnState; className?: string }): React.JSX.Element {
   return (
-    <svg role="img" aria-label={state} aria-busy="true" viewBox="0 0 10 10" className={cn('status-spinner size-2.5', dotTone[state], className)}>
+    <svg role="img" aria-label={state} aria-busy="true" viewBox="0 0 10 10" className={cn('status-spinner -m-0.5 size-2.5', dotTone[state], className)}>
       <circle className="spinner-track" cx="5" cy="5" r="4.25" fill="none" stroke="var(--c-line-strong)" strokeWidth="1.5" />
       {/* a quarter of the circumference (2π·4.25 ≈ 26.7) */}
       <circle className="spinner-arc" cx="5" cy="5" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="6.68 26.7" />

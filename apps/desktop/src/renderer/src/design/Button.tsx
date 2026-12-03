@@ -10,7 +10,8 @@ import { Tooltip } from './Tooltip'
  *
  * Disabled keeps a faint form of its variant, so a disabled primary still reads as the primary
  * action and never as an enabled secondary button. The label is fg-muted on the accent and danger
- * tints (4.0-5.3:1, legible; disabled controls are exempt from AA) and fg-subtle elsewhere.
+ * tints (accent/20: 4.6-5.7:1, danger/25: 4.5-5.1:1; disabled controls are exempt from AA, but these
+ * stay legible) and fg-subtle elsewhere.
  */
 const button = cva(
   'hop-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:pointer-events-none disabled:filter-none disabled:[&_kbd]:text-fg-subtle [&_svg]:size-3.5 [&_svg]:shrink-0',
@@ -18,7 +19,7 @@ const button = cva(
     variants: {
       variant: {
         // Pressed: a darker fill and scale(0.97) for 100 ms, so a click is felt (PREMIUM-POLISH.md).
-        primary: 'bg-accent text-accent-fg hover:brightness-110 active:brightness-95 [&_kbd]:bg-black/15 [&_kbd]:text-current disabled:bg-accent/25 disabled:text-fg-muted',
+        primary: 'bg-accent text-accent-fg hover:brightness-110 active:brightness-95 [&_kbd]:bg-black/15 [&_kbd]:text-current disabled:bg-accent/20 disabled:text-fg-muted',
         secondary: 'bg-raised text-fg border border-line-strong hover:bg-active active:bg-active/80 disabled:border-transparent disabled:bg-hover disabled:text-fg-subtle',
         ghost: 'text-fg-muted hover:text-fg hover:bg-hover active:bg-active disabled:bg-transparent disabled:text-fg-subtle',
         danger: 'hop-press-flat bg-danger-soft text-danger border border-danger/25 hover:bg-danger/12 active:bg-danger/14 focus-visible:outline-danger/50 disabled:border-transparent disabled:bg-danger-soft disabled:text-fg-subtle',

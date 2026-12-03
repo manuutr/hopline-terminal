@@ -155,7 +155,7 @@ describe('type (VISUAL-DIRECTION.md, "Type")', () => {
 describe('buttons (VISUAL-DIRECTION.md, "Hover and press")', () => {
   const button = readFileSync(join(src, 'design/Button.tsx'), 'utf8')
   it('a disabled primary or danger button keeps a faint form of its variant', () => {
-    expect(button).toMatch(/primary: '[^']*disabled:bg-accent\/25/)
+    expect(button).toMatch(/primary: '[^']*disabled:bg-accent\/20/)
     expect(button).toMatch(/'danger-solid': '[^']*disabled:bg-danger\/25/)
     expect(button).toMatch(/danger: '[^']*disabled:bg-danger-soft/)
     // No one-size disabled fill in the base class any more.

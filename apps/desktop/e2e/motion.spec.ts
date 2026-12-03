@@ -124,39 +124,111 @@ test('the tab indicator slides on the smooth spring and settles on the selected 
   }
 })
 
-test('the assistant dock opens as one clipped spring motion and, toggled mid-way, closes from where it is', async ({ hop }) => {
+test('the assistant dock opens as one clipped spring motion and, toggled mid-way, turns back from where it is', async ({ hop }) => {
   const { page } = hop
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  const open = await page.locator('.assistant-dock').getAttribute('data-shown')
-  if (open === 'true') {
+  const dock = page.locator('.assistant-dock')
+  if ((await dock.getAttribute('data-shown')) === 'true') {
     await page.keyboard.press(`${MOD}+I`)
-    await expect(page.locator('.assistant-dock')).toHaveAttribute('data-shown', 'false')
+    await expect(dock).toHaveAttribute('data-shown', 'false')
     await page.waitForTimeout(700)
   }
+  type Move = { target: string; first: Keyframe; duration: number }
   await page.evaluate(() => {
-    const w = window as unknown as { __dock: { pseudo: string; first: Keyframe; duration: number }[] }
+    const w = window as unknown as { __dock: Move[] }
     w.__dock = []
     const animate = Element.prototype.animate
     Element.prototype.animate = function (this: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
       const o = typeof options === 'object' ? options : {}
-      if (o.pseudoElement?.includes('hop-dock') && Array.isArray(keyframes)) w.__dock.push({ pseudo: o.pseudoElement, first: keyframes[0]!, duration: Number(o.duration) })
+      const target = o.pseudoElement?.includes('hop-dock') ? o.pseudoElement : o.id === 'hop-panel-live' ? 'live' : null
+      if (target && Array.isArray(keyframes)) w.__dock.push({ target, first: keyframes[0]!, duration: Number(o.duration) })
       return animate.call(this, keyframes, options)
     }
   })
+  const moves = () => page.evaluate(() => (window as unknown as { __dock: Move[] }).__dock)
+  const hiddenAt = (m: Move) => Number(/inset\(0 0 0 ([\d.]+)%/.exec(String(m.first['clipPath']))?.[1])
+  // Open.
   await page.keyboard.press(`${MOD}+I`)
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __dock: unknown[] }).__dock.length)).toBe(1)
-  await page.waitForTimeout(120)
+  await expect.poll(async () => (await moves()).length).toBe(1)
+  // Close 150 ms in, then reopen 100 ms after that.
+  await page.waitForTimeout(150)
   await page.keyboard.press(`${MOD}+I`)
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __dock: unknown[] }).__dock.length)).toBe(2)
-  const [opening, closing] = await page.evaluate(() => (window as unknown as { __dock: { pseudo: string; first: Keyframe; duration: number }[] }).__dock)
+  await expect.poll(async () => (await moves()).length).toBe(2)
+  await page.waitForTimeout(100)
+  await page.keyboard.press(`${MOD}+I`)
+  await expect.poll(async () => (await moves()).length).toBe(3)
+  const [opening, closing, reopening] = await moves()
   // Opening: the new image, clipped from the window side, on the smooth spring.
-  expect(opening!.pseudo).toBe('::view-transition-new(hop-dock)')
-  expect(String(opening!.first['clipPath'])).toMatch(/^inset\(0 0 0 100% round 8px\)$/)
+  expect(opening!.target).toBe('::view-transition-new(hop-dock)')
+  expect(String(opening!.first['clipPath'])).toBe('inset(0 0 0 100% round 8px)')
   expect(opening!.duration).toBe(550)
-  // Closing mid-way: the old image starts part-open, not from fully open.
-  expect(closing!.pseudo).toBe('::view-transition-old(hop-dock)')
-  const hidden = Number(/inset\(0 0 0 ([\d.]+)%/.exec(String(closing!.first['clipPath']))?.[1])
-  expect(hidden).toBeGreaterThan(0)
-  expect(hidden).toBeLessThan(100)
-  await expect(page.locator('.assistant-dock')).toHaveAttribute('data-shown', 'false')
+  // Closing mid-way: the old image starts part-open (the eased reveal, past half way at 150 ms of a
+  // 550 ms spring), not fully open.
+  expect(closing!.target).toBe('::view-transition-old(hop-dock)')
+  expect(hiddenAt(closing!)).toBeGreaterThan(0)
+  expect(hiddenAt(closing!)).toBeLessThan(60)
+  // Reopening mid-close: the live panel slides back from where it was, with no new snapshot.
+  expect(reopening!.target).toBe('live')
+  expect(hiddenAt(reopening!)).toBeGreaterThan(hiddenAt(closing!))
+  expect(hiddenAt(reopening!)).toBeLessThan(100)
+  await expect(dock).toHaveAttribute('data-shown', 'true')
+  await expect.poll(() => dock.evaluate((el) => (el as HTMLElement).style.clipPath + '|' + el.getAnimations().length)).toBe('|0')
+})
+
+test('the preload marks the OS on <html> before the app runs (the font stack follows it)', async ({ hop }) => {
+  const { page } = hop
+  expect(await page.evaluate(() => document.documentElement.dataset.os)).toBe(process.platform)
+  const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+  if (process.platform === 'darwin') expect(family).toMatch(/^-apple-system/)
+  else if (process.platform === 'win32') expect(family).toMatch(/^"Segoe UI Variable Text"/)
+  else expect(family).toMatch(/^"Inter Variable"/)
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFeatureSettings)).not.toMatch(/tnum/)
+})
+
+test('the motion primitives on the design page appear, grow, fold and cross-fade, then settle', async ({ hop }) => {
+  const { page } = hop
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => { location.hash = '#/design' })
+  const demo = page.locator('section', { hasText: 'Motion and controls' }).first()
+  await demo.scrollIntoViewIfNeeded()
+  const ids = () => page.evaluate(() => document.getAnimations().map((a) => a.id).filter(Boolean))
+
+  // Presence: mounts and rises in; dismissed, it fades and unmounts.
+  await demo.getByRole('button', { name: 'Show notice' }).click()
+  await expect(demo.locator('[data-demo=presence]')).toBeVisible()
+  await demo.getByRole('button', { name: 'Dismiss notice' }).click()
+  await expect(demo.locator('[data-demo=presence]')).toHaveCount(0)
+
+  // Auto height: the box glides to its content's height and ends exactly there.
+  const box = demo.locator('[data-demo=auto-height]').locator('..')
+  const before = await box.evaluate((el) => el.getBoundingClientRect().height)
+  await demo.getByRole('button', { name: 'More lines' }).click()
+  expect(await ids()).toContain('hop-auto-height')
+  await expect.poll(async () => (await ids()).includes('hop-auto-height')).toBe(false)
+  expect(await box.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(before + 10)
+
+  // Disclosure: opens (aria-expanded, body shown), folds away again.
+  const summary = demo.getByRole('button', { name: 'Advanced' })
+  await summary.click()
+  await expect(summary).toHaveAttribute('aria-expanded', 'true')
+  await expect(demo.getByRole('textbox')).toBeVisible()
+  await summary.click()
+  await expect(summary).toHaveAttribute('aria-expanded', 'false')
+  await expect(demo.getByRole('textbox')).toBeHidden()
+
+  // CrossFade: the new words show at once, the old ones leave within the fade.
+  await demo.getByRole('button', { name: 'Next state' }).click()
+  await expect(demo.getByText('Connecting…')).toBeVisible()
+  await expect(demo.getByText('Not connected')).toHaveCount(0)
+
+  // Checkbox: a real checkbox; the label is the target.
+  const agent = demo.getByRole('checkbox', { name: /Use my SSH agent/ })
+  await expect(agent).toBeChecked()
+  await demo.getByText('Use my SSH agent').click()
+  await expect(agent).not.toBeChecked()
+
+  // disabledReason: read through aria-describedby.
+  await expect(demo.getByRole('button', { name: 'Add session' })).toHaveAccessibleDescription('Enter a host')
+  // Nothing keeps running once it has settled.
+  await expect.poll(async () => (await ids()).filter((id) => id.startsWith('hop-')).length).toBe(0)
 })
