@@ -292,7 +292,7 @@ function SummonBar(): React.JSX.Element | null {
               className="min-w-0"
               verb={from !== null ? liveVerb(entries, session?.name) : 'Thinking'}
               since={from !== null ? (thread?.run?.at ?? Date.now()) : wsAt}
-              hint={pendingCard ? 'Review it in the assistant panel' : undefined}
+              hint={pendingCard ? 'Review it in Aira’s panel' : undefined}
             />
           ) : (
             <span role="status" className="text-xs text-fg-muted">Answer ready</span>

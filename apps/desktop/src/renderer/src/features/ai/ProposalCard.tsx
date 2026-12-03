@@ -124,7 +124,7 @@ const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify',
  */
 function CopiedFlag({ from, pinned }: { from: string; pinned?: boolean }): React.JSX.Element {
   return (
-    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for the assistant to relay: check it is what you want.`}>
+    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for Aira to relay: check it is what you want.`}>
       <span
         data-testid="copied-flag"
         className={cn('shrink-0', pinned && 'sticky right-0 -mr-2 py-px pl-2 pr-2 [background:linear-gradient(var(--color-warn-soft),var(--color-warn-soft)),var(--color-term)]')}
@@ -226,7 +226,7 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
       {open && (
         <div data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
-            {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for the assistant\'s judgement. You can decide now.'}
+            {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
           </span>
           {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
               config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}

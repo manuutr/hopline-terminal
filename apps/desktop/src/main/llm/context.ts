@@ -27,7 +27,7 @@ export class ContextTooSmallError extends Error {
     readonly needed: number
   ) {
     super(
-      `Context too small: this model's context window (${numCtx.toLocaleString('en-US')} tokens) cannot hold the assistant's instructions and this request (about ${needed.toLocaleString('en-US')} tokens even shortened). Nothing was sent. Pick a model with a larger context, or ask about less output.`
+      `Context too small: this model's context window (${numCtx.toLocaleString('en-US')} tokens) cannot hold Aira's instructions and this request (about ${needed.toLocaleString('en-US')} tokens even shortened). Nothing was sent. Pick a model with a larger context, or ask about less output.`
     )
     this.name = 'ContextTooSmallError'
   }

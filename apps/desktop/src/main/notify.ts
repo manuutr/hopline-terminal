@@ -82,8 +82,8 @@ export class Notifier {
     const took = elapsed(ms, { whole: true })
     this.d.show(
       failed
-        ? { kind: 'finished', title: `Assistant stopped · ${sessionName}`, body: `The run ended with an error after ${took}.` }
-        : { kind: 'finished', title: `Assistant answered · ${sessionName}`, body: `Answered after ${took}.` },
+        ? { kind: 'finished', title: `Aira stopped · ${sessionName}`, body: `The run ended with an error after ${took}.` }
+        : { kind: 'finished', title: `Aira answered · ${sessionName}`, body: `Answered after ${took}.` },
       () => this.d.reveal({ what: 'answer', tabId })
     )
     return true

@@ -57,9 +57,9 @@ export function deriveChips(i: ChipInput): Chip[] {
     out.push({ id: 'last', label: `Last: ${cut(cmd, LAST_MAX)}${i.last!.error ? ' (error)' : ''}`, removable: true, tone: 'neutral', title: full })
   }
   // What the answer can and can't do: quiet, and never removable.
-  if (i.readOnly) out.push({ id: 'readonly', label: 'Read-only', removable: false, tone: 'neutral', title: 'Read-only mode is on: the assistant can read, not change' })
+  if (i.readOnly) out.push({ id: 'readonly', label: 'Read-only', removable: false, tone: 'neutral', title: 'Read-only mode is on: Aira can read, not change' })
   if (d?.platformUnknown && !gone.has('device'))
-    out.push({ id: 'platform', label: 'Platform unknown — AI commands blocked', removable: false, tone: 'warn' })
+    out.push({ id: 'platform', label: 'Platform unknown — Aira can’t run commands', removable: false, tone: 'warn' })
   return out
 }
 

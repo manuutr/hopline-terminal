@@ -15,7 +15,7 @@ export function TargetDialog({ target, term, close, ask }: { target: NetworkTarg
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => { term.paste(command); close() }}>Insert {command}</Button>
       <Button variant="secondary" onClick={() => { void writeClipboard(target.text); close() }}>Copy</Button>
-      <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask AI</Button>
+      <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask Aira</Button>
     </div>
   </Dialog>
 }
@@ -50,8 +50,8 @@ function HistoryBlock({ ctl, id, close }: { ctl: BlockController; id: number; cl
       <div className="flex flex-wrap gap-1">
         <Button size="sm" onClick={() => void ctl.copyOutput(b)}>Copy output</Button>
         <Button size="sm" onClick={() => { close(); void ctl.rerun(b) }}>Re-run</Button>
-        <Button size="sm" onClick={attach}>Attach to AI</Button>
-        {error && <Button size="sm" onClick={() => { close(); ctl.ask(b) }}>Ask AI why</Button>}
+        <Button size="sm" onClick={attach}>Attach to Aira</Button>
+        {error && <Button size="sm" onClick={() => { close(); ctl.ask(b) }}>Ask Aira why</Button>}
         <Button size="sm" variant="ghost" onClick={() => { ctl.term.scrollToLine(b.start.line); useBlocks.getState().select(ctl.tabId, id); close() }}>Show in terminal</Button>
       </div>
     </div>}

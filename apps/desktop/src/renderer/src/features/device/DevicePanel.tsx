@@ -273,7 +273,7 @@ function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId
     <section aria-label="Change check result" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
-        <Tooltip label="Ask the assistant to summarize this report (masked; nothing is sent until you click)">
+        <Tooltip label="Ask Aira to summarize this report (masked; nothing is sent until you click)">
           <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
         </Tooltip>
         <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
@@ -421,7 +421,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 text-xs font-medium text-fg-muted">Changes</span>
           {(changes.length > 0 || rows.length > 0) && (
-            <Tooltip label="Ask the assistant to summarize what changed (masked; nothing is sent until you click)">
+            <Tooltip label="Ask Aira to summarize what changed (masked; nothing is sent until you click)">
               <Button size="sm" variant="ghost" className="-my-1" onClick={explain}>Explain changes</Button>
             </Tooltip>
           )}
@@ -514,7 +514,7 @@ function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean;
   }
   return (
     <div className="flex h-full flex-col gap-2">
-      <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to the assistant.</label>
+      <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to Aira.</label>
       <textarea
         id="device-notes"
         value={text}

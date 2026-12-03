@@ -36,19 +36,19 @@ function CaptureAssistant({ trace }: { trace: PacketView | null }) {
   const configured = useUi((s) => s.settings?.aiConfigured)
   const proposed = /^```(wireshark)\s*\r?\n([^\r\n`]{1,512})\r?\n```\s*$/im.exec(answer)
   return <section className="space-y-2 border-t border-line pt-3" aria-label="Capture assistant">
-    <label htmlFor="packet-question" className="text-sm font-medium">{trace ? 'Ask about these frames' : 'Plan a capture with AI'}</label>
+    <label htmlFor="packet-question" className="text-sm font-medium">{trace ? 'Ask about these frames' : 'Plan a capture with Aira'}</label>
     <form className="flex flex-wrap gap-2" onSubmit={(e) => {
       e.preventDefault()
       if (!configured || busy) return
       const prompt = question.trim() || (trace ? 'What stands out in these frames and what should I check next?' : 'Help me choose a capture point and filter for a connectivity problem.')
-      void packetTask('Waiting for the assistant…', async () => {
+      void packetTask('Waiting for Aira…', async () => {
         const answer = await window.netaira.packets.ask({ ...(trace ? { id: trace.id, page: trace.page, frame: selectedFrame } : {}), question: prompt })
         usePackets.setState({ answer })
       })
     }}>
       <Input id="packet-question" value={question} disabled={busy} maxLength={2000} className="min-w-44 flex-1" onChange={(e) => setQuestion(e.target.value)}
         placeholder={trace ? 'What explains the failure in this capture?' : 'Which traffic should I capture for a DNS timeout?'} />
-      {configured ? <Button type="submit" disabled={busy}>Ask Aira</Button> : <Button disabled={busy} onClick={() => { usePackets.setState({ open: false }); openSettings('assistant') }}>Connect AI…</Button>}
+      {configured ? <Button type="submit" disabled={busy}>Ask Aira</Button> : <Button disabled={busy} onClick={() => { usePackets.setState({ open: false }); openSettings('assistant') }}>Connect a model…</Button>}
     </form>
     {trace && <p className="text-xs text-fg-muted">Asking sends your question, counts and sampled frame metadata to your configured provider. Packet payloads stay local.</p>}
     {answer && <div aria-label="Capture assistant answer" className="break-words rounded-md bg-surface p-3"><Markdown text={answer} />

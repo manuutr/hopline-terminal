@@ -189,7 +189,7 @@ export function AuditDialog(): React.JSX.Element {
       ) : list.loading && !list.data ? (
         <Loading what="the audit log" />
       ) : shown.length === 0 ? (
-        rows.length ? <EmptyState title={`No entry matches “${q.trim()}”.`} /> : <EmptyState title="No assistant commands yet." hint="Commands Aira runs or tries appear here. Ask Aira" shortcut="ai.summon" />
+        rows.length ? <EmptyState title={`No entry matches “${q.trim()}”.`} /> : <EmptyState title="No commands from Aira yet." hint="Commands Aira runs or tries appear here. Ask Aira" shortcut="ai.summon" />
       ) : (
         <div className="max-h-[60vh] overflow-auto rounded-md border border-line">
           <table className="w-full text-left text-xs">

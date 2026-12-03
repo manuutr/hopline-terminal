@@ -93,7 +93,7 @@ test('auto-detect: an unmodelled device stays unknown and the AI is blocked on i
   const { page } = hop
   await withSim('routeros', async (port) => {
     await quick(hop, port, /\] >\s*$/)
-    const notice = page.getByRole('button', { name: /Platform unknown — AI commands blocked · Set platform/ })
+    const notice = page.getByRole('button', { name: /Platform unknown — Aira can’t run commands · Set platform/ })
     await expect(notice).toBeVisible({ timeout: 20_000 })
     await expect(page.locator('[data-glyph="unknown"]').first()).toBeVisible()
     // No autocomplete on an unknown platform.

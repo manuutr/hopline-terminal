@@ -17,7 +17,7 @@ export const GLYPH_LABEL: Record<Glyph, string> = {
   down: 'Disconnected',
   reconnecting: 'Reconnecting…',
   config: 'Configuration mode',
-  unknown: 'Platform unknown — AI commands blocked',
+  unknown: 'Platform unknown — Aira can’t run commands',
   answered: 'Aira answered',
   working: 'Aira is working…',
   bell: 'Bell',

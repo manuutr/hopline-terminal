@@ -144,7 +144,7 @@ test('ChatGPT investigates with tools: calls go through the guard and the audit 
     await page.keyboard.press(`${MOD}+I`)
     const setup = page.getByRole('form', { name: 'Connect a model' })
     await setup.getByRole('radio', { name: 'ChatGPT', exact: true }).click()
-    await expect(setup.getByText(/runs read-only commands itself/)).toBeVisible()
+    await expect(setup.getByText(/runs read-only commands herself/)).toBeVisible()
     await setup.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
     await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
     const composer = page.getByPlaceholder(/Ask about core-sw1/)

@@ -314,7 +314,7 @@ export class HostTab implements ExecTarget {
     else if (m.t === 'r' && Number.isInteger(m.cols) && Number.isInteger(m.rows) && m.cols >= 10 && m.cols <= 1000 && m.rows >= 2 && m.rows <= 500)
       this.resize(m.cols, m.rows)
     // BREAK and modem signals are input too: never while the agent holds the session or a file transfer runs.
-    else if ((m.t === 'b' || m.t === 'sig') && this.lock) this.postLines({ error: 'The assistant is using this session' })
+    else if ((m.t === 'b' || m.t === 'sig') && this.lock) this.postLines({ error: 'Aira is using this session' })
     else if ((m.t === 'b' || m.t === 'sig') && this.modem) this.postLines({ error: 'A file transfer is running on this session' })
     else if (m.t === 'b') {
       const brk = this.transport?.sendBreak?.(this.spec.session.options?.serial?.breakMs)

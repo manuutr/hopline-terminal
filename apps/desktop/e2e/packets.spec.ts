@@ -63,7 +63,7 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     await stubDialogs(app, { dir: hop.dir, open: saved, save: saved })
     await showPackets(hop)
     llm.ollama.script.push({ text: 'Capture on the client-facing interface and transfer the file over SSH.' })
-    await page.getByLabel('Plan a capture with AI').fill('Where can I collect evidence of DNS timeouts?')
+    await page.getByLabel('Plan a capture with Aira').fill('Where can I collect evidence of DNS timeouts?')
     await page.getByRole('button', { name: 'Ask Aira' }).click()
     await expect(page.getByLabel('Capture assistant answer')).toContainText('client-facing interface')
     await page.getByRole('radio', { name: 'SSH device' }).click()

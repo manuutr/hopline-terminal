@@ -169,7 +169,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   expect(audit.find((r) => r.command === 'show ip interface brief')).toMatchObject({ decision: 'executed', source: 'user' })
 })
 
-test('command blocks: Ask AI sends the block to the assistant panel', async ({ hop }) => {
+test('command blocks: Ask Aira sends the block to her panel', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   // `?` help redraws the typed line under a new prompt: that is not a block.

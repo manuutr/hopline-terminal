@@ -71,8 +71,8 @@ describe('activity list derivation', () => {
       ['Fleet run', 'finished · 5 devices · 2m 10s'],
       ['edge-r1', 'watch output changed'],
       ['dist-eos1', 'command finished · 1m 05s'],
-      ['core-sw1', 'assistant answered'],
-      ['edge-r1', 'assistant stopped']
+      ['core-sw1', 'Aira answered'],
+      ['edge-r1', 'Aira stopped']
     ])
     expect(a.finished[0]!.tabId).toBeUndefined()
     expect(activitySummary(a)).toBe('5 finished')

@@ -135,7 +135,7 @@ export interface ProposeOpts {
 export function netFor(platform: PlatformId, choice: ProposalInput['safety_net'], minutes: number): { info: ChangeNet; net?: { spec: NonNullable<ReturnType<typeof safetyNet>>; name: string; minutes: number } } {
   const spec = choice === 'rollback_lines' ? undefined : safetyNet(platform)
   if (!spec) {
-    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'the assistant chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
+    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'Aira chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
     return { info: { kind: 'rollback-lines', label: 'rollback lines', detail: `No device safety net (${why}): rolling back runs the rollback lines below.` } }
   }
   const name = `netaira-${randomBytes(4).toString('hex')}`

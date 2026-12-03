@@ -96,7 +96,7 @@ async function request(endpoint: string, path: string, body: unknown, signal: Ab
       const model = (body as { model?: unknown } | undefined)?.model
       throw new OllamaError('model_not_found', missingModelMessage(typeof model === 'string' ? model : null), 'not_ollama')
     }
-    if (res.status === 400 && /does not support tools/i.test(msg)) throw new OllamaError('no_tools', 'This model does not support tool calling, which the assistant needs to run commands. Pick one marked "tools".')
+    if (res.status === 400 && /does not support tools/i.test(msg)) throw new OllamaError('no_tools', 'This model does not support tool calling, which Aira needs to run commands. Pick one marked "tools".')
     throw new OllamaError('other', `The Ollama server answered with an error (HTTP ${res.status}).`, 'http_error')
   }
   return res
