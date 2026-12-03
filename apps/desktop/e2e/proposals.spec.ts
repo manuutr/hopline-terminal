@@ -141,6 +141,10 @@ test('proposal: the device timer expires before a confirm (EOS commit timer); Ne
   const panel = card.getByTestId('change-panel')
   await expect(panel).toHaveAttribute('data-phase', 'awaiting', { timeout: 20_000 })
   await expect(panel.getByTestId('change-timer')).toContainText(/rolls back in [12]:\d\d/)
+  // The same window as a bar that drains: most of it left, in the accent colour (not the last 30 s).
+  const fill = panel.getByTestId('change-window').locator('div')
+  await expect(fill).toHaveClass(/bg-accent/)
+  expect(await fill.evaluate((d) => new DOMMatrix(getComputedStyle(d).transform).a)).toBeGreaterThan(0.8)
   await expect(panel.getByTestId('judgement')).toBeVisible()
   // The device's own commit timer runs out (fired now instead of waiting two minutes).
   expect(runtime(hop.sims.eos.device).fire('eos-commit-')).toBe(1)

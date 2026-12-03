@@ -124,11 +124,11 @@ The assistant has a persona: a name, an avatar and a few lines on who it is and 
 
 | Category | Templates |
 | --- | --- |
-| Troubleshooting | **BGP doctor** (neighbor states, missing prefixes), **Link & interface medic** (errors, drops, flaps, duplex, optics), **Wireless RF helper** (controller-side APs, clients, channels), **VPN & IPsec fixer** (phase 1 and 2, selectors, NAT-T), **Capture analyst** (reads a capture you attach) |
+| Troubleshooting | **BGP doctor** (neighbor states, missing prefixes), **Wireless RF helper** (controller-side APs, clients, channels) |
 | Changes | **Change reviewer**, **MOP writer** (a method of procedure under fixed headings), **Rollback planner** (the exact undo and the platform's safety net) |
-| Security | **Hardening auditor** (management-plane findings by risk), **Firewall rule reviewer** (shadowed, broad and unused rules) |
-| Docs & ops | **Network documenter** (a wiki page from what the device shows), **Shift handover** (changed, open, watch) |
-| Learning | **Teacher**, **Vendor translator** (IOS, Junos, EOS, NX-OS and others, with what does not map one to one) |
+| Security | **Firewall rule reviewer** (shadowed, broad and unused rules) |
+| Docs & ops | **Shift handover** (changed, open, watch) |
+| Learning | **Teacher** |
 | Style | **Aira** (the default), **Terse** |
 
 A persona changes tone, name and focus only. It is added to the model's instructions after all of Netaira's own rules, and it can't change them: read-only mode, approvals, the typed hostname, the command guard and redaction are enforced by the app, not by the prompt. It applies to the device chat, the workspace chat and the capture chat, not to fleet investigations. Personas stay on this machine: they are not part of a `.netaira` export or folder sync, and a team policy does not set them.

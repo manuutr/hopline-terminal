@@ -50,12 +50,12 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   const list = gallery.getByRole('listbox', { name: 'Templates' })
   const detail = gallery.getByTestId('persona-gallery-detail')
   await expect(search).toBeFocused()
-  await expect(list.getByRole('option')).toHaveCount(16)
+  await expect(list.getByRole('option')).toHaveCount(10)
   await expect(list.getByRole('option', { selected: true })).toContainText('Aira')
   // Every mascot tile loads from the built renderer (WebP under the CSP's 'self') and is drawn as a rounded square.
   const tiles = list.getByRole('option').locator('img')
-  await expect(tiles).toHaveCount(16)
-  await expect.poll(() => tiles.evaluateAll((imgs: HTMLImageElement[]) => imgs.filter((i) => i.complete && i.naturalWidth === 256).length)).toBe(16)
+  await expect(tiles).toHaveCount(10)
+  await expect.poll(() => tiles.evaluateAll((imgs: HTMLImageElement[]) => imgs.filter((i) => i.complete && i.naturalWidth === 256).length)).toBe(10)
   expect(await tiles.evaluateAll((imgs: HTMLImageElement[]) => [...new Set(imgs.map((i) => getComputedStyle(i).borderTopLeftRadius))])).toEqual(['22%'])
   await expect(detail.getByTestId('persona-gallery-use')).toHaveText('Active now')
   await expect(detail.getByTestId('persona-gallery-use')).toBeDisabled()
@@ -66,9 +66,9 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
 
   // Category chips narrow the list; All brings everything back.
   await gallery.getByRole('button', { name: 'Security', exact: true }).click()
-  await expect(list.getByRole('option')).toHaveCount(2)
+  await expect(list.getByRole('option')).toHaveCount(1)
   await gallery.getByRole('button', { name: 'All', exact: true }).click()
-  await expect(list.getByRole('option')).toHaveCount(16)
+  await expect(list.getByRole('option')).toHaveCount(10)
   await search.focus()
 
   // Search "bgp": one row, and the detail pane describes it.
@@ -117,7 +117,7 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   await expect(list.getByRole('option', { selected: true })).toContainText('BGP doctor')
   await expect(detail.getByTestId('persona-gallery-use')).toHaveText('Active now')
   await page.keyboard.press('ArrowDown')
-  await expect(list.getByRole('option', { selected: true })).toContainText('Link & interface medic')
+  await expect(list.getByRole('option', { selected: true })).toContainText('Wireless RF helper')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowUp')
   await expect(list.getByRole('option', { selected: true })).toContainText('BGP doctor')
@@ -195,7 +195,7 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
     await sizeWindow(app, page, 900, 560)
     await fromPalette(page)
     await expect(gallery).toBeVisible()
-    await search.fill('vpn')
+    await search.fill('wireless')
     await shot(page, 'persona-gallery-narrow')
     await search.fill('')
     await shot(page, 'persona-gallery-narrow-all')

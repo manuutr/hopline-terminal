@@ -176,8 +176,15 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
     target?.scrollIntoView?.({ block: 'nearest' })
   }, [open, armed, card, phase])
   const now = useNow(!!ch?.deadline && (ch.phase === 'awaiting' || ch.phase === 'unknown'))
+  // How long the device's rollback window was when this card first saw it, for the draining bar.
+  const [rollbackSpan, setRollbackSpan] = useState<{ deadline: number; ms: number }>()
+  const deadline = ch?.deadline
+  useEffect(() => {
+    if (deadline && rollbackSpan?.deadline !== deadline) setRollbackSpan({ deadline, ms: Math.max(1000, deadline - Date.now()) })
+  }, [deadline, rollbackSpan?.deadline])
   if (!ch) return null
   const left = ch.deadline ? Math.max(0, Math.round((ch.deadline - now) / 1000)) : null
+  const share = ch.deadline && rollbackSpan ? Math.max(0, Math.min(1, (ch.deadline - now) / rollbackSpan.ms)) : null
   const run = async (action: 'confirm' | 'rollback') => {
     // Both actions are armed: a single stray click must not roll back either (Phase 5 review L6).
     if (busy || !armed) return
@@ -206,6 +213,15 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
         )}
         {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{PHASE_LABEL[ch.phase]}</RiskLabel>}
       </div>
+      {/* The rollback window, draining: the time left at a glance, amber in the last 30 seconds. */}
+      {share !== null && left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
+        <div data-testid="change-window" aria-hidden className="mx-3 mb-1.5 h-0.5 overflow-hidden rounded-full bg-line">
+          <div
+            className={cn('h-full origin-left rounded-full transition-[transform,background-color] duration-1000 ease-linear', left <= 30 ? 'bg-warn' : 'bg-accent')}
+            style={{ transform: `scaleX(${share})` }}
+          />
+        </div>
+      )}
       {ch.message && (
         <div data-testid="change-message" role="status" className="px-3 pb-1.5 text-xs text-fg-muted">
           {ch.message}

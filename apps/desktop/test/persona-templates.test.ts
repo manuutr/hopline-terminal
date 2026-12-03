@@ -9,12 +9,14 @@ import {
   PERSONA_CATEGORIES,
   PERSONA_LIMITS,
   PERSONA_TEMPLATES,
+  RETIRED_AVATARS,
   personaFromTemplate,
   personaOfTemplate,
   resolvePersonas,
   searchTemplates,
   templatePersona,
   templateUse,
+  validAvatar,
   type Persona
 } from '@shared/persona'
 import { parsePersonaFile } from '../src/main/agent/persona'
@@ -26,8 +28,8 @@ import { AVATARS, avatarSrc } from '../src/renderer/src/features/ai/avatars'
 const ids = (groups: ReturnType<typeof searchTemplates>) => groups.flatMap((g) => g.templates.map((t) => t.id))
 
 describe('persona templates: data', () => {
-  it('ships 16 templates; the four built-ins are among them with their shipped text', () => {
-    expect(PERSONA_TEMPLATES).toHaveLength(16)
+  it('ships 10 templates; the four built-ins are among them with their shipped text', () => {
+    expect(PERSONA_TEMPLATES).toHaveLength(10)
     for (const b of BUILTIN_PERSONAS) expect(templatePersona(PERSONA_TEMPLATES.find((t) => t.id === b.id)!)).toEqual(b)
     expect(BUILTIN_PERSONAS.map((p) => p.id)).toEqual(['builtin:aira', 'builtin:reviewer', 'builtin:teacher', 'builtin:terse'])
   })
@@ -69,6 +71,15 @@ describe('persona templates: data', () => {
     }
   })
 
+  it('a persona saved with a retired mascot stays valid; the picker offers only the ten', () => {
+    for (const [old, now] of Object.entries(RETIRED_AVATARS)) {
+      expect(validAvatar(old), old).toBe(true)
+      expect(BUILTIN_AVATARS as readonly string[], old).not.toContain(old)
+      expect(BUILTIN_AVATARS as readonly string[], old).toContain(now)
+    }
+    expect(BUILTIN_AVATARS).toHaveLength(10)
+  })
+
   it('every category and capability is known, and each category has a template', () => {
     const cats = PERSONA_CATEGORIES.map((c) => c.id as string)
     for (const t of PERSONA_TEMPLATES) {
@@ -90,18 +101,16 @@ describe('persona templates: search and filter', () => {
   it('no query and All: every template, grouped in category order', () => {
     const groups = searchTemplates('')
     expect(groups.map((g) => g.category)).toEqual(PERSONA_CATEGORIES.map((c) => c.id))
-    expect(ids(groups)).toHaveLength(16)
-    expect(groups[0]!.templates.map((t) => t.name)).toEqual(['BGP doctor', 'Link & interface medic', 'Wireless RF helper', 'VPN & IPsec fixer', 'Capture analyst'])
+    expect(ids(groups)).toHaveLength(10)
+    expect(groups[0]!.templates.map((t) => t.name)).toEqual(['BGP doctor', 'Wireless RF helper'])
   })
 
   it('matches name, description and category, case-insensitively; every word must match', () => {
     expect(ids(searchTemplates('bgp'))).toEqual(['builtin:bgp'])
     expect(ids(searchTemplates('BGP'))).toEqual(['builtin:bgp'])
-    expect(ids(searchTemplates('ipsec'))).toEqual(['builtin:vpn'])
     expect(ids(searchTemplates('method of procedure'))).toEqual(['builtin:mop'])
-    expect(ids(searchTemplates('security'))).toEqual(['builtin:hardening', 'builtin:firewall'])
-    expect(ids(searchTemplates('docs'))).toEqual(['builtin:docs', 'builtin:handover'])
-    expect(ids(searchTemplates('  junos  '))).toEqual(['builtin:translator'])
+    expect(ids(searchTemplates('security'))).toEqual(['builtin:firewall'])
+    expect(ids(searchTemplates('  docs  '))).toEqual(['builtin:handover'])
     expect(searchTemplates('bgp firewall')).toEqual([])
     expect(searchTemplates('zzz')).toEqual([])
   })
@@ -180,6 +189,7 @@ describe('persona templates: from a file', () => {
     writeFileSync(big, 'x'.repeat(64 * 1024 + 1))
     await expect(run(big)).rejects.toThrow(/too large/)
     const ok = join(dir, 'ok.json')
+    // builtin:vpn is a retired mascot (1.8.1): a file saved with it still imports.
     writeFileSync(ok, JSON.stringify({ id: 'builtin:aira', name: 'Imported', avatar: 'builtin:vpn', about: 'Short answers.' }))
     const p = (await run(ok)) as Persona
     expect(p.name).toBe('Imported')
