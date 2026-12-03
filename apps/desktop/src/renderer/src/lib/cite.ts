@@ -43,10 +43,15 @@ export function revealCite(tabId: string, text: string): boolean {
   if (row === null || !handle) return false
   const ui = useUi.getState()
   if (ui.activeTabId !== tabId) ui.activate(tabId)
+  const { term } = handle
+  const centre = (): void => term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 2)))
+  const shown = (): boolean => row >= term.buffer.active.viewportY && row < term.buffer.active.viewportY + term.rows
   requestAnimationFrame(() => {
-    const { term } = handle
-    term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 2)))
+    centre()
     term.selectLines(row, row)
+    // A layout change right after (the tab coming forward, a panel settling, seen on Windows) can
+    // put the viewport back at the bottom: if the line went out of view, bring it back once.
+    setTimeout(() => { if (!shown()) centre() }, 150)
   })
   return true
 }
