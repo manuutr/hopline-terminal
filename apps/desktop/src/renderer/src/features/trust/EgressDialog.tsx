@@ -3,7 +3,7 @@ import { Download, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { EgressDetail, EgressRow, EgressStats } from '@shared/egress'
-import { Badge, Button, cn, Dialog, Input, useRovingList } from '../../design'
+import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum } from '../../design'
 import { useTrust } from './store'
 import { fmtWhen } from '../../lib/time'
 
@@ -36,7 +36,7 @@ function RequestRow({ r, selected, option, onPick }: { r: EgressRow; selected: b
       )}
     >
       {/* fg-subtle is under 4.5:1 on bg-active: a selected row's metadata is fg-muted. */}
-      <span className={cn('font-mono text-2xs tabular-nums', selected ? 'text-fg-muted' : 'text-fg-subtle')}>{fmtStamp(r.ts)}</span>
+      <span className={cn('text-2xs', uiNum, selected ? 'text-fg-muted' : 'text-fg-subtle')}>{fmtStamp(r.ts)}</span>
       <span className="min-w-0 truncate text-fg">
         {providerName(r.provider)} · <span className="font-mono">{r.destination}</span>
       </span>

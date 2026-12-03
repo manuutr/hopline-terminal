@@ -7,7 +7,7 @@ import { Copy, FolderOpen, Play, Plus, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { TFTP_MINUTES, tftpExample, type TftpFolderView, type TftpInterface, type TftpMinutes, type TftpStatus } from '@shared/tftp'
-import { Badge, Button, cn, Dialog, Input, Label, Segmented, Select, Toggle, Tooltip } from '../../design'
+import { Badge, Button, cn, Dialog, Input, Label, Segmented, Select, Toggle, Tooltip, dataText } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
 import { sessionById, useUi } from '../../store'
@@ -73,17 +73,18 @@ export function TftpStatusItem({ className }: { className: string }): React.JSX.
   const active = status.transfers.filter((t) => t.state === 'running').length
   const where = `${status.wildcard ? 'all interfaces' : status.address}:${status.port}`
   const finishing = status.state === 'winding-down'
-  const text = [`TFTP ${where}`, finishing ? `finishing ${active} transfer${active === 1 ? '' : 's'}` : clock(left), ...(!finishing && active ? [`${active} transfer${active === 1 ? '' : 's'}`] : []), ...(status.drops.packets ? [`${status.drops.packets} dropped`] : [])].join(' · ')
+  const rest = [finishing ? `finishing ${active} transfer${active === 1 ? '' : 's'}` : clock(left), ...(!finishing && active ? [`${active} transfer${active === 1 ? '' : 's'}`] : []), ...(status.drops.packets ? [`${status.drops.packets} dropped`] : [])].join(' · ')
+  // The address is data (mono); the rest is UI text with tabular figures, so the countdown doesn't jitter.
   const minutes = Math.ceil(left / 60_000)
   return (
     <Tooltip label="TFTP server: show transfers, extend or stop" side="top">
       <button
         data-testid="tftp-status-item"
         aria-label={`TFTP server on ${status.wildcard ? 'all interfaces' : status.address}, port ${status.port}, ${finishing ? 'finishing' : `${minutes} minute${minutes === 1 ? '' : 's'} left`}`}
-        className={cn(className, 'font-mono', left < 60_000 && !finishing ? 'text-warn hover:text-warn' : '')}
+        className={cn(className, 'tabular-nums', left < 60_000 && !finishing ? 'text-warn hover:text-warn' : '')}
         onClick={openTftp}
       >
-        {text}
+        TFTP <span className={dataText}>{where}</span> · {rest}
       </button>
     </Tooltip>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
-import { Button, Kbd, Tooltip, cn } from '../../design'
+import { Button, Kbd, Tooltip, cn, uiNum } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
@@ -14,7 +14,7 @@ import { fmtTime } from '../../lib/time'
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
   const hasSample = sample?.connectedAt && sample.echoRtt !== undefined
-  return <Tooltip label={hasSample ? 'Device echo round trip, sampled at ' + fmtTime(sample.sampledAt!, true) : 'Waiting for a matching device echo at the prompt'}><span className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
+  return <Tooltip label={hasSample ? 'Device echo round trip, sampled at ' + fmtTime(sample.sampledAt!, true) : 'Waiting for a matching device echo at the prompt'}><span className={cn('inline-flex gap-1', uiNum)} aria-label="Device echo round trip">
     <Roll value={hasSample ? sample.echoRtt! : '—'}>{hasSample ? sample.echoRtt + ' ms' : '—'}</Roll> RTT
   </span></Tooltip>
 }
@@ -113,7 +113,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     </> : <>
       {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
           is cut at its end, the full name in the tooltip. */}
-      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 font-mono text-fg-muted">{session.protocol}</span>}
+      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted">{session.protocol}</span>}
       {session && <Tooltip label={session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span></Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
@@ -124,7 +124,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
           <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">
-            <button type="button" data-wide-output className="shrink-0 rounded px-1.5 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
+            <button type="button" data-wide-output className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
               {wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'}
             </button>
           </Tooltip>

@@ -43,7 +43,7 @@ function HistoryBlock({ ctl, id, close }: { ctl: BlockController; id: number; cl
   }
   return <details className="border-b border-line py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer rounded px-1 py-1 font-mono text-fg">
-      {b.command} <Tooltip label={fmtWhen(b.closedAt, { seconds: true, cap: true })}><time className="ml-2 text-2xs text-fg-subtle">{fmtWhen(b.closedAt)}</time></Tooltip>
+      {b.command} <Tooltip label={fmtWhen(b.closedAt, { seconds: true, cap: true })}><time className="ml-2 font-sans text-2xs tabular-nums text-fg-subtle">{fmtWhen(b.closedAt)}</time></Tooltip>
     </summary>
     {open && <div className={error ? 'border-l-2 border-danger pl-3' : 'pl-3'}>
       <pre className="selectable max-h-80 overflow-auto py-2 text-xs">{output}</pre>

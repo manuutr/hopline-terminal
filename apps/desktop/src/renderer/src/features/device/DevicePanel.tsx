@@ -301,7 +301,7 @@ function CheckResult({ c }: { c: CheckDiff }) {
         <Badge tone={o.tone}>{o.text}</Badge>
       </summary>
       <div className="space-y-1 pt-1 pl-1 text-xs">
-        <div className="truncate font-mono text-fg-subtle" title={c.command}>{c.command}{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : c.mode === 'counts' ? ' · route counts per protocol' : ''}</div>
+        <div className="truncate text-fg-subtle" title={c.command}><span className="font-mono">{c.command}</span>{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : c.mode === 'counts' ? ' · route counts per protocol' : ''}</div>
         {c.reason && <p className={cn('break-words', c.outcome === 'unreadable' ? 'text-danger' : 'text-fg-muted')}>{c.reason}</p>}
         {c.removed.map((row, i) => <DiffRow key={`r${i}`} op="del" text={rowText(row)} />)}
         {c.changed.map((x) => (

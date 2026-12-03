@@ -34,7 +34,7 @@ function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: Work
         <span className="truncate font-medium text-fg" title={name}>{name}</span>
       </div>
       {session && <div className="mt-1 break-words text-2xs text-fg-muted">
-        <span className="font-mono">{session.protocol.toUpperCase()} · {session.host}{session.protocol !== 'serial' && ':' + session.port}</span>{folder && ' · ' + folder}
+        {session.protocol.toUpperCase()} · <span className="font-mono">{session.host}{session.protocol !== 'serial' && ':' + session.port}</span>{folder && ' · ' + folder}
       </div>}
       <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">{device.reason}</p>
       <p className="my-2 border-l-2 border-line-strong pl-2 text-xs leading-relaxed text-fg">{device.question}</p>

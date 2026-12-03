@@ -74,10 +74,10 @@ export function TrustBar({ settings, usage, suggest }: { settings: Settings; usa
           <StatusDot state={state} />
           <span className="shrink-0">{dest.icon}</span>
           {/* Review P1-7: at 900-1100 px the label was cut to "Olla…". Narrow: "local", the host, or "cloud". */}
-          <span data-testid="ai-destination-label" className="hidden truncate font-mono @[26rem]:inline">
+          <span data-testid="ai-destination-label" className="hidden truncate @[26rem]:inline">
             {dest.label}
           </span>
-          <span data-testid="ai-destination-short" className="truncate font-mono @[26rem]:hidden">
+          <span data-testid="ai-destination-short" className="truncate @[26rem]:hidden">
             {dest.short}
           </span>
         </button>

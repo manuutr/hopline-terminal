@@ -31,7 +31,7 @@ export function PacketList({ view }: { view: PacketView }) {
       {view.filter && <Button onClick={() => void inspect(view, '')}>Clear</Button>}
     </form>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted" aria-label="Protocol counts">
-      {view.protocols.slice(0, 8).map((p) => <span key={p.name}>{p.name} <b className="font-mono font-medium text-fg">{p.count.toLocaleString()}</b></span>)}
+      {view.protocols.slice(0, 8).map((p) => <span key={p.name}>{p.name} <b className="font-medium tabular-nums text-fg">{p.count.toLocaleString()}</b></span>)}
     </div>
     {!!view.conversations.length && <Disclosure className="text-xs" summaryClassName="text-fg-muted" summary="Busiest conversations by bytes">
       {view.conversationsLimited && <p className="text-fg-muted">Ranking covers the first 20,000 matching streams.</p>}

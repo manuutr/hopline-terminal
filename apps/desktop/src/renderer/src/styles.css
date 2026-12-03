@@ -319,16 +319,23 @@
 .terminal-caret[data-smooth=true] { transition: transform var(--dur-fast) var(--ease-out); }
 @keyframes cursor-breathe { 0%, 20% { opacity: 1; } 100% { opacity: .18; } }
 
-.vendor-chip {
-  width: 3.3em;
+/*
+ * Platform chips (design/typography.tsx, G15): one neutral chip for every platform. Colour is for
+ * state, and a platform is not a state. A UI label, so the UI face, not mono; the fixed width keeps
+ * the tree's chip column aligned whatever the code ("XE", "AUTO").
+ */
+.platform-chip {
+  display: inline-block;
+  width: 3.5em;
   flex-shrink: 0;
   text-align: center;
   border-radius: var(--radius-full);
-  font: 500 var(--text-2xs)/1.55 var(--font-mono);
+  font: 500 var(--text-2xs)/1.55 var(--font-ui);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-fg-muted);
+  background: var(--c-active);
 }
-.vendor-default { color: var(--c-info); background: color-mix(in srgb, var(--c-info) 11%, transparent); }
-.vendor-eos { color: var(--c-accent); background: var(--c-accent-soft); }
-.vendor-fos { color: var(--c-warn); background: var(--c-warn-soft); }
 [data-row-key], [data-ws-id], .list-exit-face { transform-origin: top left; }
 .list-exit-face {
   position: absolute;

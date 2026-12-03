@@ -913,7 +913,7 @@ export function SessionTree(): React.JSX.Element {
                   {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{Date.now() - s.lastConnectedAt < 60_000 ? 'just now' : elapsed(Date.now() - s.lastConnectedAt) + ' ago'}</time>}
                   <SessionStatus tabs={live} />
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
-                  <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
+                  <Marked className={cn('platform-chip', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
                   {!ghost && (
                     // Pointer shortcuts over the badge area, on an opaque patch so nothing shifts. Hidden
                     // from the tree's accessible names; Alt+Enter and the context menu key are the keyboard way.

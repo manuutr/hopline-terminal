@@ -243,7 +243,7 @@ export function SnippetEditor(): React.JSX.Element {
                   aria-label={PLATFORM_LABELS[p]}
                   onClick={() => togglePlatform(p)}
                   className={cn(
-                    'h-6 rounded-sm border px-1.5 font-mono text-2xs transition-colors duration-[var(--dur-fast)]',
+                    'h-6 rounded-sm border px-1.5 text-2xs font-medium tracking-[0.02em] transition-colors duration-[var(--dur-fast)]',
                     form.platforms.includes(p) ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line text-fg-subtle hover:border-line-strong hover:text-fg-muted'
                   )}
                 >

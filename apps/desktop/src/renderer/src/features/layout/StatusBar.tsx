@@ -94,7 +94,7 @@ function SerialLinesItem({ tab }: { tab: Tab }): React.JSX.Element | null {
         aria-pressed={lines[id]}
         aria-label={name}
         disabled={lines.brk}
-        className={cn(item, 'font-mono', lines[id] ? 'text-fg-muted' : 'text-fg-subtle')}
+        className={cn(item, lines[id] ? 'text-fg-muted' : 'text-fg-subtle')}
         onClick={() => toggleLine(tab.tabId, id)}
       >
         <span aria-hidden className={cn('size-1.5 rounded-full border', lines[id] ? 'border-accent bg-accent' : 'border-fg-subtle')} />
@@ -107,7 +107,7 @@ function SerialLinesItem({ tab }: { tab: Tab }): React.JSX.Element | null {
       ·{line('dtr', 'DTR')}
       {line('rts', 'RTS')}
       {lines.brk && (
-        <span data-serial-break className="font-mono text-warn">
+        <span data-serial-break className="text-warn">
           BREAK
         </span>
       )}

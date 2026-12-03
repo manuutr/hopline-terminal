@@ -18,7 +18,7 @@ function CliMode({ tab }: { tab: Tab }): React.JSX.Element | null {
   if (!label || tab.state !== 'connected') return null
   return (
     <Tooltip label={'CLI mode: ' + MODE_TEXT[label]} side="top">
-      <span data-cli-mode={label} aria-label={'CLI mode ' + MODE_TEXT[label]} className={cn('font-mono', label === 'config' && 'text-warn')}>{label}</span>
+      <span data-cli-mode={label} aria-label={'CLI mode ' + MODE_TEXT[label]} className={cn(label === 'config' && 'text-warn')}>{label}</span>
     </Tooltip>
   )
 }

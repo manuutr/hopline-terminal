@@ -53,7 +53,7 @@ async function childrenInside(parent: Locator): Promise<string[]> {
 
 /** The trust bar's destination and the header's model chip are shown whole (review P1-7: "Olla…", "qwen3…"). */
 async function headerWhole(page: Page): Promise<void> {
-  const dest = page.getByTestId('ai-destination').locator('span.font-mono:visible')
+  const dest = page.getByTestId('ai-destination').locator('[data-testid^="ai-destination-"]:visible')
   await expect(dest).toHaveCount(1)
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
