@@ -258,7 +258,8 @@ function ScopeStep(): React.JSX.Element {
   const go = () => {
     if (canStart) void startRun().catch((e) => notifyError('Could not start the investigation', e))
   }
-  const resolve = () => void resolveScope().catch((e) => notifyError('Could not resolve the scope', e))
+  const resolve = () => void resolveScope().catch((e) => notifyError('Could not find the devices', e))
+  const startBlocker = canStart || status === 'starting' ? undefined : !preview ? 'Preview the devices first' : !included.length ? 'Tick at least one device' : tooMany ? `At most ${preview.limits.maxDevices} devices per run` : !question.trim() ? 'Type a question' : mention?.errors.length ? 'Fix the device names in the question' : undefined
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)] gap-0">
       <div className="flex min-h-0 flex-col border-r border-line p-3">
@@ -286,15 +287,21 @@ function ScopeStep(): React.JSX.Element {
           />
         </label>
         <div className="flex items-center gap-2">
-          <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
-            {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
-            {picked.seed ? 'Walk neighbours' : 'Resolve scope'}
-          </Button>
-          <span className="text-xs text-fg-subtle">Read-only. Workers run show commands through the guard; nothing is changed.</span>
+          {/* The two steps share Mod+Enter: it runs whichever comes next, and only that button shows the key. */}
+          <Tooltip label="Pick folders, tags or sessions on the left first" disabled={!!pickedCount(picked)}>
+            <span className="inline-flex">
+              <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
+                {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
+                {picked.seed ? 'Walk neighbours' : 'Preview devices'}
+                {!preview && !!pickedCount(picked) && <Kbd keys="Mod+Enter" className="ml-1" />}
+              </Button>
+            </span>
+          </Tooltip>
+          <span className="text-xs text-fg-subtle">Read-only: show commands through the guard.</span>
         </div>
         {!preview && !mention?.errors.length && (
           <div data-testid="fleet-scope-empty" className="text-xs text-fg-subtle">
-            {resolving ? 'Resolving the scope…' : pickedCount(picked) ? <>Resolve the scope to see the devices (<Kbd keys="Mod+Enter" />).</> : 'Pick folders, tags or sessions on the left, or start from a device.'}
+            {resolving ? 'Finding the devices…' : pickedCount(picked) ? 'Preview the devices before you investigate.' : 'Pick folders, tags or sessions on the left, or start from a device.'}
           </div>
         )}
         {preview && (
@@ -381,11 +388,15 @@ function ScopeStep(): React.JSX.Element {
           </div>
         )}
         <div className="mt-auto flex items-center justify-end gap-2 pt-2">
+          {/* F02: a disabled start says why. TODO(batch1): Button disabledReason. */}
+          <Tooltip label={startBlocker ?? ''} disabled={!startBlocker}>
+          <span className="inline-flex">
           <Button
             ref={startRef}
             variant="primary"
             onClick={go}
             disabled={!canStart}
+            aria-describedby={startBlocker ? 'fleet-start-why' : undefined}
             onKeyDown={(e) => {
               // A held Enter (the one that sent the @ai line) must not start the run: one fresh press does.
               if (e.key === 'Enter' && e.repeat) e.preventDefault()
@@ -393,8 +404,11 @@ function ScopeStep(): React.JSX.Element {
           >
             <Network />
             Investigate {included.length ? `${included.length} device${included.length === 1 ? '' : 's'}` : ''}
-            <Kbd keys="Mod+Enter" className="ml-1" />
+            {preview && <Kbd keys="Mod+Enter" className="ml-1" />}
           </Button>
+          </span>
+          </Tooltip>
+          {startBlocker && <span id="fleet-start-why" className="sr-only">{startBlocker}</span>}
         </div>
       </div>
     </div>

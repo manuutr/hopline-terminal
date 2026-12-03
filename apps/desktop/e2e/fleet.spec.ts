@@ -128,7 +128,7 @@ test('fleet: palette and tree entry points, lanes, verified evidence, merged ans
   await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
   await expect(view).toBeVisible()
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   const scope = view.getByTestId('fleet-scope')
   await expect(scope.locator('tr[data-device="core-sw1"]')).toHaveAttribute('data-excluded', 'false')
   await expect(scope.locator('tr[data-device="edge-r1"]')).toHaveAttribute('data-excluded', 'false')
@@ -193,7 +193,7 @@ test('fleet: untick a device, Ollama runs one lane by default, Esc or the stop b
   await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
   const view = page.getByRole('dialog', { name: 'Investigate across devices' })
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   // M1: a local model runs one device at a time unless the user raises it.
   await expect(view.getByLabel('Parallel devices')).toHaveValue('1')
   await view.getByLabel('Parallel devices').selectOption('2')

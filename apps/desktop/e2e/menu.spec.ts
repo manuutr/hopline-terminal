@@ -208,10 +208,9 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await tabs.nth(0).click({ button: 'right' })
   for (const name of ['Rename…', 'Duplicate', 'Reconnect', 'Close others', 'Close tabs below', 'Close tab']) await expect(page.getByRole('menu').getByRole('menuitem', { name, exact: true })).toBeVisible()
   await page.getByRole('menu').getByRole('menuitem', { name: 'Close tabs below', exact: true }).click()
-  // One question for both live sessions, not one per tab.
-  const ask = page.getByRole('dialog', { name: 'Close 2 tabs?' })
-  await ask.getByRole('button', { name: 'Close tabs' }).click()
+  // Both sessions are idle: they close without a question, and one toast offers both back (F12).
   await expect(tabs).toHaveCount(1)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed 2 tabs' })).toBeVisible()
   // Rename: the tab shows the new name.
   await tabs.nth(0).click({ button: 'right' })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Rename…', exact: true }).click()

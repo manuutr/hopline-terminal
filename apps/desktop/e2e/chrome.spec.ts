@@ -43,8 +43,8 @@ test('connecting keeps the sidebar open, with existing connections selectable by
   await page.keyboard.press('Enter')
   await expect.poll(hop.termText).toMatch(/dist-eos1#\s*$/)
   await expect(list.getByRole('tab')).toHaveCount(2)
+  // An idle session closes without a question (F12).
   await dist.locator('[data-tab-close]').click()
-  await page.getByRole('dialog', { name: 'Close dist-eos1?' }).getByRole('button', { name: 'Close tab' }).click()
   await expect(core).toHaveAttribute('aria-selected', 'true')
   await expect(list.getByRole('tab')).toHaveCount(1)
 })
@@ -62,7 +62,6 @@ test('closing the last connection and reopening it respect a manually collapsed 
     expect(await page.evaluate(() => document.activeElement?.closest('[inert]') === null)).toBe(true)
   }
   await page.keyboard.press(`${MOD}+W`)
-  await page.getByRole('dialog', { name: 'Close core-sw1?' }).getByRole('button', { name: 'Close tab' }).click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press(`${MOD}+T`)
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)

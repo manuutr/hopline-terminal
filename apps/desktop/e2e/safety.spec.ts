@@ -1,15 +1,35 @@
 import { createServer, type AddressInfo } from 'node:net'
 import { MOD, expect, test } from './fixtures'
 
-test('closing a connected session asks first; Esc keeps it, Enter closes; a down session closes at once', async ({ hop }) => {
+test('an idle session closes at once with Reopen; configuration mode asks first with Cancel focused; a down session closes at once', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   const confirm = page.getByRole('dialog', { name: 'Close core-sw1?' })
 
-  // Mod+W: asks. Esc cancels, the session survives and keeps the keyboard.
+  // F12: idle at the exec prompt, Mod+W closes without a question and the toast offers it back.
+  await page.keyboard.press(`${MOD}+W`)
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Closed core-sw1' })
+  await expect(toast).toBeVisible()
+  await toast.getByRole('button', { name: 'Reopen' }).click()
+  await expect(page.getByRole('tab', { name: 'core-sw1' })).toHaveCount(1)
+  const pw = page.locator('[role=dialog] input[type=password]')
+  await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
+  if (await pw.isVisible()) {
+    await pw.fill('admin')
+    await pw.press('Enter')
+  }
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await page.locator('.xterm').first().click()
+
+  // In configuration mode, Mod+W asks. Cancel has focus, so Enter keeps the session; Esc too.
+  await page.keyboard.type('configure terminal\r')
+  await expect.poll(hop.termText).toMatch(/\(config\)#\s*$/)
   await page.keyboard.press(`${MOD}+W`)
   await expect(confirm).toBeVisible()
-  await expect(confirm.getByRole('button', { name: 'Close tab' })).toBeFocused()
+  await expect(confirm).toContainText('configuration mode')
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused()
   // App shortcuts are ignored behind the dialog: a second Mod+W does not close the tab.
   await page.keyboard.press(`${MOD}+W`)
   // (The modal hides the rest of the page from the accessibility tree, hence includeHidden.)
@@ -20,13 +40,13 @@ test('closing a connected session asks first; Esc keeps it, Enter closes; a down
   await expect(page.getByRole('tab')).toHaveCount(1)
   // Radix hands focus back a few ms after the dialog leaves the DOM: wait for it before typing.
   await expect(page.getByRole('textbox', { name: 'Terminal input' })).toBeFocused()
-  await page.keyboard.type('show clock\r')
-  await expect.poll(hop.termText).toMatch(/show clock[\s\S]*core-sw1#\s*$/)
+  await page.keyboard.type('do show clock\r')
+  await expect.poll(hop.termText).toMatch(/do show clock[\s\S]*\(config\)#\s*$/)
 
-  // Middle-click on the tab asks too; Enter confirms.
+  // Middle-click on the tab asks too; Close anyway closes.
   await page.getByRole('tab', { name: 'core-sw1' }).click({ button: 'middle' })
   await expect(confirm).toBeVisible()
-  await page.keyboard.press('Enter')
+  await confirm.getByRole('button', { name: 'Close anyway' }).click()
   await expect(confirm).toBeHidden()
   await expect(page.getByRole('tab')).toHaveCount(0)
 
@@ -110,10 +130,8 @@ test('turning off restore history offers to delete what is saved', async ({ hop 
   await hop.connect('core-sw1')
   await page.keyboard.type('show version\r')
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
-  // Closing saves the history.
+  // Closing saves the history (idle: no question).
   await page.keyboard.press(`${MOD}+W`)
-  await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toBeVisible()
-  await page.keyboard.press('Enter')
   await expect(page.getByRole('tab')).toHaveCount(0)
 
   await page.keyboard.press(`${MOD}+Comma`)

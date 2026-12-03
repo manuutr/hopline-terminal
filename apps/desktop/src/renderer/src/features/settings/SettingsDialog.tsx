@@ -370,7 +370,8 @@ export function SettingsDialog(): React.JSX.Element {
       ) : (
         <div key={tab} ref={body} role="tabpanel" data-settings-page={tab} data-setting-tips={tips ? 'shown' : 'hidden'} aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]} className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-section-in')}>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 tabIndex={-1} data-settings-heading className="text-lg font-semibold tracking-tight">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
+            {/* TODO(batch1): text-title (17 px) once Batch 1 adds it; text-base is the largest step today. */}
+            <h2 tabIndex={-1} data-settings-heading className="text-base font-semibold">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
             {tab !== 'credentials' && tab !== 'keyboard' && <Button size="sm" variant="ghost" aria-pressed={tips} onClick={() => setTips(!tips)}><CircleHelp aria-hidden />{tips ? 'Hide tips' : 'Show tips'}</Button>}
           </div>
           {tab === 'keyboard' && (

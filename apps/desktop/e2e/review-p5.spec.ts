@@ -325,7 +325,7 @@ test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop r
   await expect(implied.first()).toHaveAttribute('aria-checked', 'true')
   await expect(implied.first()).toContainText('via Lab (simulator)')
   await snap(page, 'fleet-scope')
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await expect(view.getByTestId('fleet-scope')).toBeVisible()
   await view.getByLabel('Parallel devices').selectOption('3')
   await view.getByLabel('Question').fill('What time is it?')

@@ -641,6 +641,8 @@ export function MultiDialog(): React.JSX.Element {
     }
   }
   const willRun = preview ? preview.counts.read + preview.counts.config : 0
+  const previewWhy = busy ? undefined : !runnable ? 'Pick at least one device' : !command.trim() ? (mode === 'run' ? 'Type a show command' : 'Type the lines to send') : undefined
+  const startWhy = busy || !preview ? undefined : !willRun ? 'No device can run this' : preview.needsConfirm && !confirm ? 'Tick the confirmation to send' : undefined
   const title = mode === 'run' ? 'Run on many devices' : 'Send to many devices'
   return (
     <Dialog
@@ -664,9 +666,14 @@ export function MultiDialog(): React.JSX.Element {
               ]}
             />
             <Button variant="ghost" onClick={close}>Cancel</Button>
-            <Button variant="primary" disabled={busy || !command.trim() || !runnable} onClick={() => void doPreview()}>
-              Preview <Kbd keys="Mod+Enter" className="ml-1" />
-            </Button>
+            {/* F02: a disabled button says why. TODO(batch1): Button disabledReason. */}
+            <Tooltip label={previewWhy ?? ''} disabled={!previewWhy}>
+              <span className="inline-flex">
+                <Button variant="primary" disabled={busy || !command.trim() || !runnable} aria-description={previewWhy} onClick={() => void doPreview()}>
+                  Preview <Kbd keys="Mod+Enter" className="ml-1" />
+                </Button>
+              </span>
+            </Tooltip>
           </>
         ) : step === 'preview' ? (
           <>
@@ -681,9 +688,13 @@ export function MultiDialog(): React.JSX.Element {
               <ArrowLeft /> Back
             </Button>
             <Button variant="ghost" onClick={close}>Cancel</Button>
-            <Button variant={preview?.needsConfirm ? 'danger' : 'primary'} disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} onClick={() => void start()}>
-              <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
-            </Button>
+            <Tooltip label={startWhy ?? ''} disabled={!startWhy}>
+              <span className="inline-flex">
+                <Button variant={preview?.needsConfirm ? 'danger' : 'primary'} disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} aria-description={startWhy} onClick={() => void start()}>
+                  <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
+                </Button>
+              </span>
+            </Tooltip>
           </>
         ) : (
           <>
