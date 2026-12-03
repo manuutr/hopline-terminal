@@ -145,7 +145,8 @@ export function liveReason(tabIds: string[]): string | undefined {
   if (list.some((t) => ai[t.tabId]?.runId || t.agentBusy)) return 'The assistant is working on it and will be stopped.'
   if (list.some((t) => ai[t.tabId]?.entries.some((e) => e.kind === 'proposal' && e.state === 'pending'))) return 'A change proposal is waiting for your approval.'
   const connected = list.filter((t) => t.state === 'connected')
-  const config = connected.filter((t) => t.configMode || live[t.tabId]?.mode === 'config')
+  // The tab's own flag (the CFG glyph): the block tracker's mode can lag a prompt behind.
+  const config = connected.filter((t) => t.configMode)
   if (config.length > 1) return `${config.length} sessions are in configuration mode. Closing drops anything not yet committed.`
   if (config.length) return `${config[0]!.title} is in configuration mode. Closing drops anything not yet committed.`
   const running = connected.filter((t) => live[t.tabId]?.run)

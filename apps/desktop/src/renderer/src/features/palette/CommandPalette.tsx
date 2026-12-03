@@ -24,7 +24,9 @@ function Item({ onSelect, icon, children, shortcut, value, keywords, enter }: { 
       value={value}
       keywords={keywords}
       onSelect={onSelect}
-      className={cn(commandRow, enter !== undefined && 'animate-evidence-in [animation-fill-mode:backwards]')}
+      // A key chip on the highlighted row reads in fg: muted text on the active fill is under 4.5:1.
+      // TODO(batch1): fold into Kbd / commandRow.
+      className={cn(commandRow, 'data-[selected=true]:[&_kbd]:text-fg', enter !== undefined && 'animate-evidence-in [animation-fill-mode:backwards]')}
       style={enter !== undefined ? { animationDelay: `${enter * 15}ms` } : undefined}
     >
       {icon}
