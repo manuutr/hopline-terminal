@@ -4,12 +4,15 @@ Turn a generated mascot clip (Higgsfield, image-to-video from the pose tile) int
 animated WebP the app plays (renderer/src/assets/aira/clips/<pose>.webp). Dev tool: the outputs are
 committed; run it again only when a clip is regenerated.
 
-    python3 scripts/mascot-clip.py CLIP.mp4 POSE [--ffmpeg PATH] [--max-drift N]
+    python3 scripts/mascot-clip.py CLIP.mp4 POSE [--ffmpeg PATH] [--max-drift N] [--wrap]
 
 - Frames are read with ffmpeg, then resampled to 12 fps and 256 px.
 - A stretch where the character drifts off the tile (a head turn, a redraw) is cut: frames whose
   difference from the first frame passes --max-drift are dropped, so what is left is the original
   pose and small, faithful motion around it.
+- --wrap keeps the on-model stretch that runs through the loop point instead (the clip ends on
+  its first frame): from after the last drift to the end, then the start up to the first drift.
+  For a clip where bridging the cut would ghost.
 - Each cut is bridged by two blended frames, and the loop is closed with a short cross-fade from
   the last kept frame back to the first.
 """
@@ -46,6 +49,11 @@ def main() -> None:
     small = [np.asarray(f.convert('L').resize((64, 64)), float) for f in frames]
     drift = [float(np.abs(s - small[0]).mean()) for s in small]
     # Where a stretch was cut, two in-between frames blend across the gap, so the cut is not a pop.
+    if '--wrap' in sys.argv:
+        off = [i for i, d in enumerate(drift) if d > max_drift]
+        if off:
+            order = list(range(off[-1] + 1, len(frames))) + list(range(0, off[0]))
+            frames, drift = [frames[i] for i in order], [0.0] * len(order)
     keep: list[Image.Image] = []
     gap = False
     for f, d in zip(frames, drift):

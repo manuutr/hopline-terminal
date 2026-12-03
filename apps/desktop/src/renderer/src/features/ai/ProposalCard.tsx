@@ -3,7 +3,7 @@ import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert,
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
-import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
+import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
@@ -386,11 +386,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
         // A card: radius lg (8), the card step of the radius scale.
-        'overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
+        'relative overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
         arrives && 'arrive-rise',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >
+      {/* It arrives with one lap of light around its edge, then holds still. */}
+      {arrives && <Halo mode="once" />}
       {/* The header carries the risk tint while a decision or the change is open. */}
       <div className={cn('@container flex h-8 items-center gap-2 border-b px-3 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
         {d ? <OctagonAlert className="size-3.5 shrink-0 text-danger" /> : <ShieldAlert className="size-3.5 shrink-0 text-warn" />}
