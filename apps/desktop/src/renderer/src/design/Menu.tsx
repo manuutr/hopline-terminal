@@ -15,7 +15,7 @@ import { cn } from './cn'
  * Spread `menuSurface` on every Content/SubContent for the sliding highlight.
  */
 export const menuContent =
-  'hop-pop z-[var(--z-popover)] min-w-56 max-h-[var(--radix-popper-available-height,calc(100vh-1rem))] overflow-y-auto max-w-[min(420px,90vw)] rounded-lg bg-overlay p-1 text-fg-muted shadow-menu outline-none'
+  'hop-pop z-[var(--z-popover)] min-w-56 max-h-[var(--radix-popper-available-height,calc(100vh-1rem))] overflow-y-auto max-w-[min(420px,90vw)] rounded-lg bg-overlay p-1 text-fg-muted shadow-e3 outline-none'
 export const menuItem =
   'hop-menu-row relative flex h-7 cursor-default select-none items-center gap-2 rounded-md pl-2.5 pr-2 text-sm outline-none data-[highlighted]:bg-active data-[highlighted]:text-fg active:bg-active data-[disabled]:pointer-events-none data-[disabled]:text-fg-subtle data-[state=open]:bg-active data-[state=open]:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0'
 export const menuDanger = 'text-danger data-[highlighted]:text-danger'

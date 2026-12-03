@@ -1,7 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import { layoutMotionOptions, reducedMotion } from './theme'
 
-/** A single face follows the selected control. CSS keeps the actual input and focus ring in place. */
+/**
+ * The shared-layout "indicator slide": one face follows the selected control (the tab rail on the
+ * smooth spring, a segmented thumb on the snappy one). It starts from where the face is on screen,
+ * so a second change mid-slide re-targets instead of jumping. Reduced motion: it moves at once.
+ * CSS keeps the actual input and focus ring in place.
+ */
 export function SelectionIndicator({ kind, value, items }: { kind: 'tab' | 'segment'; value: string; items: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const initialized = useRef(false)
@@ -34,7 +39,7 @@ export function SelectionIndicator({ kind, value, items }: { kind: 'tab' | 'segm
       motion.current = face.animate([
         { transform: `translate(${previous.x - destination.x}px, ${previous.y - destination.y}px) scaleX(${previous.width / destination.width})` },
         { transform: 'none' }
-      ], layoutMotionOptions(face, '--ease-spring'))
+      ], layoutMotionOptions(face, kind === 'tab' ? '--spring-smooth' : '--spring-snappy'))
     }
     place(true)
     const observer = new ResizeObserver(() => place(false))

@@ -9,6 +9,23 @@ import type { FleetEvent } from '@shared/fleet'
 import type { DeepLink } from '@shared/settings-registry'
 import type { UpdateStatus } from '@shared/privacy'
 
+/*
+ * The OS on <html data-os> before the first paint: the UI font stack follows it (styles.css, "Type
+ * per OS"). macOS also marks data-vibrancy: its window has the native sidebar material behind the
+ * page (main/ipc/window.ts frameOptions), which the sidebar lets through. The preload can run before
+ * <html> exists, so it waits for it then.
+ */
+function markPlatform(): void {
+  const root = document.documentElement
+  if (!root) return
+  root.dataset.os = process.platform
+  if (process.platform === 'darwin') root.dataset.vibrancy = ''
+}
+if (typeof document !== 'undefined') {
+  if (document.documentElement) markPlatform()
+  else document.addEventListener('readystatechange', markPlatform, { once: true })
+}
+
 const inv = <T>(ch: string, arg?: unknown): Promise<T> => ipcRenderer.invoke(ch, arg) as Promise<T>
 
 function on<A extends unknown[]>(channel: string, cb: (...args: A) => void): () => void {

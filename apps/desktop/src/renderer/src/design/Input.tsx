@@ -12,7 +12,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       spellCheck={false}
       className={cn(
         'h-7 w-full rounded-md border border-line-input bg-surface px-2.5 text-sm text-fg placeholder:text-fg-subtle',
-        'transition-colors duration-[var(--dur-fast)] focus:border-accent/60 focus:outline-none focus-visible:outline-none aria-[invalid=true]:border-danger/70',
+        'transition-[color,background-color,border-color,box-shadow] duration-[var(--dur-fast)] focus:border-accent focus:shadow-ring focus:outline-none focus-visible:outline-none aria-[invalid=true]:border-danger/70',
         className
       )}
       {...props}
@@ -28,7 +28,7 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
   return (
     <select
       className={cn(
-        'hop-select h-7 w-full appearance-none rounded-md border border-line-input bg-surface pl-2.5 pr-7 text-sm text-fg focus:border-accent/60 focus:outline-none',
+        'hop-select h-7 w-full appearance-none rounded-md border border-line-input bg-surface pl-2.5 pr-7 text-sm text-fg transition-[border-color,box-shadow] duration-[var(--dur-fast)] focus:border-accent focus:shadow-ring focus:outline-none',
         className
       )}
       {...props}

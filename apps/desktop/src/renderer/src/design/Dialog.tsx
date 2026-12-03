@@ -98,7 +98,7 @@ export function Dialog({
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
+        <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
           ref={content}
           onOpenAutoFocus={autoFocus}
@@ -106,7 +106,7 @@ export function Dialog({
           onEscapeKeyDown={onEscapeKeyDown}
           className={cn(
             // Grows from its centre (scale 0.97 + fade); the edge is the shadow ring.
-            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl bg-overlay shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
+            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden hop-fade rounded-xl bg-overlay shadow-e4 animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
             offset === 'tall' ? 'top-[var(--overlay-top-tall)]' : 'top-[var(--overlay-top)]',
             fill && variant === 'default' && 'flex max-h-[88vh] flex-col',
             className
@@ -124,7 +124,7 @@ export function Dialog({
             <>
               <div className="flex shrink-0 items-start gap-3 border-b border-line py-2.5 pl-4 pr-11">
                 <div className="min-w-0 flex-1">
-                  <D.Title className="text-sm font-semibold leading-6">{title}</D.Title>
+                  <D.Title className="text-base font-semibold leading-6">{title}</D.Title>
                   {description ? (
                     <D.Description className="text-xs text-fg-muted">{description}</D.Description>
                   ) : (

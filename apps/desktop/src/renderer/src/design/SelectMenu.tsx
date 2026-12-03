@@ -63,7 +63,7 @@ export function SelectMenu<V extends string>({
         aria-label={aria['aria-label']}
         className={cn(
           'group flex h-7 w-full min-w-0 items-center gap-2 rounded-md border border-line-input bg-surface pl-2.5 pr-2 text-left text-sm text-fg',
-          'transition-colors duration-[var(--dur-fast)] hover:border-fg-subtle/60 focus:outline-none focus-visible:border-accent/60 data-[state=open]:border-accent/60',
+          'transition-[color,border-color,box-shadow] duration-[var(--dur-fast)] hover:border-fg-subtle/60 focus:outline-none focus-visible:border-accent focus-visible:shadow-ring data-[state=open]:border-accent/60',
           'disabled:text-fg-subtle data-[placeholder]:text-fg-subtle',
           className
         )}
@@ -83,7 +83,7 @@ export function SelectMenu<V extends string>({
           className={cn(
             // The menu surface and motion (grows from the trigger, side-aware). Above dialogs: a
             // select inside Settings must not open under it.
-            'hop-pop z-[var(--z-popover)] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-overlay text-fg-muted shadow-menu'
+            'hop-pop z-[var(--z-popover)] max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg bg-overlay text-fg-muted shadow-e3'
           )}
         >
           <S.Viewport className="p-1">

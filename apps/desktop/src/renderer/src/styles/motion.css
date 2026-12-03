@@ -16,16 +16,12 @@
 ::view-transition-old(hop-main) { display: none; }
 ::view-transition-new(hop-main) { animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
 
-/* Dock and sidebar: one move. The panel already has its final width; its contents slide 18 px. */
+/* Dock and sidebar: one move (design/view-transition.ts draws it on the spring, from where the panel
+   is on screen). The panel already has its final width; the image is clipped to the card and sweeps
+   in from the window side. No CSS animation here, so the UA's default fade never runs on top. */
 ::view-transition-group(hop-dock), ::view-transition-group(hop-sidebar) { z-index: 2; animation-duration: var(--dur-base); }
-::view-transition-new(hop-dock):only-child { animation: vt-dock-in var(--dur-base) var(--ease-out-quint) both; }
-::view-transition-old(hop-dock):only-child { animation: vt-dock-out var(--dur-exit) var(--ease-in) both; }
-::view-transition-new(hop-sidebar):only-child { animation: vt-sidebar-in var(--dur-base) var(--ease-out-quint) both; }
-::view-transition-old(hop-sidebar):only-child { animation: vt-sidebar-out var(--dur-exit) var(--ease-in) both; }
-@keyframes vt-dock-in { from { opacity: 0; transform: translateX(18px); } }
-@keyframes vt-dock-out { to { opacity: 0; transform: translateX(18px); } }
-@keyframes vt-sidebar-in { from { opacity: 0; transform: translateX(-18px); } }
-@keyframes vt-sidebar-out { to { opacity: 0; transform: translateX(-18px); } }
+::view-transition-new(hop-dock):only-child, ::view-transition-old(hop-dock):only-child,
+::view-transition-new(hop-sidebar):only-child, ::view-transition-old(hop-sidebar):only-child { animation: none; }
 
 /* Continue in panel: the summon card becomes the assistant thread (a clip morph, never stretched). */
 :root[data-vt=handoff][data-vt-phase=old] [data-summon=open] { view-transition-name: hop-handoff; }
@@ -49,7 +45,8 @@
 :root[data-vt=theme]::view-transition-old(root), :root[data-vt=theme]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 :root[data-vt=theme]::view-transition-new(root) { z-index: 1; }
 
-/* Reduced motion: no transition starts (view-transition.ts); belt and braces for the pseudo-tree. */
+/* Reduced motion: only the panels and the theme transition, as a 120 ms cross-fade drawn in JS
+   (view-transition.ts, theme.ts); no CSS animation runs on the pseudo-tree. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
@@ -57,7 +54,8 @@
 
 /* ── Connection moments ── */
 
-/* Connected: one expanding 1 px ring that fades, 320 ms. No fill: it ends invisible on its own. */
+/* Connected: one expanding 1 px ring that fades, ~550 ms (the smooth spring's length). No fill: it
+   ends invisible on its own. The dot itself never loops. */
 [data-burst]::after {
   content: '';
   position: absolute;
@@ -70,10 +68,10 @@
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  animation: status-burst var(--dur-slow) var(--ease-out-quint);
+  animation: status-burst var(--spring-smooth-duration) var(--ease-out-quint);
 }
 [data-burst=reconnect]::after { border-color: var(--c-ok); }
-@keyframes status-burst { from { opacity: .8; transform: scale(.45); } to { opacity: 0; transform: none; } }
+@keyframes status-burst { from { opacity: .8; transform: scale(.45); } to { opacity: 0; transform: scale(1.15); } }
 
 /* The connect bar fills from where the scan was, then fades. */
 .connect-progress[data-done] { animation: progress-done var(--dur-slow) var(--ease-out-quint) forwards; }

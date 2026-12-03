@@ -1,19 +1,23 @@
 import { useEffect, useRef } from 'react'
 import { cn } from './cn'
 
+const num = (v: string | number | undefined) => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^\d.-]/g, '')))
+
 /**
- * A number that rolls when it changes: the new value rises 2 px into place and fades up
- * (`roll-value`, 120 ms). Never on first render, never when `off` (uptime seconds tick too often).
- * Reduced motion: an instant swap (the global rule removes the animation).
+ * The counter tick: a number that rolls when it changes. A larger value rises 2 px into place and
+ * fades up, a smaller one drops in from above (`roll-value`, 120 ms), so the direction of the change
+ * reads at a glance. Tabular figures, so the digits never shift sideways. Never on first render,
+ * never when `off` (uptime seconds tick too often to animate). Reduced motion: an instant swap.
  */
 export function Roll({ value, children, className, off }: { value: string | number; children?: React.ReactNode; className?: string; off?: boolean }): React.JSX.Element {
   const previous = useRef<string | number | undefined>(undefined)
   const changed = previous.current !== undefined && previous.current !== value && !off
+  const down = changed && num(value) < num(previous.current)
   useEffect(() => {
     previous.current = value
   }, [value])
   return (
-    <span key={String(value)} data-roll={changed || undefined} className={cn('inline-block', changed && 'metric-value', className)}>
+    <span key={String(value)} data-roll={changed ? (down ? 'down' : 'up') : undefined} className={cn('inline-block tabular-nums', changed && 'metric-value', className)}>
       {children ?? value}
     </span>
   )

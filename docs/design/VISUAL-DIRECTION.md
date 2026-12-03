@@ -25,7 +25,7 @@ Tokens live in `apps/desktop/src/renderer/src/styles.css`. Components read only 
 | `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
 | `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
 | `float` | `#26272b` | `#f0f0f2` | A layer above an overlay |
-| `scrim` | black 50 % | ink 14 % | Behind modal dialogs and the palette |
+| `scrim` | black 50 % | ink 25 % | Behind modal dialogs and the palette |
 | `fg` | `#e6e7ea` | `#17181b` | Primary text |
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
@@ -40,38 +40,187 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 
 ### Type
 
-- **UI:** Inter (bundled, `@fontsource-variable/inter`), so it renders the same on every OS. Use weights 400 and 500, and 600 only for dialog titles, the sidebar's section headers and the persona name in the assistant header.
-- **Mono:** JetBrains Mono (bundled), for the terminal, commands, hosts and code. It is never used as decoration for labels.
-- **Scale:** 11 / 12 / 13 / 14 px (`text-2xs` / `xs` / `sm` / `base`). The UI body is 13 px. Dialog titles are 14 px semibold. The assistant's empty-state titles ("Ask about core-sw1.") are 14 px regular. There is no larger size.
-- Section labels are sentence case at 12 px medium in `fg-muted`. The sidebar's two section headers (Open connections, Sessions) are 13 px semibold in `fg` with a 16 px icon (`PanelHeader` with `icon`). Counts beside them and beside tree sections use one `CountBadge`. Do not use uppercase or tracked-out labels.
+Amended in the 2026-12 premium pass: the UI face now follows the OS, and tracking is set per size.
 
-### Spacing, size, radius
+- **UI face, per OS.** The preload sets `html[data-os]` before the first paint, and `styles.css` picks the stack (`--font-ui`):
 
-- Spacing uses a 4 px grid. Rows are 28 px dense or 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
-- The title bar is 36 px and the status bar 24 px. The terminal's inner padding is 8 px.
-- Radius scale is 4 / 6 / 8 / 12 px (`rounded-sm` / `md` / `lg` / `xl`; `2xl` is also 12). Menu items, inputs and buttons use 6. Menus, popovers, tooltips, toasts and the select popup use 8. Dialogs and the palette use 12. Persona avatars are the exception: a rounded square at 22 % of their size (`rounded-[22%]`), the mascot tiles' own corner, at every size (see "Mascots").
-- Floating layers get their edge from the shadow ring, never from a `border` on top of it:
+| OS | Stack |
+|---|---|
+| macOS | `-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui` |
+| Windows | `'Segoe UI Variable Text', 'Segoe UI Variable', 'Inter Variable', 'Segoe UI'`, optical sizing auto |
+| Linux, and anywhere without `data-os` | `'Inter Variable'` (bundled), with `cv11` (single-storey a) |
 
-| Token | Use | Dark | Light |
+- **Mono:** JetBrains Mono (bundled) on every OS, for the terminal, commands, hosts and code. It is never used as decoration for labels. Lowercase protocol pills (`ssh`, `telnet`) are mono.
+- **Weights:** 400 and 500. Use 600 only for dialog titles, page titles, the sidebar's section headers and the persona name in the assistant header. Never use 700.
+- **Figures** are proportional by default, so "1.7.0", "2.3k / 200k" and "2/4" don't gap. Counters, timers, uptime and table columns opt in with `tabular-nums` (`Roll` and `CountBadge` already do).
+- **Scale.** Tracking applies to Inter only; SF and Segoe use `normal`, because they carry their own tracking tables (`--track-*`).
+
+| Token | Size / leading | Tracking (Inter) | Weight | Use |
+|---|---|---|---|---|
+| `text-2xs` | 11 / 14 | +0.005em | 400 / 500 | Status bar, badges, the CFG badge |
+| `text-xs` | 12 / 16 | 0 | 400 / 500 | Secondary text, section labels (sentence case) |
+| `text-sm` | 13 / 18 | −0.003em | 400 / 500 | UI body |
+| `text-base` | 14 / 20 | −0.006em | 400 / 600 | Dialog titles (600), empty-state titles (400) |
+| `text-title` | 17 / 22 | −0.013em | 600 (built in) | Page headings only: the launcher, Settings, the persona gallery |
+
+- Section labels are sentence case at 12 px medium in `fg-muted`. The sidebar's two section headers (Open connections, Sessions) are 13 px semibold in `fg`, with a 16 px icon (`PanelHeader` with `icon`). Counts beside them and beside tree sections use one `CountBadge`. Don't use uppercase or tracked-out labels.
+
+### Spacing and size
+
+- Spacing uses a 4 px grid. Rows are 28 px when dense and 32 px in lists. Controls are 28 px (`md`) or 24 px (`sm`).
+- The title bar is 36 px and the status bar is 24 px. The terminal's inner padding is 8 px.
+
+### Radius
+
+Radii are concentric: an inner radius is the outer radius minus the padding between them.
+
+| Token | Value | Use |
+|---|---|---|
+| `rounded-sm` | 4 | Badges, kbd, the CFG badge, protocol pills, checkboxes |
+| `rounded-md` | 6 | Buttons, inputs, selects, rows, menu items, segmented |
+| `rounded-lg` | 8 | Menus, popovers, tooltips, cards, toasts, the select popup |
+| `rounded-xl` | 12 | Dialogs, sheets, the palette, the composer |
+| `rounded-full` | — | Dots, toggles, suggestion chips, pills |
+
+- `rounded-2xl` is retired. It stays as an alias of `xl` so old classes keep their look.
+- Bare `rounded` and `rounded-[Npx]` are banned in renderer classes, and raw pixel radii are banned in the stylesheets (use `var(--radius-*)`). `apps/desktop/test/design-system.test.ts` enforces both. Files that still have them are listed in the test with their count, which may only go down.
+- Persona avatars are the one exception: a rounded square at 22 % of their size (`rounded-[22%]`), the mascot tiles' own corner, at every size (see "Mascots").
+
+### Elevation
+
+Each surface has one edge: a hairline or a ring shadow, never both, and never a `border` on top of a ring.
+
+| Level | Token | Surfaces | Treatment |
 |---|---|---|---|
-| `shadow-menu` | Menus, select, popovers, tooltips, hints | soft drop + `line-strong` ring + inset top highlight (white 5 %) | lighter drop + ring |
-| `shadow-dialog` | Dialogs, palette | deeper drop + ring + inset top highlight | lighter drop + ring |
-| `shadow-toast` | Toasts | drop + ring + inset top highlight | drop + ring |
+| e0 | `bg-app` | App base | None |
+| e1 | `panel-card` | Inset panels | No shadow; the gaps divide them |
+| e2 | `border-line` | Cards inside a panel | A 1 px `line` hairline |
+| e3 | `shadow-e3` | Menus, popovers, tooltips, hints, the terminal pill | `line-strong` ring, `0 4px 12px` and `0 12px 32px -8px` drops. Dark adds a 1 px inset top highlight (white 6 %) |
+| e4 | `shadow-e4` | Dialogs, sheets, the palette | Ring and a `0 24px 64px -12px` drop (45 % black in dark). The scrim is 50 % black in dark and 25 % ink in light |
+| e5 | `shadow-e5` | Toasts | e3 plus a `0 8px 24px` drop |
 
-- No backdrop blur on menus, the palette or their scrim. No coloured shadows or glows, except on AI presence surfaces (see "AI colour and glass (1.4)").
-- Stacking: `--z-scrim` 40, `--z-dialog` 50, `--z-popover` 60 (menus, select, popovers and tooltips open above the dialog they came from).
+- **The ring** (`--edge-ring`) is 0.5 px `line-strong` on 2x screens and 1 px at 1x, where half a pixel disappears. In high contrast it is a solid 1 px.
+- **Light drops** are about half as dark as dark's (8 % and 14 % for e3), so menus don't look smudged on white.
+- **Legacy names** stay as aliases: `shadow-menu` = e3, `shadow-dialog` = e4, `shadow-toast` = e5. `shadow-overlay` is retired and maps to e3. Primitives and stylesheets use only the e-levels (the test checks this).
+- **Stacking:** `--z-scrim` 40, `--z-dialog` 50, `--z-popover` 60. Menus, selects, popovers and tooltips open above the dialog they came from.
+
+### Materials
+
+- **macOS:** the session sidebar uses the native sidebar material. The window has `vibrancy: 'sidebar'` and `visualEffectState: 'followWindow'`, and is transparent behind the page (`main/ipc/window.ts`). The preload marks `html[data-vibrancy]`.
+  - The sidebar shows the material through its surface at 72 %, and so do the 4 px gaps between panels.
+  - The title bar, status bar, terminal, assistant, dialogs and menus stay opaque.
+  - *Not yet checked on a Mac.*
+- **Windows and Linux:** everything is opaque, with no backdrop blur on menus, the palette or their scrim.
+- **AI surfaces** keep their glass (see "AI colour and glass (1.4)"). Never put glass on glass.
+- **Fallbacks:** reduced transparency, `prefers-contrast: more` and the high-contrast theme are fully solid.
+- No coloured shadows or glows, except on AI presence surfaces.
+
+### Focus
+
+| Element | Ring |
+|---|---|
+| Controls | `outline: var(--ring-width) solid var(--c-ring)` with a 2 px offset (global `:focus-visible`) |
+| Text fields and selects | A 1 px `accent` border plus the 2 px `shadow-ring` outside it, on focus |
+| Rows, tree items, inputs inside cards | `shadow-ring-inset` (2 px inset), or the `.hop-ring-inset` class, which replaces the outline |
+| High contrast | 3 px (`--ring-width`) |
+
+Never set `outline: none` without one of these rings.
+
+### Hover and press
+
+- **Hover:** `bg-hover`, eased over 120 ms.
+- **Press:** buttons and anything with `.hop-press` scale to 0.97 in 100 ms ease-out and spring back on `--spring-snappy`. Neutral buttons also go to `bg-active`.
+- **Destructive:** `danger` and `danger-solid` never scale (`.hop-press-flat`); they only darken.
+- **Rows and menu items** change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is for pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
+- **Disabled buttons** keep a faint form of their variant, so a disabled primary never looks like an enabled secondary:
+  - primary: `accent/25` with an `fg-muted` label
+  - danger-solid: `danger/25` with an `fg-muted` label
+  - danger and ok: their soft tint with an `fg-subtle` label
+  - secondary and ghost: `fg-subtle`, with no fill (ghost) or `bg-hover` (secondary)
+- **Saying why:** a disabled button says why with `disabledReason` ("Type core-sw1 to run", "Enter a host"). It shows as the tooltip and is read through `aria-describedby`.
 
 ### Motion
 
-- Durations are tokens: `--dur-fast` 120, `--dur-base` 200, `--dur-slow` 320, `--dur-exit` 120. Overlays add `--dur-press` 100, `--dur-popover` 150 / `--dur-popover-exit` 100, `--dur-scrim` 150, `--dur-dialog` 200 / `--dur-dialog-exit` 120, `--dur-collapse` 200 / `--dur-collapse-exit` 160.
-- Easings: entrances `--ease-out-quint` (`cubic-bezier(0.22, 1, 0.36, 1)`), exits `--ease-in`, layout `--ease-spring`.
-- Popovers (menus, submenus, context menus, select, popovers, tooltips; `.hop-pop`): opacity 0 → 1, scale 0.97 → 1 and a 4 px slide from the side they open on, from the Radix transform origin. Exit: opacity → 0, scale → 0.98. Never from scale 0.
-- Dialogs scale 0.97 → 1 with a fade; the scrim fades in 150 ms. The palette is a 120 ms fade plus scale 0.98 → 1 and exits with the same fade.
-- Collapsibles (`.hop-collapsible`) animate height and opacity from `--radix-collapsible-content-height`.
-- Press: buttons `scale(0.97)` for 100 ms; rows and menu items change colour only (`active:bg-active`). The highlighted row in every list is `bg-active`; `bg-hover` is pointer hover only. Menus have one sliding highlight bar (`menuSurface`).
+The motion tokens are durations for colour and fades, and springs for anything that moves.
+
+**Durations:**
+- Chrome: `--dur-fast` 120, `--dur-base` 200, `--dur-slow` 320, `--dur-exit` 120.
+- Overlays: `--dur-press` 100, `--dur-popover` 150 in / `--dur-popover-exit` 100 out, `--dur-scrim` 150, `--dur-dialog-exit` 140, `--dur-collapse` 200 / `--dur-collapse-exit` 160, `--dur-chevron` 150.
+
+**Springs** (`design/spring.ts`, mass 1):
+- Each spring is a CSS `linear()` easing plus its own settle time. Use them as a pair: `var(--spring-smooth-duration) var(--spring-smooth)`.
+- JS motion uses `springEasing()` / `springTiming()` from the same constants. `test/motion.test.ts` checks that the CSS tokens still match the sampler.
+
+| Token | ζ | Response | k / c | Settles | Use |
+|---|---|---|---|---|---|
+| `--spring-snappy` | 1.0 | 0.25 s | 632 / 50 | 400 ms | Press release, toggle thumb, segmented, closing panels |
+| `--spring-smooth` | 1.0 | 0.35 s | 322 / 36 | 550 ms | Popovers, the dock and sidebar, the tab rail, disclosures, toasts |
+| `--spring-sheet` | 0.9 | 0.40 s | 247 / 28 | 533 ms | Dialogs and sheets |
+| `--spring-release` | 0.8 | 0.30 s | 439 / 34 | 450 ms | Only after a drag, when the gesture carried momentum |
+
+`--spring-stiffness` and `--spring-damping` are the smooth spring's constants. `--ease-spring` (a critically damped curve squeezed into `--dur-base`) stays for the 200 ms layout moves (list reflow).
+
+**Timings:**
+
+| Interaction | Timing |
+|---|---|
+| Press | 100 ms ease-out, `scale(0.97)`; release on the snappy spring |
+| Hover | 120 ms |
+| Menu highlight | The bar slides 120 ms; Home, End and typeahead jumps are instant |
+| Popover (`.hop-pop`) | 150 ms in: opacity, scale 0.97 → 1 and a 4 px slide from the side it opens on, from the Radix origin. 100 ms out. Never from scale 0 |
+| Dialog | Scale 0.97 → 1 on the sheet spring; 140 ms out; the scrim fades in 150 ms |
+| Palette | 120 ms fade plus scale 0.98 → 1 (opened dozens of times a day); the same fade out |
+| Toast | In and reflow on the smooth spring, 120 ms out |
+| Dock and sidebar | One motion: the card's edge sweeps in from the window side, clipped to the card, its contents riding 24 px behind the edge. The smooth spring in, the snappy one out. The panel takes its final width at once, so the terminal refits once and never loses a row |
+
+**Rules:**
+- Exits are faster than entrances and leave the way the element came in. The transform origin is the trigger.
+- Anything that can be retriggered (the dock, the sidebar, indicators, disclosures, presence, the auto height) animates in JS from its current on-screen value. Toggling it again mid-way reverses from where it is (`design/view-transition.ts`, `design/motion.tsx`).
+- Only chrome animates. The terminal text never does: View Transitions hide its old image and show the live new one unscaled.
 - While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
-- Only chrome animates: panels, menus, the palette, dialogs, tab rows, status marks and the 1.4 View Transitions ([PREMIUM-POLISH.md, "Motion (1.4)"](PREMIUM-POLISH.md#motion-14)). The terminal text never animates: View Transitions hide its old image and show the live new one unscaled. Hover colour changes may fade at 120 ms.
-- `prefers-reduced-motion` turns every animation and transition off: `none`, not a very short duration, and the terminal cursor stops blinking (`styles.css`, `terminal/theme.ts`). `e2e/motion.spec.ts` checks that opening the palette, a dialog, a menu and a panel runs no transition or animation. The Approve arming delay is a timer, so it still holds; only its progress bar stops drawing.
+- **Nothing loops at rest.**
+  - A connected dot is still. It rings once (about 550 ms) when it connects or reconnects.
+  - Loops are only for real work: the 10 px ring spinner while connecting or reconnecting, `animate-spin` on a running step, thinking dots, and the busy AI rim.
+  - The bar caret should stop blinking after 5 s idle. The `.terminal-caret[data-idle]` style exists, but the caret code doesn't set it yet.
+
+**Reduced motion** (the OS setting, or Settings › Reduce motion): nothing moves, but changes still read.
+- No keyframe animation runs, so loops stop and slides and scales go.
+- Transitions are limited to colour and opacity, so hover and state changes still ease.
+- **Fades instead of moves:**
+  - Popovers, dialogs, the palette and the scrim cross-fade in 120 ms (`.hop-pop`, `.hop-fade`).
+  - The dock, the sidebar and the theme change are a 120 ms cross-fade.
+  - New list rows fade in.
+  - `CrossFade` keeps its fade (it is opacity only).
+- **Instant:** indicators, `Roll` counters, disclosures (with a short fade) and the press scale.
+- **Spinners:** they become a still, half-filled dot, with `aria-busy`.
+- **Terminal cursor:** it stops blinking.
+- **Arming delay:** the Approve delay is a timer, so it still holds; only its progress bar stops drawing.
+- **Checked by:** `e2e/motion.spec.ts` checks that only opacity and colour animate and that nothing is left running.
+
+#### Motion vocabulary
+
+These are the primitives for new UI. Use one of them before writing new motion.
+
+| Change | Primitive | What it does |
+|---|---|---|
+| A row arrives or leaves; the rows around it move | `useListMotion(ref, attr, keys)` | New rows slide 4 px and fade in; removed rows fold away while the rest glide into the gap |
+| One element appears or goes (a notice, a banner, a card) | `<Presence show>` | Rises 4 px and fades in on the smooth spring; drops and fades out in 120 ms, then unmounts. Reverses mid-way |
+| Content grows or shrinks (an expanding card, a growing list) | `useAutoHeight(ref, key)` / `<AutoHeight deps>` | Glides from the height on screen to the new one |
+| A section opens and closes | `<Disclosure summary>` | Chevron turns in 150 ms; the body grows on the smooth spring and folds in 160 ms |
+| A number changes | `<Roll value>` | Rises (up) or drops (down) 2 px into place in 120 ms, with tabular figures |
+| The selection moves along a row of options | `<SelectionIndicator>` (used by `Segmented` and tabs) | One face slides to the choice on a spring from where it is |
+| State words change ("Connecting…" → "Connected") | `<CrossFade value>` | The old words fade out while the new fade in, in the same place |
+| A connection comes up | `StatusDot` | One ring, then still |
+| Anything else that must move | `animateFrom(el, to, { spring })` | Animates from the current value on a spring token |
+
+**When not to animate:**
+- **Terminal output.** Never animate the terminal's text, scrollback or cursor position.
+- **Things that change often.** Don't animate values that change every second (uptime: `Roll off`), streaming text, or progress that is already continuous.
+- **Repeated keyboard actions.** Don't animate what the keyboard repeats faster than the motion: arrow keys in lists, the menu highlight on a jump, typeahead.
+- **The first paint of a view.** Motion explains a change, and a mount on load is not one. The launch stagger runs once per app start.
+- **Safety surfaces.** Never animate for attention on Approve or Reject, the typed hostname, or risk labels, beyond the existing two-pulse `attention`.
+- **Decoration.** Never add motion that says nothing: no parallax, idle shimmer, bouncing icons or looping gradients outside the busy AI rim.
+- **Settled overshoot.** Only the release spring overshoots, and only after a drag.
 
 ## Do and don't
 
@@ -86,9 +235,9 @@ Every text token passes WCAG AA (4.5:1) on `canvas`, `surface` and `raised` in b
 | Show commands as monospace rows | Put each command in its own card |
 | Use one line icon set (lucide), 1.5 stroke: 16 px in panel chrome (headers, title bar, composer controls), 14 px inline in rows and chips, 12 px in the 11 px status bar; only where it adds meaning | Use oversized icons, emoji, or illustrations in empty states (a suggestion chip's small icon is fine: it is an action) |
 | Write empty states as one line of text plus the shortcut (`EmptyState` with `title`, `hint` and `shortcut`, an action id whose current key it shows) | Use hero empty states with illustrations or centred marketing copy, or a button where a key does the same |
-| Give every hint on chrome the themed `Tooltip` (with its shortcut). A disabled control gets the tooltip on a wrapper so it still says why | Use a native `title` as a hint, or both at once. `title` is only the overflow reveal on truncated names, paths and commands |
+| Give every hint on chrome the themed `Tooltip` (with its shortcut). A disabled button says why with `disabledReason` (tooltip and `aria-describedby`); other disabled controls get the tooltip on a wrapper | Use a native `title` as a hint, or both at once. `title` is only the overflow reveal on truncated names, paths and commands |
 | Give each icon one meaning (a paperclip attaches output to the message; `FileUp` brings in a capture file) | Reuse an icon for a different action |
-| Use the type scale only: `text-2xs` / `xs` / `sm` / `base` | Use arbitrary sizes such as `text-[12px]` or `text-[11.5px]` |
+| Use the type scale only: `text-2xs` / `xs` / `sm` / `base`, and `text-title` for a page heading | Use arbitrary sizes such as `text-[12px]` or `text-[11.5px]`, or `text-lg` |
 | Use settings with a left nav and aligned label/control rows | Use top tabs over a long scrolling form |
 | Use 1 px hairlines or a background step | Use gradients, glassmorphism, neon or double borders (AI presence surfaces excepted; see below) |
 | Put lists inside a dialog directly on the dialog, with hairline or row-hover rows. Only editors, terminals and output wells get a frame | Use boxed lists or a card per item inside a dialog |
@@ -151,6 +300,6 @@ New mascots must match this set: the same soft illustrated style, line weight an
 ## Window
 
 - The window is frameless with tabs in the title bar.
-  - **macOS:** native traffic lights (`titleBarStyle: 'hiddenInset'`), with the tab strip padded to clear them.
+  - **macOS:** native traffic lights (`titleBarStyle: 'hiddenInset'`, at {14, 11}), with the tab strip padded to clear them (76 px kept free for dragging). The window follows its active state (`visualEffectState: 'followWindow'`) and the sidebar uses the native material (see "Materials").
   - **Windows and Linux:** `frame: false` with Netaira's own minimise, maximise and close buttons at the right end of the title bar. Close calls `win.close()`, so the "Close N sessions?" confirmation still runs.
 - Only empty title-bar space is a drag region. Tabs and buttons are `no-drag`.

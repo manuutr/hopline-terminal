@@ -26,10 +26,17 @@ export const reducedMotion = (): boolean =>
   (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-reduce-motion')) ||
   (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
 
-/** CSS minification may serialize 200ms as .2s. Web Animations expects milliseconds. */
-export function layoutMotionOptions(element: HTMLElement, easing: '--ease-spring' | '--ease-out' | '--ease-out-quint'): KeyframeAnimationOptions {
+/**
+ * Web Animations options for a layout move. An easing token (`--ease-*`) runs over --dur-base; a
+ * spring token (`--spring-snappy`, `--spring-smooth`, …) runs over its own `--spring-*-duration`.
+ * CSS minification may serialize 200ms as .2s; Web Animations expects milliseconds.
+ */
+export function layoutMotionOptions(
+  element: HTMLElement,
+  easing: '--ease-spring' | '--ease-out' | '--ease-out-quint' | '--spring-snappy' | '--spring-smooth' | '--spring-sheet' | '--spring-release'
+): KeyframeAnimationOptions {
   const css = getComputedStyle(element)
-  const duration = css.getPropertyValue('--dur-base').trim()
+  const duration = css.getPropertyValue(easing.startsWith('--spring-') ? `${easing}-duration` : '--dur-base').trim()
   const ms = parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000)
   return { id: 'netaira-layout', duration: ms, easing: css.getPropertyValue(easing).trim() }
 }
@@ -98,12 +105,17 @@ function revealOrigin(): { x: number; y: number } {
 /**
  * The theme change as one View Transition: the new theme grows in a circle from the control that
  * chose it, 400 ms ease-out-quint, over a still image of the old one. The new image is live, so the
- * terminal repaints in place. Instant under reduced motion (viewTransition skips).
+ * terminal repaints in place. Under reduced motion it is a 120 ms cross-fade.
  */
 function revealTheme(paint: () => void): void {
   const { x, y } = revealOrigin()
   viewTransition('theme', paint, {
     ready: () => {
+      // Reduced motion: a 120 ms cross-fade, not a moving circle.
+      if (reducedMotion()) {
+        document.documentElement.animate({ opacity: [0, 1] }, { duration: 120, easing: 'linear', pseudoElement: '::view-transition-new(root)' })
+        return
+      }
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
       const css = getComputedStyle(document.documentElement)
       document.documentElement.animate(

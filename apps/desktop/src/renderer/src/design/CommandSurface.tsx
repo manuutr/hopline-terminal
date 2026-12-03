@@ -35,7 +35,7 @@ export function CommandSurface({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         {/* No blur: it muddies rows over busy terminal output. 120 ms, with the palette. */}
-        <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
+        <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
         <D.Content
           onOpenAutoFocus={() => {
             opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
@@ -43,7 +43,7 @@ export function CommandSurface({
           onCloseAutoFocus={onCloseAutoFocus ?? ((e) => restoreFocus(e, opener.current))}
           aria-describedby={rest['aria-describedby']}
           className={cn(
-            'fixed left-1/2 top-[var(--overlay-top)] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-overlay shadow-dialog',
+            'fixed left-1/2 top-[var(--overlay-top)] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden hop-fade rounded-xl bg-overlay shadow-e4',
             // Opened by keyboard dozens of times a day: 120 ms fade + scale 0.98, the same fade out.
             'animate-palette-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-palette-out focus:outline-none',
             className
