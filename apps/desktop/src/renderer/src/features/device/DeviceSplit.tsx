@@ -32,7 +32,7 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
   return (
     <Group orientation="horizontal" className="h-full" groupRef={group}>
       <Panel id="terminal-column" minSize={160} style={{ overflow: 'hidden' }}>
-        {children}
+        <div data-terminal-column="" className="h-full">{children}</div>
       </Panel>
       <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
       <Panel

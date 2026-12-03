@@ -496,10 +496,10 @@ Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and
 | C8 | P3 | The status bar's Session item had no icon beside Overview, Files and Device | Fixed `c2e7b63c` |
 | C9 | P3 | Beside the device panel at 1100 px, the wrap switch clipped to "Wr" | Fixed `627c94f3` |
 | C10 | P3 | An empty composer's Send kept an accent disc and looked ready | Fixed `db9099c4` |
-| C11 | P2 | Device panel + Aira's panel + a split at 1100 px squeeze each terminal to about 110 px | Open |
+| C11 | P2 | Device panel + Aira's panel + a split at 1100 px squeeze each terminal to about 110 px | Fixed in 1.8.1 (sidebar makes room) |
 | C12 | P3 | "Authenticated as admin" stays in the strip for the whole session | Open (kept) |
 | C13 | P3 | The read-only toast repeats what the status bar switch shows | Open (kept) |
-| C14 | P3 | The block toolbar floats over device output on hover | Open |
+| C14 | P3 | The block toolbar floats over device output on hover | Kept (see 1.8.x notes) |
 | C15 | P3 | Open connections truncates a split's name ("core-sw1 + …") at 1100 px | Open |
 
 **C1 strip priorities.** · What: while Aira acts, her words take the status slot (one slot, cut at its end) instead of a second label on the right; the name keeps a readable 56 px stub; the protocol pill leaves under 420 px; "80 columns ·" leaves under 520 px; under 240 px the wrap switch is an icon (C9). Accessible names are unchanged. · Why: the name and what Aira is doing are the two facts you need at a glance. · Not sure: 420/520/240 are tuned to the lab's names; very long session names still truncate first.
