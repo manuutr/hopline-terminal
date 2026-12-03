@@ -57,7 +57,6 @@ describe('visibleRows', () => {
       'sec:fav',
       '  fav:s:core-sw1',
       'sec:recent',
-      '  recent:s:core-sw1',
       '  recent:s:sim-eos',
       '  recent:s:core-sw2',
       'tree:f:dc1',
@@ -72,6 +71,17 @@ describe('visibleRows', () => {
     const dc1 = rows.find((r) => r.key === 'tree:f:dc1')!
     expect(dc1).toMatchObject({ level: 1, posinset: 3, setsize: 5, expanded: true, count: 3 })
     expect(rows.find((r) => r.key === 'tree:s:edge-r1')).toMatchObject({ level: 2, posinset: 2, setsize: 2 })
+  })
+
+  it('G14: Recent leaves out favorites and sessions with an open connection', () => {
+    const rows = visibleRows({ folders, sessions, collapsed: new Set(), open: new Set(['sim-eos']) })
+    expect(rows.filter((r) => r.section === 'recent').map((r) => r.key)).toEqual(['sec:recent', 'recent:s:core-sw2'])
+    const none = visibleRows({ folders, sessions, collapsed: new Set(), open: new Set(['sim-eos', 'core-sw2']) })
+    expect(none.some((r) => r.section === 'recent')).toBe(false)
+    // Nothing shows more than twice (a section and its folder).
+    const seen = new Map<string, number>()
+    for (const r of visibleRows({ folders, sessions, collapsed: new Set() })) if (r.session) seen.set(r.session.id, (seen.get(r.session.id) ?? 0) + 1)
+    expect(Math.max(...seen.values())).toBeLessThanOrEqual(2)
   })
 
   it('keeps only the last 10 connected in Recent', () => {

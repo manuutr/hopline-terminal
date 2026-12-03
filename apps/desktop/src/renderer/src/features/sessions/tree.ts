@@ -102,6 +102,8 @@ export interface RowsInput {
   sessionOrder?: readonly string[]
   query?: string
   tags?: ReadonlySet<string>
+  /** Sessions with an open connection: Open connections lists them, so Recent does not (G14). */
+  open?: ReadonlySet<string>
 }
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
@@ -111,7 +113,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
  * loose sessions. With a search or tag filter: only the folder tree, pruned to matches and fully
  * expanded (the sections would only repeat the same hits).
  */
-export function visibleRows({ folders, sessions, collapsed, sessionOrder = [], query = '', tags = new Set() }: RowsInput): Row[] {
+export function visibleRows({ folders, sessions, collapsed, sessionOrder = [], query = '', tags = new Set(), open = new Set() }: RowsInput): Row[] {
   const words = terms(query)
   const filtering = words.length > 0 || tags.size > 0
   const hits = filtering ? sessions.filter((s) => matchesSession(s, words, tags)) : sessions
@@ -130,8 +132,10 @@ export function visibleRows({ folders, sessions, collapsed, sessionOrder = [], q
       ['fav', sessions.filter((s) => s.favorite).sort(byName)],
       [
         'recent',
+        // G14: one session at most twice on screen (a section and its folder): Recent leaves out
+        // what Favorites already pins and what Open connections already lists.
         sessions
-          .filter((s) => s.lastConnectedAt)
+          .filter((s) => s.lastConnectedAt && !s.favorite && !open.has(s.id))
           .sort((a, b) => b.lastConnectedAt! - a.lastConnectedAt!)
           .slice(0, RECENT_LIMIT)
       ]

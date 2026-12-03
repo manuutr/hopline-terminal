@@ -8,7 +8,6 @@ import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
 import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
 import { FocusFrame } from '../../design/FocusFrame'
-import { elapsed } from '../terminal/liveness'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
 import { backupNow, openBackups } from '../backups/store'
@@ -45,7 +44,7 @@ import {
 import { useShortcutMap } from '../../lib/actions'
 import { Checklist } from '../onboarding/Checklist'
 import { openOverrides } from '../overrides/OverridesDialog'
-import { fmtWhen } from '../../lib/time'
+import { ago, fmtWhen } from '../../lib/time'
 
 
 /**
@@ -187,7 +186,10 @@ export function SessionTree(): React.JSX.Element {
 
   const words = useMemo(() => terms(q), [q])
   const rowsRef = useRef<Row[]>([])
-  const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder }), [folders, sessions, collapsed, q, tagFilter, sessionOrder])
+  // Sessions with an open connection, as one stable string so a state change in a tab re-renders nothing here.
+  const openKey = useUi((s) => [...new Set(s.tabs.map((t) => t.sessionId))].sort().join(' '))
+  const openIds = useMemo(() => new Set(openKey ? openKey.split(' ') : []), [openKey])
+  const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder, open: openIds }), [folders, sessions, collapsed, q, tagFilter, sessionOrder, openIds])
   const rowKeys = useMemo(() => rows.map((r) => r.key).join('|'), [rows])
   useListMotion(treeRef, 'data-row-key', rowKeys)
   useLayoutEffect(() => {
@@ -918,7 +920,7 @@ export function SessionTree(): React.JSX.Element {
                     </span>
                   )}
                   {/* Review F29: an open session shows no age (its dot says it is live); under a minute is "just now". */}
-                  {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{Date.now() - s.lastConnectedAt < 60_000 ? 'just now' : elapsed(Date.now() - s.lastConnectedAt) + ' ago'}</time>}
+                  {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{ago(s.lastConnectedAt)}</time>}
                   <SessionStatus tabs={live} />
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
                   <Marked className={cn('platform-chip', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
