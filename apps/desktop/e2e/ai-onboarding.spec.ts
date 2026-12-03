@@ -195,7 +195,7 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await settings.getByRole('textbox', { name: other + ' model id' }).fill('second-model')
     await settings.getByRole('textbox', { name: other + ' model id' }).press('Enter')
     await expect(settings.getByRole('combobox', { name: other + ' model', exact: true })).toHaveText(/second-model/)
-    await settings.getByRole('button', { name: 'Save', exact: true }).click()
+    await settings.getByRole('button', { name: 'Done', exact: true }).click()
     await expect(settings).toHaveCount(0)
     const saved = await page.evaluate(() => window.netaira.settings.get())
     expect(saved.aiProvider).toBe(other.toLowerCase())

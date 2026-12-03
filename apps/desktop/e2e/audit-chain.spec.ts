@@ -77,8 +77,7 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await settings.getByTestId('settings-search').fill('keep the assistant')
   await settings.getByTestId('settings-search').press('Enter')
   await settings.getByRole('switch', { name: 'Keep the assistant on this machine' }).click()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await page.keyboard.press('Escape')
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
 
   const item = page.getByTestId('local-only-status')
   await expect(item).toHaveText('Local only')
@@ -94,8 +93,7 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await item.click()
   await expect(settings.getByRole('switch', { name: 'Keep the assistant on this machine' })).toBeFocused()
   await settings.getByRole('switch', { name: 'Keep the assistant on this machine' }).click()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await page.keyboard.press('Escape')
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(item).toHaveCount(0)
 })
 

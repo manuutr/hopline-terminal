@@ -8,7 +8,7 @@ test('high contrast and reduced motion persist and reach an open terminal', asyn
   await page.getByRole('switch', { name: 'Reduce motion', exact: true }).click()
   await page.getByRole('tab', { name: 'Terminal', exact: true }).click()
   await page.getByRole('switch', { name: 'Font ligatures', exact: true }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast')
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')
   await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { options(): { cursorBlink: boolean } } }).__netairaTest.options().cursorBlink)).toBe(false)

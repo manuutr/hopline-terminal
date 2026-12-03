@@ -144,8 +144,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     // The saved ChatGPT model and effort stay visible but cannot change while ChatGPT is refused.
     await expect(settings.getByRole('combobox', { name: 'ChatGPT model' })).toBeDisabled()
     await expect(settings.getByRole('radio', { name: 'Low' })).toBeDisabled()
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await page.keyboard.press('Escape')
+    await settings.getByRole('button', { name: 'Done', exact: true }).click()
     await expect(page.getByTestId('local-only-status')).toHaveText('Local only')
     // The panel falls back to Connect a model (ChatGPT off), so the picker is gone, and main lists nothing.
     await expect(chip).toHaveCount(0)

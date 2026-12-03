@@ -148,7 +148,7 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
 }
 
 /**
- * Settings → Themes and fonts: the palette browser, theme generator, imports, exports and font preview. Part of the Settings form: "Use" sets termTheme, Save keeps it.
+ * Settings → Themes and fonts: the palette browser, theme generator, imports, exports and font preview. "Use" sets termTheme, which applies at once like every setting.
  *
  * Decision: custom themes colour the terminal. The UI tokens the generator derives are stored and
  * exported with the theme (and shown as swatches) but do not repaint the app chrome yet: the chrome

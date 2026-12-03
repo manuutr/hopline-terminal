@@ -32,8 +32,8 @@ const SAMPLE = '*Nov 24 03:02:11: %LINK-3-UPDOWN: Interface Gi1/0/2, changed sta
 const blankRule = (): HighlightRule => ({ id: newId('r-'), pattern: '', match: 'word', caseSensitive: false, fg: 'yellow', bg: null, bold: false, underline: false, enabled: true })
 
 /**
- * Settings › Terminal › Highlight rules. Which sets are in use is part of the Settings form (Save
- * applies it, and a host or folder can override it); the sets themselves save as they are edited,
+ * Settings › Terminal › Highlight rules. Which sets are in use is a setting (it applies at once,
+ * and a host or folder can override it); the sets themselves save as they are edited,
  * like custom themes, once every pattern is valid.
  */
 export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }): React.JSX.Element {

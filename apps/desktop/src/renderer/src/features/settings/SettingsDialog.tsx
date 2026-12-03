@@ -37,13 +37,24 @@ export type { SettingsTab }
 /** Kept for older imports: Settings opens through lib/settings-nav. */
 export { openSettings }
 
-/** Tabs whose fields are part of the form (Save / Cancel); the others act at once (Close). */
-const FORM_TABS: SettingsTab[] = ['general', 'assistant', 'connections', 'terminal', 'themes']
+/**
+ * F15: every setting applies as it changes. Switches, menus and segmented controls commit at once;
+ * text and number fields keep a draft and commit on blur or Enter (and when the page changes or
+ * Settings closes). The changes that loosen a safeguard get an Undo toast.
+ */
+const RISKY: Partial<Record<keyof Settings, { when: (v: unknown) => boolean; title: string }>> = {
+  aiReadOnly: { when: (v) => v === false, title: 'Read-only mode is off' },
+  aiLocalOnly: { when: (v) => v === false, title: 'The assistant may use cloud providers' },
+  egressLog: { when: (v) => v === false, title: 'What leaves this machine is no longer logged' }
+}
+/** A field that holds a draft until blur or Enter: text-like inputs and textareas. */
+const draftField = (el: Element | null): boolean =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(el.type))
 const TAB_ICONS = { general: PanelsTopLeft, assistant: MessagesSquare, connections: Network, terminal: SquareTerminal, themes: Palette, keyboard: Keyboard, credentials: KeyRound, security: ShieldCheck, privacy: BellRing, data: DatabaseBackup }
 
 export const MONO_FONTS = ['JetBrains Mono', 'Cascadia Code', 'Fira Code', 'SF Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Ubuntu Mono', 'IBM Plex Mono']
 
-/** The button bar is a per-machine view preference, applied at once (not part of Save). */
+/** The button bar is a per-machine view preference, kept by the snippets store. */
 function BarToggle(): React.JSX.Element {
   const visible = useSnippets((s) => s.barVisible ?? s.list.some((x) => x.onBar))
   return <Toggle label="Show the button bar" checked={visible} onChange={(v) => useSnippets.getState().setBar(v)} />
@@ -79,7 +90,12 @@ export function land(root: HTMLElement | null, selector: string, focus: 'control
 
 export function SettingsDialog(): React.JSX.Element {
   const { settingsOpen, settings, vault } = useUi()
+  /** Values on screen that are not committed yet: a field being typed in, or a commit in flight. */
   const [edits, setEdits] = useState<Partial<Settings>>({})
+  const editsRef = useRef(edits)
+  editsRef.current = edits
+  /** Commits run one after another, so a later change never lands before an earlier one. */
+  const queue = useRef<Promise<void>>(Promise.resolve())
   const form = useMemo(() => settings && ({ ...settings, ...edits }), [settings, edits])
   const [tips, setTips] = useState(false)
   const touring = useTour(s => s.step !== null)
@@ -112,7 +128,6 @@ export function SettingsDialog(): React.JSX.Element {
 
   useEffect(() => {
     if (!settingsOpen) {
-      setEdits({})
       setKey('')
       setTips(false)
       setTab('general')
@@ -154,20 +169,91 @@ export function SettingsDialog(): React.JSX.Element {
   useEffect(() => setSel(0), [q])
 
   if (!form) return <></>
-  const close = () => {
-    useUi.getState().set({ settingsOpen: false })
-    // The theme previews live as it is picked; closing without Save puts the saved one back.
-    const saved = useUi.getState().settings?.theme
-    if (saved && getThemePref() !== saved) applyTheme(saved)
-    // Signing in or disconnecting takes effect immediately, including when edits are cancelled.
-    if (isAccount(form.aiProvider) || (settings && isAccount(settings.aiProvider))) {
-      void window.netaira.settings.get().then(next => useUi.getState().setSettings(next)).catch(() => {})
+
+  /** Commit a patch now. The draft keeps showing the new value until main answers. */
+  const commit = (patch: Partial<Settings>) => {
+    if (!Object.keys(patch).length) return
+    queue.current = queue.current.then(async () => {
+      const before = useUi.getState().settings
+      try {
+        const next = await window.netaira.settings.update(patch)
+        useUi.getState().setSettings(next)
+        if ('reduceMotion' in patch) applyMotion(next.reduceMotion)
+        if ('theme' in patch) applyTheme(next.theme)
+        after(before, next, patch)
+      } catch (e) {
+        notifyError('Could not change that setting', e)
+        if (before?.theme && 'theme' in patch) applyTheme(before.theme)
+      } finally {
+        // Drop the draft for these keys, unless the field has been typed in again meanwhile.
+        setEdits((d) => {
+          const rest = { ...d }
+          for (const k of Object.keys(patch) as (keyof Settings)[]) if (Object.is(rest[k], patch[k])) delete rest[k]
+          return rest
+        })
+      }
+    })
+  }
+
+  /** What a commit leads to: Undo for a loosened safeguard, the offer to delete saved history. */
+  const after = (before: Settings | null, next: Settings, patch: Partial<Settings>) => {
+    if (!before) return
+    for (const k of Object.keys(patch) as (keyof Settings)[]) {
+      const risky = RISKY[k]
+      if (!risky || !risky.when(next[k]) || Object.is(before[k], next[k])) continue
+      toast(risky.title, { id: `settings-undo-${k}`, duration: 8000, action: { label: 'Undo', onClick: () => commit({ [k]: before[k] } as Partial<Settings>) } })
+    }
+    // History saved so far stays on disk unless deleted: offer that when restoring is turned off.
+    if (before.termRestoreScrollback && !next.termRestoreScrollback) {
+      void askConfirm('Delete saved terminal history?', 'History is no longer restored. What is already saved stays on disk, encrypted.', 'Delete history', { keepFocus: true }).then(async (yes) => {
+        if (!yes) return
+        await window.netaira.scrollback.clear()
+        toast.success('Saved terminal history deleted')
+      })
     }
   }
-  const up = <K extends keyof Settings>(k: K, v: Settings[K]) => setEdits(previous => ({ ...previous, [k]: v }))
+
+  /** Commit every drafted field, and a typed API key. */
+  const flush = () => {
+    commit({ ...editsRef.current })
+    const typed = key.trim()
+    const provider = form.aiProvider
+    if (typed && isKeyProvider(provider)) {
+      setKey('')
+      queue.current = queue.current.then(async () => {
+        try {
+          useUi.getState().setSettings(await window.netaira.settings.setApiKey(typed, provider))
+        } catch (e) {
+          notifyError('Could not save the API key', e)
+        }
+      })
+    }
+  }
+
+  const close = () => {
+    flush()
+    useUi.getState().set({ settingsOpen: false })
+    // Signing in or disconnecting takes effect immediately: read back what main has now.
+    if (isAccount(form.aiProvider) || (settings && isAccount(settings.aiProvider))) {
+      void queue.current.then(() => window.netaira.settings.get()).then((next) => useUi.getState().setSettings(next)).catch(() => {})
+    }
+  }
+  /** Show a value now; commit it now unless it comes from a field being typed in. */
+  const up = <K extends keyof Settings>(k: K, v: Settings[K]) => {
+    // The ref too, at once: a field's own onBlur may call up() just before the page's blur flush.
+    editsRef.current = { ...editsRef.current, [k]: v }
+    setEdits((previous) => ({ ...previous, [k]: v }))
+    if (!draftField(document.activeElement)) commit({ [k]: v } as Partial<Settings>)
+  }
+  /** Change page or search: whatever was being typed is committed first. */
+  const go = (next: SettingsTab) => {
+    flush()
+    setTab(next)
+  }
 
   const pick = (h: Hit | undefined) => {
     if (!h) return
+    flush()
     setQ('')
     if (h.kind === 'setting') {
       setTab(tabOfSection(h.def.section))
@@ -175,26 +261,6 @@ export function SettingsDialog(): React.JSX.Element {
     } else {
       setTab('keyboard')
       setPending({ selector: `[data-action="${h.id}"]`, n: Date.now() })
-    }
-  }
-
-  const save = async () => {
-    try {
-      let next = await window.netaira.settings.update(edits)
-      if (key.trim() && isKeyProvider(form.aiProvider)) next = await window.netaira.settings.setApiKey(key.trim(), form.aiProvider)
-      const stoppedRestoring = !!settings?.termRestoreScrollback && !next.termRestoreScrollback
-      applyMotion(next.reduceMotion)
-      useUi.getState().setSettings(next)
-      applyTheme(next.theme)
-      // The dialog closing is the confirmation: no "Settings saved" toast.
-      close()
-      // History saved so far stays on disk unless deleted: offer that when restoring is turned off.
-      if (stoppedRestoring && (await askConfirm('Delete saved terminal history?', 'History is no longer restored. The history already saved for your sessions is still on disk, encrypted.', 'Delete history'))) {
-        await window.netaira.scrollback.clear()
-        toast.success('Saved terminal history deleted')
-      }
-    } catch (e) {
-      notifyError('Could not save settings', e)
     }
   }
 
@@ -239,21 +305,11 @@ export function SettingsDialog(): React.JSX.Element {
           search.current?.focus()
         }
       }}
-      // The version stays put and the buttons share one right-aligned slot, so switching between
-      // Save/Cancel and Close never moves the footer.
+      // Changes apply as they are made (F15): the footer is the version and Done.
       footer={
         <>
           <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Netaira {__APP_VERSION__}</span>
-          <div className="flex gap-2">
-            {(Object.keys(edits).length > 0 || key.trim() || (FORM_TABS.includes(tab) && !searching)) ? (
-              <>
-                <Button variant="ghost" onClick={close}>Cancel</Button>
-                <Button variant="primary" onClick={() => void save()}>Save</Button>
-              </>
-            ) : (
-              <Button onClick={close}>Close</Button>
-            )}
-          </div>
+          <Button variant="primary" onClick={close}>Done</Button>
         </>
       }
     >
@@ -310,7 +366,7 @@ export function SettingsDialog(): React.JSX.Element {
             e.preventDefault()
             const next = SETTINGS_TABS[to]![0]
             setQ('')
-            setTab(next)
+            go(next)
             // Read the list now: React clears e.currentTarget after the handler, and it was read
             // inside requestAnimationFrame, where it was already null (review P1-1).
             const list = e.currentTarget
@@ -326,7 +382,7 @@ export function SettingsDialog(): React.JSX.Element {
               data-tab={id}
               aria-selected={!searching && tab === id}
               tabIndex={tab === id ? 0 : -1}
-              onClick={() => (setQ(''), setTab(id))}
+              onClick={() => (setQ(''), go(id))}
               className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
             >
               <Icon aria-hidden className={cn('size-4 shrink-0', !searching && tab === id && 'text-accent')} />{label}
@@ -368,7 +424,20 @@ export function SettingsDialog(): React.JSX.Element {
           )}
         </div>
       ) : (
-        <div key={tab} ref={body} role="tabpanel" data-settings-page={tab} data-setting-tips={tips ? 'shown' : 'hidden'} aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]} className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-section-in')}>
+        <div
+          key={tab}
+          ref={body}
+          role="tabpanel"
+          data-settings-page={tab}
+          data-setting-tips={tips ? 'shown' : 'hidden'}
+          aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]}
+          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-section-in')}
+          // A typed field commits when it loses focus, or on Enter (not in a multi-line field).
+          onBlur={(e) => draftField(e.target) && flush()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && draftField(e.target)) flush()
+          }}
+        >
           <div className="mb-3 flex items-center justify-between gap-3">
             {/* TODO(batch1): text-title (17 px) once Batch 1 adds it; text-base is the largest step today. */}
             <h2 tabIndex={-1} data-settings-heading className="text-base font-semibold">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
@@ -404,20 +473,20 @@ export function SettingsDialog(): React.JSX.Element {
                     {locks.readOnly && <Managed what="Read-only mode" />}
                   </div>
                 </Row>
-                <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused.">
+                <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Only Ollama on this machine. Cloud providers, accounts and remote servers are refused.">
                   <div className="flex items-center gap-2">
                     <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
                     {locks.assistantLocalOnly && <Managed what="Keep the assistant on this machine" />}
                   </div>
                 </Row>
                 <TrustRows form={form} up={up} />
-                <Row k="commandTimeoutMs" label="Command timeout" hint="Per agent command. Ctrl-C is sent when exceeded.">
+                <Row k="commandTimeoutMs" label="Command timeout" hint="Per assistant command. Ctrl-C is sent after it.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={1} max={300} value={form.commandTimeoutMs / 1000} onChange={(e) => up('commandTimeoutMs', Math.max(1, Number(e.target.value)) * 1000)} className="w-24" />
                     <span className="text-xs text-fg-subtle">seconds</span>
                   </div>
                 </Row>
-                <Row k="outputCapBytes" label="Output cap" hint="Max output per agent command.">
+                <Row k="outputCapBytes" label="Output cap">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={4} max={16384} value={Math.round(form.outputCapBytes / 1024)} onChange={(e) => up('outputCapBytes', Math.max(4, Number(e.target.value)) * 1024)} className="w-24" />
                     <span className="text-xs text-fg-subtle">KB</span>
@@ -429,27 +498,27 @@ export function SettingsDialog(): React.JSX.Element {
           {tab === 'connections' && (
             <>
               <Section id="connections" title="Session defaults">
-                <Row k="keepAliveSec" label="Keep-alive" hint="SSH keep-alive interval. 0 disables. A session or folder can override it.">
+                <Row k="keepAliveSec" label="Keep-alive" hint="0 turns it off. Sessions and folders can override it.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={0} max={3600} value={form.keepAliveSec} onChange={(e) => up('keepAliveSec', Math.max(0, Number(e.target.value)))} className="w-24" aria-label="Keep-alive seconds" />
                     <span className="text-xs text-fg-subtle">seconds</span>
                   </div>
                 </Row>
-                <Row k="autoReconnect" label="Auto-reconnect" hint="Retry with backoff when a session drops (not on auth or host-key errors).">
+                <Row k="autoReconnect" label="Auto-reconnect" hint="Never after a sign-in or host-key error.">
                   <Toggle label="Auto-reconnect" checked={form.autoReconnect} onChange={(v) => up('autoReconnect', v)} />
                 </Row>
-                <Row k="reopenLastLayout" label="Reopen last layout on launch" hint="When the app starts, open the layout you saved or opened last. Its tabs connect one after another, the active one first.">
+                <Row k="reopenLastLayout" label="Reopen last layout on launch" hint="Its tabs connect one by one, the active one first.">
                   <Toggle label="Reopen last layout on launch" checked={form.reopenLastLayout} onChange={(v) => up('reopenLastLayout', v)} />
                 </Row>
-                <Row k="filesOnConnect" label="Open Files on SSH connect" hint="Show the remote file browser when the active SSH session connects. The terminal keeps keyboard focus.">
+                <Row k="filesOnConnect" label="Open Files on SSH connect" hint="The terminal keeps the keyboard.">
                   <Toggle label="Open Files on SSH connect" checked={form.filesOnConnect} onChange={(v) => up('filesOnConnect', v)} />
                 </Row>
-                <Row k="knownHosts" label="Known hosts" hint="SSH host keys you trust, and import from OpenSSH.">
+                <Row k="knownHosts" label="Known hosts">
                   <Button onClick={openKnownHosts}>Manage known hosts…</Button>
                 </Row>
               </Section>
               <Section id="logging" title="Logging">
-                <Row k="logDir" label="Log folder" hint="Where session logs are written when logging is on. Choose a folder on this computer; it is saved at once.">
+                <Row k="logDir" label="Log folder" hint="Used by sessions that log to a file.">
                   <div className="flex items-center gap-2">
                     <Input value={form.logDir} readOnly className="font-mono text-xs" aria-label="Log folder" />
                     <Button onClick={() => void chooseLogDir()}>Choose…</Button>
@@ -461,7 +530,7 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="logTimestamps" label="Timestamp each line" hint="Prefix logged lines with [hh:mm:ss.ms].">
                   <Toggle label="Timestamp each line" checked={form.logTimestamps} onChange={(v) => up('logTimestamps', v)} />
                 </Row>
-                <Row k="logRotateDaily" label="New log file daily" hint="Long-running sessions roll over to a new file at midnight.">
+                <Row k="logRotateDaily" label="New log file daily" hint="Rolls over at midnight.">
                   <Toggle label="New log file daily" checked={form.logRotateDaily} onChange={(v) => up('logRotateDaily', v)} />
                 </Row>
               </Section>
@@ -470,18 +539,18 @@ export function SettingsDialog(): React.JSX.Element {
           {tab === 'terminal' && (
             <>
               <Section id="terminal" title="Text and cursor">
-                <Row k="termTheme" label="Theme" hint="Colors for terminal output.">
+                <Row k="termTheme" label="Theme">
                   <div className="flex min-w-0 items-center gap-2">
                     <Select value={form.termTheme} onChange={(e) => up('termTheme', e.target.value)} aria-label="Terminal theme" className="min-w-0 max-w-56">
                       <ThemeOptions custom={themes} />
                     </Select>
                     <Button size="sm" variant="ghost" onClick={() => {
-                      setTab('themes')
+                      go('themes')
                       setPending({ selector: '[data-setting-key="themeLibrary"]', n: Date.now(), focus: 'control' })
                     }}>Browse palettes…</Button>
                   </div>
                 </Row>
-                <Row k="termFontFamily" label="Font" hint="Any installed monospace font. Empty uses the bundled JetBrains Mono.">
+                <Row k="termFontFamily" label="Font" hint="Empty uses the bundled JetBrains Mono.">
                   <Input list="mono-fonts" value={form.termFontFamily} onChange={(e) => up('termFontFamily', e.target.value)} placeholder="JetBrains Mono (bundled)" aria-label="Terminal font" />
                   <datalist id="mono-fonts">
                     {MONO_FONTS.map((f) => (
@@ -496,10 +565,10 @@ export function SettingsDialog(): React.JSX.Element {
                     <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />
                   </div>
                 </Row>
-                <Row k="termSmoothCaret" label="Smooth caret movement" hint="Ease the blinking bar cursor between cells.">
+                <Row k="termSmoothCaret" label="Smooth caret movement">
                   <Toggle label="Smooth caret movement" checked={form.termSmoothCaret} onChange={(v) => up('termSmoothCaret', v)} />
                 </Row>
-                <Row k="termLigatures" label="Font ligatures" hint="Join operator pairs such as arrows in the terminal font.">
+                <Row k="termLigatures" label="Font ligatures">
                   <Toggle label="Font ligatures" checked={form.termLigatures} onChange={(v) => up('termLigatures', v)} />
                 </Row>
                 <Row k="termCursorStyle" label="Cursor">
@@ -522,7 +591,7 @@ export function SettingsDialog(): React.JSX.Element {
                 </Row>
               </Section>
               <Section title="History and input">
-                <Row k="termRestoreScrollback" label="Restore history" hint="Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security.">
+                <Row k="termRestoreScrollback" label="Restore history" hint="The last 5,000 lines per session, encrypted on disk. Needs the keychain or a master password.">
                   <div className="flex items-center gap-2">
                     <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
                     <Button size="sm" variant="ghost" onClick={() => void window.netaira.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
@@ -530,36 +599,36 @@ export function SettingsDialog(): React.JSX.Element {
                     </Button>
                   </div>
                 </Row>
-                <Row k="termScrollback" label="Scrollback" hint="Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines).">
+                <Row k="termScrollback" label="Scrollback" hint="Per tab. About 1 MB of memory per 10,000 lines.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={500} max={200000} step={1000} value={form.termScrollback} onChange={(e) => up('termScrollback', Math.min(200_000, Math.max(500, Math.round(Number(e.target.value)))))} className="w-28" aria-label="Scrollback lines" />
                     <span className="text-xs text-fg-subtle">lines</span>
                   </div>
                 </Row>
-                <Row k="termHighlight" label="Output highlighting" hint="Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain.">
+                <Row k="termHighlight" label="Output highlighting" hint="Display only: logs and copies stay plain.">
                   <Toggle label="Output highlighting" checked={form.termHighlight} onChange={(v) => up('termHighlight', v)} />
                 </Row>
-                <Row k="termScreenReader" label="Screen reader mode" hint={`Reads new output aloud through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text.${srActive ? ' A screen reader is running.' : ''}`}>
+                <Row k="termScreenReader" label="Screen reader mode" hint={`Reads new output aloud, at most once a second. Mod+Alt+B opens the scrollback as text.${srActive ? ' A screen reader is running.' : ''}`}>
                   <Toggle label="Screen reader mode" checked={form.termScreenReader} onChange={(v) => up('termScreenReader', v)} />
                 </Row>
-                <Row k="termAutocomplete" label="Autocomplete" hint="Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own.">
+                <Row k="termAutocomplete" label="Autocomplete" hint="Tab, → or End accepts. Never sends a command by itself.">
                   <Toggle label="Autocomplete" checked={form.termAutocomplete} onChange={(v) => up('termAutocomplete', v)} />
                 </Row>
               </Section>
               <Section id="paste" title="Paste">
-                <Row k="pasteLineDelayMs" label="Line delay" hint="Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it.">
+                <Row k="pasteLineDelayMs" label="Line delay" hint="For devices that drop fast input. Sessions and folders can override it.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={0} max={5000} step={50} value={form.pasteLineDelayMs} onChange={(e) => up('pasteLineDelayMs', Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-24" aria-label="Line delay in milliseconds" />
                     <span className="text-xs text-fg-subtle">ms</span>
                   </div>
                 </Row>
-                <Row k="pasteCharDelayMs" label="Character delay" hint="Wait between characters of a multi-line paste. Single keystrokes are never delayed.">
+                <Row k="pasteCharDelayMs" label="Character delay" hint="Typed keys are never delayed.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={0} max={100} value={form.pasteCharDelayMs} onChange={(e) => up('pasteCharDelayMs', Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))))} className="w-24" aria-label="Character delay in milliseconds" />
                     <span className="text-xs text-fg-subtle">ms</span>
                   </div>
                 </Row>
-                <Row k="pasteWaitPrompt" label="Wait for the prompt between lines" hint="Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway.">
+                <Row k="pasteWaitPrompt" label="Wait for the prompt between lines" hint="After 10 seconds without a prompt, the next line goes anyway.">
                   <Toggle label="Wait for the prompt between lines" checked={form.pasteWaitPrompt} onChange={(v) => up('pasteWaitPrompt', v)} />
                 </Row>
               </Section>
@@ -586,14 +655,14 @@ export function SettingsDialog(): React.JSX.Element {
                     ]}
                   />
                 </Row>
-                <Row k="reduceMotion" label="Reduce motion" hint="Keep transitions and the terminal cursor still. Your system’s reduced-motion setting also applies.">
+                <Row k="reduceMotion" label="Reduce motion" hint="Your system setting also applies.">
                   <Toggle label="Reduce motion" checked={form.reduceMotion} onChange={(v) => up('reduceMotion', v)} />
                 </Row>
-                <Row k="buttonBar" label="Button bar" hint="Show saved snippets above the terminal. This takes effect immediately.">
+                <Row k="buttonBar" label="Button bar" hint="Saved snippets above the terminal.">
                   <BarToggle />
                 </Row>
 
-                <Row k="panelSizes" label="Panel sizes" hint="Restore the default sidebar, assistant and file panel sizes.">
+                <Row k="panelSizes" label="Panel sizes">
                   <Button size="sm" onClick={resetPanelSizes}>
                     Reset panel sizes
                   </Button>
@@ -604,13 +673,13 @@ export function SettingsDialog(): React.JSX.Element {
                 <GettingStartedRow />
               </Section>
               <Section id="notifications" title="Notifications">
-                <Row k="notifyApprovals" label="Approvals waiting" hint="A desktop notification when the assistant waits for your approval and Netaira is not the focused window.">
+                <Row k="notifyApprovals" label="Approvals waiting" hint="Desktop notifications, only while Netaira is in the background.">
                   <Toggle label="Notify when an approval waits" checked={form.notifyApprovals} onChange={(v) => up('notifyApprovals', v)} />
                 </Row>
-                <Row k="notifyDisconnects" label="Unexpected disconnects" hint="A desktop notification when a session drops without you closing it and Netaira is not the focused window.">
+                <Row k="notifyDisconnects" label="Unexpected disconnects">
                   <Toggle label="Notify on unexpected disconnects" checked={form.notifyDisconnects} onChange={(v) => up('notifyDisconnects', v)} />
                 </Row>
-                <Row k="notifyFinished" label="Long runs finished" hint="A desktop notification when an assistant run of 30 seconds or more, or a fleet run, finishes and Netaira is not the focused window. It names the session, never the answer.">
+                <Row k="notifyFinished" label="Long runs finished" hint="Runs of 30 seconds or more, and fleet runs. Names the session, never the answer.">
                   <Toggle label="Notify when a long run finishes" checked={form.notifyFinished} onChange={(v) => up('notifyFinished', v)} />
                 </Row>
               </Section>

@@ -115,6 +115,9 @@ export function PrivacyPanel(): React.JSX.Element {
     })
 
   const dsnValid = dsn.trim() === '' || /^https?:\/\/[A-Za-z0-9]{8,64}@[^\s/]+(\/[^\s]*)?\/\d+$/.test(dsn.trim())
+  const commitDsn = () => {
+    if (dsnValid && dsn.trim() !== settings.crashReportDsn) void save({ crashReportDsn: dsn.trim() })
+  }
   const ready = update?.state.kind === 'ready'
   const fetched = update?.state.kind === 'fetched' ? update.state : null
   const offer = update?.state.kind === 'available' && update.state.installer ? update.state : null
@@ -196,12 +199,17 @@ export function PrivacyPanel(): React.JSX.Element {
               <Managed what="The crash-report server" />
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Input aria-label="Crash report DSN" value={dsn} onChange={(e) => setDsn(e.target.value)} placeholder={crash?.dsnSource === 'built-in' ? (crash.target ?? '') : 'https://…@sentry.example.com/1'} className="font-mono text-xs" aria-invalid={!dsnValid || undefined} />
-              <Button size="sm" disabled={!dsnValid || dsn.trim() === settings.crashReportDsn} onClick={() => void save({ crashReportDsn: dsn.trim() })}>
-                Save
-              </Button>
-            </div>
+            // F15: applies on blur or Enter, like every other field; an invalid DSN is marked and not saved.
+            <Input
+              aria-label="Crash report DSN"
+              value={dsn}
+              onChange={(e) => setDsn(e.target.value)}
+              onBlur={commitDsn}
+              onKeyDown={(e) => e.key === 'Enter' && commitDsn()}
+              placeholder={crash?.dsnSource === 'built-in' ? (crash.target ?? '') : 'https://…@sentry.example.com/1'}
+              className="font-mono text-xs"
+              aria-invalid={!dsnValid || undefined}
+            />
           )}
         </Row>
         <Row label="Test" hint="Sends a made-up error through the same scrubbing. Nothing crashes.">

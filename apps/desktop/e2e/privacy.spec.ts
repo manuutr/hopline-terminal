@@ -267,7 +267,8 @@ test.describe('crash reports against a local fake Sentry', () => {
       const dlg = await settingsTab(page)
       await expect(dlg.getByRole('button', { name: 'Send a test crash' })).toBeDisabled()
       await dlg.getByRole('textbox', { name: 'Crash report DSN' }).fill(dsn)
-      await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+      // F15: the field applies on Enter (or blur); there is no Save button.
+      await dlg.getByRole('textbox', { name: 'Crash report DSN' }).press('Enter')
       await dlg.getByRole('switch', { name: 'Send crash reports' }).click()
       await dlg.getByRole('button', { name: 'Send a test crash' }).click()
       await expect(page.getByText('Test crash report sent')).toBeVisible()

@@ -8,7 +8,7 @@ import { Row } from './parts'
 
 /**
  * Settings › Assistant › Persona: every persona, the active one marked. Changes here save at once
- * (not with the dialog's Save), like the log folder.
+ * like the log folder.
  */
 export function PersonaRow(): React.JSX.Element {
   const { all, active } = usePersonas()

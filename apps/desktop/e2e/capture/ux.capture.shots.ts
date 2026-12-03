@@ -150,7 +150,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
       const dsn = settings.getByLabel('Crash report DSN')
       if ((await dsn.inputValue()) === '') {
         await dsn.fill('https://0123456789abcdef@sentry.example.com/1')
-        await settings.locator('[data-setting-key="crashReportDsn"]').getByRole('button', { name: 'Save' }).click()
+        await dsn.press('Enter')
       }
       const sw = settings.getByRole('switch', { name: 'Send crash reports' })
       if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click()

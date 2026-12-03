@@ -2,7 +2,8 @@ import { useFieldLabel } from '../../design/useFieldLabel'
 import { useEffect, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
 import { SERIAL_DEFAULTS, SESSION_COLORS, type SerialPortInfo, type SerialSettings, type SessionInput } from '@shared/types'
-import { Button, cn, Dialog, Input, Label, Select } from '../../design'
+import { Button, cn, Dialog, Input, Label, Select, Toggle, Tooltip } from '../../design'
+import { Disclosure } from '../../lib/disclosure'
 import { SelectMenu } from '../../design/SelectMenu'
 import { platformGroups } from '../../lib/platforms'
 import { COLOR_CLASS } from './colors'
@@ -22,7 +23,9 @@ const empty: SessionInput = {
   credentialId: null,
   logToFile: false,
   notes: '',
-  options: {}
+  // F23: a new session starts with legacy SSH algorithms off. Sessions saved before this have no
+  // value and keep offering them (`!== false` here, `?? true` in the session host).
+  options: { ssh: { legacyAlgorithms: false } }
 }
 
 const DEFAULT_PORT: Record<SessionInput['protocol'], number> = { ssh: 22, telnet: 23, raw: 23, serial: 0 }
@@ -47,12 +50,20 @@ export function SessionDialog(): React.JSX.Element {
   const [newCred, setNewCred] = useState<{ name: string; username: string; password: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [tagText, setTagText] = useState('')
+  /** The name follows the host until it is typed in (F23). */
+  const [nameTouched, setNameTouched] = useState(false)
+  /** Tags, colour, SSH options, forwards, logging and notes: collapsed unless the session uses them. */
+  const [advanced, setAdvanced] = useState(false)
 
   useEffect(() => {
     if (editing.open) {
-      setForm({ ...empty, ...editing.session } as SessionInput)
+      const s = editing.session
+      setForm({ ...empty, ...s } as SessionInput)
       setNewCred(null)
-      setTagText((editing.session?.tags ?? []).join(', '))
+      setTagText((s?.tags ?? []).join(', '))
+      setNameTouched(!!s?.name)
+      const o = s?.options?.ssh
+      setAdvanced(!!(s?.tags?.length || s?.color || s?.logToFile || s?.notes || o?.jump?.length || o?.useAgent || o?.agentForward || o?.forwards?.length))
     }
   }, [editing])
 
@@ -84,6 +95,7 @@ export function SessionDialog(): React.JSX.Element {
       // Keep a custom port; swap only the well-known defaults.
       port: Object.values(DEFAULT_PORT).includes(f.port) ? DEFAULT_PORT[p] : f.port,
       host: f.protocol === 'serial' || p === 'serial' ? '' : f.host,
+      name: (f.protocol === 'serial' || p === 'serial') && !nameTouched ? '' : f.name,
       options: p === 'serial' ? { ...f.options, serial: { ...SERIAL_DEFAULTS, ...f.options.serial } } : f.options
     }))
   const close = () => useUi.getState().set({ editing: { open: false } })
@@ -94,6 +106,7 @@ export function SessionDialog(): React.JSX.Element {
     if (fwdProblem) {
       // Inline, not a toast: every forward field shows its problem and the first one gets focus.
       setFwdStrict(true)
+      setAdvanced(true)
       requestAnimationFrame(() => {
         const bad = document.querySelector<HTMLElement>('[aria-label="Saved port forwards"] [aria-invalid="true"]')
         bad?.scrollIntoView({ block: 'center' })
@@ -124,6 +137,9 @@ export function SessionDialog(): React.JSX.Element {
   }
 
   const valid = form.host.trim() && (isSerial || (form.port > 0 && form.port < 65536))
+  // F02: the disabled primary says why. TODO(batch1): Button disabledReason.
+  const why = saving ? undefined : !form.host.trim() ? (isSerial ? 'Pick a serial port' : 'Enter a host') : !valid ? 'Enter a port from 1 to 65535' : undefined
+  const setHost = (host: string) => setForm((f) => ({ ...f, host, ...(nameTouched ? {} : { name: host }) }))
 
   return (
     <Dialog
@@ -135,9 +151,13 @@ export function SessionDialog(): React.JSX.Element {
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={!valid || saving} onClick={() => void save()}>
-            {form.id ? 'Save' : 'Add session'}
-          </Button>
+          <Tooltip label={why ?? ''} disabled={!why}>
+            <span className="inline-flex">
+              <Button variant="primary" disabled={!valid || saving} aria-description={why} onClick={() => void save()}>
+                {form.id ? 'Save' : 'Add session'}
+              </Button>
+            </span>
+          </Tooltip>
         </>
       }
     >
@@ -148,29 +168,14 @@ export function SessionDialog(): React.JSX.Element {
           if (valid) void save()
         }}
       >
-        <Field label="Name" className="col-span-6">
-          <Input autoFocus value={form.name} onChange={(e) => up('name', e.target.value)} placeholder="e.g. core-sw1" />
-        </Field>
-        <Field label="Protocol" className="col-span-2">
-          <SelectMenu
-            aria-label="Protocol"
-            value={form.protocol}
-            onValueChange={setProtocol}
-            options={[
-              { value: 'ssh', label: 'SSH' },
-              { value: 'telnet', label: 'Telnet' },
-              { value: 'raw', label: 'Raw TCP' },
-              { value: 'serial', label: 'Serial console' }
-            ]}
-          />
-        </Field>
         {isSerial ? (
           <Field label="Serial port" className="col-span-4">
             <div className="flex gap-1.5">
               <Input
+                autoFocus
                 list="serial-ports"
                 value={form.host}
-                onChange={(e) => up('host', e.target.value)}
+                onChange={(e) => setHost(e.target.value)}
                 placeholder={ports === null ? 'Scanning…' : ports.length ? 'Pick a port' : 'No ports found: type a path (COM3, /dev/ttyUSB0)'}
                 className="font-mono"
               />
@@ -191,7 +196,7 @@ export function SessionDialog(): React.JSX.Element {
                   <button
                     key={p.path}
                     type="button"
-                    onClick={() => up('host', p.path)}
+                    onClick={() => setHost(p.path)}
                     className={`rounded-md border px-1.5 py-0.5 text-2xs ${form.host === p.path ? 'border-accent text-fg' : 'border-line text-fg-muted hover:text-fg'}`}
                   >
                     <span className="font-mono">{p.path}</span> · {p.label}
@@ -203,13 +208,96 @@ export function SessionDialog(): React.JSX.Element {
         ) : (
           <>
             <Field label="Host" className="col-span-3">
-              <Input value={form.host} onChange={(e) => up('host', e.target.value)} placeholder="10.0.0.1 or hostname" />
+              <Input autoFocus value={form.host} onChange={(e) => setHost(e.target.value)} placeholder="10.0.0.1 or hostname" />
             </Field>
             <Field label="Port" className="col-span-1">
               <Input type="number" value={form.port} onChange={(e) => up('port', Number(e.target.value))} />
             </Field>
           </>
         )}
+        <Field label="Protocol" className="col-span-2">
+          <SelectMenu
+            aria-label="Protocol"
+            value={form.protocol}
+            onValueChange={setProtocol}
+            options={[
+              { value: 'ssh', label: 'SSH' },
+              { value: 'telnet', label: 'Telnet' },
+              { value: 'raw', label: 'Raw TCP' },
+              { value: 'serial', label: 'Serial console' }
+            ]}
+          />
+        </Field>
+        <Field label="Name" className="col-span-3">
+          <Input value={form.name} onChange={(e) => (setNameTouched(true), up('name', e.target.value))} placeholder="e.g. core-sw1" />
+        </Field>
+        <Field label="Platform" className="col-span-3">
+          {/* Auto-detect on top (identified on first connect), then each vendor. */}
+          <SelectMenu
+            aria-label="Platform"
+            value={form.platform}
+            onValueChange={(v) => up('platform', v as SessionInput['platform'])}
+            groups={PLATFORM_GROUPS}
+          />
+        </Field>
+        <Field label="Folder" className="col-span-3">
+          <SelectMenu
+            aria-label="Folder"
+            value={form.folderId ?? ''}
+            onValueChange={(v) => up('folderId', v || null)}
+            options={[
+              { value: '', label: 'None', icon: <Folder className="size-3.5 text-fg-subtle" /> },
+              ...folders.map((f) => ({ value: f.id, label: f.name, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
+            ]}
+          />
+        </Field>
+
+        {!isSerial && (
+        <Field label="Credentials" className="col-span-3">
+          <Select
+            value={newCred ? '__new' : (form.credentialId ?? '')}
+            onChange={(e) => {
+              if (e.target.value === '__new') setNewCred({ name: '', username: form.username, password: '' })
+              else {
+                setNewCred(null)
+                up('credentialId', e.target.value || null)
+              }
+            }}
+          >
+            <option value="">Ask for password on connect</option>
+            {credentials.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.username || 'no user'} · {c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()})
+              </option>
+            ))}
+            <option value="__new" disabled={!!vault?.locked}>
+              + New credential profile…
+            </option>
+          </Select>
+        </Field>
+        )}
+        {!isSerial && !form.credentialId && !newCred && (
+          <Field label="Username" className="col-span-6">
+            <Input value={form.username} onChange={(e) => up('username', e.target.value)} placeholder="e.g. admin" />
+          </Field>
+        )}
+        {!isSerial && newCred && (
+          <div className="col-span-6 grid grid-cols-6 gap-3 border-t border-line pt-3">
+            <Field label="Profile name" className="col-span-6">
+              <Input value={newCred.name} onChange={(e) => setNewCred({ ...newCred, name: e.target.value })} placeholder="e.g. Lab admin" />
+            </Field>
+            <Field label="Username" className="col-span-3">
+              <Input value={newCred.username} onChange={(e) => setNewCred({ ...newCred, username: e.target.value })} />
+            </Field>
+            <Field label="Password" className="col-span-3">
+              <Input type="password" value={newCred.password} onChange={(e) => setNewCred({ ...newCred, password: e.target.value })} />
+            </Field>
+            <p className="col-span-6 text-xs text-fg-subtle">
+              {vault?.mode === 'session' ? 'Kept in memory until Netaira quits (session-only vault).' : 'Encrypted in your vault.'} It never leaves the main process.
+            </p>
+          </div>
+        )}
+
         {isSerial && (
           <div className="col-span-6 grid grid-cols-6 gap-3 border-t border-line pt-3">
             <Field label="Baud rate" className="col-span-3">
@@ -257,9 +345,18 @@ export function SessionDialog(): React.JSX.Element {
                 ]}
               />
             </Field>
-            <p className="col-span-6 text-xs text-fg-subtle">Cisco, Arista and Juniper consoles default to 9600 8N1, no flow control. Send break, Toggle DTR and Toggle RTS are in the command palette.</p>
+            <p className="col-span-6 text-xs text-fg-subtle">Cisco, Arista and Juniper consoles use 9600 8N1, no flow control.</p>
           </div>
         )}
+        <Disclosure
+          className="col-span-6 border-t border-line pt-2"
+          open={advanced}
+          onOpenChange={setAdvanced}
+          summary="Advanced"
+          summaryClassName="text-sm text-fg-muted"
+          contentClassName="-mx-1 px-1"
+        >
+          <div className="grid grid-cols-6 gap-3 pb-1 pt-2">
         <Field label="Tags" className="col-span-3">
           <Input
             value={tagText}
@@ -295,76 +392,8 @@ export function SessionDialog(): React.JSX.Element {
             ))}
           </div>
         </Field>
-        <Field label="Platform" className="col-span-3">
-          {/* Auto-detect on top (identified on first connect), then each vendor. */}
-          <SelectMenu
-            aria-label="Platform"
-            value={form.platform}
-            onValueChange={(v) => up('platform', v as SessionInput['platform'])}
-            groups={PLATFORM_GROUPS}
-          />
-        </Field>
-        <Field label="Folder" className="col-span-3">
-          <SelectMenu
-            aria-label="Folder"
-            value={form.folderId ?? ''}
-            onValueChange={(v) => up('folderId', v || null)}
-            options={[
-              { value: '', label: 'None', icon: <Folder className="size-3.5 text-fg-subtle" /> },
-              ...folders.map((f) => ({ value: f.id, label: f.name, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
-            ]}
-          />
-        </Field>
-
-        {!isSerial && (
-        <Field label="Credentials" className="col-span-6">
-          <Select
-            value={newCred ? '__new' : (form.credentialId ?? '')}
-            onChange={(e) => {
-              if (e.target.value === '__new') setNewCred({ name: '', username: form.username, password: '' })
-              else {
-                setNewCred(null)
-                up('credentialId', e.target.value || null)
-              }
-            }}
-          >
-            <option value="">Ask for password on connect</option>
-            {credentials.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.username || 'no user'} · {c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()})
-              </option>
-            ))}
-            <option value="__new" disabled={!!vault?.locked}>
-              + New credential profile…
-            </option>
-          </Select>
-        </Field>
-        )}
-        {!isSerial && !form.credentialId && !newCred && (
-          <Field label="Username" className="col-span-6">
-            <Input value={form.username} onChange={(e) => up('username', e.target.value)} placeholder="e.g. admin" />
-          </Field>
-        )}
-        {!isSerial && newCred && (
-          <div className="col-span-6 grid grid-cols-6 gap-3 border-t border-line pt-3">
-            <Field label="Profile name" className="col-span-6">
-              <Input value={newCred.name} onChange={(e) => setNewCred({ ...newCred, name: e.target.value })} placeholder="e.g. Lab admin" />
-            </Field>
-            <Field label="Username" className="col-span-3">
-              <Input value={newCred.username} onChange={(e) => setNewCred({ ...newCred, username: e.target.value })} />
-            </Field>
-            <Field label="Password" className="col-span-3">
-              <Input type="password" value={newCred.password} onChange={(e) => setNewCred({ ...newCred, password: e.target.value })} />
-            </Field>
-            <p className="col-span-6 text-xs text-fg-subtle">
-              {vault?.mode === 'session' ? 'Kept in memory until Netaira quits (session-only vault).' : 'Encrypted in your vault.'} It never leaves the main process. Keys, agent and
-              other profiles: Settings → Credentials.
-            </p>
-          </div>
-        )}
-
         {form.protocol === 'ssh' && (
-          <div className="col-span-6 grid grid-cols-6 gap-3 border-t border-line pt-3">
+          <div className="col-span-6 grid grid-cols-6 gap-3">
             <Field label="Jump host" className="col-span-6">
               <Select value={ssh.jump?.[0] ?? ''} onChange={(e) => upSsh('jump', e.target.value ? [e.target.value] : undefined)}>
                 <option value="">None: connect directly</option>
@@ -377,31 +406,27 @@ export function SessionDialog(): React.JSX.Element {
             </Field>
             {(
               [
-                ['useAgent', 'Use my SSH agent', 'OpenSSH agent, Pageant or 1Password; tried before passwords.'],
+                ['useAgent', 'Use my SSH agent', 'Tried before passwords.'],
                 ['agentForward', 'Forward my agent to this device', 'Only to the target, never to jump hosts.'],
-                ['legacyAlgorithms', 'Allow legacy algorithms', 'diffie-hellman-group1, ssh-dss, CBC ciphers, offered after modern ones. Needed by old IOS images.']
+                ['legacyAlgorithms', 'Allow legacy algorithms', 'For old IOS images: group1 key exchange, ssh-dss, CBC ciphers.']
               ] as const
             ).map(([k, label, hint]) => (
-              <label key={k} className="col-span-6 flex items-start gap-2 text-sm text-fg-muted">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-[var(--c-accent)]"
-                  checked={k === 'legacyAlgorithms' ? ssh.legacyAlgorithms !== false : !!ssh[k]}
-                  onChange={(e) => upSsh(k, e.target.checked)}
-                />
-                <span>
+              // TODO(batch1): the design Checkbox; the switch is the nearest control today.
+              <div key={k} className="col-span-6 flex items-start justify-between gap-3">
+                <span className="text-sm text-fg">
                   {label}
                   <span className="block text-xs text-fg-subtle">{hint}</span>
                 </span>
-              </label>
+                <Toggle label={label} checked={k === 'legacyAlgorithms' ? ssh.legacyAlgorithms !== false : !!ssh[k]} onChange={(v) => upSsh(k, v)} />
+              </div>
             ))}
             <ForwardsEditor strict={fwdStrict} value={ssh.forwards ?? []} onChange={(v) => upSsh('forwards', v.length ? v : undefined)} />
           </div>
         )}
-        <label className="col-span-6 flex items-center gap-2 text-sm text-fg-muted">
-          <input type="checkbox" className="accent-[var(--c-accent)]" checked={form.logToFile} onChange={(e) => up('logToFile', e.target.checked)} />
-          Log session output to a file
-        </label>
+        <div className="col-span-6 flex items-center justify-between gap-3">
+          <span className="text-sm text-fg">Log output to a file</span>
+          <Toggle label="Log output to a file" checked={form.logToFile} onChange={(v) => up('logToFile', v)} />
+        </div>
         <Field label="Notes" className="col-span-6">
           <textarea
             value={form.notes}
@@ -410,6 +435,8 @@ export function SessionDialog(): React.JSX.Element {
             className="w-full resize-none rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-fg focus:border-accent/60 focus:outline-none"
           />
         </Field>
+          </div>
+        </Disclosure>
         <button type="submit" hidden />
       </form>
     </Dialog>

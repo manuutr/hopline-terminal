@@ -14,7 +14,7 @@ export function TrustRows({ form, up }: { form: Settings; up: <K extends keyof S
   const max = locks.runMaxTokenBudget
   return (
     <>
-      <Row k="aiRunTokenBudget" label="Run budget" hint={`Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit.${max ? ` The team policy allows at most ${max.toLocaleString('en-US')}.` : ''}`}>
+      <Row k="aiRunTokenBudget" label="Run budget" hint={`All model turns of one question together; output counts 5×.${max ? ` The team policy allows at most ${max.toLocaleString('en-US')}.` : ''}`}>
         <div className="flex items-center gap-2">
           <Input
             type="number"
@@ -29,7 +29,7 @@ export function TrustRows({ form, up }: { form: Settings; up: <K extends keyof S
           {max && <Managed what="Maximum run budget" />}
         </div>
       </Row>
-      <Row k="egressLog" label="Log what leaves" hint="Keep every request sent to a model, exactly as sent (redacted), encrypted on this machine. The oldest are removed past 64 MB.">
+      <Row k="egressLog" label="Log what leaves" hint="Every request exactly as sent (redacted), encrypted on this machine. The oldest go past 64 MB.">
         <div className="flex items-center gap-2">
           <Toggle label="Log what leaves this machine" checked={form.egressLog} disabled={locks.egressLogRequired} onChange={(v) => up('egressLog', v)} />
           {locks.egressLogRequired && <Managed what="The log" />}
