@@ -84,7 +84,7 @@ test('menu bar: a command runs through the same gate as its key; disabled items 
   await openTop(page, 'View')
   await expect(cmd(page, 'palette.open')).toContainText(/Ctrl\+Shift\+K|⌘K/)
   await cmd(page, 'palette.open').click()
-  await expect(page.getByRole('dialog').getByPlaceholder(/Connect to a session/)).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Command palette' })).toBeVisible()
   await page.keyboard.press('Escape')
   // With a tab, they are enabled; Session › Duplicate tab opens a second tab of the session.
   await hop.connect('core-sw1')

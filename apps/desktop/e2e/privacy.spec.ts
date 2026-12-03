@@ -34,7 +34,7 @@ test.describe('first-run privacy screen', () => {
       // Phase 6: on a first run it leads the onboarding steps (no modal on top). It is "before you
       // start", not a numbered step: the three steps are "of 3" whether or not it was shown (review P2).
       const steps = page.locator('[data-first-run]')
-      await expect(steps).toContainText('Before you start')
+      await expect(steps).toContainText('Step 1 of 3')
       const dlg = steps.locator('[data-step="privacy"]')
       await expect(dlg).toContainText('What leaves this machine')
       await expect(page.getByRole('dialog', { name: 'What leaves this machine' })).toHaveCount(0)
@@ -51,14 +51,14 @@ test.describe('first-run privacy screen', () => {
       await dlg.getByRole('switch', { name: 'Check for updates' }).click()
       await expect(dlg.getByTestId('privacy-summary')).toHaveText('Update checks: off · Crash reports: off.')
       await dlg.getByTestId('privacy-continue').click()
-      // Answered: the import step is current, the privacy step is ticked.
-      await expect(steps).toContainText('Step 1 of 3')
+      // Answered: the connect step is current, the privacy step is ticked.
+      await expect(steps).toContainText('Step 2 of 3')
       await expect(dlg.getByTestId('privacy-continue')).toHaveCount(0)
       await expect.poll(() => page.evaluate(() => window.netaira.settings.get())).toMatchObject({ privacyReviewed: true, updateAutoCheck: false, crashReports: false })
       await app.close()
       ;({ app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } }))
       await expect(page.getByRole('dialog', { name: 'What leaves this machine' })).toHaveCount(0)
-      await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+      await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
       await app.close()
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -82,9 +82,9 @@ test.describe('first-run privacy screen', () => {
       expect(fold.continueBottom).toBeLessThanOrEqual(fold.h)
       expect(fold.crashBottom).toBeLessThanOrEqual(fold.h)
       expect(fold.stepsTop).toBeLessThan(fold.listTop)
-      // After Continue the steps stay where they are (no jump) and count 1 of 3.
+      // After Continue the steps stay where they are (no jump) and count 2 of 3.
       await page.getByTestId('privacy-continue').click()
-      await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+      await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
       await app.close()
     } finally {
       rmSync(dir, { recursive: true, force: true })

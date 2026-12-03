@@ -6,6 +6,7 @@ import { useShortcutMap } from '../../lib/actions'
 import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
 import { startTour } from './tour'
+import { MeetAiraCard } from './MeetAira'
 
 /** Progress as one pip per item; a pip fills as its item is done (colour fades, never loops). */
 export function Pips({ done, total, className }: { done: number; total: number; className?: string }): React.JSX.Element {
@@ -43,8 +44,11 @@ export function Checklist(): React.JSX.Element | null {
       return () => clearTimeout(timer)
     }
   }, [done, total, loaded, dismiss])
-  if (!loaded || !state.stepsDone || state.checklistDismissed) return null
+  if (!loaded || !state.stepsDone) return null
+  if (state.checklistDismissed) return <MeetAiraCard />
   return (
+    <>
+    <MeetAiraCard />
     <section aria-label="Getting started" data-checklist className={cn('@container/checklist m-2 shrink-0 rounded-lg border border-line bg-raised p-1', done === total && 'animate-evidence-in')}>
       <div className="flex h-7 items-center gap-0.5">
         <button
@@ -99,6 +103,7 @@ export function Checklist(): React.JSX.Element | null {
         </ul>
       )}
     </section>
+    </>
   )
 }
 

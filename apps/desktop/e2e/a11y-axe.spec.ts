@@ -199,22 +199,19 @@ test('axe: fleet scope and run', async ({ hop }) => {
   await expect(view.getByTestId('fleet-status')).not.toHaveAttribute('data-status', 'running', { timeout: 30_000 })
 })
 
-test('axe: first-run steps (privacy, import, add host, connect)', async () => {
+test('axe: first-run steps (privacy, connect, meet Aira)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
   try {
     const steps = page.locator('[data-first-run]')
-    await expect(steps).toContainText('Before you start')
+    await expect(steps).toContainText('Step 1 of 3')
     await axeCheck(page, 'first run: privacy')
     await steps.getByTestId('privacy-continue').click()
-    await expect(steps).toContainText('Step 1 of 3')
-    await axeCheck(page, 'first run: import')
-    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 2 of 3')
-    await axeCheck(page, 'first run: add host')
+    await axeCheck(page, 'first run: connect')
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 3 of 3')
-    await axeCheck(page, 'first run: connect')
+    await axeCheck(page, 'first run: meet Aira')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

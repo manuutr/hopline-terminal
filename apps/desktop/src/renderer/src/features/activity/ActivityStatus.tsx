@@ -8,6 +8,7 @@ import type { Glyph } from '../../lib/layout'
 import { ago } from '../../lib/time'
 import { StatusGlyph } from '../layout/StatusGlyph'
 import { jumpTo } from './jump'
+import { showOverview } from '../workspace/store'
 import { clearAllFinished, openActivity, useActivity, useActivityList } from './store'
 
 const GLYPH: Partial<Record<ActivityItem['kind'], Glyph>> = {
@@ -91,7 +92,13 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
         }}
       >
         {rows.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-fg-muted">Nothing needs you.</p>
+          // One line, one action (empty states everywhere): where to look instead.
+          <div data-empty-state="" className="flex items-center gap-2 px-2 py-1.5">
+            <p className="flex-1 text-sm text-fg-muted">Nothing needs you.</p>
+            <Button size="sm" onClick={() => (openActivity(false), showOverview())}>
+              Session overview
+            </Button>
+          </div>
         ) : (
           <div {...roving.listProps} aria-label="Activity" className="flex max-h-[min(420px,60vh)] flex-col overflow-y-auto">
             {groups.map((g) => (

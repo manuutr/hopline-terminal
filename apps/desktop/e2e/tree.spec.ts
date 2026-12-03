@@ -42,7 +42,7 @@ test('quick connect from the palette reaches the simulator, then "Save as sessio
   const { page } = hop
   const target = `admin@127.0.0.1:${hop.sims.ios.port}`
   await page.keyboard.press(`${MOD}+K`)
-  await page.getByPlaceholder(/Connect to a session/).fill(target)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill(target)
   await expect(page.getByRole('option', { name: new RegExp(`Connect to.*${target.replace(/\./g, '\\.')}`) })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
   await login(hop)
