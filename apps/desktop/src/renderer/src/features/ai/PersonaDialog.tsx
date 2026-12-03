@@ -1,7 +1,7 @@
 import { ImageUp, LayoutGrid } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { BUILTIN_AVATARS, isBuiltinPersona, PERSONA_LIMITS, personaProblem, type Persona } from '@shared/persona'
-import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../../design'
+import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
 import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
@@ -65,9 +65,15 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
       </Button>
       <span className="mr-auto" />
       <Button variant="ghost" onClick={onDone}>Cancel</Button>
-      <Button variant="primary" data-testid="persona-save" disabled={busy || !name.trim()} onClick={() => void submit()}>
-        {editing ? 'Save' : 'Create'} <Kbd keys={isMac ? 'Meta+Enter' : 'Ctrl+Enter'} />
-      </Button>
+      {/* F02: say why it is disabled. TODO(batch1): the Button's disabledReason prop. */}
+      <Tooltip label="Enter a name" disabled={busy || !!name.trim()}>
+        <span className="inline-flex">
+          <Button variant="primary" data-testid="persona-save" disabled={busy || !name.trim()} aria-describedby={!name.trim() ? 'persona-save-why' : undefined} onClick={() => void submit()}>
+            {editing ? 'Save' : 'Create'} <Kbd keys={isMac ? 'Meta+Enter' : 'Ctrl+Enter'} />
+          </Button>
+        </span>
+      </Tooltip>
+      {!name.trim() && <span id="persona-save-why" className="sr-only">Enter a name</span>}
     </>
   )
 

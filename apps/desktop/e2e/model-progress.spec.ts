@@ -76,10 +76,10 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     writeFileSync(consent, 'approved in fixture')
     await setup.getByRole('button', { name: 'Use ChatGPT' }).click()
 
-    // The chip and the composer pill name the model, never just the provider; one click opens the menu.
-    const chip = page.getByTestId('ai-provider')
+    // The composer pill names the model, never just the provider; one click opens the menu. It is
+    // the only model control (UX audit F18: the header shows the mode, not the model).
     const pill = page.getByTestId('model-pill')
-    await expect(chip).toHaveText('Default model')
+    await expect(page.getByTestId('ai-provider')).toHaveCount(0)
     await expect(pill).toHaveText('Default model')
     await pill.click()
     const menu = page.getByRole('dialog', { name: 'Switch model' })
@@ -96,9 +96,8 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await find.press('Enter')
     await expect(menu).toHaveCount(0)
     await expect(pill).toHaveText('gpt-6.2-sol')
-    await expect(chip).toHaveText('gpt-6.2-sol')
-    // Effort sits at the bottom of the same menu; the header chip opens it too.
-    await chip.click()
+    // Effort sits at the bottom of the same menu.
+    await pill.click()
     await menu.getByRole('radio', { name: 'Low' }).click()
     await expect(pill).toHaveText('gpt-6.2-sol · Low')
     expect((await page.evaluate(() => window.netaira.settings.get())).aiEffort?.chatgpt).toBe('low')
@@ -135,7 +134,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await expect(thinking).toContainText('Reading the interface table')
 
     // Local only: the picker offers nothing for a refused provider and says why.
-    await chip.click()
+    await pill.click()
     await menu.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await settings.getByTestId('settings-search').fill('keep the assistant')
@@ -148,7 +147,7 @@ test('ChatGPT: pick the model and effort, watch the thinking stream, see the mod
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('local-only-status')).toHaveText('Local only')
     // The panel falls back to Connect a model (ChatGPT off), so the picker is gone, and main lists nothing.
-    await expect(chip).toHaveCount(0)
+    await expect(pill).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'ChatGPT' })).toBeDisabled()
     await expect(page.evaluate(() => window.netaira.ai.models('chatgpt'))).resolves.toMatchObject({ source: 'curated', note: expect.stringMatching(/^Local only/) })
   } finally {

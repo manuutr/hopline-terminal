@@ -73,3 +73,26 @@ export function normalizeEndpoint(endpoint: string): string {
   if (!e || /^[a-z][a-z0-9+.-]*:\/\//i.test(e)) return e
   return `http://${e}`
 }
+
+/**
+ * A model the Ollama server does not have (UX audit F17): one sentence for the cause, one for the
+ * fix. The renderer reads the model back from this text (`missingOllamaModel`) to offer the pull
+ * command and the model menu. Only a valid model id is ever named, so the command built from it is
+ * safe to paste into a shell.
+ */
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/
+const MISSING_RE = /^([A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}) isn't on your Ollama server\. /
+
+export function missingModelMessage(model: string | null | undefined): string {
+  if (!model || !MODEL_ID.test(model)) return `The model isn't on your Ollama server. Pull it with "ollama pull" or choose another model.`
+  return `${model} isn't on your Ollama server. Pull it with "ollama pull ${model}" or choose another model.`
+}
+
+/** The model named by `missingModelMessage`, or null for any other text. */
+export function missingOllamaModel(text: string): string | null {
+  const m = MISSING_RE.exec(text)?.[1]
+  return m && MODEL_ID.test(m) ? m : null
+}
+
+/** The command that fetches a model, for the clipboard. */
+export const ollamaPullCommand = (model: string): string => `ollama pull ${model}`

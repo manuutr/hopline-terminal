@@ -26,7 +26,9 @@ test('CLI excerpts honor read-only and stage only the reviewed line', async ({ h
   await expect(send).toBeDisabled()
   await page.getByRole('button', { name: 'Copy code' }).click()
   await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
+  // Loosening read-only asks first (UX audit F01), in a popover anchored to the switch.
   await page.getByTestId('ai-readonly').click()
+  await page.getByTestId('read-only-confirm').getByRole('button', { name: 'Allow changes' }).click()
   await page.getByRole('combobox', { name: 'CLI line to insert' }).selectOption('1')
   await send.click()
   const confirm = page.getByRole('dialog', { name: 'Insert into core-sw1?' })

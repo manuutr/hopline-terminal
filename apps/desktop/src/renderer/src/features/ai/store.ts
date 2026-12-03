@@ -8,6 +8,7 @@ import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
 import { explainDisplay } from './status'
 import { foldedSteps } from './fold'
 import { wireImage, type DraftImage } from './images'
+import { toast } from '../../lib/notify'
 
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
@@ -126,7 +127,15 @@ interface AiState {
   /** Send every question that waited for a provider (called when one gets connected). */
   flushWaiting: () => void
   cancel: (tabId: string) => void
+  /** Forget the conversation now, here and in main (no undo). */
   reset: (tabId: string) => void
+  /**
+   * New conversation with an undo (UX audit F16): the thread is hidden at once and kept, whole, for
+   * CLEAR_UNDO_MS; main forgets it only when that time is up or before this tab's next run.
+   */
+  clear: (tabId: string) => void
+  /** Bring back the thread `clear` hid, on the same tab and device only. False when it can't. */
+  undoClear: (tabId: string) => boolean
   /**
    * `ack`: the hostname typed for a disruptive proposal (main checks it; a mismatch keeps it
    * pending). `lines`: the ticked line indexes (main re-checks the subset).
@@ -163,6 +172,26 @@ function expire(entries: Entry[], why: keyof typeof CLOSED_TEXT, id?: string): E
   return entries.map((e) => (e.kind === 'proposal' && e.state === 'pending' && (id === undefined || e.id === id) ? { ...e, state: 'expired', closed: CLOSED_TEXT[why] } : e))
 }
 
+/** How long "Conversation cleared" offers Undo. */
+export const CLEAR_UNDO_MS = 8000
+
+/**
+ * Threads hidden by `clear`, by tab, with the session the tab showed: Undo restores to that tab
+ * only, and only while it still shows the same device (never into another device's conversation).
+ */
+const cleared = new Map<string, { thread: Thread; sessionId: string | undefined }>()
+const clearToastId = (tabId: string) => `ai-clear:${tabId}`
+
+/** Make a pending clear final: main forgets the conversation. Awaited before this tab's next run. */
+export async function commitClear(tabId: string): Promise<void> {
+  if (!cleared.delete(tabId)) return
+  toast.dismiss(clearToastId(tabId))
+  await window.netaira.agent.reset(tabId)
+}
+
+/** A clear waits for its undo window on this tab (tests, and the panel's Undo). */
+export const clearPending = (tabId: string): boolean => cleared.has(tabId)
+
 /** Reasoning text kept per answer in the panel (main caps it per turn too; a long run has many turns). */
 export const MAX_PANEL_THINKING = 200_000
 
@@ -173,6 +202,9 @@ export const useAi = create<AiState>((set, get) => {
   /** Start a run whose user entry is already shown. */
   const run = async (tabId: string, prompt: string, selection?: string, opts?: AskOptions) => {
     try {
+      // A cleared conversation is forgotten in main before the next question reaches it (only then
+      // is there anything to wait for: the usual path stays synchronous up to the IPC call).
+      if (cleared.has(tabId)) await commitClear(tabId)
       markChecklist('assistant')
       const { runId } = await window.netaira.agent.run({ tabId, prompt, selection, ...(opts?.summon ? { summon: true } : {}), ...(opts?.images?.length ? { images: opts.images.map(wireImage) } : {}) })
       // Events may already have arrived (or the run may already be done): only fill in a still-pending id.
@@ -233,8 +265,44 @@ export const useAi = create<AiState>((set, get) => {
     },
 
     reset: (tabId) => {
+      cleared.delete(tabId)
+      toast.dismiss(clearToastId(tabId))
       void window.netaira.agent.reset(tabId)
       patch(tabId, () => ({ entries: [] }))
+    },
+
+    clear: (tabId) => {
+      const t = get().byTab[tabId]
+      if (!t || t.runId || !t.entries.length) return
+      // An earlier clear on this tab is final now: one undo at a time, for the latest clear.
+      if (cleared.has(tabId)) void commitClear(tabId)
+      const sessionId = useUi.getState().tabs.find((x) => x.tabId === tabId)?.sessionId
+      cleared.set(tabId, { thread: t, sessionId })
+      set((s) => ({ byTab: { ...s.byTab, [tabId]: { entries: [] } } }))
+      toast('Conversation cleared', {
+        id: clearToastId(tabId),
+        duration: CLEAR_UNDO_MS,
+        action: { label: 'Undo', onClick: () => void get().undoClear(tabId) },
+        // The toast's own end makes it final (its timer pauses while hovered, so this never runs early).
+        onAutoClose: () => void commitClear(tabId),
+        onDismiss: () => void commitClear(tabId)
+      })
+    },
+
+    undoClear: (tabId) => {
+      const kept = cleared.get(tabId)
+      if (!kept) return false
+      cleared.delete(tabId)
+      toast.dismiss(clearToastId(tabId))
+      const tab = useUi.getState().tabs.find((x) => x.tabId === tabId)
+      const cur = get().byTab[tabId]
+      // The tab is gone, shows another device, or has a new conversation: nothing to restore into.
+      if (!tab || tab.sessionId !== kept.sessionId || cur?.runId || cur?.entries.length) {
+        void window.netaira.agent.reset(tabId)
+        return false
+      }
+      set((s) => ({ byTab: { ...s.byTab, [tabId]: kept.thread } }))
+      return true
     },
 
     act: (proposalId, action) => window.netaira.agent.change(proposalId, action),
@@ -259,6 +327,7 @@ export const useAi = create<AiState>((set, get) => {
     runSuggestion: async (tabId, entryId, suggestionId) => {
       const cur = get().byTab[tabId]
       if (cur?.runId) return
+      if (cleared.has(tabId)) await commitClear(tabId)
       patch(tabId, (t) => ({
         ...t,
         runId: 'pending',
@@ -279,6 +348,8 @@ export const useAi = create<AiState>((set, get) => {
     apply: (e) => {
       const tabId = e.tabId
       if (!tabId) return
+      // A run main started on its own on a cleared tab: the clear is final (no undo into a live run).
+      if (e.type !== 'change' && cleared.has(tabId)) void commitClear(tabId)
       // The agent drives this tab from its first step or card until the run is done: the terminal
       // must not adopt its echoed commands as the user's line (autocomplete, "@ai").
       if (e.type === 'step' || e.type === 'proposal') {
@@ -302,7 +373,11 @@ export const useAi = create<AiState>((set, get) => {
       if (e.type === 'change') {
         // May arrive after the run ended (a confirm from the card): it never marks a run active.
         const { type: _t, runId: _r, tabId: _tab, proposalId, ...u } = e
-        patch(tabId, (t) => ({ ...t, entries: t.entries.map((x) => (x.kind === 'proposal' && x.id === proposalId ? { ...x, state: x.state === 'pending' ? 'approved' : x.state, change: u } : x)) }))
+        const withChange = (t: Thread): Thread => ({ ...t, entries: t.entries.map((x) => (x.kind === 'proposal' && x.id === proposalId ? { ...x, state: x.state === 'pending' ? 'approved' : x.state, change: u } : x)) })
+        patch(tabId, withChange)
+        // A cleared thread keeps its change cards current, so Undo brings back what is true now.
+        const kept = cleared.get(tabId)
+        if (kept) kept.thread = withChange(kept.thread)
         return
       }
       patch(tabId, (t0) => {
@@ -397,6 +472,8 @@ export function wireAgentEvents(): void {
   // A provider just got connected (panel card or Settings): send the questions that waited for it.
   useUi.subscribe((s, prev) => {
     if (s.settings?.aiConfigured && !prev.settings?.aiConfigured) useAi.getState().flushWaiting()
+    // A closed tab can't be restored into: its pending clear is final.
+    if (s.tabs !== prev.tabs) for (const tabId of cleared.keys()) if (!s.tabs.some((t) => t.tabId === tabId)) void commitClear(tabId)
   })
   // "@ai" from the terminal and "Explain this output". Wired here, not in the panel, so they work while it is collapsed.
   window.addEventListener('netaira:explain', (ev) => {

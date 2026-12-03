@@ -31,11 +31,17 @@ export const LiveStatus = memo(function LiveStatus({
   since,
   hint,
   onStop,
+  frozenAt,
+  link,
   className,
   testId = 'ai-status'
 }: {
   verb: string
   since: number
+  /** Stop the timer at this time (the run waits for the engineer, not for the model or device). */
+  frozenAt?: number
+  /** A link after the verb ("Show card"), for a status that points at something in the thread. */
+  link?: { label: string; onClick: () => void }
   /** A key hint ("Esc to stop"), shown when the surface binds that key. */
   hint?: string
   /** A Stop button, for surfaces without a key to stop. */
@@ -46,12 +52,25 @@ export const LiveStatus = memo(function LiveStatus({
   return (
     <div data-testid={testId} className={cn('flex h-7 min-w-0 items-center gap-2 text-xs text-fg-muted', className)}>
       <LiveDot />
+      {/* The live region stays put (a replaced region is often not announced); the verb inside it
+          is keyed, so each phase fades in over the last one instead of a hard swap. */}
       <span role="status" className="min-w-0 truncate" title={verb}>
-        {verb}
+        <span key={verb} className="animate-fade-in">
+          {verb}
+        </span>
       </span>
+      {link && (
+        <button
+          type="button"
+          onClick={link.onClick}
+          className="shrink-0 rounded-sm text-accent underline-offset-2 hover:underline focus-visible:outline-ring"
+        >
+          {link.label}
+        </button>
+      )}
       <span aria-hidden className="flex shrink-0 items-center gap-2 text-fg-subtle">
         <span>·</span>
-        <Elapsed since={since} />
+        <Elapsed since={since} until={frozenAt} live={frozenAt === undefined} />
         {hint && (
           <>
             <span>·</span>

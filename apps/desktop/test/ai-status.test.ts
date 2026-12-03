@@ -36,9 +36,9 @@ describe('liveVerb (status line, LIVENESS-AI.md feature 11)', () => {
     expect(liveVerb([user(), step('show clock', 'ok', 'read'), said('BGP is')], 'R1')).toBe('Writing the answer')
   })
   it('waits for the user on a pending card or an applied change', () => {
-    expect(liveVerb([user(), card('pending')], 'R1')).toBe('Waiting for approval')
-    expect(liveVerb([user(), card('approved', true)], 'R1')).toBe('Waiting for confirm or roll back')
-    expect(liveVerb([user(), card('pending'), step('show clock', 'running', 'read')], 'R1')).toBe('Waiting for approval')
+    expect(liveVerb([user(), card('pending')], 'R1')).toBe('Waiting for your approval')
+    expect(liveVerb([user(), card('approved', true)], 'R1')).toBe('Waiting for you to confirm or roll back')
+    expect(liveVerb([user(), card('pending'), step('show clock', 'running', 'read')], 'R1')).toBe('Waiting for your approval')
   })
 })
 

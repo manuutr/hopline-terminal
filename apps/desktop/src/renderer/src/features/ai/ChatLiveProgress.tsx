@@ -58,7 +58,8 @@ export function ChatLiveProgress({
   const thinking = phase !== WRITING
   return (
     <div className="space-y-2" data-testid={testId}>
-      {model && (run.thinking || phase === 'Thinking') && <ThinkingBlock text={run.thinking} live={thinking} />}
+      {/* F19: the status line is the one run status; a Thinking block appears only with reasoning to show. */}
+      {model && run.thinking && <ThinkingBlock text={run.thinking} live={thinking} />}
       <LiveStatus verb={quiet !== null && model ? silenceText(providerName(provider ?? ''), quiet) : phase} since={since} hint={hint} />
     </div>
   )

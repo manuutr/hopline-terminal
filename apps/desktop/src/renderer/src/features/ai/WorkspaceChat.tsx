@@ -10,6 +10,8 @@ import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
 import { Markdown } from './Markdown'
 import { usePersonas } from './personas'
+import { ModelPill } from './ModelMenu'
+import { staggerIn } from './motion'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
@@ -64,6 +66,7 @@ export function PendingDeviceCheck({ tab, platformKnown, busy }: { tab: Tab; pla
 export function WorkspaceChat() {
   const { turns, draft, pendingId, waitingForModel, focusRequest, resetting, setupRequest } = useWorkspaceChat()
   const configured = useUi((s) => !!s.settings?.aiConfigured)
+  const settings = useUi((s) => s.settings)
   const sessions = useUi((s) => s.sessions)
   const aiOpen = useUi((s) => s.aiOpen)
   const persona = usePersonas().active
@@ -87,24 +90,24 @@ export function WorkspaceChat() {
     <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto py-3', AI_INSET)}>
       {!turns.length && <div className="space-y-3 pt-1">
         <h2 className="text-base font-medium text-fg">What are you troubleshooting?</h2>
-        <p className="text-xs leading-relaxed text-fg-muted">Describe a symptom, ask which device to check, or drop a packet capture here.</p>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={suggestionChip} onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
+          <button type="button" className={cn(suggestionChip, 'animate-evidence-in')} style={staggerIn(0)} onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device
           </button>
-          <button type="button" className={suggestionChip} onClick={() => startWith(example ? 'Which read-only checks should I run on ' + example.name + ' for an interface problem, and what does each one tell me?' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
+          <button type="button" className={cn(suggestionChip, 'animate-evidence-in')} style={staggerIn(1)} onClick={() => startWith(example ? 'Which read-only checks should I run on ' + example.name + ' for an interface problem, and what does each one tell me?' : 'Help me narrow down intermittent packet loss. What should I check first?')}>
             <ListChecks aria-hidden className="size-3.5 shrink-0" />{example ? 'Plan interface checks for ' + example.name : 'Narrow down packet loss'}
           </button>
-          <button type="button" className={suggestionChip} onClick={() => startWith('An OSPF neighbor is stuck in EXSTART. What usually causes that, and how do I confirm it?')}>
+          <button type="button" className={cn(suggestionChip, 'animate-evidence-in')} style={staggerIn(2)} onClick={() => startWith('An OSPF neighbor is stuck in EXSTART. What usually causes that, and how do I confirm it?')}>
             <BookOpen aria-hidden className="size-3.5 shrink-0" />Explain a protocol problem
           </button>
         </div>
       </div>}
-      {turns.map((turn) => <div key={turn.id} className="min-w-0 space-y-2 border-t border-line pt-3 first:border-0 first:pt-0">
+      {turns.map((turn) => <div key={turn.id} className="min-w-0 space-y-2 border-t border-line pt-3 animate-evidence-in first:border-0 first:pt-0">
         <div className="text-2xs font-medium text-fg-subtle">You</div>
         <p className="selectable whitespace-pre-wrap break-words text-sm text-fg">{turn.question}</p>
-        {turn.reply && <div className="space-y-2 pt-1">
-          <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{turn.persona?.name ?? persona.name}</div>
+        {turn.reply && <div className="space-y-2 pt-1 animate-evidence-in">
+          {/* The header names the persona; a reply names it only when another persona gave it. */}
+          {turn.persona && turn.persona.name !== persona.name && <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{turn.persona.name}</div>}
           <Markdown text={turn.reply.text} />
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
@@ -134,6 +137,8 @@ export function WorkspaceChat() {
             <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || resetting}><ArrowUp /></Button>}
         </form>
         {!configured && <Button variant="ghost" size="sm" onClick={() => setModelSetup(true)}><MessageSquare />Connect a model</Button>}
+        {/* F18: the composer is the one place to pick the model, here as in a device conversation. */}
+        {configured && settings && <div className="flex min-w-0 items-center"><ModelPill settings={settings} /></div>}
       </>}
     </div>
   </section>

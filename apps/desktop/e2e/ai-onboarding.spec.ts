@@ -36,7 +36,7 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await expect(page.getByPlaceholder(/Ask about core-sw1/)).toBeVisible()
   await expect(page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)).toBeVisible()
   await expect(page.getByTestId('ai-waiting')).toHaveCount(0)
-  await expect(page.getByTestId('ai-provider')).toHaveText('Opus 5.5')
+  await expect(page.getByTestId('model-pill')).toHaveText('Opus 5.5')
 
   // The window only ever learns "configured" and the last 4 characters.
   const s = await page.evaluate(() => window.netaira.settings.get())
@@ -47,6 +47,13 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   expect(posts.some((r) => JSON.stringify(r.body).includes('why is bgp to 10.0.0.2 down?'))).toBe(true)
   expect(posts.every((r) => r.headers['authorization'] === `Bearer ${GOOD_KEY}` || r.headers['x-api-key'] === GOOD_KEY || /bad|nocredit/.test(String(r.headers['authorization'])))).toBe(true)
 
+  // New conversation can be undone from its toast (UX audit F16): the answer comes back as it was.
+  const answer = page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await expect(answer).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(answer).toBeVisible()
+
   // First-run card: dismissible, and stays dismissed.
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(page.getByTestId('ai-intro')).toBeVisible()
@@ -56,7 +63,7 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
 
   // Settings → Assistant shows the saved key by its last 4 and tests the stored key.
   // The provider chip opens the model picker; its last button opens Settings.
-  await page.getByTestId('ai-provider').click()
+  await page.getByTestId('model-pill').click()
   await page.getByRole('button', { name: 'Assistant settings' }).click()
   const dlg = page.getByRole('dialog', { name: 'Settings' })
   await expect(dlg.getByTestId('api-key-saved')).toHaveText('Saved · ••••wxyz')
@@ -87,7 +94,7 @@ test('local model (Ollama): discover models, connect, and a run with a local out
   await setup.getByRole('button', { name: 'Connect' }).click()
   const composer = page.getByPlaceholder(/Ask about core-sw1/)
   await expect(composer).toBeVisible()
-  await expect(page.getByTestId('ai-provider')).toHaveText('qwen3:8b')
+  await expect(page.getByTestId('model-pill')).toHaveText('qwen3:8b')
   // The server is shown once, in the trust bar under the header (review P1-7).
   await expect(page.getByTestId('ai-destination-label')).toHaveText(/^Ollama · 127\.0\.0\.1:\d+$/)
 
@@ -178,7 +185,7 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await page.getByTestId('ai-thinking').getByRole('button', { name: 'Thinking' }).click()
     await expect(page.getByTestId('ai-thinking')).toContainText('Reading the interface state.')
 
-    await page.getByTestId('ai-provider').click()
+    await page.getByTestId('model-pill').click()
     await page.getByRole('button', { name: 'Assistant settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByTestId('api-key-saved')).toContainText('ndor')

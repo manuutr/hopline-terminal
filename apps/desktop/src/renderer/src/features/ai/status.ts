@@ -1,4 +1,4 @@
-import type { StepStatus } from '@shared/types'
+import { ANTHROPIC_MODELS, type StepStatus } from '@shared/types'
 import type { Entry } from './store'
 import { waitingForDecision } from './fold'
 import { elapsed } from '../../lib/time'
@@ -27,7 +27,7 @@ export function nextPhase(prev: PhaseClock, phase: string, runAt: number, now: n
 export function liveVerb(entries: readonly Entry[], device?: string): string {
   if (waitingForDecision(entries)) {
     const card = entries.findLast((e) => e.kind === 'proposal')
-    return card?.kind === 'proposal' && card.state !== 'pending' ? 'Waiting for confirm or roll back' : 'Waiting for approval'
+    return card?.kind === 'proposal' && card.state !== 'pending' ? WAITING_CONFIRM : WAITING_APPROVAL
   }
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!
@@ -37,6 +37,24 @@ export function liveVerb(entries: readonly Entry[], device?: string): string {
   const last = entries.at(-1)
   if (last?.kind === 'assistant' && last.text) return 'Writing the answer'
   return 'Thinking'
+}
+
+/** The status line while a card waits for the engineer: its timer stops, and a link goes to the card (F19). */
+export const WAITING_APPROVAL = 'Waiting for your approval'
+export const WAITING_CONFIRM = 'Waiting for you to confirm or roll back'
+export const isWaitingVerb = (verb: string): boolean => verb === WAITING_APPROVAL || verb === WAITING_CONFIRM
+
+/**
+ * The one display name of a model (UX audit F18): the composer pill and the answer footer say the
+ * same thing. Anthropic ids get their registry label without "Claude" ("Opus 5.5"); every other
+ * provider's model is named by its id, as its own tools name it ("gpt-6.2-sol", "qwen3:8b").
+ */
+export function modelDisplayName(provider: string | undefined, id: string): string {
+  if (provider === 'anthropic' || (!provider && id.startsWith('claude-'))) {
+    const label = ANTHROPIC_MODELS.find((m) => m.id === id)?.label
+    if (label) return label.replace(/^Claude /, '')
+  }
+  return id
 }
 
 /** Elapsed run time ("4.2s", "1m 05s"): the app's one duration format (lib/time.ts). */
@@ -78,10 +96,10 @@ export const startsOpen = (status: StepStatus): boolean => status === 'blocked' 
  * The model is the one the provider reported, else the one selected ("default model" for a
  * subscription left on its default); the effort only when one was chosen.
  */
-export function runSummary(ms: number, steps: number, model?: { model: string; effort?: string }): string {
+export function runSummary(ms: number, steps: number, model?: { provider?: string; model: string; effort?: string }): string {
   const parts = [`Answered in ${fmtElapsed(ms)}`]
   if (steps) parts.push(`${steps} step${steps === 1 ? '' : 's'}`)
-  if (model) parts.push(model.model || 'default model')
+  if (model) parts.push(model.model ? modelDisplayName(model.provider, model.model) : 'default model')
   if (model?.effort) parts.push(model.effort)
   return parts.join(' · ')
 }

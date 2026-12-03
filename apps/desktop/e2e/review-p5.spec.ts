@@ -57,7 +57,7 @@ async function headerWhole(page: Page): Promise<void> {
   await expect(dest).toHaveCount(1)
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
-  await notTruncated(page.getByTestId('ai-provider').locator('span'))
+  await notTruncated(page.getByTestId('model-pill').locator('span'))
   await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
   // The header shows the persona (avatar and name) where it said "Assistant".
   await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
@@ -146,8 +146,12 @@ test('P1-2..6: the proposal card at 900 px, keyboard to Confirm, and the arming 
   // P1-4: the host name is shown whole at 900 px.
   await notTruncated(card.getByTestId('proposal-host'))
   await expect(card.getByTestId('proposal-host')).toHaveText('core-sw1')
-  // P1-3: the focus ring is drawn outside the frame, in the risk colour.
-  expect(await card.getAttribute('class')).toMatch(/focus-visible:ring-offset-2.*focus-visible:ring-warn|focus-visible:ring-warn.*focus-visible:ring-offset-2/)
+  // P1-3 and UX audit F07: one edge in the risk colour; focus thickens that same edge (a flush ring
+  // in the risk colour), never a teal ring or a second, offset frame.
+  const cls = (await card.getAttribute('class'))!
+  expect(cls).toMatch(/border-warn\/60/)
+  expect(cls).toMatch(/focus-visible:ring-warn/)
+  expect(cls).not.toMatch(/ring-offset/)
   // P1-5: the hint has its own full-width line.
   const actions = card.getByTestId('proposal-actions')
   const hint = actions.getByTestId('decision-hint')
@@ -238,8 +242,8 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     await oneLine(page.getByTestId('ai-budget'), 18)
     await expect(page.getByTestId('ai-budget')).toHaveText(/^\d+(\.\d)?k? \/ 20k$|^\d+(\.\d)?k? \/ 200k$/)
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
-    // The destination is shown once: the header shows the model.
-    await expect(page.getByTestId('ai-provider')).toHaveText('llama2:7b')
+    // The destination is shown once; the model is named once, in the composer pill (F18).
+    await expect(page.getByTestId('model-pill')).toHaveText('llama2:7b')
     await expect(page.getByText(/^Ollama · 127\.0\.0\.1:\d+/)).toHaveCount(1)
     // P2: the interface name is not split.
     // Rendered as exactly its two lines: the interface name is never split across lines.

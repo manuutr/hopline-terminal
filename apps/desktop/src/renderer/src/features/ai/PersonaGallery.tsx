@@ -244,7 +244,8 @@ function CategoryChips({ value, onChange }: { value: PersonaCategory | 'all'; on
     if (row.current) ro.observe(row.current)
     return () => ro.disconnect()
   }, [])
-  const mask = `linear-gradient(to right, ${edge.start ? 'transparent, black 24px' : 'black, black'}, ${edge.end ? 'black calc(100% - 32px), transparent' : 'black'})`
+  // F32: a 24 px fade on each edge that hides chips (the row's 12 px side padding sits inside it).
+  const mask = `linear-gradient(to right, ${edge.start ? 'transparent, black 24px' : 'black, black'}, ${edge.end ? 'black calc(100% - 24px), transparent' : 'black'})`
   return (
     <div
       ref={row}
@@ -367,7 +368,8 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
       <header className="flex items-center gap-3.5">
         <PersonaAvatar avatar={t.avatar} size={56} />
         <div className="min-w-0">
-          <h3 data-testid="persona-gallery-name" className="truncate text-lg font-semibold leading-tight text-fg">{t.name}</h3>
+          {/* F06: off the 18 px step the type scale does not have. TODO(batch1): text-title (17 px) once it lands. */}
+          <h3 data-testid="persona-gallery-name" className="truncate text-base font-semibold leading-tight text-fg">{t.name}</h3>
           <p className="mt-0.5 text-xs text-fg-muted">{categoryLabel(t.category)} · Built in</p>
         </div>
       </header>
@@ -384,11 +386,10 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
         <Button variant="primary" size="lg" className="w-full" data-testid="persona-gallery-use" disabled={!picking && use.kind === 'active'} onClick={() => applyTemplate(t)}>
           {label}
         </Button>
-        {!picking && use.kind !== 'create' && (
+        {/* "Active now" on the button says it already: no line under it for the active persona. */}
+        {!picking && use.kind !== 'create' && use.kind !== 'active' && (
           <p className="text-center text-xs text-fg-muted">
-            {use.kind === 'active'
-              ? <>“{use.persona.name}” is the active persona.</>
-              : builtinPersona(t.id)
+            {builtinPersona(t.id)
                 ? <>“{use.persona.name}” is built in: it is always in the persona menu.</>
                 : <>You already have “{use.persona.name}” from this template.</>}
           </p>

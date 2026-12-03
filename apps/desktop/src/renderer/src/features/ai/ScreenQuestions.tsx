@@ -5,6 +5,7 @@ import { terminals } from '../../lib/terminals'
 import { StarterPrompt } from './StarterPrompt'
 import { useAi } from './store'
 import { suggestionChip } from './look'
+import { staggerIn } from './motion'
 
 /** A small icon that says what kind of question a chip asks. */
 function chipIcon(q: string): LucideIcon {
@@ -53,9 +54,10 @@ export function ScreenQuestions({ tabId, name }: { tabId: string; name: string }
   return <section className="space-y-3" aria-label="Suggested questions">
     <Activity aria-hidden className="assistant-signal size-5 text-accent" />
     <p className="text-base text-fg">Ask about <strong className="font-semibold">{name}</strong>.</p>
-    <div className="flex flex-wrap gap-1.5">{items.map((q) => {
+    <div className="flex flex-wrap gap-1.5">{items.map((q, i) => {
       const Icon = chipIcon(q)
-      return <button className={suggestionChip} key={q} onClick={() => void useAi.getState().ask(tabId, q)}><Icon aria-hidden className="size-3.5 shrink-0" />{q}</button>
+      // The chips arrive one after another (a new question set re-keys only the chips that changed).
+      return <button className={suggestionChip + ' animate-evidence-in'} style={staggerIn(i)} key={q} onClick={() => void useAi.getState().ask(tabId, q)}><Icon aria-hidden className="size-3.5 shrink-0" />{q}</button>
     })}</div>
     <StarterPrompt tabId={tabId} />
   </section>
