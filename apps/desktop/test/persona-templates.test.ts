@@ -60,14 +60,28 @@ describe('persona templates: data', () => {
 
   it('the mascot tiles are 256 px WebPs, small enough to ship as files', () => {
     const dir = join(__dirname, '../src/renderer/src/assets/avatars')
-    expect(readdirSync(dir).sort()).toEqual(BUILTIN_AVATARS.map((id) => `${id.slice('builtin:'.length)}.webp`).sort())
-    for (const f of readdirSync(dir)) {
+    const tiles = readdirSync(dir).filter((f) => f.endsWith('.webp'))
+    expect(tiles.sort()).toEqual(BUILTIN_AVATARS.map((id) => `${id.slice('builtin:'.length)}.webp`).sort())
+    for (const f of tiles) {
       const b = readFileSync(join(dir, f))
       expect(b.subarray(0, 4).toString('latin1') + b.subarray(8, 16).toString('latin1'), f).toBe('RIFFWEBPVP8X')
       // VP8X: alpha flag (the corners are transparent), then canvas width-1 and height-1 as 24-bit LE.
       expect(b[20]! & 0x10, f).toBe(0x10)
       expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1], f).toEqual([256, 256])
       expect(b.length, f).toBeLessThan(24_000)
+    }
+  })
+
+  it('every mascot but Aira (who has a loop per pose) has one 256 px animated loop', () => {
+    const dir = join(__dirname, '../src/renderer/src/assets/avatars/clips')
+    const others = BUILTIN_AVATARS.filter((id) => id !== 'builtin:aira').map((id) => `${id.slice('builtin:'.length)}.webp`)
+    expect(readdirSync(dir).sort()).toEqual(others.sort())
+    for (const f of others) {
+      const b = readFileSync(join(dir, f))
+      expect(b.subarray(0, 4).toString('latin1') + b.subarray(8, 16).toString('latin1'), f).toBe('RIFFWEBPVP8X')
+      expect(b[20]! & 0x02, f + ' is animated').toBe(0x02)
+      expect([b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1], f).toEqual([256, 256])
+      expect(b.length, f).toBeLessThan(320_000)
     }
   })
 
