@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (1.8.1)
+
+- **Images in the workspace chat.** Paste a screenshot, drop image files or choose **Attach image** in the **Workspace** conversation too, with the same limits, checks, vision refusal, "what left this machine" placeholders and `assistantImages` policy as the device chat. Images dropped while the workspace chat is showing stay there instead of switching to the device chat.
+
 ## 1.8.0 · 2026-12-03
 
 - **Aira takes the centre.** The assistant is now a character with nine matched poses that follow what she is actually doing: idle, listening, thinking, working on a device, success, warning, error and read-only (with a lock badge). She greets you in empty states and in onboarding, and the session she is working on is marked on its row, its pane and its strip ("Aira is reading ping 192.0.2.1…"). While she works, a live step timeline shows each command and folds to one line when she is done. At rest she only blinks; under reduced motion she stays still.
