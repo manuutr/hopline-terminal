@@ -99,9 +99,9 @@ export function makeVrpDevice(t = Date.now()): Device {
       { vlan: 20, mac: '0017.c8a1.33f1', port: '10GE1/0/4' }
     ],
     lldp: [
-      { local: '10GE1/0/1', device: 'core-sw1', port: 'Gi1/0/47', caps: 'B,R', holdtime: 104, ip: '10.255.0.1' },
-      { local: '10GE1/0/2', device: 'dc-fw1', port: 'ethernet1/3', caps: 'R', holdtime: 98 },
-      { local: '10GE1/0/4', device: 'acc-sw3', port: 'GE0/0/24', caps: 'B', holdtime: 117 }
+      { local: '10GE1/0/1', device: 'core-sw1', port: 'Gi1/0/47', caps: 'B,R', holdtime: 104, ip: '10.255.0.1', chassisId: '00a3-d14f-0100', portDesc: 'GigabitEthernet1/0/47', sysDescr: 'Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a' },
+      { local: '10GE1/0/2', device: 'dc-fw1', port: 'ethernet1/3', caps: 'R', holdtime: 98, chassisId: '001b-17a0-0100' },
+      { local: '10GE1/0/4', device: 'acc-sw3', port: 'GE0/0/24', caps: 'B', holdtime: 117, chassisId: '3c4a-92e1-0200' }
     ],
     arp: [
       { ip: '10.0.4.1', mac: '00a3.d14f.012f', iface: '10GE1/0/1', age: 12 },

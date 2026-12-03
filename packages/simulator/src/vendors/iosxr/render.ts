@@ -348,6 +348,40 @@ export function showLldp(d: Device): string {
   ].join('\n')
 }
 
+/** `show lldp neighbors detail`, in the layout of the ntc-templates cisco_xr sample. */
+export function showLldpDetail(d: Device): string {
+  const ns = d.lldp.filter((n) => !n.noLldp && nbrUp(d, n.local))
+  const out = ['Capability codes:', '        (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device', '        (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other', '']
+  for (const n of ns) {
+    const i = d.interfaces.find((x) => x.short === n.local || x.name === n.local)
+    const mac = n.chassisId?.replace(/\./g, '').match(/../g)?.join(':')
+    out.push(
+      '------------------------------------------------',
+      `Local Interface: ${i?.name ?? n.local}`,
+      ...(n.chassisId ? [`Chassis id: ${n.chassisId}`] : []),
+      `Port id: ${n.port}`,
+      `Port Description: ${n.portDesc ?? n.port}`,
+      `System Name: ${n.device}`,
+      '',
+      'System Description:',
+      // The template reads exactly one line here, so it is never empty.
+      n.sysDescr ?? n.platform ?? n.device,
+      '',
+      `Time remaining: ${n.holdtime ?? 120} seconds`,
+      'Hold Time: 120 seconds',
+      `System Capabilities: ${n.caps ?? 'R'}`,
+      `Enabled Capabilities: ${n.caps ?? 'R'}`,
+      ...(n.ip ? ['Management Addresses:', `  IPv4 address: ${n.ip}`] : []),
+      '',
+      ...(mac ? [`Peer MAC Address: ${mac}`] : []),
+      '',
+      ''
+    )
+  }
+  out.push(`Total entries displayed: ${ns.length}`, '')
+  return out.join('\n')
+}
+
 export function showCdp(d: Device): string {
   if (d.services['cdp'] === false) return '% CDP is not enabled'
   const ns = d.lldp.filter((n) => n.cdp && nbrUp(d, n.local))
