@@ -202,6 +202,8 @@ export interface SessionVitals {
   retryAt?: number
   /** Reconnecting: how long this wait is in total (ms), for the countdown ring. */
   retryWait?: number
+  /** Down after every automatic reconnect attempt failed: how many, and since when (the pane's panel). */
+  gaveUp?: { attempts: number; since: number }
   rxAt?: number
   txAt?: number
   echoRtt?: number

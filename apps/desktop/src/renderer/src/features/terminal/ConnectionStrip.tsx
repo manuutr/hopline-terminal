@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
-import { Button, Kbd, Tooltip, cn, uiNum } from '../../design'
+import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
@@ -9,7 +9,7 @@ import { sessionById, useUi, type Tab } from '../../store'
 import { useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
-import { fmtTime } from '../../lib/time'
+import { elapsed, fmtTime } from '../../lib/time'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
@@ -84,8 +84,12 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     return () => clearInterval(timer)
   }, [visible, v?.retryAt, v?.connectedAt])
   const retry = v?.retryAt && tab.state === 'reconnecting' ? Math.max(0, Math.ceil((v.retryAt - now) / 1000)) : null
-  const lost = tab.state === 'down' || retry !== null
-  const connecting = !lost && (tab.state === 'connecting' || tab.state === 'reconnecting')
+  // G7: the whole outage keeps one layout. Between two countdowns the attempt itself is
+  // "Reconnecting…", not the connected-style strip flashing back for a second.
+  const reconnecting = tab.state === 'reconnecting'
+  const lost = tab.state === 'down' || reconnecting
+  const gaveUp = tab.state === 'down' && v?.gaveUp ? v.gaveUp : null
+  const connecting = !lost && tab.state === 'connecting'
   const steps = v?.steps ?? []
   // Terse state, detail in the tooltip (review F21): the host sends the reason only, the countdown
   // comes from `retryAt`/`retryWait` (one source, shown here and nowhere else).
@@ -99,18 +103,26 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   // fades in with the shared cross-fade (.hop-xfade-in, design/motion CrossFade): opacity only, so it
   // is the same under reduced motion, and never inside the xterm canvas.
   const fadeIn = 'hop-xfade-in'
-  return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
-    <StatusDot state={tab.state} />
+  // One state indicator (G7): the countdown ring while waiting, the spinner while an attempt runs,
+  // the dot otherwise; never two at once.
+  const indicator = retry !== null
+    ? <svg aria-hidden data-retry-ring width="14" height="14" viewBox="0 0 16 16" className="-mx-0.5 shrink-0"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>
+    : <StatusDot state={tab.state} />
+  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : 'Disconnected'
+  return <>
+  <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
+    {indicator}
     {lost ? <>
-      <span key={retry !== null ? 'retry' : 'down'} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
-        {retry !== null
-          ? <strong data-retry className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-fg"><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>Reconnecting in {retry}s</strong>
-          : <strong className="shrink-0 font-medium text-fg">Disconnected</strong>}
+      <span key={retry !== null ? 'retry' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
+        <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
         {detail && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
       </span>
-      <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
-      {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
-      <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+      {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
+      {!gaveUp && <>
+        <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
+        {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
+        <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+      </>}
     </> : <>
       {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
           is cut at its end, the full name in the tooltip. */}
@@ -136,5 +148,30 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </span>
     </>}
     {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}
+  </div>
+  {gaveUp && <GaveUpPanel tab={tab} focused={focused} attempts={gaveUp.attempts} since={gaveUp.since} detail={detail} />}
+  </>
+}
+
+/**
+ * G7: every automatic attempt failed. One calm panel over the pane says so and holds the three
+ * ways on: Reconnect (also R or Enter in the terminal), Edit session, Close. The terminal keeps
+ * focus, so typing still works.
+ */
+function GaveUpPanel({ tab, focused, attempts, since, detail }: { tab: Tab; focused: boolean; attempts: number; since: number; detail?: string }) {
+  const session = useUi((s) => sessionById(s, tab.sessionId))
+  const name = session?.name ?? tab.title
+  return <div className="pointer-events-none absolute inset-x-0 bottom-0 top-7 z-10 flex items-center justify-center p-4">
+    <section role="group" aria-labelledby={`gave-up-${tab.tabId}`} data-gave-up className="hop-xfade-in pointer-events-auto w-full max-w-sm rounded-lg border border-line bg-overlay p-4 shadow-e3">
+      <h3 id={`gave-up-${tab.tabId}`} className="text-sm font-medium text-fg">Could not reconnect to <span className={dataText}>{name}</span></h3>
+      <p className="mt-1 text-xs text-fg-muted">
+        Tried {attempts} times over {elapsed(Date.now() - since, { whole: true })}.{detail ? <> Last error: {detail}.</> : null}
+      </p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+        {session && !session.ephemeral && <Button size="sm" variant="secondary" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
+        <Button size="sm" variant="primary" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
+      </div>
+    </section>
   </div>
 }

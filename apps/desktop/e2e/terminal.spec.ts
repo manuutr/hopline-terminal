@@ -158,7 +158,13 @@ test('F21: a lost link counts down in the strip only, and the terminal says so o
   const text = await hop.termText()
   expect(text.match(/Reconnecting/g)).toHaveLength(1)
   expect(text).not.toMatch(/Reconnecting in/)
-  expect(text).toMatch(/Connection lost: .*Reconnecting…/)
-  // The session comes back on its own.
+  expect(text).toMatch(/Connection lost\. Reconnecting…/)
+  // G7: the failed attempt is not printed; one indicator in the strip (the ring, not a spinner too).
+  expect(text).not.toMatch(/Connection failed/)
+  await expect(strip.locator('[data-retry-ring]')).toHaveCount(1)
+  await expect(strip.locator('.status-spinner')).toHaveCount(0)
+  // The session comes back on its own, with one summary line.
   await expect(strip).toContainText('Authenticated as admin', { timeout: 30_000 })
+  await expect.poll(hop.termText).toMatch(/Reconnected after \d+s/)
+  expect((await hop.termText()).match(/\[netaira\] (Connection|Reconnect)/g)).toEqual(['[netaira] Connection', '[netaira] Reconnect'])
 })
