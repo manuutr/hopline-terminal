@@ -1,6 +1,6 @@
 import { Network } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, cn, Kbd, Popover, PopoverContent, PopoverTrigger, useRovingList } from '../../design'
+import { Button, cn, Kbd, Popover, PopoverContent, PopoverTrigger, Tooltip, useRovingList } from '../../design'
 import { menuLabel } from '../../design/Menu'
 import { activitySummary, type ActivityItem } from '../../lib/activity'
 import { useShortcutMap } from '../../lib/actions'
@@ -69,6 +69,7 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
   const groups = (['needs', 'working', 'finished'] as const).filter((g) => rows.some((r) => r.group === g))
   return (
     <Popover open={open} onOpenChange={(o) => openActivity(o)}>
+      <Tooltip label={list.needs.length ? 'Waiting on you: open to see what, Enter jumps to it' : 'Background work: open to see it'} shortcut={sc('activity.open')} side="top" disabled={open}>
       <PopoverTrigger asChild>
         <button
           data-testid="activity-status"
@@ -79,6 +80,7 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
           <span className="tabular-nums">{summary || 'No activity'}</span>
         </button>
       </PopoverTrigger>
+      </Tooltip>
       <PopoverContent
         side="top"
         align="end"

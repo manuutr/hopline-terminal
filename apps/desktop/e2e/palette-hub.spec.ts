@@ -59,3 +59,23 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   await page.locator('[cmdk-empty]').getByRole('button', { name: 'Clear search' }).click()
   await expect(input).toHaveValue('>')
 })
+
+test('the palette loosens read-only only through the status bar confirm (G10)', async ({ hop }) => {
+  const { page } = hop
+  const readOnly = () => page.evaluate(async () => (await window.netaira.settings.get()).aiReadOnly)
+  await page.keyboard.press(`${MOD}+K`)
+  const input = page.getByRole('combobox', { name: 'Command palette' })
+  await input.fill('read-only')
+  await page.getByRole('option', { name: /Turn read-only mode off/ }).click()
+  const ask = page.getByTestId('read-only-confirm')
+  await expect(ask).toBeVisible()
+  expect(await readOnly()).toBe(true)
+  await ask.getByRole('button', { name: 'Allow changes' }).click()
+  await expect.poll(readOnly).toBe(false)
+  // Tightening from the palette is one step, no question.
+  await page.keyboard.press(`${MOD}+K`)
+  await input.fill('read-only')
+  await page.getByRole('option', { name: /Turn read-only mode on/ }).click()
+  await expect.poll(readOnly).toBe(true)
+  await expect(ask).toHaveCount(0)
+})

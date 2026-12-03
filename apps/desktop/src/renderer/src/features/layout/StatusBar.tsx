@@ -150,9 +150,11 @@ function TabPlatformChip({ tab }: { tab: Tab }): React.JSX.Element | null {
     )
   if (p.state === 'unknown')
     return (
-      <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSetPlatform(tab.sessionId)}>
-        <ShieldOff className="size-3" /> Platform unknown — AI commands blocked · Set platform
-      </button>
+      <Tooltip label="Aira runs no commands until the platform is known. Click to set it." side="top">
+        <button className={cn(item, 'text-warn hover:text-warn')} onClick={() => openSetPlatform(tab.sessionId)}>
+          <ShieldOff className="size-3" /> Platform unknown — AI commands blocked · Set platform
+        </button>
+      </Tooltip>
     )
   return (
     <span className="flex items-center gap-0.5">

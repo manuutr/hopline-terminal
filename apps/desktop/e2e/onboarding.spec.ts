@@ -41,8 +41,13 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   await expect(meet).toContainText('Step 3 of 3')
   await expect(meet).toContainText('Nothing runs without your OK.')
   await expect(page.locator('[data-meet-aira-card] :focus')).toHaveCount(0)
-  await meet.getByRole('button', { name: 'Done' }).click()
+  // Ask Aira: her panel opens (no model yet, so it offers to connect one; nothing is asked), and the card leaves.
+  await meet.getByRole('button', { name: 'Ask Aira' }).click()
   await expect(meet).toHaveCount(0)
+  const hello = page.locator('#ai').getByText('Ask about core-sw1.')
+  await expect(hello).toBeVisible()
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(hello).toHaveCount(0)
 
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
@@ -170,4 +175,22 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
       rmSync(first.dir, { recursive: true, force: true })
     }
   })
+})
+
+test('first run: Ask Aira in step 3 opens her panel with the composer ready, and finishes the steps', async () => {
+  const { app, page, dir } = await launchNetaira()
+  try {
+    const steps = page.locator('[data-first-run]')
+    await expect(steps).toBeVisible()
+    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
+    await expect(steps).toContainText('Step 3 of 3')
+    await steps.getByRole('button', { name: 'Ask Aira' }).click()
+    await expect(steps).toHaveCount(0)
+    // Her panel opens with the composer focused; nothing was asked.
+    await expect(page.locator('#ai textarea').first()).toBeFocused()
+    await expect(page.locator('#ai textarea').first()).toHaveValue('')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
