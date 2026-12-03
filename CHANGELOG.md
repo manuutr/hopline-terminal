@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.8.1)
+## 1.8.1 · 2026-12-03
 
 - **Aira moves.** All eight of her poses (idle, read-only, listening, thinking, working, success, warning and error) now play short loops animated from her own art: she glances around at rest, puts a paw to her chin and looks up while thinking, and types while she works on a device. They play only while she is on screen in a focused window, at 28 px and up. Under Reduce motion she stays still.
 - **One light shows where Aira is acting.** While she thinks or works, the status line ("Thinking · 4.3s") becomes a pill with her face moving in it, and a light in her colours circles it. When she works on a connection you aren't looking at, the light runs along its row in Open connections instead, and when she finishes while her panel is closed, the Assistant button gets one lap. A proposal arrives with one lap around its edge as it rises into place. Under Reduce motion the pill shows a still ring instead.
