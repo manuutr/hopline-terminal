@@ -13,7 +13,13 @@ export const MIN_PANE_PX = 300
  * a sidebar you reopen afterwards.
  */
 export function installMakeRoom(measure: () => number | undefined): () => void {
-  const check = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  // Aira's panel opens inside a view transition, whose update can land a few frames later: look
+  // after the next paint and again once the move has had time to settle.
+  const check = () => {
+    requestAnimationFrame(() => requestAnimationFrame(makeRoom))
+    setTimeout(makeRoom, 300)
+  }
+  const makeRoom = () => {
     const ui = useUi.getState()
     const width = measure()
     if (!ui.sidebarOpen || width === undefined || width >= MIN_PANE_PX) return
@@ -23,7 +29,7 @@ export function installMakeRoom(measure: () => number | undefined): () => void {
       duration: 6000,
       action: { label: 'Show', onClick: () => useUi.getState().set({ sidebarOpen: true }) }
     })
-  }))
+  }
   const offUi = useUi.subscribe((cur, prev) => { if (cur.aiOpen && !prev.aiOpen) check() })
   const offDevice = useDevice.subscribe((cur, prev) => { if (cur.open && !prev.open) check() })
   return () => { offUi(); offDevice() }

@@ -762,9 +762,13 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
 
   useEffect(() => {
     if (!active) return
+    // Focus follows the pane, unless focus moved somewhere on purpose before the frame came (a
+    // divider, a dialog): taking it back would send that key to the device instead.
+    const before = document.activeElement
     requestAnimationFrame(() => {
       fitRef.current?.()
-      if (focused) termRef.current?.focus()
+      const now = document.activeElement
+      if (focused && (now === before || now === document.body || now === null)) termRef.current?.focus()
     })
   }, [active, focused])
 

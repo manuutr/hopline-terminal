@@ -27,6 +27,39 @@ test('a narrow window: opening the device panel beside a split hides the sidebar
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
 })
 
+test("a narrow window: opening Aira's panel beside a split hides the sidebar too", async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1100, 800)
+  await hop.connect('core-sw1')
+  const assistant = page.getByRole('button', { name: 'Toggle assistant' })
+  if ((await assistant.getAttribute('aria-pressed')) === 'true') await assistant.click()
+  await expect(assistant).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press(`${MOD}+D`)
+  const launcher = page.locator('[data-launcher] input')
+  await expect(launcher).toBeFocused()
+  await launcher.fill('dist-eos1')
+  await page.keyboard.press('Enter')
+  const toggle = page.getByRole('button', { name: 'Toggle session sidebar' })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+  await assistant.click()
+  await expect(assistant).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByText('Sessions hidden to make room')).toBeVisible()
+})
+
+test('a narrow window with one terminal keeps the sidebar when Aira opens', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1100, 800)
+  await hop.connect('core-sw1')
+  const assistant = page.getByRole('button', { name: 'Toggle assistant' })
+  if ((await assistant.getAttribute('aria-pressed')) === 'true') await assistant.click()
+  await assistant.click()
+  await expect(assistant).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('a wide window keeps the sidebar when the device panel opens', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')

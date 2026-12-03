@@ -36,3 +36,17 @@ Anything that needs real hardware, signing credentials or the Mac/Windows pass.
 - **2. C14: kept, decided.** The block toolbar already never covers the command. It sits on the prompt row, above the block, or below the command, and it appears only on hover or focus. Docking it outside the terminal would take a row from every pane for a hover affordance. It matches Warp's block actions.
 - **Not done, on purpose: shell prompts** (NX-OS `bash-4.4#`, IOS `(tcl)#`). They only matter after the user has typed `run bash` or `tclsh`. A real fix needs a `shell` mode across cli-model and the guard; it stays in BACKLOG.
 - **8. Citations: done (device chat).** An inline code span in an answer that matches a line in the session's terminal becomes a **Show in terminal** link: spacing and case are ignored, and it needs at least 8 characters within the last 5,000 rows. Clicking it brings the tab forward, scrolls the line to the middle of the view and selects it. The system prompt now asks for exact quotes in backticks. No model or IPC changes: the match is made locally against the buffer the user already sees.
+- **6. Images in the workspace chat: done** (background agent, reviewed). It has the same IPC schema and limits as the device chat. The `assistantImages` policy lock is checked first, then the bytes, and a non-vision model is refused before anything is sent (history included). The newest 8 images are kept. The egress log stores placeholders. The composer controls are shared in `ImageAttachments.tsx`. The capture chat is still open.
+- **Neighbor view on IOS XR, AOS-CX and VRP: done** (background agent, reviewed). It reads LLDP detail, grounded in the parser fixtures; the simulator got the detail commands. Separately, a privacy fix: a port description that is only an interface name is no longer aliased (it rewrote `GigabitEthernet1/0/1` everywhere). Circuit IDs are still masked.
+- **Review fixes before handing over:**
+  - VLAN and Junos LLDP tables end at the first line that isn't a row (a prompt no longer turns `ip` into a label).
+  - The citation cache is invalidated on every write, and a click re-reads the buffer.
+  - Make-room re-checks after Aira's view transition, and has its own e2e test.
+  - The terminal no longer takes focus back a frame after a zoom or tab switch. That race made the pane-divider test fail about 1 run in 12 on Linux, and it is the likely cause of the Windows `fixme`.
+
+## Left for the owner
+
+- **Review and release.** Everything is on the local branch `useful-1.8.x`. It isn't pushed. The release would be **1.8.1**: a patch, as the owner asked, with no minor bump.
+- **Live model eval** (`NETAIRA_EVAL_LIVE=1 npm run eval`, paid) after the system prompt now asks for exact quotes in backticks. It wasn't run. The scripted baseline passes.
+- **Windows:** lift the pane-divider `fixme` once a Windows run passes.
+- **Real devices:** LLDP on IOS XR, AOS-CX and VRP has only been checked against fixtures and the simulator.

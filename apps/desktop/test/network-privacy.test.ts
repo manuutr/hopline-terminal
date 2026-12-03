@@ -163,6 +163,38 @@ describe('network labels and device evidence', () => {
     expect(out).not.toMatch(/edge-r9|Acme payroll|Customer 42/)
   })
 
+  it('ends a VLAN or Junos LLDP table at the next line that is not a row (a prompt and command)', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'VLAN Name                             Status    Ports',
+      '---- -------------------------------- --------- -------------------------------',
+      '10   Payroll-Floor3                   active    Fa0/1',
+      'core-sw1#show ip route',
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic-Cameras        100',
+      'netops@mx1> show interfaces terse',
+      'Local Interface    Parent Interface    Chassis Id          Port info          System Name',
+      'ge-0/0/1           -                   2c:6b:f5:a1:c2:c0   ge-0/0/1           vmx2',
+      'netops@mx1> show route protocol bgp table inet.0'
+    ].join('\n') + '\nshow ip route and show route protocol bgp')
+    expect(out).not.toMatch(/Payroll-Floor3|Clinic-Cameras|vmx2|core-sw1|mx1/)
+    expect(out).toContain('show ip route and show route protocol bgp')
+    expect(out).toContain('show interfaces terse')
+  })
+
+  it('still masks circuit IDs and labels that only look a little like a port', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'Port Description: 30012345',
+      'Port Description: 4471.acmecorp',
+      'Port Description: 123456/ACME',
+      'Port Description: PO 88213',
+      'Port Description: 1/1/1'
+    ].join('\n'))
+    expect(out).not.toMatch(/30012345|acmecorp|123456|88213/)
+    expect(out).toContain('Port Description: 1/1/1')
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)

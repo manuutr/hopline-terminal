@@ -25,6 +25,10 @@ const uptimeHost = /^\s*(?!(?:kernel|system|switch|router|controller|chassis)\s)
 // `vlan 10` stanza's ` name X`; the Junos `set vlans NAME`. Stock names are evidence, not labels:
 // masking "default" would rewrite that word everywhere.
 const vlanHeader = /^\s*(?:VLAN\s+(Name)\s+Status|Routing instance\s+(VLAN name)\s+Tag)\b/i
+// A row: Cisco-style `10  NAME  active …` (a VLAN ID first), Junos `instance  NAME  100` (a tag third).
+const vlanRow = { cisco: /^\s*\d{1,4}\s+(\S+)\s+\S/, junos: /^\s*\S+\s+(\S+)\s+\d{1,4}(?:\s|$)/ }
+// A Junos LLDP row starts with the local interface (ge-0/0/1, xe-0/1/1, et-0/0/24, em0, fxp0).
+const junosLldpRow = /^\s*(?:[a-z]{2,4}-\d+\/\d+\/\d+|[a-z]{2,4}\d+)(?:\.\d+)?\s/
 const vlanStanza = /^vlan\s+\d[\d,-]*\s*$/i
 const junosVlan = /^\s*set\s+vlans\s+(\S+)/i
 const stockVlan = /^(?:default|vlan\d+|(?:fddi|token-ring|fddinet|trnet|trcrf|trbrf)-default|default-switch)$/i
@@ -35,8 +39,9 @@ const roleVlan = /^(?:management|mgmt|voice|data|users?|guests?|servers?|web|nat
 const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
 // An interface name. LLDP and CDP port descriptions are often just the port's own name
 // ("GigabitEthernet1/0/1", "ge-0/0/3", "1/1/1"): aliasing that as a label would rewrite the
-// interface in every line ("label-2 is up") and hide nothing private.
-const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|et|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)[ -]?)?\d+(?:[/.:][\w]+)*$/i
+// interface in every line ("label-2 is up") and hide nothing private. Without a family prefix only
+// slot/port digits count ("1/1/1"): a bare number or "123456/ACME" may be a circuit ID.
+const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)-?\d+(?:[/.:]\w+)*|\d+(?:\/\d+)+)$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -128,6 +133,7 @@ export class NetworkPrivacy {
     let neighborLocalColumn: number | undefined
     // Where the name column starts in a VLAN table, or the system name in a Junos LLDP table.
     let vlanColumn: number | undefined
+    let vlanStyle: 'cisco' | 'junos' = 'cisco'
     let lldpSystemColumn: number | undefined
     let inVlanStanza = false
     for (const line of text.split(/\r?\n/)) {
@@ -155,6 +161,7 @@ export class NetworkPrivacy {
       const vlans = vlanHeader.exec(line)
       if (vlans) {
         vlanColumn = line.indexOf((vlans[1] ?? vlans[2])!)
+        vlanStyle = vlans[1] ? 'cisco' : 'junos'
         fixed = undefined
         continue
       }
@@ -162,11 +169,12 @@ export class NetworkPrivacy {
         if (/^\s*[-=\s]+$/.test(line)) continue
         // A wrapped ports (or Junos interfaces) row starts right of the name column.
         if (line.search(/\S/) > vlanColumn) continue
-        const row = /^\s*\S+\s+(\S+)/.exec(line)
+        const row = vlanRow[vlanStyle].exec(line)
         if (row) {
           this.rememberVlan(row[1]!)
           continue
         }
+        // Not a row (a prompt, the next command): the table is over, read the line as usual.
         vlanColumn = undefined
       }
       const lldp = lldpSystemHeader.exec(line)
@@ -176,9 +184,12 @@ export class NetworkPrivacy {
         continue
       }
       if (lldpSystemColumn !== undefined) {
-        const name = line.slice(lldpSystemColumn).trim()
-        if (name && !/\s/.test(name)) this.rememberHost(name)
-        continue
+        if (junosLldpRow.test(line)) {
+          const name = line.slice(lldpSystemColumn).trim()
+          if (name && !/\s/.test(name)) this.rememberHost(name)
+          continue
+        }
+        lldpSystemColumn = undefined
       }
       const cells = line.split('\t')
       if (cells.length > 1) {
