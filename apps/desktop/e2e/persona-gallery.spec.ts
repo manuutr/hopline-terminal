@@ -84,6 +84,12 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   await expect(detail.locator('[data-capability=show]')).toContainText('Connected device')
   await expect(detail.locator('[data-capability=change]')).toContainText('Read-only on')
   await shot(page, 'persona-gallery-bgp')
+  // The detail's mascot plays its loop only where motion is on (e2e runs keep a still page).
+  await expect(detail.locator('[data-persona-clip]')).toHaveCount(0)
+  await page.evaluate(() => document.documentElement.setAttribute('data-mascot-motion', ''))
+  await expect(detail.locator('[data-persona-clip]')).toHaveAttribute('src', /bgp/)
+  await page.evaluate(() => document.documentElement.removeAttribute('data-mascot-motion'))
+  await expect(detail.locator('[data-persona-clip]')).toHaveCount(0)
 
   // Use template… opens New persona prefilled; Create makes it active.
   await detail.getByTestId('persona-gallery-use').click()

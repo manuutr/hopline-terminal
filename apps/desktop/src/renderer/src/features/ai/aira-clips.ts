@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { reducedMotion } from '../../design/theme'
 import type { AiraState } from './aira-state'
+import { RETIRED_AVATARS } from '@shared/persona'
 
 /**
  * Aira's animated poses: short loops made from her own pose tiles (image-to-video, then
@@ -11,6 +12,19 @@ const files = import.meta.glob<string>('../../assets/aira/clips/*.webp', { eager
 export const AIRA_CLIPS: Partial<Record<AiraState, string>> = Object.fromEntries(
   Object.entries(files).map(([path, src]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), src])
 )
+
+/**
+ * The other personas' loops (assets/avatars/clips/<name>.webp, made the same way), keyed by avatar
+ * id (`builtin:bgp`). A retired avatar plays its replacement's. One loop each: the persona at work.
+ */
+const personaFiles = import.meta.glob<string>('../../assets/avatars/clips/*.webp', { eager: true, import: 'default' })
+const PERSONA_CLIPS: Record<string, string> = Object.fromEntries(
+  Object.entries(personaFiles).map(([path, src]) => ['builtin:' + path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), src])
+)
+export function personaClip(avatar: string | undefined): string | undefined {
+  if (!avatar) return undefined
+  return PERSONA_CLIPS[RETIRED_AVATARS[avatar] ?? avatar]
+}
 
 /**
  * Whether a clip may play: the avatar is on screen in a shown, focused window, motion is allowed,
