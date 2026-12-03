@@ -1,3 +1,4 @@
+import { Columns3, WrapText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
@@ -147,7 +148,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           // In the strip, not floating over the output: it never covers the last lines.
           <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">
             <button type="button" data-wide-output aria-label={wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'} className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
-              {wide.wrapped ? 'Fit columns' : <><span className="@max-[520px]/strip:hidden">{wide.cols} columns · </span>Wrap</>}
+              {/* Below 240 px (a split beside the device panel) the word clipped to "Wr": an icon, same name and tooltip. */}
+              {wide.wrapped ? <Columns3 aria-hidden className="hidden size-3.5 @max-[240px]/strip:block" /> : <WrapText aria-hidden className="hidden size-3.5 @max-[240px]/strip:block" />}
+              <span className="@max-[240px]/strip:hidden">{wide.wrapped ? 'Fit columns' : <><span className="@max-[520px]/strip:hidden">{wide.cols} columns · </span>Wrap</>}</span>
             </button>
           </Tooltip>
         )}
