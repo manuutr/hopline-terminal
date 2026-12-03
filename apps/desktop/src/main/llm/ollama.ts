@@ -503,7 +503,7 @@ export async function ollamaHealth(endpoint: string, model: string): Promise<AiH
     } catch (e) {
       if (e instanceof OllamaError && e.category !== 'not_ollama' && e.code !== 'model_not_found') throw e
     }
-    if (!model) return { ...base, ok: false, version, latencyMs: Date.now() - t0, message: 'The server answers, but no model is picked.' }
+    if (!model) return { ...base, ok: false, code: 'model_not_found', version, latencyMs: Date.now() - t0, message: 'The server answers, but no model is picked.' }
     const info = await modelInfo(endpoint, model, signal)
     const numCtx = numCtxFor(info.contextLength)
     const window = fitWindow(numCtx, info.contextLength)
@@ -511,7 +511,7 @@ export async function ollamaHealth(endpoint: string, model: string): Promise<AiH
     return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, ...(info.thinking ? { thinking: true } : {}), ...(info.vision ? { vision: true } : {}), numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
   } catch (e) {
     const err = e instanceof OllamaError ? e : new OllamaError('other', 'The Ollama check failed.')
-    return { ...base, ok: false, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? missingModelMessage(model) : err.message }
+    return { ...base, ok: false, code: err.code, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? missingModelMessage(model) : err.message }
   }
 }
 

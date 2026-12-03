@@ -454,6 +454,8 @@ export interface AiHealth {
   thinking?: boolean
   /** Ollama: /api/show lists "vision" (the model reads images). */
   vision?: boolean
+  /** Why the check failed, as a code (the trust bar words it; never parsed from `message`). */
+  code?: AiTestCode
 }
 
 /** One model a picker offers. `efforts`: the levels the model accepts, when the provider says. */

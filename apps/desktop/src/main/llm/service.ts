@@ -196,7 +196,7 @@ export class AiService {
     const refusal = this.policyRefusal(s.aiProvider, s.aiProvider === 'ollama' ? s.ollamaEndpoint : undefined)
     if (s.aiProvider === 'ollama') {
       const u = parseOrigin(s.ollamaEndpoint)
-      if (refusal) return { ok: false, provider: 'ollama', destination: u?.host ?? '', local: false, model: s.ollamaModel, message: refusal, policy: refusal }
+      if (refusal) return { ok: false, code: 'policy', provider: 'ollama', destination: u?.host ?? '', local: false, model: s.ollamaModel, message: refusal, policy: refusal }
       const h = await ollamaHealth(s.ollamaEndpoint, s.ollamaModel)
       if (h.ok) this.infoCache.set(`${s.ollamaEndpoint}\n${s.ollamaModel}`, { at: Date.now(), info: { tools: h.tools ?? null, contextLength: h.contextLength ?? null, thinking: h.thinking, vision: h.vision } })
       return h
@@ -204,29 +204,30 @@ export class AiService {
     const id = s.aiProvider
     if (isAccount(id)) {
       const ok = !refusal && !!s.connectedAccounts?.[id] && !!this.opts.accounts
-      return { provider: id, destination: ACCOUNTS[id].destination, local: false, model: modelFor(id, s), tools: false, ok, message: refusal ?? (ok ? 'Account connected locally. Model access is checked when you ask a question.' : 'Sign in to your account.'), ...(refusal ? { policy: refusal } : {}) }
+      return { provider: id, destination: ACCOUNTS[id].destination, local: false, model: modelFor(id, s), tools: false, ok, ...(ok ? {} : { code: refusal ? ('policy' as const) : ('no_key' as const) }), message: refusal ?? (ok ? 'Account connected locally. Model access is checked when you ask a question.' : 'Sign in to your account.'), ...(refusal ? { policy: refusal } : {}) }
     }
     const base = { provider: id, destination: id === 'anthropic' ? this.anthropicHost() : CLOUD[id].host, local: false, model: modelFor(id, s) }
-    if (refusal) return { ...base, ok: false, message: refusal, policy: refusal }
+    if (refusal) return { ...base, ok: false, code: 'policy', message: refusal, policy: refusal }
     let key: string | undefined
     try {
       key = await this.settings.apiKey(id)
     } catch (e) {
-      if (isLocked(e)) return { ...base, ok: false, message: 'The vault is locked. Unlock it to use the saved API key.' }
+      if (isLocked(e)) return { ...base, ok: false, code: 'vault_locked', message: 'The vault is locked. Unlock it to use the saved API key.' }
       throw e
     }
-    if (!key) return { ...base, ok: false, message: 'No API key is saved.' }
+    if (!key) return { ...base, ok: false, code: 'no_key', message: 'No API key is saved.' }
     const t0 = Date.now()
     if (id !== 'anthropic') {
       const h = await this.cloud(id, key, base.model).health()
-      return { ...base, ok: h.ok, message: h.message, latencyMs: Date.now() - t0 }
+      return { ...base, ok: h.ok, ...(h.ok ? {} : { code: h.code }), message: h.message, latencyMs: Date.now() - t0 }
     }
     try {
       const client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: 15_000, baseURL: anthropicBaseURL(this.opts.anthropicBaseURL) })
       const info = await client.models.retrieve(s.aiModel)
       return { ...base, ok: true, tools: true, latencyMs: Date.now() - t0, message: `${info.display_name || anthropicLabel(s.aiModel)} is reachable` }
     } catch (e) {
-      return { ...base, ok: false, latencyMs: Date.now() - t0, message: classifyAnthropicError(e)?.message ?? 'The Anthropic API could not be reached.' }
+      const c = classifyAnthropicError(e)
+      return { ...base, ok: false, code: c?.code ?? 'network', latencyMs: Date.now() - t0, message: c?.message ?? 'The Anthropic API could not be reached.' }
     }
   }
 
