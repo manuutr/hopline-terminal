@@ -14,7 +14,7 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
   await expect(steps).toContainText('Step 2 of 3')
   await steps.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(steps).toContainText('Step 3 of 3')
-  await steps.getByRole('button', { name: 'Open the simulator lab' }).click()
+  await steps.getByRole('button', { name: 'Connect to core-sw1' }).click()
 
   // The bundled lab: a new port, a key main already trusts (no host-key dialog), the seeded password.
   const termText = termTextOf(page)
@@ -38,14 +38,16 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
   await showSessions(page)
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  await expect(list).toContainText('1/4')
-  await list.getByRole('button', { name: /Getting started/ }).click()
+  await expect(list).toContainText('1 of 4')
+  // One flow (F13): the first run hands off to the checklist, which arrives open, tour included.
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(list.locator('[data-item=connect][data-done]')).toHaveCount(1)
+  await expect(list.getByRole('button', { name: 'Take the workspace tour' })).toBeVisible()
   // The palette ticks its item.
   await page.keyboard.press(`${MOD}+K`)
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(list).toContainText('2/4')
+  await expect(list).toContainText('2 of 4')
 
   // Dismissed, it stays gone across a reload; the palette brings it back.
   await list.getByRole('button', { name: 'Close getting started' }).click()
@@ -57,7 +59,7 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
   await page.keyboard.press(`${MOD}+K`)
   await page.keyboard.type('Show getting started')
   await page.keyboard.press('Enter')
-  await expect(page.locator('[data-checklist]')).toContainText('2/4')
+  await expect(page.locator('[data-checklist]')).toContainText('2 of 4')
   await expect(page.locator('[data-checklist] [data-item=palette][data-done]')).toHaveCount(1)
 })
 
@@ -95,12 +97,12 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     const steps = page.locator('[data-first-run]')
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
-    await steps.getByRole('button', { name: 'Open the simulator lab' }).click()
+    await steps.getByRole('button', { name: 'Connect to core-sw1' }).click()
     const termText = termTextOf(page)
     await expect.poll(termText, { timeout: 20_000 }).toMatch(prompt)
     await showSessions(page)
     const list = page.locator('[data-checklist]')
-    await expect(list).toContainText('1/4')
+    await expect(list).toContainText('1 of 4')
 
     // The palette, then a run on the lab folder (the open tab is reused, dist-eos1 connects in the background).
     await page.keyboard.press(`${MOD}+K`)
@@ -113,7 +115,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     await dlg.getByRole('button', { name: /^Run on/ }).click()
     await expect(dlg.getByTestId('multi-progress')).toHaveText('5 of 5 done', { timeout: 30_000 })
     await page.keyboard.press('Escape')
-    await expect(list).toContainText('3/4')
+    await expect(list).toContainText('3 of 4')
 
     // The assistant: a local model, one question.
     await page.keyboard.press(`${MOD}+I`)
@@ -125,7 +127,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     const composer = page.getByPlaceholder(/Ask about core-sw1/)
     await composer.fill('is bgp up?')
     await composer.press('Enter')
-    await expect(list).toContainText('4/4')
+    await expect(list).toContainText('4 of 4')
   })
 
   test('after a restart the session-only vault has a new key: the lab writes its login again, so background runs still log in', async () => {

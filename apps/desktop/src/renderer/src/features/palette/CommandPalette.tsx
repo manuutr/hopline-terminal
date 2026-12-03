@@ -16,9 +16,17 @@ import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 
-function Item({ onSelect, icon, children, shortcut, value, keywords }: { onSelect: () => void; icon: ReactNode; children: ReactNode; shortcut?: string; value: string; keywords?: string[] }): React.JSX.Element {
+function Item({ onSelect, icon, children, shortcut, value, keywords, enter }: { onSelect: () => void; icon: ReactNode; children: ReactNode; shortcut?: string; value: string; keywords?: string[]; enter?: number }): React.JSX.Element {
+  // On open only, the first rows rise in one after another: 15 ms apart, 105 ms at most.
+  // Reduced motion turns the animation off globally (styles.css).
   return (
-    <Command.Item value={value} keywords={keywords} onSelect={onSelect} className={commandRow}>
+    <Command.Item
+      value={value}
+      keywords={keywords}
+      onSelect={onSelect}
+      className={cn(commandRow, enter !== undefined && 'animate-evidence-in [animation-fill-mode:backwards]')}
+      style={enter !== undefined ? { animationDelay: `${enter * 15}ms` } : undefined}
+    >
       {icon}
       <span className="flex-1 truncate">{children}</span>
       {shortcut && <Kbd keys={shortcut} />}
@@ -44,6 +52,13 @@ const filter = (bare: boolean) => (value: string, search: string, keywords?: str
   // Keep shortcuts to existing actions ahead of incidental matches in settings keywords.
   return value.startsWith('setting ') ? score * .45 : score
 }
+
+/**
+ * F14: with nothing typed, up to five commands that fit the moment sit above the sessions. Each is
+ * safe as the Enter default (it opens or shows something; nothing is sent to a device).
+ */
+const SUGGEST_LIVE = ['ai.toggle', 'terminal.find', 'pane.splitRight', 'multi.run', 'layout.saveAs', 'session.quickConnect']
+const SUGGEST_IDLE = ['session.new', 'session.quickConnect', 'session.import', 'app.lab', 'fleet.investigate', 'app.settings']
 
 export type PaletteGroup = { kind: 'tag' | 'folder'; id: string; name: string; sessions: Session[] }
 
@@ -82,11 +97,16 @@ export function CommandPalette(): React.JSX.Element | null {
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState<PaletteGroup | null>(null)
   const [commandChosen, setCommandChosen] = useState(false)
+  /** The rows are arriving (the first 300 ms after the palette opens). */
+  const [entering, setEntering] = useState(false)
   useEffect(() => {
     if (paletteOpen) {
       setCommandChosen(false)
       setSearch(takePaletteStart())
       setPicked(null)
+      setEntering(true)
+      const t = setTimeout(() => setEntering(false), 300)
+      return () => clearTimeout(t)
     }
   }, [paletteOpen])
   // Esc inside a picked tag or folder goes back to the `#` list first; a second Esc closes. A window
@@ -134,14 +154,19 @@ export function CommandPalette(): React.JSX.Element | null {
   actions.sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
 
   const browsing = mode === 'all' && !search.trim()
-  const shownActions = browsing ? actions.slice(0, 12) : actions
+  const live = tabs.some((t) => t.tabId === useUi.getState().activeTabId && t.state === 'connected')
+  const suggested = browsing ? (live ? SUGGEST_LIVE : SUGGEST_IDLE).flatMap((id) => actions.filter((a) => a.id === id)).slice(0, 5) : []
+  // Browsing shows the suggestions instead of the full list; typing searches every command.
+  const shownActions = browsing ? [] : actions
+  let order = 0
+  const enter = () => (entering && browsing && order < 8 ? order++ : undefined)
   const normalized = (label: string) => label.replace(/[…&]/g, '').trim().toLowerCase()
   const matchingAction = actions.some((a) => normalized(titleOf(a)) === normalized(search))
   const settingRows = matchingAction ? SETTINGS.filter((def) => normalized(def.label) !== normalized(search)) : SETTINGS
   const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b))
   const sessionRows = (list: Session[]) =>
     list.map((s) => (
-      <Item key={s.id} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => openSession(s))}>
+      <Item key={s.id} enter={enter()} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => openSession(s))}>
         {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
       </Item>
     ))
@@ -207,6 +232,20 @@ export function CommandPalette(): React.JSX.Element | null {
                   </Item>
                 </Command.Group>
               )}
+              {suggested.length > 0 && (
+                <Command.Group heading="Suggested commands" className={group}>
+                  {suggested.map((a) => {
+                    const Icon = a.icon ?? CircleHelp
+                    const t = titleOf(a)
+                    return (
+                      <Item key={a.id} enter={enter()} value={`suggest ${t} ${a.id}`} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
+                        {t}
+                      </Item>
+                    )
+                  })}
+                  <Item value="browse all commands" enter={enter()} icon={<ChevronRight />} onSelect={() => setSearch('>')}>Browse all commands</Item>
+                </Command.Group>
+              )}
               {/* A clear target goes first; a bare word (maybe a search) goes last, under real matches. */}
               {show.quick && quick && !bare && (
                 <Command.Group heading="Quick connect" className={group}>
@@ -226,7 +265,7 @@ export function CommandPalette(): React.JSX.Element | null {
               {show.sessions && tabs.length > 0 && (
                 <Command.Group heading="Open tabs" className={group}>
                   {tabs.map((t) => (
-                    <Item key={t.tabId} value={`tab ${t.title} ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
+                    <Item key={t.tabId} enter={enter()} value={`tab ${t.title} ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
                       {t.title}
                     </Item>
                   ))}
@@ -272,7 +311,7 @@ export function CommandPalette(): React.JSX.Element | null {
                   terminals.get(h.id)?.term.paste(h.command)
                 })}><span className="font-mono">{h.command}</span> <span className="ml-2 text-xs text-fg-subtle">{h.name} · Insert</span></Item>)}
               </Command.Group>}
-              {show.actions && (
+              {show.actions && shownActions.length > 0 && (
                 <Command.Group heading="Actions" className={group}>
                   {shownActions.map((a) => {
                     const Icon = a.icon ?? CircleHelp
@@ -283,7 +322,6 @@ export function CommandPalette(): React.JSX.Element | null {
                       </Item>
                     )
                   })}
-                  {browsing && shownActions.length < actions.length && <Item value="browse all commands" icon={<ChevronRight />} onSelect={() => setSearch('>')}>Browse all commands</Item>}
                 </Command.Group>
               )}
               {mode === 'all' && !!search.trim() && <Command.Group heading="Settings" className={group}>
