@@ -65,15 +65,15 @@ The list is ranked by how much each gap hurts trust or the daily flow. Status is
 | # | Sev | Gap | Evidence | Status |
 |---|---|---|---|---|
 | G1 | P1 | Opening a session never reuses its tab: tree double-click, tree Enter, palette Connect, menus and first run all call `openSession`. A split row takes the name of its focused pane, so the same host appears two or three times in Open connections and Mod+P. | shots 07, 09–11, 37; `lib/connect.ts:9`, `StatusGlyph.tsx:103` | open |
-| G2 | P1 | Aira is a static 28 px image. The empty state uses a generic icon. She has no visible states: offline is a bare red dot, and "waiting for you" and "done" don't show. First run never introduces her. | 17, 18, 20, 21 | open |
-| G3 | P1 | A proposal shows only the added lines, with no before/after against the running config. | 22, 40 | open |
-| G4 | P1 | Turning read-only on leaves a pending card armed. Main does refuse at run time, but the card still offers Approve or Run disruptive. | 25, 26; `ProposalCard.tsx` | open |
-| G5 | P2 | The provider health dot is the same red as "session lost", has no words, and the provider name is cut to "cloud". | 27, 38; `TrustBar.tsx:79` | open |
+| G2 | P1 | Aira is a static 28 px image. The empty state uses a generic icon. She has no visible states: offline is a bare red dot, and "waiting for you" and "done" don't show. First run never introduces her. | 17, 18, 20, 21 | fixed (Track B): animated `Aira` from one state machine; header, empty states, setup |
+| G3 | P1 | A proposal shows only the added lines, with no before/after against the running config. | 22, 40 | fixed (Track B): before/after against the running config, interface stanzas on IOS-family, NX-OS, EOS, ASA, AOS-CX |
+| G4 | P1 | Turning read-only on leaves a pending card armed. Main does refuse at run time, but the card still offers Approve or Run disruptive. | 25, 26; `ProposalCard.tsx` | fixed (Track B): Approve and Run disruptive disabled, "Allow changes" link, Aira read-only |
+| G5 | P2 | The provider health dot is the same red as "session lost", has no words, and the provider name is cut to "cloud". | 27, 38; `TrustBar.tsx:79` | fixed (Track B): words and one fix; warn colour unless unreachable; provider name at narrow widths |
 | G6 | P2 | A quick connect stays named `admin@127.0.0.1:42173` after the device announces its hostname, and is cut at 900 px. | 06, 36 | open |
 | G7 | P2 | Reconnect and auth failure are noisy. The strip shows a spinner and a ring. The terminal prints "Connection lost: connection lost." and one failure line per retry, never "Reconnected". The password dialog stacks over the quick-connect panel. | 13–16 | open |
 | G8 | P2 | Onboarding has three systems, and its progress ring looks like a spinner. | 01–04 | partly fixed by the dialogs batch (one flow, pips). Aira's introduction is still missing. |
 | G9 | P2 | The status bar has up to 13 items, 9 of them unlabeled abbreviations. It leads with `admin@127.0.0.1:44279`, not the device. | 35, 36 | open |
-| G10 | P2 | Read-only shows twice permanently (header and status bar), and the toast lands on its own confirm popover. | 25–27, 37 | open |
+| G10 | P2 | Read-only shows twice permanently (header and status bar), and the toast lands on its own confirm popover. | 25–27, 37 | fixed (Track B side): header switch removed, lock badge on Aira, toast never over the confirm. Status bar is Track C |
 | G11 | P2 | Settings mix Cancel/Save with "saved at once". | 33, 34 | fixed by the dialogs batch |
 | G12 | P2 | Device-panel reads (CDP/LLDP and snapshots) scroll the user's live terminal away. | 28, 29 | open |
 | G13 | P2 | Four names for the assistant (AI panel, Ask Netaira, Assistant, Ask AI), inconsistent chord shapes, and no `?` to open the shortcut sheet. | 32, 36 | open |
@@ -81,7 +81,7 @@ The list is ranked by how much each gap hurts trust or the daily flow. Status is
 | G15 | P3 | Platform chips borrow the accent (EOS) and warning (FortiOS) colours. | `styles.css:783` | fixed (foundation): one neutral `PlatformChip` |
 | G16 | P3 | Monospace is used for labels (chips, "cloud", "priv", RTT, pills): 204 uses in 70 files. Times mix 12 h and 24 h. | — | fixed (foundation): labels in the UI face (207 → 186 `font-mono`), one time formatter |
 | G17 | P3 | The Open connections count counts rows, not sessions. | 09 | open |
-| G18 | P3 | Rejected proposal cards stay fully expanded. | 24 | open |
+| G18 | P3 | Rejected proposal cards stay fully expanded. | 24 | fixed (Track B): folds to "Rejected · …", opens on a click |
 
 The goal's own list maps onto these:
 - duplicate Open connections → G1
@@ -188,3 +188,85 @@ Format: **what** · why · what I wasn't sure about.
 
 **Latency.** `node bench/run.mjs --grep latency` before the first commit and after the last; numbers in the foundation report. Nothing in this step touches the terminal I/O path.
 
+### Track B: Aira and the assistant (branch `trackB`, from `ui-polish`)
+
+**One state machine, written as a precedence.** `features/ai/aira-state.ts` derives Aira's state from the run's phase, the last result, a verified change, the provider's health, read-only and the composer. The order, most important first:
+1. waiting for your approval (read-only when read-only is on)
+2. a command on the device (working)
+3. thinking or writing (thinking)
+4. just answered or verified (success, 2.4 s)
+5. the last run failed or the provider can't be reached (error)
+6. a provider problem you can fix (warning)
+7. the composer has focus and text (listening)
+8. read-only
+9. idle
+
+· A run in progress always wins over a resting state, because that is what she is doing; the avatar can never claim a state the assistant is not in. Unit-tested in `test/aira-state.test.ts`. · Not sure about: "thinking" covers "writing the answer" too; there is no writing pose, and a ninth pose would cost another generation.
+
+**Read-only with a pending card shows the read-only pose, not warning.** The brief's table says waiting for approval is warning, and item 5 says the read-only pose. I chose read-only: the card is disarmed, so "needs you" would be wrong. · Not sure about: an engineer might expect the warning face as long as a card is open.
+
+**The lock badge shows in every state, not only the read-only pose.** The read-only pose appears only when nothing else happens, so without the badge read-only would vanish from the panel during every run. · The lock is small (36 % of the avatar) and sits on the corner, so it never hides her face.
+
+**Success has a timestamp of its own.** `lastRun` has no time, so `useAiraState` detects the change (a new answered run, or another verified change) and holds success for 2.4 s. Nothing replays on mount: opening the panel on a finished thread shows idle.
+
+**Listening is one boolean.** The composer sets `focused && has text` only when it flips (`setComposerListening`), so typing never re-renders the panel per keystroke.
+
+**Motion is CSS only, on the compositor.** The poses cross-fade on `--aira-fade` (the slow chrome duration). The other motions:
+- success: one breath on `--aira-breath`, plus a check that rises and fades
+- listening: a static tilt
+- working: a bob, the one loop
+- idle: a JS blink every 6 to 10 s, skipped while the window is hidden or motion is reduced
+
+Under reduced motion, the global rule plus `styles/aira.css` leave only the cross-fade and a fading check. · Not sure about: the bob is 4.5 % of her size (about 1 px at 28 px). It shows in the large greeting but is barely visible in the header. That seemed right for "calm".
+
+**Other personas keep their picture.** Only the avatar id `builtin:aira` has the pose art (keyed by id, not name, so a renamed Aira keeps it). Others get a 1.5 px ring in the state's colour, and the same lock. The persona schema is unchanged.
+
+**Large Aira in empty states and setup.** `VISUAL-DIRECTION.md` said mascots appear only where persona avatars do. I widened that to the empty conversation (64 px greeting) and the connect card (28 px), and documented it there. She stays off the transcript, proposal cards and every safety surface. · Not sure about: 64 px may feel big in a narrow panel. It is one constant (`AIRA_HERO`).
+
+**The greeting uses the active persona's name.** "Hi, I'm Aira. Ask about core-sw1." With another persona it says that persona's name, because the header shows that name too.
+
+**Read-only shown once (G10).** The header switch is gone; the status bar's control is the one switch (Track C owns it). In the panel, read-only is shown in four ways:
+- Aira's lock
+- her pose
+- the composer placeholder ("Ask about core-sw1 (read-only)…")
+- the persona button's accessible name
+
+The "now read-only" toast has an id and is dismissed when the confirm opens, so it never covers it. The e2e specs that used `ai-readonly` (review-p5, trust-policy, assistant-suggestions, activity) now use the status bar's `read-only-status`, with every assertion kept and one added (the lock is visible). · Not sure about: the placeholder grew a word. A narrow panel truncates the "@ adds devices" hint first.
+
+**Read-only disarms a pending card (G4).** The rules:
+- Approve and Run disruptive are disabled with "Read-only is on.".
+- The same gate sits inside `answer()`, because Enter in the typed-hostname field calls it.
+- Arming restarts when read-only goes off, so a double click on "Allow changes" can't land on Approve.
+- The card has one quiet "Allow changes" link that opens the shared `ReadOnlyConfirm`. Under the policy lock it is replaced by "set by your team policy".
+- Main still refuses at run time, as before.
+
+Covered by a new e2e test in `proposals.spec.ts`.
+
+**The provider problem is classified by code, not text (G5).** `AiHealth` gained an optional `code` (the existing `AiTestCode`), set in `main/llm/service.ts` and `ollama.ts`. `providerStatus()` maps it to words and one fix:
+- "Can't reach Anthropic · Retry"
+- "Ollama isn't running · Retry"
+- "No API key · Add"
+- "Not signed in · Sign in"
+- "Model not available · Pick"
+
+Danger colour (and the red dot) only for `network`; everything else is warn. The narrow label now names the provider ("Anthropic", "Ollama") instead of "cloud" or "local". · Not sure about: "Unlock" opens Settings at the API key row rather than the vault unlock dialog. I found no single unlock entry point to call from here.
+
+**The live step timeline (owner item 6).** Consecutive steps of a run are one group on a thin rail (`StepTimeline.tsx`, pure helpers in `timeline.ts`). The live status line moved from under the thread into it, as the rail's last row. While a command runs, that row is the command ("Reading show ip bgp summary on core-sw1"), so the step isn't listed twice. Then it reads "Thinking" or "Writing the answer". When the run ends, the steps that ran fine fold into one line ("Read 2 commands on core-sw1 · 0.8s"), opened with a click. Blocked, refused and failed steps never fold. Waiting for your approval keeps "Show card" and shows no timer (the frozen "0.0s" is gone). · Not sure about: inside the log, the status line scrolls with the thread; stick-to-bottom keeps it in view while you are at the bottom. Its `role=status` sits inside the `role=log` region, as the workspace chat's already did.
+
+**G3: before and after against the running config.** How it works:
+- **Where the read happens.** Main reads the stanza in `Proposals.proposeConfig`, after every refusal check and the copied-line scan, just before the card.
+- **What it reads.** The command comes only from the stored proposal's own interface heads (`main/agent/stanza.ts`), never from the renderer. There are at most 3 stanzas, and the interface name must be a plain name.
+- **Guard and audit.** Each read must classify as `read`, pass the team policy, and go through `term.exec(…, 'read')`. It is audited and shown as a step, and its output passes `untrustedText` (redaction) before it leaves main. The model never sees it.
+- **On failure.** Any failure gives "Couldn't read the current config. The lines below are the whole change." The card is never blocked.
+- **On the card.** The card shows a "Before and after" section (inline `DiffView`, collapsed to the stanza) above the unchanged tick list. "After" is predicted from the ticked lines (`stanza-diff.ts`: `no X` removes, single-value commands replace, others add) and labelled "after predicted".
+- **The switch.** The read is behind `AgentDeps.stanzaReads`, which `main/index.ts` turns on. Existing unit tests that pin the exact device traffic before a decision therefore stay as they were. `test/proposal-stanza-read.test.ts` covers the read with the switch on: read kind, audit, redaction, failure, and read-only refusing before any read.
+
+· Why interface stanzas only: they are the common change, and every IOS-family platform plus NX-OS, EOS, ASA and AOS-CX has a guarded per-interface read. Global lines, Junos `set` lines and others keep the plain lines. · Not sure about:
+- The prediction is a model of IOS-style configs. A platform that rewrites lines (abbreviations expanded, defaults hidden) can differ from it, which is why it is labelled.
+- The read adds one device round trip before the card.
+
+**A rejected card folds to one line (G18).** "Rejected · label the port" (the rationale's first line, else the first non-head command), with a chevron. A click opens it as it was, and the header's "rejected" chip folds it again. The chip is neutral now, not red, because a rejection is a safe outcome.
+
+**One name: Aira.** In Track B's files: the palette actions (for Track C's G13), "Aira can propose changes", "Let Aira propose changes?", and "Aira is read-only. She can read and explain, not change." · The persona menu's accessible name keeps "Assistant persona: …", because the panel's landmark is still "Assistant".
+
+**Skipped / left as is.** These still say "assistant": internal comments, the `aside[aria-label=Assistant]` landmark, and copy in files other tracks own. A contact sheet of the states is made from the pose files plus in-app captures; the design page (`DesignPreview.tsx`) was not touched.

@@ -308,6 +308,11 @@ The built-in persona avatars are a family of illustrated animal mascots, one per
 
 New mascots must match this set: the same soft illustrated style, line weight and front-on framing, a distinct pastel ground, one animal and one prop that says the job, 256 px WebP with transparent corners, under 24 KB. Original art only: no existing characters or brand mascots. Mascots appear only where persona avatars do (see "Do and don't"); never in the transcript, on safety surfaces or as decoration.
 
+**Aira's states (ui-polish, Track B).** Aira, and only Aira, has nine matched poses (`assets/aira/`), drawn by `features/ai/Aira.tsx` from one state machine (`features/ai/aira-state.ts`): idle, listening, thinking, working, success, warning, error and read-only, plus a blink. The state always comes from the assistant (the run, the provider's health, read-only, the composer), never chosen for looks. Other personas keep their picture with a thin ring in the state's colour.
+- **Where she appears:** the panel header (28 px, 22 px when narrow), as a large greeting (64 px) in an empty conversation, and at 28 px in the connect-a-model card. Onboarding may use her at 96 px. These are the places a persona avatar already stood or an empty state needs a face; she is still never in the transcript, on a proposal card or on any safety surface.
+- **Motion:** pose cross-fades (`--aira-fade`), one breath and a check when an answer lands or a change is verified, a slight tilt while listening, a gentle bob only while working (the one loop: it shows real work), and a blink every 6 to 10 s at idle (not while hidden). Warning and error do not move. Reduced motion: only the cross-fade and the fading check remain.
+- **Read-only:** a small lock on her corner in every state, with the tooltip "Read-only: Aira can read and explain, not change".
+
 ## Terminal themes
 
 - **Netaira** (default, follows the app theme) is tuned for `#0d0e10` and `#fcfcfc` (the canvas did not change in 1.4). Every ANSI colour except black reaches at least 4.5:1 on its background. xterm's `minimumContrastRatio` covers dim text.
