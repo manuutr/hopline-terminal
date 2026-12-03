@@ -1,4 +1,4 @@
-import { treeRow, expect, showSessions, test } from './fixtures'
+import { treeRow, expect, showSessions, sizeWindow, test } from './fixtures'
 
 test('connection details, address copy and clearing an empty search', async ({ hop }) => {
   const { page } = hop
@@ -26,4 +26,26 @@ test('connection details, address copy and clearing an empty search', async ({ h
   await page.getByPlaceholder('Search', { exact: true }).fill('missing-device')
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(treeRow(page, 'core-sw1').first()).toBeVisible()
+})
+
+test('a crowded bar at 900 px still shows the whole read-only switch (G10)', async ({ hop }) => {
+  const { app, page } = hop
+  // Everything that can be on: a model, Local only, changes allowed, config mode.
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiLocalOnly: true, aiReadOnly: false }), hop.llm.ollama.url)
+  await page.reload()
+  await hop.connect('core-sw1')
+  await page.keyboard.type('configure terminal\r', { delay: 15 })
+  await expect(page.locator('[data-cfg-badge]')).toBeVisible()
+  await expect(page.getByTestId('local-only-status')).toBeVisible()
+  const ctl = page.getByTestId('read-only-status')
+  for (const width of [900, 760]) {
+    await sizeWindow(app, page, width, 640)
+    await expect(ctl).toHaveText('Changes allowed')
+    const box = (await ctl.boundingBox())!
+    const vw = await page.evaluate(() => innerWidth)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(vw)
+    // Nothing covers it: the point at its centre is the switch itself.
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid=read-only-status]'), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true)
+  }
 })

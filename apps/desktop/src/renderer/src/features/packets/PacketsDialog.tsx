@@ -48,7 +48,7 @@ function CaptureAssistant({ trace }: { trace: PacketView | null }) {
     }}>
       <Input id="packet-question" value={question} disabled={busy} maxLength={2000} className="min-w-44 flex-1" onChange={(e) => setQuestion(e.target.value)}
         placeholder={trace ? 'What explains the failure in this capture?' : 'Which traffic should I capture for a DNS timeout?'} />
-      {configured ? <Button type="submit" disabled={busy}>Ask assistant</Button> : <Button disabled={busy} onClick={() => { usePackets.setState({ open: false }); openSettings('assistant') }}>Connect AI…</Button>}
+      {configured ? <Button type="submit" disabled={busy}>Ask Aira</Button> : <Button disabled={busy} onClick={() => { usePackets.setState({ open: false }); openSettings('assistant') }}>Connect AI…</Button>}
     </form>
     {trace && <p className="text-xs text-fg-muted">Asking sends your question, counts and sampled frame metadata to your configured provider. Packet payloads stay local.</p>}
     {answer && <div aria-label="Capture assistant answer" className="break-words rounded-md bg-surface p-3"><Markdown text={answer} />

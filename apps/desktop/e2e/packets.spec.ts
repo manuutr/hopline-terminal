@@ -64,7 +64,7 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     await showPackets(hop)
     llm.ollama.script.push({ text: 'Capture on the client-facing interface and transfer the file over SSH.' })
     await page.getByLabel('Plan a capture with AI').fill('Where can I collect evidence of DNS timeouts?')
-    await page.getByRole('button', { name: 'Ask assistant' }).click()
+    await page.getByRole('button', { name: 'Ask Aira' }).click()
     await expect(page.getByLabel('Capture assistant answer')).toContainText('client-facing interface')
     await page.getByRole('radio', { name: 'SSH device' }).click()
     await page.getByLabel('Device interface', { exact: true }).fill('GigabitEthernet1/0/1')
@@ -100,7 +100,7 @@ test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI reque
     await expect(page.getByLabel('Local protocol details')).toContainText('printer.invalid')
     let sent = ''
     llm.ollama.route.fn = (body) => { sent = JSON.stringify(body); return { text: 'Frame 2 returned DNS response code 3 (NXDOMAIN).\n\n```wireshark\nframe.number == 2\n```' } }
-    await page.getByRole('button', { name: 'Ask assistant' }).click()
+    await page.getByRole('button', { name: 'Ask Aira' }).click()
     await expect(page.getByLabel('Capture assistant answer')).toContainText('Frame 2')
     expect(sent).toContain('selectedFrame')
     expect(sent).toContain('rcode')
