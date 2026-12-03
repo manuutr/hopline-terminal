@@ -1,7 +1,7 @@
 import type { Settings } from '@shared/types'
 import { Button, Input } from '../../design'
 import { Managed } from '../trust/Managed'
-import { useLocks, useTrust } from '../trust/store'
+import { policyPath, useLocks, useTrust } from '../trust/store'
 import { Row, Toggle } from './parts'
 
 /**
@@ -42,7 +42,7 @@ export function TrustRows({ form, up }: { form: Settings; up: <K extends keyof S
         <Row label="Team policy" hint="Settings marked Managed by policy are set by your administrator.">
           <div data-testid="policy-info" className="space-y-0.5 text-xs text-fg-muted">
             <div>
-              {policy.name ?? 'Team policy'} · <span className="font-mono text-2xs">{policy.source}</span>
+              {policy.name ?? 'Team policy'} · <span className="font-mono text-2xs">{policyPath(policy.source)}</span>
             </div>
             {policy.message && <div className="text-fg-subtle">{policy.message}</div>}
           </div>

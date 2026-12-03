@@ -2,7 +2,7 @@ import { AccountSignIn } from './AccountSignIn'
 import { accountModel, CLOUD, PROVIDERS, isAccount, isKeyProvider, keyInfo, modelFor, providerAllowed, providerName } from '@shared/providers'
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { Managed } from '../trust/Managed'
-import { policyName, useLocks, useTrust } from '../trust/store'
+import { policyName, policyPath, useLocks, useTrust } from '../trust/store'
 import { useState } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId } from '@shared/types'
 import { Button, cn, Input, PasswordInput, Segmented, SelectMenu, Tooltip } from '../../design'
@@ -74,13 +74,13 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
   if (policy.state === 'invalid' || locks.aiDisabled)
     return (
       <div data-testid="ai-off-by-policy" role="status" className="text-xs text-danger">
-        The assistant is off: the team policy file is invalid. Read-only mode is on. Ask your administrator to fix {policy.source}.
+        Aira is off: the team policy file is invalid. Read-only mode is on. Ask your administrator to fix {policyPath(policy.source)}.
       </div>
     )
   if (!PROVIDERS.some(allowed))
     return (
       <div data-testid="ai-off-by-policy" role="status" className="text-xs text-fg-muted">
-        The assistant is turned off by {policyName(policy)}: no model provider is allowed. <Managed />
+        Aira is turned off by {policyName(policy)}: no model provider is allowed. <Managed />
       </div>
     )
 

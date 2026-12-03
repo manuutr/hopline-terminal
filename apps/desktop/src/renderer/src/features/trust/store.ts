@@ -41,5 +41,12 @@ export const useTrust = create<TrustState>((set, get) => ({
 
 export const useLocks = (): PolicyLocks => useTrust((s) => s.policy.locks)
 
+/**
+ * The policy file's path for display. A policy still read from the location an older install used
+ * (`…/hopline/policy.json`) keeps its real path, since an administrator has to find that file, and
+ * says it is the legacy location, so the old product name never reads as this app's.
+ */
+export const policyPath = (source: string | null | undefined): string => (source && /[\\/]hopline[\\/]policy\.json$/i.test(source) ? `${source} (legacy location)` : (source ?? ''))
+
 /** The label on settings a policy fixes. */
 export const policyName = (p: PolicyInfo): string => (p.state === 'active' && p.name ? p.name : 'team policy')
