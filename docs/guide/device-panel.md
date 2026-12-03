@@ -35,9 +35,13 @@ Neighbor names come from the device and are shown as plain text, cut to 64 chara
 | EOS | `show lldp neighbors detail` |
 | Junos | `show lldp neighbors` |
 | PAN-OS | `show lldp neighbors all` |
+| AOS-CX | `show lldp neighbor-info detail` |
+| VRP | `display lldp neighbor` |
 | FortiOS | `diagnose lldprx neighbor summary`, or `diagnose lldp rx neighbor summary` (7.6.3 and later) when the first fails |
 
 FortiGates receive LLDP only on interfaces with `set lldp-reception enable` (or the global default), so an empty list is normal until it is on. The FortiOS summary has no management address, and before 7.0.4 it gives the local interface index (`index 23`) instead of its name.
+
+When a neighbor sends its MAC address as its port ID (access points often do), the port description (`eth0`) is shown instead.
 
 Other platforms show "Netaira has no neighbor commands for this platform".
 

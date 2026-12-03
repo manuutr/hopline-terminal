@@ -434,6 +434,7 @@ export class IosxrPersonality extends CiscoBase {
     S('ospf interface brief', 'Brief summary of OSPF interface information', () => R.showOspfIntBrief(d))
     S('arp', 'ARP table', () => R.showArp(d), { children: [kw('vrf', 'Specify a VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showArp(d, c.args['vrf']) })] })] })
     S('lldp neighbors', 'LLDP neighbor entries', () => R.showLldp(d))
+    S('lldp neighbors detail', 'Detailed information', () => R.showLldpDetail(d))
     S('cdp neighbors', 'CDP neighbor entries', () => R.showCdp(d))
     S('vrf all', 'All VRFs', () => R.showVrfAll(d))
     S('vrf', 'VRF information', undefined, { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showVrfAll({ ...d, vrfs: d.vrfs.filter((v) => v.name === c.args['vrf']) }) })] })

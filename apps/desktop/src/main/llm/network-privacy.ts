@@ -7,7 +7,8 @@ type Kind = 'device' | 'label'
 const hostField = /^(?:HOST_?NAME|DEVICE_?ID|SYSTEM_?NAME|NEIGHBOR(?:_NAME)?)$/i
 const labelField = /^(?:DESCRIPTION|PORT_DESCRIPTION|INTERFACE_DESCRIPTION|ALIAS)$/i
 const dnsName = /(?<![\w.-])(?:[\da-z][\da-z-]{0,62}\.)+[a-z][a-z\d-]{1,62}(?![\w-]|\.[\w-])/gi
-const neighbor = /^\s*(?:-\s*)?(?:Device ID|(?:Local |Remote )?System Name|SysName)\s*:\s*(.+?)\s*$/i
+// AOS-CX `show lldp neighbor-info detail` labels them `Neighbor Chassis-Name` (`System-Name` on newer releases).
+const neighbor = /^\s*(?:-\s*)?(?:Device ID|(?:Local |Remote )?System Name|SysName|Neighbor (?:Chassis|System)-Name)\s*:\s*(.+?)\s*$/i
 const declaration = /^\s*(?:set\s+(?:system\s+)?)?(?:host[- ]?name|sysname)[\s:]+["']?([\w.-]+)/i
 const prompt = /^\s*(?:(?:[\w.-]+@)|(?:[\w/-]+:))?([\w.-]+)(?:\([\w/-]+\))?[#>]/
 const syslogHost = /^(?:<\d+>)?(?:\d{4}\s+)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+([\w.-]+)\s+(?:%|[\w-]+\[\d+\]:)/

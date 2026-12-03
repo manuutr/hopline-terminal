@@ -332,6 +332,42 @@ export function lldpBrief(d: Device): string {
   return out.join('\n')
 }
 
+const VRP_CAPS: Record<string, string> = { B: 'bridge', R: 'router', W: 'wlanAccess' }
+const vrpCaps = (caps: string): string => caps.split(/,\s*/).map((c) => VRP_CAPS[c] ?? c.toLowerCase()).join(' ')
+const vrpRow = (label: string, value: string | number): string => `${pad(label, 35)}:${value}`
+
+/** `display lldp neighbor`, in the layout of the ntc-templates huawei_vrp sample (CloudEngine). */
+export function lldpNeighbor(d: Device): string {
+  const out: string[] = []
+  for (const i of d.interfaces.filter((x) => isPhysical(x))) {
+    const ns = isUp(i) ? d.lldp.filter((n) => !n.noLldp && n.local === i.name) : []
+    if (!ns.length) {
+      out.push(`${i.name} has 0 neighbor(s)`, '')
+      continue
+    }
+    out.push(`${i.name} has ${ns.length} neighbor(s):`, '')
+    ns.forEach((n, k) =>
+      out.push(
+        vrpRow('Neighbor index', k + 1),
+        vrpRow('Chassis type', 'MAC Address'),
+        vrpRow('Chassis ID', n.chassisId ?? '--'),
+        vrpRow('Port ID subtype', 'Interface Name'),
+        vrpRow('Port ID', n.port),
+        vrpRow('Port description', n.portDesc ?? n.port),
+        vrpRow('System name', n.device),
+        // The template rejects a description shorter than three characters, so never `--`.
+        vrpRow('System description', n.sysDescr ?? n.device),
+        vrpRow('System capabilities supported', vrpCaps(n.caps ?? 'R')),
+        vrpRow('System capabilities enabled', vrpCaps(n.caps ?? 'R')),
+        ...(n.ip ? [vrpRow('Management address type', 'IPv4'), vrpRow('Management address', n.ip)] : []),
+        vrpRow('Expired time', `${n.holdtime ?? 120}s`),
+        ''
+      )
+    )
+  }
+  return out.join('\n')
+}
+
 // ------------------------------------------------------------------ system
 
 function activeHog(d: Device): Device['cpu']['hog'] {

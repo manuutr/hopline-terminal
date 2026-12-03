@@ -85,7 +85,7 @@ export function makeAoscxDevice(t = Date.now()): Device {
     ],
     lldp: [
       { local: '1/1/49', device: 'core-sw1', port: 'Gi1/0/47', caps: 'B,R', ip: '10.255.0.1', holdtime: 120, chassisId: '00:a3:d1:4f:01:00', sysDescr: 'Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a' },
-      { local: '1/1/5', device: 'AP-2F-Lobby', port: '70:d3:79:c2:0a:33', caps: 'B,W', ip: '10.10.30.22', holdtime: 120, chassisId: '70:d3:79:c2:0a:33' }
+      { local: '1/1/5', device: 'AP-2F-Lobby', port: '70:d3:79:c2:0a:33', portDesc: 'eth0', caps: 'B,W', ip: '10.10.30.22', holdtime: 120, chassisId: '70:d3:79:c2:0a:33' }
     ],
     arp: [
       { ip: '10.10.10.1', mac: '00:a3:d1:4f:0a:0a', iface: 'vlan10', age: 3 },

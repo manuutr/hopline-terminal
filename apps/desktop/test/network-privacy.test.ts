@@ -121,6 +121,28 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('System uptime is 0 days')
   })
 
+  it('masks LLDP detail names on AOS-CX and VRP, not the AOS-CX port fields', () => {
+    const p = new NetworkPrivacy()
+    // ntc-templates samples (aruba_aoscx show_lldp_neighbors-info_detail, huawei_vrp display_lldp_neighbor3).
+    const sample = [
+      'Port                           : 1/1/1',
+      'Neighbor Chassis-Name          : ap-9999-335-fe',
+      'Neighbor Port-Desc             : eth0',
+      'Port                           : 1/1/52',
+      'Neighbor Chassis-Name          : rtr-agg-0620-a',
+      'Neighbor Port-ID               : 1/1/1',
+      'Neighbor Port-Desc             : 1/1/1',
+      'Neighbor System-Name           : SYSNAME_TEXT',
+      'GE1/0/25 has 1 neighbor(s):',
+      'System name                        :something.example.com'
+    ].join('\n')
+    const out = p.protect(sample + '\nrtr-agg-0620-a SYSNAME_TEXT ap-9999-335-fe again')
+    expect(out).not.toMatch(/rtr-agg|SYSNAME_TEXT|ap-9999|something\.example/)
+    // Port-Desc is usually an interface name (eth0, 1/1/1): aliasing it would rewrite the local ports too.
+    expect(out).toContain('Port                           : 1/1/1')
+    expect(out).toContain('Neighbor Port-Desc             : eth0')
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)
