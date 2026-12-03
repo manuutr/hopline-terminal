@@ -40,6 +40,8 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   expect(await page.evaluate(() => document.querySelectorAll('[data-pane-id]').length)).toBe(tabsBefore)
 
   // An exact command title: the command is first and Ask Aira last, so Enter runs the command.
+  const toggle = page.getByRole('button', { name: 'Toggle assistant' })
+  const shown = await toggle.getAttribute('aria-pressed')
   await page.keyboard.press(`${MOD}+K`)
   await input.fill('Show Aira')
   const options = list.getByRole('option')
@@ -47,7 +49,8 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   await expect(options.last()).toHaveAccessibleName('Ask Aira: “Show Aira”')
   await page.keyboard.press('Enter')
   await expect(input).toHaveCount(0)
-  await expect(page.getByRole('complementary', { name: 'Assistant' })).toBeVisible()
+  // The command ran (her panel toggled); no question was drafted.
+  await expect(toggle).toHaveAttribute('aria-pressed', shown === 'true' ? 'false' : 'true')
   await expect(page.getByRole('region', { name: 'Ask Aira' })).toHaveCount(0)
 
   // A question: Ask Aira is offered last; it drafts the question in the bar and sends nothing.
