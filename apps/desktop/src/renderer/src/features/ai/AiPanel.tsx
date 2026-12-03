@@ -20,7 +20,7 @@ import { resetWorkspaceChat, selectDeviceChat, useWorkspaceChat } from './worksp
 import { DeviceFindings } from './DeviceFindings'
 import { foldedSteps } from './fold'
 import { LiveStatus, RunSummary } from './LiveStatus'
-import { StepRow } from './StepRow'
+import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
 import { UserText } from './UserText'
@@ -30,7 +30,7 @@ import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { attachImages, isImageFile } from './images'
 import { AI_INSET } from './look'
-import { ReadOnlySwitch } from './read-only-toggle'
+import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
 
 /**
@@ -86,7 +86,13 @@ export function AiPanel(): React.JSX.Element {
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
   const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
+  // Aira's state follows the conversation on screen (G2): the device thread, the workspace chat, or a capture being read.
+  const deviceAira = useAiraState(tab?.tabId)
+  const workspaceAira = useWorkspaceAiraState()
+  const readOnly = settings?.aiReadOnly ?? true
+  const airaState = conversation === 'device' ? deviceAira : conversation === 'workspace' ? workspaceAira : captureBusy ? 'thinking' : readOnly ? 'readonly' : 'idle'
   const folded = foldedSteps(entries)
+  const runFrom = thread?.run?.from ?? 0
   const lastRun = thread?.lastRun
   // The status line's phase and its own timer (usePhaseSince).
   const phase = liveVerb(entries.slice(thread?.run?.from ?? 0), session?.name)
@@ -151,10 +157,9 @@ export function AiPanel(): React.JSX.Element {
       if (rest[0]) void attachCapture(rest[0])
     }}>
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
-      <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
+      <PanelHeader title={<PersonaMenu state={airaState} readOnly={readOnly} />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
-        {/* F18: the header shows the mode; the model is picked only in the composer. */}
-        {settings && conversation !== 'capture' && <ReadOnlySwitch />}
+        {/* G10: read-only has one control, in the status bar; here it shows as Aira's lock and pose. The model is picked only in the composer (F18). */}
         {conversation === 'device' && tab && entries.length > 0 && (
           <Tooltip label="New conversation">
             <Button variant="ghost" size="icon-sm" aria-label="New conversation" disabled={running} onClick={() => clear(tab.tabId)}>
@@ -172,7 +177,7 @@ export function AiPanel(): React.JSX.Element {
       {(session || captureId || captureChat) && <div className={cn('flex min-w-0 border-b border-line py-1.5', AI_INSET)}>
         <Segmented<'workspace' | 'device' | 'capture'>
           label="Assistant conversation scope" size="sm" value={conversation}
-          className="max-w-full [&>button]:block [&>button]:min-w-0 [&>button]:truncate"
+          className="max-w-full"
           items={[
             { value: 'workspace', label: 'Workspace' },
             ...(session ? [{ value: 'device' as const, label: session.name }] : []),
@@ -202,7 +207,11 @@ export function AiPanel(): React.JSX.Element {
               </div>
             )}
 
-            {entries.map((e, i) => {
+            {groupSteps(entries, folded).map((item) => {
+              // Owner item 6: consecutive device commands are one timeline (open while its run is live).
+              if (item.kind === 'steps') return <StepTimeline key={item.steps[0]!.id} steps={item.steps} live={running && item.index >= runFrom} device={session.name} />
+              const e = item.entry
+              const i = item.index
               switch (e.kind) {
                 case 'user':
                   return (
@@ -231,10 +240,10 @@ export function AiPanel(): React.JSX.Element {
                     </div>
                   )
                 case 'step':
-                  // An approved card's own lines are shown in the card, not again as rows.
-                  return folded.has(e.id) ? null : <StepRow key={e.id} s={e} device={session.name} attrs={{ 'data-step': e.status }} />
+                  // Grouped above; an approved card's own lines are shown in the card, not again as rows.
+                  return null
                 case 'proposal':
-                  return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} />
+                  return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} platform={session.platform} />
                 case 'suggestions':
                   return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly} />
                 case 'error': {
@@ -260,18 +269,20 @@ export function AiPanel(): React.JSX.Element {
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
               </div>
             )}
+            {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
+                answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
+            {running && (
+              <LiveStatus
+                className="step-timeline-tail"
+                verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(runFrom))}
+                since={phaseSince}
+                noTime={waitingForYou}
+                link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
+                hint={applying || waitingForYou ? undefined : 'Esc to stop'}
+              />
+            )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
           </div>
-          {running && (
-            <LiveStatus
-              className={cn('border-t border-line', AI_INSET)}
-              verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
-              since={waitingForYou ? (thread?.run?.at ?? phaseSince) : phaseSince}
-              frozenAt={waitingForYou ? phaseSince : undefined}
-              link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
-              hint={applying || waitingForYou ? undefined : 'Esc to stop'}
-            />
-          )}
 
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />

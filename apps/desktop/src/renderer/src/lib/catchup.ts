@@ -1,3 +1,5 @@
+import { fmtTime } from './time'
+
 /**
  * Local counting for the catch-up row (docs/design/LIVENESS-AI.md §5): lines and syslog messages by
  * severity that a tab received while the engineer was away. Plain counters, updated per written
@@ -35,14 +37,10 @@ export function shouldCatchUp(awayMs: number, diff: OutputCounters): boolean {
   return awayMs >= CATCH_UP_AWAY_MS && diff.lines > 0
 }
 
-const hhmm = (at: number) => {
-  const d = new Date(at)
-  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
-}
 
 /** `Since 14:02 · 412 lines · 3 syslog (1 sev-3)`; severities 0 to 3 are named, the rest only counted. */
 export function catchUpText(since: number, diff: OutputCounters): string {
-  const parts = ['Since ' + hhmm(since), diff.lines.toLocaleString('en-US') + (diff.lines === 1 ? ' line' : ' lines')]
+  const parts = ['Since ' + fmtTime(since), diff.lines.toLocaleString('en-US') + (diff.lines === 1 ? ' line' : ' lines')]
   const total = diff.syslog.reduce((a, b) => a + b, 0)
   if (total > 0) {
     const severe = diff.syslog.slice(0, 4).flatMap((n, sev) => (n > 0 ? [`${n} sev-${sev}`] : []))

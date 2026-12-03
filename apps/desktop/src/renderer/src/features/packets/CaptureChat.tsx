@@ -37,7 +37,7 @@ export function CaptureChat() {
       {view && <><div className="min-w-0 flex-1"><strong className="block truncate text-sm" title={view.name}>{view.name}</strong>
         <span className="text-xs text-fg-muted">{view.inspected.toLocaleString()} {view.inspected === 1 ? 'frame' : 'frames'}</span></div>
         <Button size="sm" onClick={() => { usePackets.setState({ acquire: false }); showPackets() }}>Inspect frames</Button></>}
-      <Button size="sm" disabled={busy} onClick={() => void detachCapture()}>{view ? 'Remove attachment' : 'Back to assistant'}</Button>
+      <Button size="sm" disabled={busy} onClick={() => void detachCapture()}>{view ? 'Remove attachment' : 'Back to Aira'}</Button>
     </div>
     <div ref={log} role="log" aria-label="Capture messages" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-auto px-3 py-3 text-sm">
       {view && !chatTurns.length && <p className="text-fg-muted">{view.signals.length
@@ -60,7 +60,7 @@ export function CaptureChat() {
         <span className="text-xs text-fg-muted">Asking shares sampled frame metadata. Payloads stay local.</span>
         {busy ? <Button size="sm" onClick={() => void window.netaira.packets.cancel()}>Cancel</Button> : configured
           ? <Button type="submit" size="sm" variant="primary" disabled={!view}>{draft.trim() ? 'Send' : 'Analyze capture'}</Button>
-          : <Button size="sm" onClick={() => openSettings('assistant')}>Connect AI…</Button>}
+          : <Button size="sm" onClick={() => openSettings('assistant')}>Connect a model…</Button>}
       </div>
     </form>
   </section>

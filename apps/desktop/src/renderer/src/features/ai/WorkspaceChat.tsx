@@ -12,6 +12,7 @@ import { Markdown } from './Markdown'
 import { usePersonas } from './personas'
 import { ModelPill } from './ModelMenu'
 import { staggerIn } from './motion'
+import { AiraGreeting } from './AiraGreeting'
 import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
@@ -34,7 +35,7 @@ function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: Work
         <span className="truncate font-medium text-fg" title={name}>{name}</span>
       </div>
       {session && <div className="mt-1 break-words text-2xs text-fg-muted">
-        <span className="font-mono">{session.protocol.toUpperCase()} · {session.host}{session.protocol !== 'serial' && ':' + session.port}</span>{folder && ' · ' + folder}
+        {session.protocol.toUpperCase()} · <span className="font-mono">{session.host}{session.protocol !== 'serial' && ':' + session.port}</span>{folder && ' · ' + folder}
       </div>}
       <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">{device.reason}</p>
       <p className="my-2 border-l-2 border-line-strong pl-2 text-xs leading-relaxed text-fg">{device.question}</p>
@@ -89,7 +90,7 @@ export function WorkspaceChat() {
   return <section aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
     <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto py-3', AI_INSET)}>
       {!turns.length && <div className="space-y-3 pt-1">
-        <h2 className="text-base font-medium text-fg">What are you troubleshooting?</h2>
+        <AiraGreeting>What are you troubleshooting?</AiraGreeting>
         <div className="flex flex-wrap gap-1.5">
           <button type="button" className={cn(suggestionChip, 'animate-evidence-in')} style={staggerIn(0)} onClick={() => startWith('Users are losing connectivity. Which device should I check first, and why?')}>
             <Route aria-hidden className="size-3.5 shrink-0" />Find a starting device

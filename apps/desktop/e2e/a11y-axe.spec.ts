@@ -187,7 +187,7 @@ test('axe: fleet scope and run', async ({ hop }) => {
   const view = page.getByRole('dialog', { name: 'Investigate across devices' })
   await expect(view).toBeVisible()
   await axeCheck(page, 'fleet scope')
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await expect(view.getByTestId('fleet-scope')).toBeVisible()
   await axeCheck(page, 'fleet scope resolved')
   await view.getByLabel('Question').fill('What time is it?')
@@ -199,22 +199,19 @@ test('axe: fleet scope and run', async ({ hop }) => {
   await expect(view.getByTestId('fleet-status')).not.toHaveAttribute('data-status', 'running', { timeout: 30_000 })
 })
 
-test('axe: first-run steps (privacy, import, add host, connect)', async () => {
+test('axe: first-run steps (privacy, connect, meet Aira)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   const { app, page } = await launchNetaira({ dir, env: { NETAIRA_E2E_FIRST_RUN: '1' } })
   try {
     const steps = page.locator('[data-first-run]')
-    await expect(steps).toContainText('Before you start')
+    await expect(steps).toContainText('Step 1 of 3')
     await axeCheck(page, 'first run: privacy')
     await steps.getByTestId('privacy-continue').click()
-    await expect(steps).toContainText('Step 1 of 3')
-    await axeCheck(page, 'first run: import')
-    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 2 of 3')
-    await axeCheck(page, 'first run: add host')
+    await axeCheck(page, 'first run: connect')
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 3 of 3')
-    await axeCheck(page, 'first run: connect')
+    await axeCheck(page, 'first run: meet Aira')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
@@ -244,9 +241,16 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
 
   await hop.connect('core-sw1')
   await showSessions(page)
+  // One onboarding card at a time: Meet Aira first, then Getting started.
+  const meet = page.getByRole('region', { name: 'Meet Aira' })
+  if (await meet.isVisible()) {
+    await axeCheck(page, 'meet aira card')
+    await meet.getByRole('button', { name: 'Done' }).click()
+  }
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  await list.getByRole('button', { name: /Getting started/ }).click()
+  // The first connection hands off from the first run to the checklist, already open (F13).
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(list.locator('[data-item=connect]')).toBeVisible()
   await axeCheck(page, 'getting started checklist')
 
@@ -270,8 +274,8 @@ test('axe: connection details, endpoint history and completed assistant code', a
   await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
   await page.reload()
   await hop.connect('core-sw1')
-  await page.getByRole('button', { name: 'Connection details for core-sw1' }).click()
-  await axeCheck(page, 'connection details')
+  await page.getByRole('button', { name: 'Session details, core-sw1' }).click()
+  await axeCheck(page, 'session details')
   await page.keyboard.press('Escape')
   await page.evaluate(() => localStorage.setItem('hopline.quickEndpoints', JSON.stringify(['ssh://admin@core-sw1:22'])))
   await page.keyboard.press(MOD + '+O')

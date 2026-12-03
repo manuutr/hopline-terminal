@@ -158,6 +158,9 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       tab.attach(port as unknown as TabPort)
       return
     }
+    case 'note':
+      if (typeof m.text === 'string') tabs.get(m.tabId)?.note(m.text.slice(0, 300))
+      return
     case 'close':
       tabs.get(m.tabId)?.dispose()
       tabs.delete(m.tabId)
@@ -241,8 +244,9 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
             signal: ctrl.signal
           })
         // A backup on the user's tab: the configuration never reaches their terminal (review F20).
-        // Folding is read-only output handling, so only a read verdict may ask for it.
-        const r = spec.fold === 'backup' && spec.kind === 'read' ? await tab.folded(spec.command, run) : await run()
+        // A device-panel read (G12) neither. Folding is read-only output handling, so only a read
+        // verdict may ask for it.
+        const r = (spec.fold === 'backup' || spec.fold === 'read') && spec.kind === 'read' ? await tab.folded(spec.command, run, spec.fold) : await run()
         return ok(m.id, r)
       } finally {
         execs.delete(m.id)

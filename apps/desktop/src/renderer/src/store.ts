@@ -25,6 +25,8 @@ import {
   type SerializedNode,
   type SplitDir
 } from './lib/layout'
+import { uniqueTitle } from './lib/tab-title'
+import { endpointOf } from './lib/endpoint'
 
 /** One terminal: a connection to one session. `tabId` is its id for IPC and the AI thread. */
 export interface Tab {
@@ -42,6 +44,8 @@ export interface Tab {
   bell?: boolean
   /** Output arrived while the pane was not visible. */
   unread?: boolean
+  /** The session's endpoint when this tab was opened (lib/endpoint): an edited session no longer matches. */
+  endpoint?: string
 }
 
 /**
@@ -127,7 +131,8 @@ interface UiState {
 
 const MAX_CLOSED = 20
 
-const newTab = (s: Session): Tab => ({ tabId: crypto.randomUUID(), sessionId: s.id, title: s.name, state: 'connecting' })
+/** A new terminal for a session, titled so it never repeats an open tab's title ("core-sw1 · 2"). */
+const newTab = (s: Session, open: readonly Tab[]): Tab => ({ tabId: crypto.randomUUID(), sessionId: s.id, title: uniqueTitle(s.name, open.map((t) => t.title)), state: 'connecting', endpoint: endpointOf(s) })
 
 const closeTerminal = (tabId: string) => {
   useDrafts.getState().clear(tabId)
@@ -161,12 +166,12 @@ function derive(s: Pick<Core, 'tabs' | 'workspaces' | 'activeWsId' | 'mru'>): Co
 }
 
 /** Rebuild a stored tree with a new terminal for each saved session in it. */
-function buildWorkspace(layout: SerializedNode, sessions: Session[], focusSession: string | null = null): { ws: Workspace; added: Tab[] } {
+function buildWorkspace(layout: SerializedNode, sessions: Session[], focusSession: string | null = null, open: readonly Tab[] = []): { ws: Workspace; added: Tab[] } {
   const added: Tab[] = []
   const root = deserialize(layout, (sessionId) => {
     const session = sessions.find((x) => x.id === sessionId)
     if (!session) return null
-    const t = newTab(session)
+    const t = newTab(session, [...open, ...added])
     added.push(t)
     return t.tabId
   })
@@ -300,7 +305,7 @@ export const useUi = create<UiState>((set, get) => {
       const p = ws && findPane(ws.root, paneId)
       if (!ws || !p) return
       if (p.tabId) closeTerminal(p.tabId)
-      const t = newTab(session)
+      const t = newTab(session, get().tabs.filter((x) => x.tabId !== p.tabId))
       commit({
         tabs: [...get().tabs.filter((x) => x.tabId !== p.tabId), t],
         workspaces: updateWs(ws.id, (w) => ({ ...w, root: setPaneTab(w.root, paneId, t.tabId), focusedPaneId: paneId })),
@@ -385,15 +390,18 @@ export const useUi = create<UiState>((set, get) => {
         })
         return
       }
-      const { ws, added } = buildWorkspace(layout, s.sessions)
+      const { ws, added } = buildWorkspace(layout, s.sessions, null, s.tabs)
       commit({ tabs: [...s.tabs, ...added], workspaces: [...s.workspaces, ws], activeWsId: ws.id, closed: s.closed.slice(0, -1) })
     },
 
     openLayout: (items, active, hold) => {
       const s = get()
+      const opened: Tab[] = [...s.tabs]
       const built = items.flatMap((it) => {
         try {
-          return [buildWorkspace(it.tree, s.sessions, it.focusSession)]
+          const b = buildWorkspace(it.tree, s.sessions, it.focusSession, opened)
+          opened.push(...b.added)
+          return [b]
         } catch {
           return [] // validated in main; a tree that still fails to rebuild is skipped, not fatal
         }

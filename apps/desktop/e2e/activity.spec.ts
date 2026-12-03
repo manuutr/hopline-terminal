@@ -79,19 +79,77 @@ test('a background approval: "1 needs you", the list jumps to the card, and noth
   await expect(card).toBeFocused()
 })
 
-// Review F01: one switch ("Assistant can propose changes"). Loosening asks first; tightening is one
+// Review F01: one switch ("Aira can propose changes"). Loosening asks first; tightening is one
 // click and says so.
+test('the session Aira acts on is marked: pane edge, strip, Open connections, Mod+P and the palette', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push(
+    // A slow read (an unreachable ping: 400 ms a probe), so "reading" is on screen long enough to see.
+    { tools: [{ name: 'run_show_command', arguments: { command: 'ping 192.0.2.1 repeat 8', reason: 'check reachability' } }], delayMs: 1500 },
+    { tools: [{ name: 'propose_config_change', arguments: { commands: ['interface Gi1/0/2', 'description E2E-MARK'], rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show running-config interface Gi1/0/2', expect: 'description E2E-MARK' }] } }] },
+    { text: 'Not applied.' }
+  )
+  const composer = await connectModel(hop, 'core-sw1')
+  await hop.connect('dist-eos1')
+  await page.getByRole('tab', { name: /core-sw1/ }).click()
+  const rail = page.locator('[data-agent-rail]')
+  const wheel = page.locator('[data-agent-wheel]')
+  const row = page.getByRole('tab', { name: /core-sw1/ })
+  await expect(rail).toHaveCount(0)
+
+  await composer.fill('is the uplink reachable?')
+  await composer.press('Enter')
+  // Thinking: the pane's edge, the strip's words, and her mark on the row.
+  await expect(rail).toHaveAttribute('data-aira-on', 'thinking')
+  await expect(wheel).toHaveText('Aira is thinking…')
+  await expect(row.locator('[data-aira-on="thinking"]')).toBeVisible()
+  // The other connection carries nothing.
+  await expect(page.getByRole('tab', { name: /dist-eos1/ }).locator('[data-aira-on]')).toHaveCount(0)
+
+  // Reading on the device: the command in the strip, the glow breathes.
+  await expect(wheel).toHaveText(/^Aira is reading\s*ping 192\.0\.2\.1 repeat 8$/, { timeout: 15_000 })
+  await expect(rail).toHaveAttribute('data-aira-on', 'working')
+  await expect(row.locator('[data-aira-on="working"]')).toBeVisible()
+
+  // A card waits for you: the same words everywhere, and the row keeps the approval hook.
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(rail).toHaveAttribute('data-aira-on', 'waiting')
+  await expect(wheel).toHaveText('Aira is waiting for you')
+  await expect(row.locator('[data-glyph="approval"][data-aira-on="waiting"]')).toBeVisible()
+  await expect(row).toHaveAttribute('aria-description', /Aira is waiting for you/)
+
+  // Mod+P and the palette's Open connections carry the same mark.
+  await page.keyboard.press(`${MOD}+P`)
+  const switcher = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') })
+  await expect(switcher.locator('[cmdk-item]').filter({ hasText: 'core-sw1' }).locator('[data-aira-on="waiting"]').first()).toBeVisible()
+  await expect(switcher.locator('[cmdk-item]').filter({ hasText: 'dist-eos1' }).locator('[data-aira-on]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(switcher).toBeHidden()
+  await page.keyboard.press(`${MOD}+K`)
+  const palette = page.getByRole('dialog').filter({ has: page.locator('[cmdk-input]') })
+  await expect(palette.locator('[cmdk-item]').filter({ hasText: 'core-sw1' }).locator('[data-aira-on="waiting"]').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
+
+  // Done: every mark leaves with the run.
+  await card.getByRole('button', { name: 'Reject' }).click()
+  await expect(rail).toHaveCount(0, { timeout: 15_000 })
+  await expect(wheel).toHaveCount(0)
+  await expect(row.locator('[data-aira-on]')).toHaveCount(0)
+})
+
 test('the read-only control is one switch: loosening asks, tightening is one click', async ({ hop }) => {
   const { page } = hop
   const ctl = page.getByTestId('read-only-status')
   await expect(ctl).toHaveRole('switch')
-  await expect(ctl).toHaveAccessibleName('Assistant can propose changes')
+  await expect(ctl).toHaveAccessibleName('Aira can propose changes')
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
   await expect(ctl).toHaveText('Read-only')
   // Keep read-only: nothing changes.
   await ctl.click()
   const ask = page.getByTestId('read-only-confirm')
-  await expect(ask).toHaveAccessibleName('Let the assistant propose changes?')
+  await expect(ask).toHaveAccessibleName('Let Aira propose changes?')
   await expect(ask).toContainText('Every change still waits for your approval and is logged with your name.')
   await expect(ask.getByRole('button', { name: 'Keep read-only' })).toBeFocused()
   await ask.getByRole('button', { name: 'Keep read-only' }).click()
@@ -106,8 +164,54 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   // Back to read-only: no question, a toast.
   await ctl.click()
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByText('Assistant is read-only. It can read and explain, not propose changes.')).toBeVisible()
+  const tightened = page.getByText('Aira is read-only. She can read and explain, not change.')
+  await expect(tightened).toBeVisible()
   await expect(ask).toHaveCount(0)
+  // G10: asking again right away, the toast leaves rather than covering the confirm.
+  await ctl.click()
+  await expect(ask).toBeVisible()
+  await expect(tightened).toHaveCount(0)
+  await ask.getByRole('button', { name: 'Keep read-only' }).click()
+  // The lock and the word stay at any width (G10): no icon-only switch below 1000 px.
+  await page.setViewportSize({ width: 900, height: 700 })
+  await expect(ctl).toHaveText('Read-only')
+  await expect(ctl.getByText('Read-only')).toBeVisible()
+})
+
+test('toasts step aside from an open popover or dialog, and come back when it closes', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!
+  const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+  // Any toast (here: copying the address from the status bar, the in-memory e2e clipboard).
+  const copied = page.locator('[data-sonner-toast]', { hasText: 'Connection address copied' })
+  for (const size of [{ width: 1440, height: 900 }, { width: 1100, height: 700 }]) {
+    await page.setViewportSize(size)
+    await page.getByRole('button', { name: /copy address/ }).click()
+    await expect(copied).toBeVisible()
+    const rest = await box(copied)
+    // The read-only confirm opens from the status bar's right side, where toasts rest.
+    await page.getByTestId('read-only-status').click()
+    const ask = page.getByTestId('read-only-confirm')
+    await expect(ask).toBeVisible()
+    await expect(page.locator('[data-sonner-toaster][data-toast-avoid]')).toHaveCount(1)
+    await expect.poll(async () => apart(await box(copied), await box(ask))).toBe(true)
+    expect(apart(await box(copied), await box(ask.getByRole('button', { name: 'Allow changes' })))).toBe(true)
+    await ask.getByRole('button', { name: 'Keep read-only' }).click()
+    await expect(ask).toHaveCount(0)
+    // Closed: the stack goes back to its place.
+    await expect(page.locator('[data-sonner-toaster][data-toast-avoid]')).toHaveCount(0)
+    await expect.poll(async () => Math.round((await box(copied)).x)).toBe(Math.round(rest.x))
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-sonner-toast] [data-close-button]').forEach((b) => b.click()))
+    await expect(copied).toHaveCount(0, { timeout: 10_000 })
+  }
+  // Aira's panel open: a toast sits beside it, never over her composer or a card's buttons.
+  await page.keyboard.press(`${MOD}+I`)
+  const aside = page.locator('aside[aria-label=Assistant]')
+  await expect(aside).toHaveAttribute('data-shown', 'true')
+  await page.getByRole('button', { name: /copy address/ }).click()
+  await expect(copied).toBeVisible()
+  await expect.poll(async () => apart(await box(copied), await box(aside))).toBe(true)
 })
 
 const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })
@@ -131,7 +235,7 @@ test('a fleet run that ends with its view closed lands in Finished; Enter reopen
   await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
   const view = page.getByRole('dialog', { name: 'Investigate across devices' })
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await view.getByLabel('Question').fill('What time is it?')
   await view.getByRole('button', { name: /Investigate \d+ devices?/ }).click()
   await expect(view.getByTestId('fleet-status')).toHaveText(/^(Starting|Running)/)

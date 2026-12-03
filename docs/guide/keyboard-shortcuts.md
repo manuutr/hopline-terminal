@@ -2,7 +2,7 @@
 
 **Mod** is Ctrl+Shift on Windows and Linux and ⌘ on macOS. Plain Ctrl+letter, Tab, Alt+letter and the other keys a device CLI uses always go to the device; app shortcuts never take them (see [Terminal › The keymap](terminal.md#the-keymap)).
 
-`Mod+/` shows the cheat sheet in the app, and **Settings › Keyboard** rebinds any shortcut marked rebindable. Shortcuts match the physical key, so they work on any keyboard layout.
+`Mod+/` shows the cheat sheet in the app (so does `?` when neither the terminal nor a text field has the keyboard), and **Settings › Keyboard** rebinds any shortcut marked rebindable. Shortcuts match the physical key, so they work on any keyboard layout.
 
 ## Default shortcuts
 
@@ -68,13 +68,13 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
-| Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
-| Ask Netaira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
-| Stop the assistant | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
-| New assistant conversation | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
-| Assistant: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |
+| Show or hide Aira | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
+| Ask Aira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
+| Stop Aira | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
+| New conversation with Aira | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
+| Aira: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |
 | Assistant: the active device | `Ctrl+Alt+Shift+2` | `⌥⌘2` | Yes | `ai.scope.device` |
-| Assistant: capture chat | `Ctrl+Alt+Shift+3` | `⌥⌘3` | Yes | `ai.scope.capture` |
+| Aira: capture chat | `Ctrl+Alt+Shift+3` | `⌥⌘3` | Yes | `ai.scope.capture` |
 | Investigate across devices… | `Ctrl+Alt+Shift+I` | `⌥⌘I` | Yes | `fleet.investigate` |
 | Switch model… | `Ctrl+Alt+Shift+A` | `⌥⌘A` | Yes | `ai.switchModel` |
 

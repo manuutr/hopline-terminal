@@ -3,18 +3,17 @@ import { rmSync } from 'node:fs'
 
 const prompt = /core-sw1#\s*$/
 
-test('first run: skip to the lab, connect without a host-key prompt, then the checklist ticks and can be dismissed and reopened', async ({ hop }) => {
+test('first run: connect to the lab without a host-key prompt, meet Aira beside the terminal, then the checklist ticks and can be dismissed and reopened', async ({ hop }) => {
   const { page } = hop
   const steps = page.locator('[data-first-run]')
   await expect(steps).toBeVisible()
-  await expect(steps).toContainText('Step 1 of 3')
+  // Privacy was answered (the fixture's profile): the connect step is current, privacy ticked.
+  await expect(steps).toContainText('Step 2 of 3')
+  await expect(steps.locator('[data-step="connect"]')).toHaveAttribute('aria-current', 'step')
+  await expect(steps.locator('[data-step]')).toHaveCount(3)
   // Non-modal: the launcher's search keeps focus, the tree stays usable.
   await expect(page.locator('[data-launcher] input')).toBeFocused()
-  await steps.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(steps).toContainText('Step 2 of 3')
-  await steps.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(steps).toContainText('Step 3 of 3')
-  await steps.getByRole('button', { name: 'Open the simulator lab' }).click()
+  await steps.getByRole('button', { name: 'Connect to core-sw1' }).click()
 
   // The bundled lab: a new port, a key main already trusts (no host-key dialog), the seeded password.
   const termText = termTextOf(page)
@@ -36,16 +35,34 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
 
   // Connected: the steps are done for good, the checklist shows in the sidebar with "connect" ticked.
   await showSessions(page)
+  // Connected from the steps: Aira's step follows at the foot of the sidebar, without taking the keyboard.
+  const meet = page.getByRole('region', { name: 'Meet Aira' })
+  await expect(meet).toBeVisible()
+  await expect(meet).toContainText('Step 3 of 3')
+  await expect(meet).toContainText('Nothing runs without your OK.')
+  await expect(page.locator('[data-meet-aira-card] :focus')).toHaveCount(0)
+  // One onboarding card at a time: Getting started waits until she is met.
+  await expect(page.locator('[data-checklist]')).toHaveCount(0)
+  // Ask Aira: her panel opens (no model yet, so it offers to connect one; nothing is asked), and the card leaves.
+  await meet.getByRole('button', { name: 'Ask Aira' }).click()
+  await expect(meet).toHaveCount(0)
+  const hello = page.locator('#ai').getByText('Ask about core-sw1.')
+  await expect(hello).toBeVisible()
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(hello).toHaveCount(0)
+
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  await expect(list).toContainText('1/4')
-  await list.getByRole('button', { name: /Getting started/ }).click()
+  await expect(list).toContainText('1 of 4')
+  // One flow (F13): the first run hands off to the checklist, which arrives open, tour included.
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(list.locator('[data-item=connect][data-done]')).toHaveCount(1)
+  await expect(list.getByRole('button', { name: 'Take the workspace tour' })).toBeVisible()
   // The palette ticks its item.
   await page.keyboard.press(`${MOD}+K`)
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(list).toContainText('2/4')
+  await expect(list).toContainText('2 of 4')
 
   // Dismissed, it stays gone across a reload; the palette brings it back.
   await list.getByRole('button', { name: 'Close getting started' }).click()
@@ -57,24 +74,34 @@ test('first run: skip to the lab, connect without a host-key prompt, then the ch
   await page.keyboard.press(`${MOD}+K`)
   await page.keyboard.type('Show getting started')
   await page.keyboard.press('Enter')
-  await expect(page.locator('[data-checklist]')).toContainText('2/4')
+  await expect(page.locator('[data-checklist]')).toContainText('2 of 4')
   await expect(page.locator('[data-checklist] [data-item=palette][data-done]')).toHaveCount(1)
 })
 
-test('first run: Skip setup hides the steps for good; adding a host moves to Connect with that host', async () => {
+test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip setup hides the steps for good', async () => {
   const { app, page, dir } = await launchNetaira()
   try {
     const steps = page.locator('[data-first-run]')
     await expect(steps).toBeVisible()
-    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await steps.getByRole('button', { name: 'Add host…' }).click()
     const dlg = page.getByRole('dialog', { name: 'New session' })
     await dlg.getByPlaceholder('core-sw1').fill('edge-lab')
     await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('192.0.2.10')
     await dlg.getByRole('button', { name: 'Add session' }).click()
-    await expect(steps).toContainText('Step 3 of 3')
+    await expect(steps).toContainText('Step 2 of 3')
     await expect(steps.getByRole('button', { name: 'Connect to edge-lab' })).toBeVisible()
+    // Before Meet Aira, the launcher's header keeps its Ask Aira (workspace chat)...
+    const launcher = page.locator('[data-launcher]')
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
+    // Skip: Aira's step, in the launcher, with her avatar and one line.
+    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
+    await expect(steps).toContainText('Step 3 of 3')
+    await expect(steps.locator('[data-meet-aira] [data-aira-state="idle"]')).toHaveCount(1)
+    await expect(steps.getByRole('button', { name: 'Ask Aira' })).toBeVisible()
+    // ...and on it, hers is the only one on screen.
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     await steps.getByRole('button', { name: 'Skip setup' }).click()
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     await expect(steps).toHaveCount(0)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
@@ -93,14 +120,14 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     // The vault asks first: session only keeps secrets in memory until Netaira quits.
     await page.getByRole('button', { name: 'Session only' }).click()
     const steps = page.locator('[data-first-run]')
-    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
-    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
-    await steps.getByRole('button', { name: 'Open the simulator lab' }).click()
+    await steps.getByRole('button', { name: 'Connect to core-sw1' }).click()
     const termText = termTextOf(page)
     await expect.poll(termText, { timeout: 20_000 }).toMatch(prompt)
     await showSessions(page)
+    // Meet Aira comes first; Getting started follows once she is met.
+    await page.getByRole('region', { name: 'Meet Aira' }).getByRole('button', { name: 'Done' }).click()
     const list = page.locator('[data-checklist]')
-    await expect(list).toContainText('1/4')
+    await expect(list).toContainText('1 of 4')
 
     // The palette, then a run on the lab folder (the open tab is reused, dist-eos1 connects in the background).
     await page.keyboard.press(`${MOD}+K`)
@@ -113,7 +140,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     await dlg.getByRole('button', { name: /^Run on/ }).click()
     await expect(dlg.getByTestId('multi-progress')).toHaveText('5 of 5 done', { timeout: 30_000 })
     await page.keyboard.press('Escape')
-    await expect(list).toContainText('3/4')
+    await expect(list).toContainText('3 of 4')
 
     // The assistant: a local model, one question.
     await page.keyboard.press(`${MOD}+I`)
@@ -125,7 +152,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     const composer = page.getByPlaceholder(/Ask about core-sw1/)
     await composer.fill('is bgp up?')
     await composer.press('Enter')
-    await expect(list).toContainText('4/4')
+    await expect(list).toContainText('4 of 4')
   })
 
   test('after a restart the session-only vault has a new key: the lab writes its login again, so background runs still log in', async () => {
@@ -158,4 +185,22 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
       rmSync(first.dir, { recursive: true, force: true })
     }
   })
+})
+
+test('first run: Ask Aira in step 3 opens her panel with the composer ready, and finishes the steps', async () => {
+  const { app, page, dir } = await launchNetaira()
+  try {
+    const steps = page.locator('[data-first-run]')
+    await expect(steps).toBeVisible()
+    await steps.getByRole('button', { name: 'Skip', exact: true }).click()
+    await expect(steps).toContainText('Step 3 of 3')
+    await steps.getByRole('button', { name: 'Ask Aira' }).click()
+    await expect(steps).toHaveCount(0)
+    // Her panel opens with the composer focused; nothing was asked.
+    await expect(page.locator('#ai textarea').first()).toBeFocused()
+    await expect(page.locator('#ai textarea').first()).toHaveValue('')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

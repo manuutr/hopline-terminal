@@ -38,8 +38,8 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   await expect(panel).toBeVisible()
   const header = panel.getByTestId('ai-persona')
   await expect(header).toHaveText('Aira')
-  await expect(header.locator('img')).toHaveJSProperty('complete', true)
-  expect(await header.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await expect(header.locator('img[data-on=true]')).toHaveJSProperty('complete', true)
+  expect(await header.locator('img[data-on=true]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
 
   // New persona from the header menu: template, name, uploaded avatar, Ctrl/⌘+Enter creates it.
   await header.click()

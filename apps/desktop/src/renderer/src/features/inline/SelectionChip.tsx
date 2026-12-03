@@ -140,7 +140,7 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
         Ask
       </ChipButton>
       <ChipDot />
-      <ChipButton label="Explain selection" tip="Ask the assistant to explain the selected output" onClick={explain}>
+      <ChipButton label="Explain selection" tip="Ask Aira to explain the selected output" onClick={explain}>
         Explain
       </ChipButton>
     </ChipSurface>

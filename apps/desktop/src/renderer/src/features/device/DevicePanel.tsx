@@ -13,7 +13,7 @@ import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
-import { ago, elapsed } from '../../lib/time'
+import { ago, elapsed, fmtTime } from '../../lib/time'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
@@ -33,7 +33,8 @@ function CopyTicket({ text, what }: { text: () => string; what: string }) {
   )
 }
 
-const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+/** Reads are minutes apart and often compared, so the device panel shows seconds ("22:35:15"). */
+const time = (at: number) => fmtTime(at, true)
 
 /** The clock, re-read every `ms` (0: not ticking). Real time only: nothing here animates on its own. */
 function useNow(ms: number): number {
@@ -123,7 +124,8 @@ function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
+        {/* Wraps rather than cuts ("Read just now · CDP and LL…"): the whole line is the point. */}
+        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
         {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
         <Tooltip label={v ? 'Read the neighbors again' : 'Read the neighbors'}>
           <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
@@ -271,7 +273,7 @@ function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId
     <section aria-label="Change check result" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
-        <Tooltip label="Ask the assistant to summarize this report (masked; nothing is sent until you click)">
+        <Tooltip label="Ask Aira to summarize this report (masked; nothing is sent until you click)">
           <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
         </Tooltip>
         <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
@@ -300,7 +302,7 @@ function CheckResult({ c }: { c: CheckDiff }) {
         <Badge tone={o.tone}>{o.text}</Badge>
       </summary>
       <div className="space-y-1 pt-1 pl-1 text-xs">
-        <div className="truncate font-mono text-fg-subtle" title={c.command}>{c.command}{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : c.mode === 'counts' ? ' · route counts per protocol' : ''}</div>
+        <div className="truncate text-fg-subtle" title={c.command}><span className="font-mono">{c.command}</span>{c.mode === 'text' && c.outcome !== 'unavailable' ? ' · compared as text' : c.mode === 'counts' ? ' · route counts per protocol' : ''}</div>
         {c.reason && <p className={cn('break-words', c.outcome === 'unreadable' ? 'text-danger' : 'text-fg-muted')}>{c.reason}</p>}
         {c.removed.map((row, i) => <DiffRow key={`r${i}`} op="del" text={rowText(row)} />)}
         {c.changed.map((x) => (
@@ -357,13 +359,14 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
         </Select>
       </label>
       <div className="flex flex-wrap gap-2">
-        {/* Review F02: a disabled start says why. TODO(batch1): Button disabledReason. */}
-        <Tooltip label={canStart ? 'Runs on a second connection, so your terminal stays quiet' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>
-          <span className="inline-flex">
-            <Button type="submit" variant="primary" size="sm" disabled={!canStart} aria-describedby={canStart ? undefined : 'watch-start-why'}>Start watching</Button>
-          </span>
-        </Tooltip>
-        {!canStart && <span id="watch-start-why" className="sr-only">{busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}</span>}
+        {/* Review F02: a disabled start says why; enabled, the tooltip says where it runs. */}
+        {canStart ? (
+          <Tooltip label="Runs on a second connection, so your terminal stays quiet">
+            <Button type="submit" variant="primary" size="sm">Start watching</Button>
+          </Tooltip>
+        ) : (
+          <Button type="submit" variant="primary" size="sm" disabled disabledReason={busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>Start watching</Button>
+        )}
         {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
       <Status tabId={tabId} />
@@ -418,7 +421,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 text-xs font-medium text-fg-muted">Changes</span>
           {(changes.length > 0 || rows.length > 0) && (
-            <Tooltip label="Ask the assistant to summarize what changed (masked; nothing is sent until you click)">
+            <Tooltip label="Ask Aira to summarize what changed (masked; nothing is sent until you click)">
               <Button size="sm" variant="ghost" className="-my-1" onClick={explain}>Explain changes</Button>
             </Tooltip>
           )}
@@ -511,7 +514,7 @@ function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean;
   }
   return (
     <div className="flex h-full flex-col gap-2">
-      <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to the assistant.</label>
+      <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to Aira.</label>
       <textarea
         id="device-notes"
         value={text}

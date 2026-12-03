@@ -313,22 +313,23 @@ export const BUILTIN_ACTIONS: Action[] = [
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.toggle',
-    title: 'Toggle AI panel',
+    // Says what it will do: 'Show Aira' with her panel open read as a no-op (second pass).
+    title: () => (ui().aiOpen ? 'Hide Aira' : 'Show Aira'),
     category: 'Assistant',
     icon: PanelRight,
-    keywords: 'assistant',
+    keywords: 'toggle show hide assistant ai panel',
     keys: ['Mod+I'],
     noRepeat: true,
     run: () => ui().set({ aiOpen: !ui().aiOpen })
   },
   {
-    // Ask Netaira (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
+    // Ask Aira (docs/design/SUMMON.md). Mod+L: Mod+Space is Ctrl+Shift+Space off macOS, which the
     // keymap rules keep for the device (Ctrl+Space is NUL), and ⌘Space is Spotlight on macOS.
     id: 'ai.summon',
-    title: 'Ask Netaira',
+    title: 'Ask Aira',
     category: 'Assistant',
     icon: MessageSquare,
-    keywords: 'ask assistant ai summon question quick inline siri',
+    keywords: 'ask assistant ai netaira summon question quick inline siri',
     keys: ['Mod+L'],
     noRepeat: true,
     run: toggleSummon
@@ -342,7 +343,13 @@ export const BUILTIN_ACTIONS: Action[] = [
     run: async () => {
       // Locked by the team policy: say so instead of sending a change main would refuse.
       if (useTrust.getState().policy.locks.readOnly) return void toast.info('Read-only mode is managed by policy', { description: 'Your administrator turned it on. Ask them to change it.' })
-      ui().setSettings(await window.netaira.settings.update({ aiReadOnly: !ui().settings?.aiReadOnly }))
+      // G10: loosening goes through the one control and its confirm (the status bar's switch), so
+      // the palette and the menus are never a quieter way to allow changes. Once the menu or the
+      // palette has closed and given focus back, the click opens the confirm there.
+      const ctl = ui().settings?.aiReadOnly !== false && document.querySelector<HTMLButtonElement>('[data-testid=read-only-status]')
+      if (ctl) return void setTimeout(() => requestAnimationFrame(() => (ctl.focus(), ctl.click())), 0)
+      if (ui().settings?.aiReadOnly !== false) return
+      ui().setSettings(await window.netaira.settings.update({ aiReadOnly: true }))
     }
   },
   { id: 'egress.open', title: 'What left this machine', category: 'App', icon: ScrollText, keywords: 'egress sent requests prompts provider log trust privacy', run: () => useTrust.getState().openEgress(true) },

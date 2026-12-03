@@ -3,7 +3,7 @@ import type { Terminal } from '@xterm/xterm'
 import { Button, Dialog, EmptyState, Tooltip } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import type { NetworkTarget } from '../../lib/highlight'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
 import { useDrafts } from '../ai/drafts'
 import type { BlockController } from '../blocks/controller'
@@ -15,7 +15,7 @@ export function TargetDialog({ target, term, close, ask }: { target: NetworkTarg
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => { term.paste(command); close() }}>Insert {command}</Button>
       <Button variant="secondary" onClick={() => { void writeClipboard(target.text); close() }}>Copy</Button>
-      <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask AI</Button>
+      <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask Aira</Button>
     </div>
   </Dialog>
 }
@@ -43,15 +43,15 @@ function HistoryBlock({ ctl, id, close }: { ctl: BlockController; id: number; cl
   }
   return <details className="border-b border-line py-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer rounded px-1 py-1 font-mono text-fg">
-      {b.command} <Tooltip label={new Date(b.closedAt).toLocaleString()}><time className="ml-2 text-2xs text-fg-subtle">{fmtWhen(b.closedAt)}</time></Tooltip>
+      {b.command} <Tooltip label={fmtWhen(b.closedAt, { seconds: true, cap: true })}><time className="ml-2 font-sans text-2xs tabular-nums text-fg-subtle">{fmtWhen(b.closedAt)}</time></Tooltip>
     </summary>
     {open && <div className={error ? 'border-l-2 border-danger pl-3' : 'pl-3'}>
       <pre className="selectable max-h-80 overflow-auto py-2 text-xs">{output}</pre>
       <div className="flex flex-wrap gap-1">
         <Button size="sm" onClick={() => void ctl.copyOutput(b)}>Copy output</Button>
         <Button size="sm" onClick={() => { close(); void ctl.rerun(b) }}>Re-run</Button>
-        <Button size="sm" onClick={attach}>Attach to AI</Button>
-        {error && <Button size="sm" onClick={() => { close(); ctl.ask(b) }}>Ask AI why</Button>}
+        <Button size="sm" onClick={attach}>Attach to Aira</Button>
+        {error && <Button size="sm" onClick={() => { close(); ctl.ask(b) }}>Ask Aira why</Button>}
         <Button size="sm" variant="ghost" onClick={() => { ctl.term.scrollToLine(b.start.line); useBlocks.getState().select(ctl.tabId, id); close() }}>Show in terminal</Button>
       </div>
     </div>}

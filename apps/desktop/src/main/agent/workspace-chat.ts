@@ -198,7 +198,7 @@ export class WorkspaceChat {
         return untrustedText(output).text.trim()
       }
       const text = display(prose)
-      if (!text) throw new Error(result.detail ?? 'The assistant returned no answer.')
+      if (!text) throw new Error(result.detail ?? 'Aira returned no answer.')
       // Recheck identity after the model call; inventory may be edited while it is answering.
       const current = new Map(this.inventory().sessions.map(s => [s.id, s]))
       const eligible = available.filter(({ session }) => {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pencil, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Button, Dialog, EmptyState, Input, Tooltip } from '../../design'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { layoutSummary } from '../../lib/saved-layouts'
 import { useUi } from '../../store'
 import { openSavedLayout } from './open'

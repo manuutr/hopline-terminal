@@ -77,8 +77,7 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await settings.getByTestId('settings-search').fill('keep the assistant')
   await settings.getByTestId('settings-search').press('Enter')
   await settings.getByRole('switch', { name: 'Keep the assistant on this machine' }).click()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await page.keyboard.press('Escape')
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
 
   const item = page.getByTestId('local-only-status')
   await expect(item).toHaveText('Local only')
@@ -92,10 +91,17 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
 
   // The item opens its setting; turning it off removes it.
   await item.click()
-  await expect(settings.getByRole('switch', { name: 'Keep the assistant on this machine' })).toBeFocused()
-  await settings.getByRole('switch', { name: 'Keep the assistant on this machine' }).click()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await page.keyboard.press('Escape')
+  const local = settings.getByRole('switch', { name: 'Keep the assistant on this machine' })
+  await expect(local).toBeFocused()
+  // F15: loosening it applies at once and offers Undo, which puts it back.
+  await local.click()
+  const undo = page.locator('[data-sonner-toast]').filter({ hasText: 'The assistant may use cloud providers' }).getByRole('button', { name: 'Undo' })
+  await undo.click()
+  await expect(local).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => page.evaluate(() => window.netaira.settings.get().then((s) => s.aiLocalOnly))).toBe(true)
+  await local.click()
+  await expect(local).toHaveAttribute('aria-checked', 'false')
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(item).toHaveCount(0)
 })
 

@@ -83,7 +83,7 @@ export function installAssistantActions(): void {
   registerActions([
     {
       id: 'ai.stop',
-      title: 'Stop the assistant',
+      title: 'Stop Aira',
       category: 'Assistant',
       icon: CircleStop,
       keywords: 'ai cancel stop run halt abort question',
@@ -93,7 +93,7 @@ export function installAssistantActions(): void {
     },
     {
       id: 'ai.newConversation',
-      title: 'New assistant conversation',
+      title: 'New conversation with Aira',
       category: 'Assistant',
       icon: RotateCcw,
       keywords: 'ai reset clear start over chat thread',
@@ -103,7 +103,7 @@ export function installAssistantActions(): void {
     },
     {
       id: 'ai.scope.workspace',
-      title: 'Assistant: workspace chat',
+      title: 'Aira: workspace chat',
       category: 'Assistant',
       icon: MessageSquare,
       keywords: 'ai scope conversation workspace all sessions ask chat',
@@ -112,7 +112,7 @@ export function installAssistantActions(): void {
     },
     {
       id: 'ai.scope.device',
-      title: () => `Assistant: ${(deviceTab() && sessionById(ui(), deviceTab()!.sessionId)?.name) || 'this device'}`,
+      title: () => `Aira: ${(deviceTab() && sessionById(ui(), deviceTab()!.sessionId)?.name) || 'this device'}`,
       category: 'Assistant',
       icon: SquareTerminal,
       keywords: 'ai scope conversation device session tab',
@@ -125,7 +125,7 @@ export function installAssistantActions(): void {
     },
     {
       id: 'ai.scope.capture',
-      title: 'Assistant: capture chat',
+      title: 'Aira: capture chat',
       category: 'Assistant',
       icon: FileUp,
       keywords: 'ai scope conversation capture pcap packets',

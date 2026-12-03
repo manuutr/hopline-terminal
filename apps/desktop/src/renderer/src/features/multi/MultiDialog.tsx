@@ -5,7 +5,7 @@ import { Tabs } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MultiPreviewRow, TargetSpec } from '@shared/productivity'
 import { compareOutputs, stripEcho } from '@shared/output-diff'
-import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip } from '../../design'
+import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip, PlatformChip, uiNum, CheckMark } from '../../design'
 import { sentence } from '../../lib/sentence'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
@@ -45,11 +45,11 @@ function PickRow({ item, on, props }: { item: PickItem; on: boolean; props: Opti
       )}
     >
       <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-sm border', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}>
-        {on && <Check className="!size-2.5" strokeWidth={3} />}
+        {on && <CheckMark />}
       </span>
       <span aria-hidden className="shrink-0 text-fg-subtle">{item.icon}</span>
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.hint && <span className="shrink-0 font-mono text-2xs text-fg-subtle">{item.hint}</span>}
+      {item.hint && <span className="shrink-0 text-2xs text-fg-subtle">{item.hint}</span>}
     </div>
   )
 }
@@ -211,7 +211,7 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
           {resolved.map((t) => (
             <div key={t.key} className="flex h-7 items-center gap-2 px-2.5 text-xs">
               <span className={cn('min-w-0 flex-1 truncate', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')}>{t.name}</span>
-              <span className="shrink-0 font-mono text-2xs text-fg-subtle">{PLATFORM_SHORT[t.platform]}</span>
+              <PlatformChip>{PLATFORM_SHORT[t.platform]}</PlatformChip>
               {t.excluded ? <span className="max-w-[55%] truncate text-2xs text-warn" title={t.excluded}>{t.excluded}</span> : t.tabId ? <Badge>open tab</Badge> : <Badge tone="neutral"><Cloud className="size-3" />background</Badge>}
             </div>
           ))}
@@ -349,7 +349,7 @@ function ResultRow({ name, status, active, props, badge, background, ms: dur }: 
           </span>
         </Tooltip>
       )}
-      {dur && <span className="shrink-0 text-right font-mono text-2xs text-fg-subtle">{dur}</span>}
+      {dur && <span className={cn('shrink-0 text-right text-2xs text-fg-subtle', uiNum)}>{dur}</span>}
     </div>
   )
 }
@@ -641,6 +641,8 @@ export function MultiDialog(): React.JSX.Element {
     }
   }
   const willRun = preview ? preview.counts.read + preview.counts.config : 0
+  const previewWhy = busy ? undefined : !runnable ? 'Pick at least one device' : !command.trim() ? (mode === 'run' ? 'Type a show command' : 'Type the lines to send') : undefined
+  const startWhy = busy || !preview ? undefined : !willRun ? 'No device can run this' : preview.needsConfirm && !confirm ? 'Tick the confirmation to send' : undefined
   const title = mode === 'run' ? 'Run on many devices' : 'Send to many devices'
   return (
     <Dialog
@@ -663,8 +665,9 @@ export function MultiDialog(): React.JSX.Element {
                 { value: 'send', label: 'Send commands' }
               ]}
             />
-            <Button variant="ghost" onClick={close}>Cancel</Button>
-            <Button variant="primary" disabled={busy || !command.trim() || !runnable} onClick={() => void doPreview()}>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
+            {/* F02: a disabled button says why. */}
+            <Button variant="primary" disabled={busy || !command.trim() || !runnable} disabledReason={previewWhy ?? ''} onClick={() => void doPreview()}>
               Preview <Kbd keys="Mod+Enter" className="ml-1" />
             </Button>
           </>
@@ -680,8 +683,9 @@ export function MultiDialog(): React.JSX.Element {
             >
               <ArrowLeft /> Back
             </Button>
-            <Button variant="ghost" onClick={close}>Cancel</Button>
-            <Button variant={preview?.needsConfirm ? 'danger' : 'primary'} disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} onClick={() => void start()}>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
+            {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
+            <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}>
               <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
             </Button>
           </>

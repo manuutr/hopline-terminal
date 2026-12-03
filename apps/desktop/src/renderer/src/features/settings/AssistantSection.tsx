@@ -16,7 +16,7 @@ import { useLocks } from '../trust/store'
 
 /**
  * Settings → Assistant: provider, model, key or endpoint, and "Test connection" (which tests the
- * values in the form, unsaved, with the stored key unless a new one is typed).
+ * values on screen, with the stored key unless a new one is typed). Changes apply as they are made.
  */
 export function AssistantSection({
   form,
@@ -72,7 +72,7 @@ export function AssistantSection({
 
   return (
     <>
-      <Row k="aiProvider" label="Provider" hint="Choose a cloud API, a ChatGPT or GitHub Copilot account, or an Ollama server you control.">
+      <Row k="aiProvider" label="Provider">
         <SelectMenu<AiProviderId>
           aria-label="Provider"
           disabled={test.kind === 'testing'}
@@ -133,7 +133,7 @@ export function AssistantSection({
         </>
       ) : (
         <>
-          <Row k="ollamaEndpoint" label="Ollama server" hint="Default http://127.0.0.1:11434. Device output is redacted before it is sent.">
+          <Row k="ollamaEndpoint" label="Ollama server" hint="Device output is redacted before it is sent.">
             <div className="flex gap-2">
               <Input
                 aria-label="Ollama server"
@@ -188,7 +188,7 @@ export function AssistantSection({
         </Row>
       )}
 
-      {!isAccount(form.aiProvider) && <Row k="aiConnection" label="Connection" hint="Makes one minimal request with the values above. Nothing is saved until you press Save.">
+      {!isAccount(form.aiProvider) && <Row k="aiConnection" label="Connection" hint="One minimal request with the values above.">
         <div className="flex min-h-7 items-center gap-3">
           <Button onClick={() => void runTest()} disabled={test.kind === 'testing' || (ollama ? !form.ollamaModel || (insecure && !acked) : !model.trim() || (!keyState?.saved && !apiKey.trim()))}>
             Test connection
@@ -206,12 +206,12 @@ export function AssistantSection({
 /**
  * Inline hints (docs/design/LIVENESS-AI.md): the error chip, the selection chip and the catch-up
  * row. A per-machine preference kept by the hint governor (lib/hints.ts), applied at once rather
- * than with the form's Save; turning it back on also clears the "stop offering this" counts.
+ * like every setting; turning it back on also clears the "stop offering this" counts.
  */
 function InlineHintsRow(): React.JSX.Element {
   const on = useSyncExternalStore(subscribeHints, hintsEnabled)
   return (
-    <Row k="inlineHints" label="Inline hints" hint="Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click.">
+    <Row k="inlineHints" label="Inline hints" hint="Explain, Fix and Ask on terminal output. Nothing is sent until you click.">
       <Toggle label="Inline hints" checked={on} onChange={setHintsEnabled} />
     </Row>
   )
@@ -225,7 +225,7 @@ function DoubleTapRow(): React.JSX.Element {
   const on = useSyncExternalStore(subscribeSummonPrefs, doubleTapEnabled)
   const label = isMac ? 'Double-tap ⌘ to ask' : 'Double-tap Ctrl to ask'
   return (
-    <Row k="summonDoubleTap" label={label} hint="Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device.">
+    <Row k="summonDoubleTap" label={label} hint="Opens Ask Aira.">
       <Toggle label={label} checked={on} onChange={setDoubleTap} />
     </Row>
   )

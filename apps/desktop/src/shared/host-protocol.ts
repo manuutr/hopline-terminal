@@ -59,8 +59,10 @@ export interface ExecSpec {
    * Fold the command's output on the user's tab (review F20): the device's answer reaches the
    * executor, never the terminal or the session log, and one summary line is shown instead.
    * `backup`: "Running config captured for backup (N lines)".
+   * `read`: a device-panel read (G12): nothing is written per command; the caller writes one
+   * line for the whole batch afterwards (`note`).
    */
-  fold?: 'backup'
+  fold?: 'backup' | 'read'
 }
 
 export interface ExecResultMsg {
@@ -106,6 +108,8 @@ export type MainToHost =
   | { t: 'open'; id: number; spec: OpenSpec }
   | { t: 'port'; tabId: string } // carries a MessagePort for the renderer side of this tab
   | { t: 'close'; tabId: string }
+  /** One status line on the tab's terminal (above the prompt), e.g. after a folded batch of reads. */
+  | { t: 'note'; tabId: string; text: string }
   | { t: 'reconnect'; id: number; tabId: string; password?: string }
   | { t: 'exec'; id: number; spec: ExecSpec }
   | { t: 'exec-cancel'; id: number }

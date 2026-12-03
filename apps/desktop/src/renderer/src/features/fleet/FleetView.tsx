@@ -1,10 +1,10 @@
-import { Check, CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
+import { CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
 import { Roll } from '../../design/Roll'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
 import type { FleetReport, LaneStatus } from '@shared/fleet'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
-import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip } from '../../design'
+import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip, PlatformChip, uiNum, dataText, CheckMark } from '../../design'
 import { Divider } from '../../design/Divider'
 import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { notifyError } from '../../lib/connect'
@@ -125,12 +125,12 @@ function ScopePicker(): React.JSX.Element {
         )}
       >
         <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-sm border', own && !idle ? 'border-accent bg-accent text-accent-fg' : on && !idle ? 'border-accent text-accent' : 'border-line-input')}>
-          {on && <Check className="!size-2.5" strokeWidth={3} />}
+          {on && <CheckMark />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {by && <span className="shrink-0 text-2xs text-fg-subtle">via {by}</span>}
-        {hint && <span className="shrink-0 font-mono text-2xs text-fg-subtle">{hint}</span>}
+        {hint && <span className="shrink-0 text-2xs text-fg-subtle">{hint}</span>}
       </button>
     )
     return by ? <Tooltip key={`${kind}:${id}`} label={`Included by ${by}`} side="right">{button}</Tooltip> : button
@@ -258,7 +258,8 @@ function ScopeStep(): React.JSX.Element {
   const go = () => {
     if (canStart) void startRun().catch((e) => notifyError('Could not start the investigation', e))
   }
-  const resolve = () => void resolveScope().catch((e) => notifyError('Could not resolve the scope', e))
+  const resolve = () => void resolveScope().catch((e) => notifyError('Could not find the devices', e))
+  const startBlocker = canStart || status === 'starting' ? undefined : !preview ? 'Preview the devices first' : !included.length ? 'Tick at least one device' : tooMany ? `At most ${preview.limits.maxDevices} devices per run` : !question.trim() ? 'Type a question' : mention?.errors.length ? 'Fix the device names in the question' : undefined
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)] gap-0">
       <div className="flex min-h-0 flex-col border-r border-line p-3">
@@ -286,15 +287,21 @@ function ScopeStep(): React.JSX.Element {
           />
         </label>
         <div className="flex items-center gap-2">
-          <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
-            {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
-            {picked.seed ? 'Walk neighbours' : 'Resolve scope'}
-          </Button>
-          <span className="text-xs text-fg-subtle">Read-only. Workers run show commands through the guard; nothing is changed.</span>
+          {/* The two steps share Mod+Enter: it runs whichever comes next, and only that button shows the key. */}
+          <Tooltip label="Pick folders, tags or sessions on the left first" disabled={!!pickedCount(picked)}>
+            <span className="inline-flex">
+              <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
+                {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
+                {picked.seed ? 'Walk neighbours' : 'Preview devices'}
+                {!preview && !!pickedCount(picked) && <Kbd keys="Mod+Enter" className="ml-1" />}
+              </Button>
+            </span>
+          </Tooltip>
+          <span className="text-xs text-fg-subtle">Read-only: show commands through the guard.</span>
         </div>
         {!preview && !mention?.errors.length && (
           <div data-testid="fleet-scope-empty" className="text-xs text-fg-subtle">
-            {resolving ? 'Resolving the scope…' : pickedCount(picked) ? <>Resolve the scope to see the devices (<Kbd keys="Mod+Enter" />).</> : 'Pick folders, tags or sessions on the left, or start from a device.'}
+            {resolving ? 'Finding the devices…' : pickedCount(picked) ? 'Nothing runs until you investigate.' : 'Pick folders, tags or sessions on the left, or start from a device.'}
           </div>
         )}
         {preview && (
@@ -317,18 +324,18 @@ function ScopeStep(): React.JSX.Element {
                             onClick={() => toggleSelected(d.sessionId)}
                             className={cn('flex size-3.5 items-center justify-center rounded-sm border outline-none focus-visible:ring-1 focus-visible:ring-ring', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}
                           >
-                            {on && <Check className="size-2.5" strokeWidth={3} />}
+                            {on && <CheckMark />}
                           </button>
                         )}
                       </td>
                       <td className={cn('pr-2', d.excluded || !on ? 'text-fg-subtle' : 'text-fg')}>{d.name}</td>
-                      <td className="pr-2 font-mono text-2xs text-fg-subtle">{PLATFORM_SHORT[d.platform]}</td>
+                      <td className="pr-2"><PlatformChip>{PLATFORM_SHORT[d.platform]}</PlatformChip></td>
                       <td className="pr-2 text-2xs text-fg-subtle">{d.via}</td>
                       <td className="text-xs text-fg-muted">
                         {d.excluded ??
                           (d.match ? (
-                            <span data-testid="scope-match" className="font-mono text-2xs" title="A neighbour name is device data: check it is the device you mean before ticking it">
-                              {d.match.by} match: "{d.match.neighbor}" seen from {d.match.seenFrom}
+                            <span data-testid="scope-match" className="text-2xs" title="A neighbour name is device data: check it is the device you mean before ticking it">
+                              {d.match.by} match: "<span className={dataText}>{d.match.neighbor}</span>" seen from <span className={dataText}>{d.match.seenFrom}</span>
                             </span>
                           ) : (
                             ''
@@ -381,11 +388,13 @@ function ScopeStep(): React.JSX.Element {
           </div>
         )}
         <div className="mt-auto flex items-center justify-end gap-2 pt-2">
+          {/* F02: a disabled start says why. */}
           <Button
             ref={startRef}
             variant="primary"
             onClick={go}
             disabled={!canStart}
+            disabledReason={startBlocker ?? ''}
             onKeyDown={(e) => {
               // A held Enter (the one that sent the @ai line) must not start the run: one fresh press does.
               if (e.key === 'Enter' && e.repeat) e.preventDefault()
@@ -393,7 +402,7 @@ function ScopeStep(): React.JSX.Element {
           >
             <Network />
             Investigate {included.length ? `${included.length} device${included.length === 1 ? '' : 's'}` : ''}
-            <Kbd keys="Mod+Enter" className="ml-1" />
+            {preview && <Kbd keys="Mod+Enter" className="ml-1" />}
           </Button>
         </div>
       </div>
@@ -455,7 +464,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
       <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-2.5">
         <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[lane.status])} />
         <span className="min-w-0 truncate text-sm text-fg">{lane.name}</span>
-        <span className="shrink-0 font-mono text-2xs text-fg-subtle">{PLATFORM_SHORT[lane.platform] ?? ''}</span>
+        {PLATFORM_SHORT[lane.platform] && <PlatformChip>{PLATFORM_SHORT[lane.platform]}</PlatformChip>}
         <span className={cn('ml-auto shrink-0 text-2xs', STATUS_TONE[lane.status])}>{STATUS_TEXT[lane.status]}</span>
         {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until ?? (runLive ? undefined : runEnded)} live={lane.until === undefined && runLive} className="shrink-0 text-2xs text-fg-subtle" />}
         {active && (
@@ -500,7 +509,7 @@ function RunHeader(): React.JSX.Element {
       <span className="min-w-0 flex-1 truncate text-sm text-fg" title={asked}>
         {asked}
       </span>
-      <span data-testid="fleet-usage" className={cn('shrink-0 font-mono text-2xs tabular-nums', budgetTokens && total >= budgetTokens * 0.8 ? 'text-warn' : 'text-fg-muted')}>
+      <span data-testid="fleet-usage" className={cn('shrink-0 text-2xs', uiNum, budgetTokens && total >= budgetTokens * 0.8 ? 'text-warn' : 'text-fg-muted')}>
         <Roll value={fmtTokens(total)} /> / {fmtTokens(budgetTokens)} tok{usage.costUsd !== null ? ` · ~$${usage.costUsd.toFixed(2)}` : ''}
       </span>
       {(() => {

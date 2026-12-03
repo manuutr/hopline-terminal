@@ -1,27 +1,27 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
-import { Button, cn, Popover, PopoverAnchor, PopoverContent, Tooltip } from '../../design'
+import { Button, Popover, PopoverAnchor, PopoverContent } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { useUi } from '../../store'
 import { useLocks, useTrust } from '../trust/store'
-import { headerPill } from './look'
 
 /**
- * The read-only mode's one flow (UX audit F01), shared by the assistant header and the status bar.
+ * The read-only mode's one flow (UX audit F01), used by the status bar, the one read-only control (G10); the assistant panel shows the state as Aira's lock.
  * Tightening (back to read-only) is one click and a toast. Loosening asks first, in a popover
  * anchored to the control that was clicked. `aiReadOnly` itself is unchanged: main still enforces
  * it, and a policy lock (`locks.readOnly`) still wins over every click.
  */
 export const READ_ONLY_COPY = {
-  label: 'Assistant can propose changes',
-  title: 'Let the assistant propose changes?',
+  label: 'Aira can propose changes',
+  title: 'Let Aira propose changes?',
   body: 'Every change still waits for your approval and is logged with your name.',
   allow: 'Allow changes',
   keep: 'Keep read-only',
-  tightened: 'Assistant is read-only. It can read and explain, not propose changes.'
+  tightened: 'Aira is read-only. She can read and explain, not change.'
 } as const
+
+const TIGHTENED_TOAST = 'read-only-tightened'
 
 /** The state word a control shows (never cut: a narrow control shows its icon instead). */
 export const readOnlyStateText = (readOnly: boolean): string => (readOnly ? 'Read-only' : 'Changes allowed')
@@ -64,10 +64,14 @@ export function useReadOnlyToggle(): ReadOnlyToggle {
   const [confirming, setConfirming] = useState(false)
   const toggle = useCallback(() => {
     if (!loaded || locked) return
-    if (readOnly) return setConfirming((c) => !c)
+    if (readOnly) {
+      // G10: the "read-only" toast never sits over its own confirm.
+      toast.dismiss(TIGHTENED_TOAST)
+      return setConfirming((c) => !c)
+    }
     setConfirming(false)
     // Explicit values only (never `!current`): a double click can't flip it back.
-    void save(true).then(() => toast(READ_ONLY_COPY.tightened), (e) => notifyError('Read-only mode did not change', e))
+    void save(true).then(() => toast(READ_ONLY_COPY.tightened, { id: TIGHTENED_TOAST }), (e) => notifyError('Read-only mode did not change', e))
   }, [loaded, locked, readOnly])
   const allow = useCallback(async () => {
     setConfirming(false)
@@ -119,7 +123,7 @@ export function ReadOnlyConfirm({
         // A click on the control itself toggles it closed (not dismiss, then reopen).
         onInteractOutside={(e) => anchor.current?.contains(e.target as Node) && e.preventDefault()}
       >
-        {/* TODO(batch1): text-base semibold is the dialog-title step until the type tokens land. */}
+        {/* A popover title: sm semibold (dialogs take base; tokens.css, "Type"). */}
         <h2 id="read-only-confirm-title" className="text-sm font-semibold text-fg">
           {READ_ONLY_COPY.title}
         </h2>
@@ -136,48 +140,5 @@ export function ReadOnlyConfirm({
         </div>
       </PopoverContent>
     </Popover>
-  )
-}
-
-/**
- * The assistant header's control: a switch with a fixed name ("Assistant can propose changes"),
- * the state word beside a small track, and only the icon and track when the header is narrow
- * (the state stays in the tooltip, never cut). Lives in a `@container` header.
- */
-export function ReadOnlySwitch({ className }: { className?: string }): React.JSX.Element {
-  const ro = useReadOnlyToggle()
-  const on = !ro.readOnly
-  return (
-    <ReadOnlyConfirm state={ro}>
-      <Tooltip label={`${readOnlyStateText(ro.readOnly)}. ${ro.hint}`} disabled={ro.confirming}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={READ_ONLY_COPY.label}
-          aria-disabled={ro.locked || undefined}
-          data-testid="ai-readonly"
-          data-state-text={readOnlyStateText(ro.readOnly)}
-          onClick={ro.toggle}
-          className={cn(
-            headerPill,
-            'gap-1.5 data-[open=true]:bg-hover',
-            ro.readOnly ? 'border-accent/35 text-accent' : 'border-warn/45 text-warn',
-            ro.locked && 'cursor-not-allowed',
-            className
-          )}
-          data-open={ro.confirming || undefined}
-        >
-          {ro.readOnly ? <ShieldCheck aria-hidden className="size-3" /> : <ShieldAlert aria-hidden className="size-3" />}
-          <span aria-hidden className="hidden @[22rem]:inline">
-            {readOnlyStateText(ro.readOnly)}
-          </span>
-          {/* The thumb glides on the switch spring (styles.css .switch-thumb). */}
-          <span aria-hidden className={cn('relative h-2.5 w-4 shrink-0 rounded-full transition-colors duration-[var(--dur-fast)]', on ? 'bg-warn/70' : 'bg-accent/30')}>
-            <span className={cn('switch-thumb absolute left-0 top-0.5 size-1.5 rounded-full bg-current', on ? 'translate-x-[9px]' : 'translate-x-0.5')} />
-          </span>
-        </button>
-      </Tooltip>
-    </ReadOnlyConfirm>
   )
 }

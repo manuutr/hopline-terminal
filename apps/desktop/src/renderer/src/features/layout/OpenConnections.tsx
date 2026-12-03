@@ -9,7 +9,8 @@ import { requestCloseWorkspace, requestCloseWorkspaces } from '../../lib/confirm
 import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDanger, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
-import { openSession, saveQuickSession } from '../../lib/connect'
+import { openAnother, saveQuickSession } from '../../lib/connect'
+import { connectionCount, splitTitle } from '../../lib/tab-title'
 import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
@@ -18,7 +19,9 @@ import { MODEM_ENTRIES, startModem } from '../files/modem'
 import { backupNow, openBackups } from '../backups/store'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
-import { GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
+import { airaMarkWins, GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
+import { AiraMark } from '../ai/AiraMark'
+import { airaActivityText } from '../ai/aira-state'
 import { useShortcutMap } from '../../lib/actions'
 import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
@@ -46,7 +49,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   onPointerDown: (event: React.PointerEvent, ws: Workspace) => void
 }): React.JSX.Element {
   const sc = useShortcutMap()
-  const { title, glyph, focused } = useWorkspaceSummary(ws)
+  const { title, glyph, focused, activity } = useWorkspaceSummary(ws)
+  const aira = airaMarkWins(activity, glyph) ? activity : null
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
@@ -61,7 +65,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && 'quick connect, not saved', paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -110,14 +114,14 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         }
       }}
       className={cn(
-        // A new connection slides and fades in (mount only; nothing loops). TODO(batch1): a list-enter token.
+        // A new connection slides 4 px and fades in on mount (useListMotion, on the --dur-base and --ease-out-quint tokens).
         'group relative flex h-7 w-full shrink-0 cursor-default select-none items-center gap-2 rounded-md pl-3 pr-1 text-sm transition-colors duration-[var(--dur-fast)]',
         active ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
         dragging && 'opacity-50'
       )}
     >
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
-        {glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
+        {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
       {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
       <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
@@ -170,7 +174,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         <CM.Content {...menuSurface} className={menuContent}>
           {focused && (
             <>
-              {quick && <ContextItem label="Save as session…" onSelect={() => void saveQuickSession(focused.sessionId)} />}
+              {quick && <ContextItem label={focused.title !== session?.name ? `Save as ${focused.title}…` : 'Save as session…'} onSelect={() => void saveQuickSession(focused.sessionId)} />}
               <ContextItem
                 label="Rename…"
                 onSelect={() =>
@@ -179,7 +183,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   })
                 }
               />
-              {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openSession(session)} />}
+              {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openAnother(session)} />}
               <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
@@ -231,7 +235,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
             </CM.SubTrigger>
             <CM.Portal><CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
               {all.filter((w) => w.id !== ws.id).map((w) => {
-                const name = s.tabs.find((t) => panes(w.root).some((p) => p.tabId === t.tabId))?.title ?? 'Empty pane'
+                const name = splitTitle(panes(w.root).map((p) => s.tabs.find((t) => t.tabId === p.tabId)?.title ?? '')) || 'Empty pane'
                 return <ContextItem key={w.id} label={'Beside ' + name} onSelect={() => s.splitWorkspace(ws.id, w.focusedPaneId, 'row')} />
               })}
             </CM.SubContent></CM.Portal>
@@ -251,7 +255,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
 
 export function OpenConnections(): React.JSX.Element | null {
   const workspaces = useUi((s) => s.workspaces)
-  const sessionCount = workspaces.reduce((n, ws) => n + panes(ws.root).filter((p) => p.tabId).length, 0)
+  const sessionCount = connectionCount(workspaces)
   const activeWsId = useUi((s) => s.activeWsId)
   const sidebarOpen = useUi((s) => s.sidebarOpen)
   const list = useRef<HTMLDivElement>(null)

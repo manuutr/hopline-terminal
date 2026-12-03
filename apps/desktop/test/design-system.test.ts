@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
  * elevation, type and the button's disabled state. design-tokens.test.ts covers contrast.
  */
 const src = join(__dirname, '../src/renderer/src')
-const css = readFileSync(join(src, 'styles.css'), 'utf8')
+// Tokens first (styles/tokens.css), then the rules that use them (styles.css).
+const css = ['styles/tokens.css', 'styles.css'].map((f) => readFileSync(join(src, f), 'utf8')).join('\n')
 
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
@@ -109,7 +110,8 @@ describe('elevation (VISUAL-DIRECTION.md, "Elevation")', () => {
 
   it('the design primitives and stylesheets use the e-levels, not the legacy names', () => {
     const legacy: string[] = []
-    for (const file of files(join(src, 'design')).concat(files(join(src, 'styles')))) {
+    // tokens.css defines the legacy aliases; every other primitive and stylesheet uses the e-levels.
+    for (const file of files(join(src, 'design')).concat(files(join(src, 'styles'))).filter((f) => !f.endsWith('tokens.css'))) {
       const text = readFileSync(file, 'utf8')
       for (const m of text.matchAll(/shadow-(menu|dialog|toast|overlay)\b/g)) legacy.push(`${relative(src, file)}: ${m[0]}`)
     }
@@ -172,5 +174,15 @@ describe('buttons (VISUAL-DIRECTION.md, "Hover and press")', () => {
     expect(button).toMatch(/disabledReason\?: string/)
     expect(button).toMatch(/aria-describedby=\{[^}]*reasonId/)
     expect(button).toMatch(/<Tooltip label=\{disabledReason\}/)
+  })
+})
+
+describe('one of each', () => {
+  it('no batch markers are left: the tokens and props they waited for exist', () => {
+    const left = files(src).filter((f) => /TODO\(batch\d\)/.test(readFileSync(f, 'utf8'))).map((f) => relative(src, f))
+    expect(left).toEqual([])
+  })
+  it('there is one Disclosure: lib/disclosure re-exports design/Disclosure', () => {
+    expect(readFileSync(join(src, 'lib/disclosure.tsx'), 'utf8')).toMatch(/export \{ Disclosure \} from '\.\.\/design\/Disclosure'/)
   })
 })

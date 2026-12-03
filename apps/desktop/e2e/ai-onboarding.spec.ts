@@ -101,6 +101,9 @@ test('local model (Ollama): discover models, connect, and a run with a local out
   await composer.fill('anything in the logs?')
   await composer.press('Enter')
   await expect(page.getByText('The last events show Gi1/0/2 going down.')).toBeVisible()
+  // Finished steps fold to one line; open it to see the command card.
+  await expect(page.getByTestId('step-summary')).toContainText('show logging')
+  await page.getByTestId('step-summary').click()
   // The command card shows the plain command and the local filter.
   await expect(page.getByText('show logging', { exact: true })).toBeVisible()
   await expect(page.getByTestId('step-filter')).toHaveText('· last 3 lines')
@@ -202,7 +205,7 @@ for (const vendor of ['OpenAI', 'Gemini'] as const) {
     await settings.getByRole('textbox', { name: other + ' model id' }).fill('second-model')
     await settings.getByRole('textbox', { name: other + ' model id' }).press('Enter')
     await expect(settings.getByRole('combobox', { name: other + ' model', exact: true })).toHaveText(/second-model/)
-    await settings.getByRole('button', { name: 'Save', exact: true }).click()
+    await settings.getByRole('button', { name: 'Done', exact: true }).click()
     await expect(settings).toHaveCount(0)
     const saved = await page.evaluate(() => window.netaira.settings.get())
     expect(saved.aiProvider).toBe(other.toLowerCase())

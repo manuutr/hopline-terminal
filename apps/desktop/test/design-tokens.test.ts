@@ -7,7 +7,8 @@ import { netairaDark, netairaLight, TERM_THEMES } from '../src/renderer/src/feat
  * WCAG AA for the design tokens (docs/design/VISUAL-DIRECTION.md): every text token on every
  * surface it is drawn on, in both themes. rgba tokens are composited over their surface first.
  */
-const css = readFileSync(join(__dirname, '../src/renderer/src/styles.css'), 'utf8')
+// Every token lives in styles/tokens.css (styles.css imports it).
+const css = readFileSync(join(__dirname, '../src/renderer/src/styles/tokens.css'), 'utf8')
 
 function block(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`)

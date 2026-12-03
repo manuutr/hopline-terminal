@@ -1,19 +1,53 @@
-import { Check, ChevronRight, Clock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
-import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip } from '../../design'
+import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
+import { StanzaDiff } from './StanzaDiff'
+import { useUi } from '../../store'
+import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
+
+/** Why a pending card can't be approved while read-only is on (G4). Main refuses too. */
+export const READ_ONLY_REASON = 'Read-only is on.'
+
+/**
+ * G4: while read-only is on, a pending card says so in one quiet line, with the one way out: "Allow
+ * changes" opens the shared confirm (the status bar's). Under the policy lock there is no way out
+ * here, and the line says who decided.
+ */
+function ReadOnlyNotice(): React.JSX.Element {
+  const ro = useReadOnlyToggle()
+  return (
+    <div data-testid="proposal-read-only" role="status" className="flex w-full items-center gap-1.5 text-2xs text-fg-muted">
+      <Lock aria-hidden className="size-3 shrink-0 text-accent" />
+      <span>{ro.locked ? 'Read-only is on, set by your team policy.' : READ_ONLY_REASON}</span>
+      {!ro.locked && (
+        <ReadOnlyConfirm state={ro} side="top" align="start">
+          <button type="button" data-testid="proposal-allow-changes" onClick={ro.toggle} className="rounded-sm text-accent underline-offset-2 hover:underline focus-visible:outline-ring">
+            Allow changes
+          </button>
+        </ReadOnlyConfirm>
+      )}
+    </div>
+  )
+}
+
+/** G18: a rejected card's one line: "Rejected · label the port". */
+export function rejectedSummary(e: { rationale: string; commands: string[] }): string {
+  const why = e.rationale.split('\n')[0]!.trim()
+  return `Rejected · ${why || e.commands.find((c) => !/^(interface|configure|conf t)\b/i.test(c)) || e.commands[0] || 'change'}`
+}
 
 /** The approved mark: a check that draws in once (reduced motion: shown at once). */
 function DrawnCheck(): React.JSX.Element {
   const path = useRef<SVGPathElement>(null)
   useLayoutEffect(() => drawIn(path.current), [])
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
       <path ref={path} d="M20 6 9 17l-5-5" pathLength={1} strokeDasharray={1} />
     </svg>
   )
@@ -90,7 +124,7 @@ const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify',
  */
 function CopiedFlag({ from, pinned }: { from: string; pinned?: boolean }): React.JSX.Element {
   return (
-    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for the assistant to relay: check it is what you want.`}>
+    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for Aira to relay: check it is what you want.`}>
       <span
         data-testid="copied-flag"
         className={cn('shrink-0', pinned && 'sticky right-0 -mr-2 py-px pl-2 pr-2 [background:linear-gradient(var(--color-warn-soft),var(--color-warn-soft)),var(--color-term)]')}
@@ -192,12 +226,14 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
       {open && (
         <div data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
-            {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for the assistant\'s judgement. You can decide now.'}
+            {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
           </span>
-          <Button variant={ch.judgement && !ch.judgement.verified ? 'danger' : 'secondary'} disabled={busy || !armed} onClick={() => void run('rollback')}>
+          {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
+              config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}
+          <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
             <RotateCcw /> Roll back
           </Button>
-          <ArmedButton armed={armed} ref={confirmBtn} variant="ok" disabled={busy || !armed} onClick={() => void run('confirm')}>
+          <ArmedButton armed={armed} ref={confirmBtn} variant="primary" disabled={busy || !armed} onClick={() => void run('confirm')}>
             <Check /> Confirm
           </ArmedButton>
         </div>
@@ -225,14 +261,18 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
   )
 }
 
-export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabId: string; sessionName: string }): React.JSX.Element {
+export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: ProposalEntry; tabId: string; sessionName: string; platform?: string }): React.JSX.Element {
   const decide = useAi((s) => s.decide)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [ticked, setTicked] = useState<boolean[]>(() => e.commands.map(() => true))
   const d = e.disruptive
   const pending = e.state === 'pending'
-  const armed = useArmed(pending)
+  // G4: read-only disarms the card. Turning it off arms Approve again only after the usual delay,
+  // so a double click on "Allow changes" can't land on Approve.
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  const armed = useArmed(pending && !readOnly)
+  const [unfolded, setUnfolded] = useState(false)
   const confirmed = !d || sameHost(typed, d.confirm)
   const perLine = !e.exec && e.commands.length > 1
   const picked = ticked.map((t, i) => (t ? i : -1)).filter((i) => i >= 0)
@@ -257,10 +297,11 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
   }, [pending])
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
-    if (busy || (approve && (!armed || !confirmed || !picked.length))) return
+    // Read-only gates it here too (Enter in the hostname field); main refuses as well.
+    if (busy || (approve && (readOnly || !armed || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -295,6 +336,23 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
   const net = e.net
+  // G18: a rejected card folds to one line; a click opens it as it was.
+  if (e.state === 'rejected' && !unfolded)
+    return (
+      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
+        <button
+          type="button"
+          data-testid="proposal-folded"
+          aria-expanded={false}
+          onClick={() => setUnfolded(true)}
+          className="-mx-1.5 flex h-7 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active"
+        >
+          <X aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+          <span className="min-w-0 flex-1 truncate">{rejectedSummary(e)}</span>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        </button>
+      </div>
+    )
   return (
     <div
       ref={card}
@@ -308,8 +366,8 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       className={cn(
         // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
-        // TODO(batch1): radius lg (8) once the radius scale lands.
-        'overflow-hidden rounded-md border bg-raised outline-none focus-visible:ring-1',
+        // A card: radius lg (8), the card step of the radius scale.
+        'overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >
@@ -331,7 +389,12 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             <RiskLabel tone="ok">approved</RiskLabel>
           </span>
         )}
-        {e.state === 'rejected' && <span className="inline-flex animate-fade-in"><RiskLabel tone="danger">rejected</RiskLabel></span>}
+        {e.state === 'rejected' && (
+          <button type="button" aria-expanded onClick={() => setUnfolded(false)} aria-label="Fold the rejected card" className="inline-flex items-center gap-1 rounded-sm animate-fade-in">
+            <RiskLabel tone="neutral">rejected</RiskLabel>
+            <ChevronRight aria-hidden className="size-3.5 rotate-90 text-fg-subtle" />
+          </button>
+        )}
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
       {e.state === 'expired' && e.closed && (
@@ -347,6 +410,8 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
         </div>
       )}
 
+      <StanzaDiff e={e} ticked={ticked} platform={platform} />
+
       <Section label={e.exec ? 'Command' : 'Change'} testId="plan-lines">
         <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
           {wrapBefore.map((c, i) => (
@@ -361,11 +426,11 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             return (
               <div key={i} role="listitem" data-line={i} data-ticked={!!ticked[i]} data-copied={cp ? 'true' : undefined} className={cn('flex w-max min-w-full items-center gap-2 px-2', cp && 'bg-warn-soft')}>
                 {perLine && pending ? (
-                  // A 24 px target (WCAG 2.5.8) around a 12 px box: the native input fills the target, invisible, over the drawn box.
+                  // A 24 px target (WCAG 2.5.8) around a 14 px box: the native input fills the target, invisible, over the drawn box.
                   <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
                     <input type="checkbox" aria-label={`Apply line ${i + 1}: ${c}`} checked={!!ticked[i]} onChange={() => toggle(i)} className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded focus-visible:outline-none" />
-                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
-                      {ticked[i] && <Check strokeWidth={3} />}
+                    <span aria-hidden className="pointer-events-none flex size-3.5 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)]">
+                      {ticked[i] && <CheckMark />}
                     </span>
                   </label>
                 ) : null}
@@ -449,23 +514,20 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
         <div data-testid="proposal-actions" className="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+          {readOnly && <ReadOnlyNotice />}
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
             {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
           </span>
-          {approveBlocked && <span id={`${e.id}-why`} className="sr-only">{approveBlocked}</span>}
-          <Button variant={d ? 'secondary' : 'danger'} disabled={busy} onClick={() => void answer(false)}>
+          {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
+          <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
             <X /> Reject
           </Button>
-          {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button.
-              F02: the tooltip says why it is disabled. TODO(batch1): pass it as the Button's disabledReason. */}
-          <Tooltip label={approveBlocked ?? ''} disabled={!approveBlocked}>
-            <span className="inline-flex">
-              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} aria-describedby={approveBlocked ? `${e.id}-why` : undefined} onClick={() => void answer(true)}>
-                <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
-              </ArmedButton>
-            </span>
-          </Tooltip>
+          {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
+              passed, so the wrapper never remounts the button when it arms. */}
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+            <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
+          </ArmedButton>
         </div>
       ) : (
         <ChangePanel e={e} card={card} />

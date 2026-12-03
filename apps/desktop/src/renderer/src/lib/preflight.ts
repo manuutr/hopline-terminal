@@ -40,7 +40,7 @@ export function preflight(platform: string, lines: readonly string[], start: Mod
   let worst: Preflight['worst'] = null
   for (const text of lines) {
     if (!text.trim() || COMMENT.test(text) || AI.test(text)) {
-      out.push({ text, kind: 'comment', reason: AI.test(text) ? 'goes to the assistant, not the device' : '' })
+      out.push({ text, kind: 'comment', reason: AI.test(text) ? 'goes to Aira, not the device' : '' })
       counts.comment++
       continue
     }

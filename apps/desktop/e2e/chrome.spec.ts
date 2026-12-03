@@ -43,8 +43,8 @@ test('connecting keeps the sidebar open, with existing connections selectable by
   await page.keyboard.press('Enter')
   await expect.poll(hop.termText).toMatch(/dist-eos1#\s*$/)
   await expect(list.getByRole('tab')).toHaveCount(2)
+  // An idle session closes without a question (F12).
   await dist.locator('[data-tab-close]').click()
-  await page.getByRole('dialog', { name: 'Close dist-eos1?' }).getByRole('button', { name: 'Close tab' }).click()
   await expect(core).toHaveAttribute('aria-selected', 'true')
   await expect(list.getByRole('tab')).toHaveCount(1)
 })
@@ -62,7 +62,6 @@ test('closing the last connection and reopening it respect a manually collapsed 
     expect(await page.evaluate(() => document.activeElement?.closest('[inert]') === null)).toBe(true)
   }
   await page.keyboard.press(`${MOD}+W`)
-  await page.getByRole('dialog', { name: 'Close core-sw1?' }).getByRole('button', { name: 'Close tab' }).click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press(`${MOD}+T`)
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
@@ -115,7 +114,8 @@ test('the active connection has a selection marker on the leading edge of its ro
 test('a short window keeps saved sessions reachable while the open list scrolls', async ({ hop }) => {
   const { page } = hop
   await sizeWindow(hop.app, page, 900, 560)
-  for (let i = 0; i < 7; i++) await hop.connect(i % 2 ? 'dist-eos1' : 'core-sw1')
+  // Opening a session focuses its tab (G1), so the extra rows are deliberate second connections.
+  for (let i = 0; i < 7; i++) await (i < 2 ? hop.connect : hop.connectAnother)(i % 2 ? 'dist-eos1' : 'core-sw1')
   const list = page.getByRole('tablist', { name: 'Open connections' })
   await expect(list.getByRole('tab')).toHaveCount(7)
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)

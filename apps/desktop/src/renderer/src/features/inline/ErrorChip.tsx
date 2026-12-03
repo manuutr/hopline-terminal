@@ -147,7 +147,7 @@ export function ErrorChip({ ctl }: { ctl: BlockController }): React.JSX.Element 
       }}
     >
       <span aria-hidden className="inline-chip-mark ml-0.5 mr-0.5 size-1.5 rounded-full bg-danger" />
-      <ChipButton label="Explain error" tip="Ask the assistant why the device rejected this" onClick={() => ask('why-error')}>
+      <ChipButton label="Explain error" tip="Ask Aira why the device rejected this" onClick={() => ask('why-error')}>
         Explain
       </ChipButton>
       <ChipDot />

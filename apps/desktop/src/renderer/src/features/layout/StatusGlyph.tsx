@@ -3,19 +3,23 @@ import { SessionSignal } from '../terminal/ConnectionStrip'
 import { cn, Tooltip } from '../../design'
 import { findPane, panes, topGlyph, type Glyph, type GlyphInput } from '../../lib/layout'
 import { useUi, type Tab, type Workspace } from '../../store'
+import { splitTitle } from '../../lib/tab-title'
 import { useAi } from '../ai/store'
 import { useUnknownPlatform } from '../sessions/PlatformDetect'
 import { useActivity } from '../activity/store'
+import { useAiraActivity } from '../ai/useAiraState'
+import { AiraMark } from '../ai/AiraMark'
+import type { AiraActivity } from '../ai/aira-state'
 
 export const GLYPH_LABEL: Record<Glyph, string> = {
-  approval: 'Assistant needs your approval',
+  approval: 'Aira needs your approval',
   auth: 'Authentication failed',
   down: 'Disconnected',
   reconnecting: 'Reconnecting…',
   config: 'Configuration mode',
-  unknown: 'Platform unknown — AI commands blocked',
-  answered: 'Assistant answered',
-  working: 'Assistant working',
+  unknown: 'Platform unknown — Aira can’t run commands',
+  answered: 'Aira answered',
+  working: 'Aira is working…',
   bell: 'Bell',
   watch: 'Watch output changed',
   unread: 'New output',
@@ -33,7 +37,7 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
       case 'approval':
         return (
           <span className="flex size-3.5 animate-attention items-center justify-center rounded-full bg-accent text-accent-fg">
-            <Hand className="size-2.5" strokeWidth={2.5} />
+            <Hand className="icon-micro size-2.5" />
           </span>
         )
       case 'auth':
@@ -92,19 +96,30 @@ function useFlags(tabIds: string[]): (tabId: string) => Flags {
   }
 }
 
-/** The tab-bar view of a workspace: its title (focused pane's session) and its most urgent glyph. */
-export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyph | undefined; tabs: Tab[]; focused: Tab | undefined } {
+/**
+ * The tab-bar view of a workspace: its title and its most urgent glyph. A split is titled from all
+ * its panes in reading order ("core-sw1 + dist-eos1"), so it never reads like a second copy of the
+ * focused pane's device.
+ */
+export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyph | undefined; tabs: Tab[]; focused: Tab | undefined; activity: AiraActivity | null } {
   const allTabs = useUi((s) => s.tabs)
   const ids = panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : []))
   const flags = useFlags(ids)
   const tabs = ids.map((id) => allTabs.find((t) => t.tabId === id)).filter((t): t is Tab => !!t)
   const focusedId = findPane(ws.root, ws.focusedPaneId)?.tabId
   const focused = tabs.find((t) => t.tabId === focusedId)
-  const title = focused?.title ?? tabs[0]?.title ?? 'Connect to…'
+  const title = splitTitle(tabs.map((t) => t.title)) || 'Connect to…'
   const unknown = useUnknownPlatform()
   const glyph = topGlyph(tabs.map((t) => ({ ...t, ...flags(t.tabId), platformUnknown: unknown(t) })))
-  return { title, glyph, tabs, focused }
+  const activity = useAiraActivity(ids)
+  return { title, glyph, tabs, focused, activity }
 }
+
+/** The states that outrank Aira's mark on a row: the connection itself is gone or failing. */
+const CONNECTION_FAILING: readonly Glyph[] = ['auth', 'down', 'reconnecting']
+
+/** Aira's mark wins the row's status slot while she acts on it, unless the connection is failing. */
+export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undefined): activity is AiraActivity => !!activity && !(glyph && CONNECTION_FAILING.includes(glyph))
 
 /**
  * A saved session's live state in lists (tree, switcher): the same glyph its tab shows, or a small
@@ -114,8 +129,10 @@ export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyp
 export function SessionStatus({ tabs, className }: { tabs: Tab[]; className?: string }): React.JSX.Element | null {
   const flags = useFlags(tabs.map((t) => t.tabId))
   const unknown = useUnknownPlatform()
+  const activity = useAiraActivity(tabs.map((t) => t.tabId))
   if (!tabs.length) return <SessionSignal />
   const glyph = topGlyph(tabs.map((t) => ({ ...t, ...flags(t.tabId), platformUnknown: unknown(t) })))
+  if (airaMarkWins(activity, glyph)) return <AiraMark activity={activity} className={className} />
   const tab = tabs.find((t) => t.state === 'connected') ?? tabs[0]
   if (glyph && !['connecting', 'down', 'reconnecting', 'unread', 'watch'].includes(glyph)) return <StatusGlyph glyph={glyph} className={className} />
   return <SessionSignal tab={tab} />

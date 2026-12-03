@@ -1,0 +1,69 @@
+import { useEffect } from 'react'
+import { Button, cn } from '../../design'
+import { useUi } from '../../store'
+import { runAction } from '../../lib/actions'
+import { Aira } from '../ai/Aira'
+import { Pips } from './Checklist'
+import { useOnboarding } from './store'
+
+/** Aira in one line: who she is and the one rule that matters. */
+export const AIRA_INTRO = 'Aira reads your sessions with you and proposes changes. Nothing runs without your OK.'
+
+/** Step 3's content: her avatar, one line, Ask Aira or Done. */
+export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: number }): React.JSX.Element {
+  return (
+    <div data-meet-aira className="flex items-start gap-3">
+      {/* Idle: she blinks and waits. Decorative here; the line beside her names her. */}
+      <Aira state="idle" size={size} />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              onDone()
+              // Opens her panel with the composer focused; nothing is asked until you type.
+              runAction('ai.focus')
+            }}
+          >
+            Ask Aira
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDone}>
+            Done
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Step 3 when the first connection closed the launcher's steps: a small card at the foot of the
+ * session sidebar, above Getting started (where onboarding already lives). It covers nothing,
+ * is never focused on its own, so typing keeps going to the device, and leaves once Aira's panel
+ * opens (she is on screen then).
+ */
+export function MeetAiraCard(): React.JSX.Element | null {
+  const open = useOnboarding((s) => s.meetAira)
+  const aiOpen = useUi((s) => s.aiOpen)
+  const close = () => useOnboarding.getState().setMeetAira(false)
+  useEffect(() => {
+    if (open && aiOpen) close()
+  }, [open, aiOpen])
+  if (!open || aiOpen) return null
+  return (
+    <section
+      aria-label="Meet Aira"
+      data-meet-aira-card
+      className={cn('m-2 mb-0 shrink-0 animate-evidence-in rounded-lg border border-line bg-raised p-2.5')}
+    >
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="text-sm font-medium text-fg">Meet Aira</h2>
+        <Pips done={2} total={3} className="ml-auto" />
+        <span className="sr-only">Step 3 of 3</span>
+      </div>
+      <AiraIntro onDone={close} size={40} />
+    </section>
+  )
+}

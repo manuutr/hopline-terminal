@@ -2,6 +2,7 @@ import { Dialog as D } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { cn } from './cn'
+import { useToastObstacle } from '../lib/toast-avoid'
 
 /** The first field a dialog should open on: an explicit [autofocus]/[data-autofocus], else the first form control. */
 const FIRST_FIELD = '[autofocus], [data-autofocus], input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
@@ -82,6 +83,8 @@ export function Dialog({
   actions?: ReactNode
 }): React.JSX.Element {
   const content = useRef<HTMLDivElement>(null)
+  // Toasts move aside while the dialog is open, so they never cover its actions (lib/toast-avoid).
+  const contentRef = useToastObstacle(content)
   // Where the keyboard was when the dialog opened (Radix calls onOpenAutoFocus before moving focus).
   const opener = useRef<HTMLElement | null>(null)
   const defaultAutoFocus = (e: Event) => {
@@ -100,7 +103,7 @@ export function Dialog({
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
-          ref={content}
+          ref={contentRef}
           onOpenAutoFocus={autoFocus}
           onCloseAutoFocus={closeAutoFocus}
           onEscapeKeyDown={onEscapeKeyDown}

@@ -74,7 +74,9 @@ export async function lab(opts: { env?: Record<string, string>; renderer?: 'webg
   const open = async (name = 'core-sw1'): Promise<string> => {
     const before = await tabIds(page)
     await showSessions(page)
-    await treeRow(page, name).first().dblclick()
+    // A new connection every time, even to a session already open (a double-click would focus it: G1).
+    await treeRow(page, name).first().click()
+    await page.keyboard.press('Shift+Enter')
     await expect.poll(async () => (await tabIds(page)).length, { timeout: 15_000 }).toBe(before.length + 1)
     const id = (await tabIds(page)).find((t) => !before.includes(t))!
     const ready = new RegExp(`${name}[#>]\\s*$`)

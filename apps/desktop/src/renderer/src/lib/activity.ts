@@ -107,7 +107,7 @@ export function needIds(input: Pick<ActivityInput, 'tabs' | 'threads'>): string[
 function finishedVerb(e: FinishedEvent, fmt: (ms: number) => string): string {
   switch (e.kind) {
     case 'answer':
-      return e.failed ? 'assistant stopped' : 'assistant answered'
+      return e.failed ? 'Aira stopped' : 'Aira answered'
     case 'fleet':
       return (e.summary ?? 'Finished').replace(/^\w/, (c) => c.toLowerCase())
     case 'command':
@@ -138,7 +138,7 @@ export function deriveActivity(input: ActivityInput, fmt: (ms: number) => string
     if (th?.confirm) need('confirm', t, th.confirm)
     if (authFailed(t)) need('auth', t)
     if (t.platformUnknown && t.state === 'connected') need('unknown', t)
-    if (th?.working && !th.approval) working.push({ id: `working:${t.tabId}`, group: 'working', kind: 'working', tabId: t.tabId, name: t.name, verb: 'assistant working', at: at(`working:${t.tabId}`) })
+    if (th?.working && !th.approval) working.push({ id: `working:${t.tabId}`, group: 'working', kind: 'working', tabId: t.tabId, name: t.name, verb: 'Aira is working', at: at(`working:${t.tabId}`) })
   }
   // Safety first: every approval in the window before any other kind, then tab order.
   const order = new Map(input.tabs.map((t, i) => [t.tabId, i]))

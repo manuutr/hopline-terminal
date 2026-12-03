@@ -4,6 +4,7 @@ import type { Session, SessionPlatform } from '@shared/types'
 import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS } from '../fleet/topology'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
+import { sameHost } from '@shared/cli'
 
 /**
  * Live reads around the open session, for the person at the keyboard:
@@ -273,6 +274,21 @@ interface Snapshot {
 export interface DeviceReadsDeps {
   runner: GuardedRunner
   repo: { listSessions(): Session[] }
+  /**
+   * The background connection Watch and backups use (stored credentials only, no prompts, no
+   * window), so the reads never scroll through the user's terminal (G12). Absent in some tests.
+   */
+  host?: { openBackground(sessionId: string, signal?: AbortSignal): Promise<{ tabId: string }>; close(tabId: string): void }
+}
+
+/**
+ * Whether reads can go to a background connection: the same rules as backups (main/backups):
+ * SSH with a stored credential or the agent. A typed password would only add a failed login on
+ * the device (and count toward an AAA lockout); telnet and serial sign in at the device; a quick
+ * connect is only used from its own tab.
+ */
+export function readsInBackground(s: Session): boolean {
+  return s.protocol === 'ssh' && !s.ephemeral && (!!s.credentialId || !!s.options?.ssh?.useAgent)
 }
 
 const NOT_EXEC = 'The session is in configuration mode. Leave it (end or exit) and try again: show commands only run at the exec prompt.'
@@ -430,24 +446,60 @@ export class DeviceReads {
     return { ...rest, status: 'ok', output: r.output, table, counts: true }
   }
 
-  /** Run read-only commands one by one on the open tab, through the guard. */
-  /** `untilOk`: the commands are alternatives; stop at the first one that reads. */
+  /**
+   * Run read-only commands one by one, through the guard, without scrolling the user's terminal
+   * (G12). On a background connection to the same session when it can sign in on its own (and
+   * lands on the device and privilege the tab shows); otherwise on the open tab with the output
+   * folded, and one line in the terminal for the whole batch.
+   * `untilOk`: the commands are alternatives; stop at the first one that reads.
+   */
   private async read(tabId: string, commands: string[], source: Source, note: string, untilOk?: boolean): Promise<{ hostname: string; results: (ReadStep & { output: string })[] }> {
     const tab = this.tab(tabId)
     const p = await this.d.runner.term.prompt(tab)
+    // Even with a background connection: a change being typed in the tab is not finished yet.
     if (p.mode === 'config') throw new Error(NOT_EXEC)
-    const results: (ReadStep & { output: string })[] = []
     const signal = this.busy.get(tabId)?.signal
-    for (const command of commands) {
-      if (signal?.aborted) throw new Error('Stopped')
-      const plan = await this.d.runner.analyze(tabId, [command], { readOnly: true })
-      if (!plan) throw new Error('The tab is closed')
-      const r = await this.d.runner.run(tabId, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note, session: tab.session, ...(signal ? { signal } : {}) })
-      if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
-      results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
-      if (untilOk && r.status === 'ok') break
+    const bg = await this.background(tab.session, p, signal)
+    const runOn = bg ?? tabId
+    const results: (ReadStep & { output: string })[] = []
+    try {
+      for (const command of commands) {
+        if (signal?.aborted) throw new Error('Stopped')
+        const plan = await this.d.runner.analyze(runOn, [command], { readOnly: true })
+        if (!plan) throw new Error(bg ? 'The background connection closed' : 'The tab is closed')
+        const r = await this.d.runner.run(runOn, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note: bg ? `${note}, background connection` : note, session: tab.session, ...(bg ? {} : { fold: 'read' as const }), ...(signal ? { signal } : {}) })
+        if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
+        results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
+        if (untilOk && r.status === 'ok') break
+      }
+    } finally {
+      if (bg) this.d.host!.close(bg)
+      // Folded on the user's tab: one line for the batch, where they can see it ran there.
+      else if (results.length) this.d.runner.term.note?.(tab, `Device panel read ${results.length === 1 ? results[0]!.command : `${results.length} show commands`} here; output in the panel`)
     }
     return { hostname: p.hostname, results }
+  }
+
+  /**
+   * A background connection for a batch of reads, or null to use the open tab. Null too when it
+   * fails to connect or reaches another device or privilege than the tab shows.
+   */
+  private async background(s: Session, shown: { mode: string; hostname: string }, signal?: AbortSignal): Promise<string | null> {
+    if (!this.d.host || !readsInBackground(s)) return null
+    let id: string
+    try {
+      id = (await this.d.host.openBackground(s.id, signal)).tabId
+    } catch {
+      if (signal?.aborted) throw new Error('Stopped')
+      return null
+    }
+    const bg = this.d.runner.term.get(id)
+    const at = bg ? await this.d.runner.term.prompt(bg) : null
+    const same = !!at && at.mode !== 'unknown' && (shown.mode === 'unknown' || at.mode === shown.mode) && (!shown.hostname || !at.hostname || sameHost(shown.hostname, at.hostname))
+    if (same && !signal?.aborted) return id
+    this.d.host.close(id)
+    if (signal?.aborted) throw new Error('Stopped')
+    return null
   }
 
   private tab(tabId: string) {

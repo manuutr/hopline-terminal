@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
 import { Button, Dialog, Input, Label } from '@/design'
+import { useUi } from '../../store'
 
 /**
  * Shows connection prompts (changed host key, MFA rounds, passphrases) one at a time.
@@ -10,7 +11,11 @@ import { Button, Dialog, Input, Label } from '@/design'
 export function PromptDialog(): React.JSX.Element | null {
   const [queue, setQueue] = useState<PromptRequest[]>([])
   useEffect(() => {
-    const offAsk = window.netaira.prompts.onAsk((r) => setQueue((q) => [...q, r]))
+    const offAsk = window.netaira.prompts.onAsk((r) => {
+      // G7: the sign-in dialog never stacks on the quick-connect panel that started the connection.
+      if (useUi.getState().quickOpen) useUi.getState().set({ quickOpen: false })
+      setQueue((q) => [...q, r])
+    })
     const offDone = window.netaira.prompts.onDone((id) => setQueue((q) => q.filter((r) => r.id !== id)))
     return () => {
       offAsk()

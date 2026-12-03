@@ -61,7 +61,7 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
   }
 
   return <div className="space-y-2 text-xs" aria-label={client.label + ' account'}>
-    <p className="leading-snug text-fg-muted">Use your subscription through {client.client}. {client.tools ? 'The assistant runs read-only commands itself, one step at a time; changes need your approval.' : 'You choose which suggested device commands to run.'}</p>
+    <p className="leading-snug text-fg-muted">Use your subscription through {client.client}. {client.tools ? 'Aira runs read-only commands herself, one step at a time; changes need your approval.' : 'You choose which suggested device commands to run.'}</p>
     <div className="space-y-1" role="status">
       {state.phase === 'starting' && 'Waiting for the provider to start sign-in…'}
       {state.phase === 'error' && <span className="text-warn">{state.message}</span>}

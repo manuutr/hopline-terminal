@@ -11,6 +11,27 @@
 .run-timer-fade { animation: run-timer-fade var(--dur-fast) var(--ease-in) forwards; }
 @keyframes run-timer-fade { to { opacity: 0; } }
 
-/* §6 Assistant at the wheel: the pane's left-edge rail fades in. */
-.agent-rail { animation: agent-rail-in var(--dur-fast) var(--ease-out-quint) both; }
+/*
+ * §6 Aira at the wheel (owner requirement 5): the pane she acts on. A 2 px edge in her colours and a
+ * faint glow beside it fade in; the glow breathes (opacity only, on the compositor) while she runs
+ * a command, and holds still while she thinks or waits for you. Reduced motion stops the breath and
+ * the fade-in keyframe; the edge then simply appears.
+ */
+.agent-rail { animation: agent-rail-in var(--dur-base) var(--ease-out-quint) both; }
 @keyframes agent-rail-in { from { opacity: 0; } }
+.agent-rail-line { position: absolute; inset-block: 0; left: 0; width: 2px; }
+.agent-rail-glow {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 28px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--ai-2) 16%, transparent), transparent);
+  opacity: 0.6;
+  transition: opacity var(--dur-slow) var(--ease-out-quint);
+}
+.agent-rail[data-aira-on='working'] .agent-rail-glow { animation: agent-glow 2.4s ease-in-out infinite; }
+.agent-rail[data-aira-on='waiting'] .agent-rail-glow { opacity: 0.9; }
+@keyframes agent-glow {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}

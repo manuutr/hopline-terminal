@@ -1,0 +1,109 @@
+/*
+ * Aira (features/ai/Aira.tsx, G2). Opacity and transform only, so it stays on the compositor and
+ * never touches layout. Reduced motion (the app's global rule in styles.css) stops every keyframe
+ * and limits transitions to opacity; the rules at the end also drop the static tilt, so under
+ * reduced motion a state change is a plain cross-fade between poses.
+ */
+.aira-pose {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--aira-fade) linear;
+  user-select: none;
+  pointer-events: none;
+}
+.aira-pose[data-on='true'] { opacity: 1; }
+/* A blink lies over the idle pose and is quick both ways: it must read as a blink, not a cross-fade. */
+.aira-blink { transition-duration: 60ms; }
+
+.aira-body {
+  transform-origin: 50% 85%;
+  transition: transform var(--spring-smooth-duration) var(--spring-smooth);
+}
+/* Listening: a slight tilt toward you (static, not a loop). */
+.aira[data-aira-state='listening'] .aira-body { transform: rotate(-4deg); }
+/* Working: a gentle bob, the one loop, because it shows real work on the device. */
+.aira[data-aira-state='working'] .aira-body { animation: aira-bob 1.4s ease-in-out infinite; }
+/* An answer lands: one breath (only after a change seen since mount, never on first paint). */
+.aira[data-aira-live][data-aira-state='success'] .aira-body { animation: aira-breath var(--aira-breath) var(--spring-sheet) 1; }
+
+@keyframes aira-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(var(--aira-size, 28px) * -0.045)); }
+}
+@keyframes aira-breath {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* The check burst: a small green disc that rises from the corner and fades. */
+.aira-burst {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-ok);
+  color: var(--color-app);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  animation: aira-burst 1.6s var(--ease-out) forwards;
+  pointer-events: none;
+}
+.aira-burst svg { width: 70%; height: 70%; }
+@keyframes aira-burst {
+  0% { opacity: 0; transform: scale(0.4); }
+  15% { opacity: 1; transform: scale(1.1); }
+  30% { transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-2px); }
+}
+
+/* Read-only: a small lock on the lower right corner, in every state. */
+.aira-lock {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-raised);
+  color: var(--color-accent);
+  box-shadow: 0 0 0 1.5px var(--color-surface), 0 0 0 2.5px var(--color-line-strong);
+}
+.aira-lock svg { width: 64% !important; height: 64% !important; stroke-width: 2.5 !important; }
+
+/* Another persona: its own picture, and a thin ring from the same state machine. */
+.aira-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-avatar);
+  box-shadow: 0 0 0 1.5px transparent;
+  transition: box-shadow var(--dur-base) linear, opacity var(--dur-base) linear;
+  pointer-events: none;
+}
+.aira[data-aira-state='listening'] .aira-ring,
+.aira[data-aira-state='thinking'] .aira-ring,
+.aira[data-aira-state='working'] .aira-ring { box-shadow: 0 0 0 1.5px var(--color-accent); }
+.aira[data-aira-state='success'] .aira-ring { box-shadow: 0 0 0 1.5px var(--color-ok); }
+.aira[data-aira-state='warning'] .aira-ring { box-shadow: 0 0 0 1.5px var(--color-warn); }
+.aira[data-aira-state='error'] .aira-ring { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-danger) 70%, transparent); }
+/*
+ * The row mark (AiraMark): a 16 px Aira on the connection she acts on. Waiting for you adds an
+ * accent ring that nudges twice (the "needs approval" attention), then holds still.
+ */
+.aira-mark-wait { box-shadow: 0 0 0 1.5px var(--color-accent); }
+
+/* Another persona does not bob or breathe: only Aira's art moves. */
+.aira:not([data-aira-art]) .aira-body { animation: none !important; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aira-body { transform: none !important; }
+  .aira-burst { animation: rm-fade-out 1.6s linear forwards !important; }
+}
+[data-reduce-motion] .aira-body { transform: none !important; }
+[data-reduce-motion] .aira-burst { animation: rm-fade-out 1.6s linear forwards !important; }

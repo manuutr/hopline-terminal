@@ -9,6 +9,18 @@ import { cn } from './cn'
  *
  *   <Checkbox checked={agent} onChange={(e) => setAgent(e.target.checked)} label="Use my SSH agent" />
  */
+/**
+ * The check mark of the design Checkbox on its own, for rows that draw their own box (listbox options,
+ * table toggles, the checklist): 14 px, stroke 1.75, the same shape everywhere.
+ */
+export function CheckMark({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <svg aria-hidden viewBox="0 0 14 14" className={cn('pointer-events-none size-3.5 shrink-0', className)}>
+      <path d="M3.5 7.25 6 9.75l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export const Checkbox = forwardRef<
   HTMLInputElement,
   Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {

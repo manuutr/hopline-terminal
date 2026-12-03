@@ -10,7 +10,7 @@ import { isMac, inTerminal } from '../../lib/keys'
 import { registerActions, setMenuMeta, type Action, type MenuMeta } from '../../lib/actions'
 import { readClipboard, writeClipboard } from '../../lib/clipboard'
 import { requestCloseWorkspace } from '../../lib/confirm'
-import { openSession } from '../../lib/connect'
+import { openAnother, openSession } from '../../lib/connect'
 import { panes } from '../../lib/layout'
 import { askText } from '../../lib/prompt'
 import { openSettings } from '../../lib/settings-nav'
@@ -287,15 +287,15 @@ export const MENU_ACTIONS: Action[] = [
     run: () => {
       const t = activeTab(ui())
       const s = t && ui().sessions.find((x) => x.id === t.sessionId)
-      if (s) openSession(s)
+      if (s) openAnother(s)
     }
   },
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.focus',
-    title: 'Ask the assistant',
+    title: 'Ask Aira in the panel',
     category: 'Assistant',
-    keywords: 'ai question chat composer',
+    keywords: 'ai assistant question chat composer',
     run: () => {
       ui().set({ aiOpen: true })
       // The panel expands on the next frame; then its composer takes the keyboard.
@@ -377,7 +377,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'terminal.clear': t('C&lear scrollback'),
   'palette.open': t('&Command palette…'),
   'view.sidebar': t('&Sidebar', { kind: 'checkbox', checked: () => ui().sidebarOpen }),
-  'ai.toggle': t('&Assistant', { kind: 'checkbox', checked: () => ui().aiOpen }),
+  'ai.toggle': t('&Aira', { kind: 'checkbox', checked: () => ui().aiOpen }),
   'view.buttonBar': t('&Button bar', {
     kind: 'checkbox',
     checked: () => {
@@ -418,8 +418,8 @@ export const MENU_META: Record<string, MenuMeta> = {
   'backups.takeActive': t('Back up &config now'),
   'backups.open': t('Compare bac&kups…'),
   'ai.readOnly': t('Read-on&ly mode', { kind: 'checkbox', checked: () => useTrust.getState().policy.locks.readOnly || settingOn('aiReadOnly')() }),
-  'ai.summon': t('Ask &Netaira'),
-  'ai.focus': t('&Ask the assistant'),
+  'ai.summon': t('&Ask Aira'),
+  'ai.focus': t('Ask Aira in the &panel'),
   'ai.explainSelection': t('&Explain selection'),
   'fleet.investigate': t('&Investigate across devices…'),
   'egress.open': t('&What left this machine'),

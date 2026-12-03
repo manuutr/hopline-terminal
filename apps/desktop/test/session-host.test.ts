@@ -542,7 +542,68 @@ describe('HostTab reconnect: one retryAt, one line', () => {
       expect(reconnecting.length).toBeGreaterThanOrEqual(2)
       for (const i of reconnecting) expect(i.detail).not.toMatch(/retry in/)
       expect(port.text().match(/Reconnecting/g)).toHaveLength(1)
-      expect(port.text()).toContain('Connection lost: Connection reset. Reconnecting… (Ctrl-C to cancel)')
+      // G7: exactly one line for the outage; the failed attempts are not printed one by one.
+      expect(port.text()).toContain('Connection lost. Reconnecting…')
+      expect(port.text()).not.toMatch(/Connection failed/)
+      tab.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('G7: one line when the link is lost, one summary when it is back, routine sign-in lines not repeated', async () => {
+    vi.useFakeTimers()
+    try {
+      const first = new FakeTransport()
+      const failing = () => Object.assign(new FakeTransport(), { fail: new Error('connect ECONNREFUSED') })
+      const back = new FakeTransport()
+      const ts: FakeTransport[] = [first, failing(), failing(), back]
+      const tab = new HostTab({ ...spec(), settings: { ...spec().settings, autoReconnect: true } }, {
+        state: () => {},
+        makeTransport: (_s, _p, notice) => {
+          const t = ts.shift() ?? failing()
+          // The transport reports its sign-in on every attempt.
+          if (!t.fail) notice('authenticated with password')
+          return t
+        }
+      })
+      await tab.connect()
+      const port = new FakePort()
+      tab.attach(port)
+      await vi.advanceTimersByTimeAsync(50)
+      const before = port.text()
+      expect(before).toContain('authenticated with password')
+      first.emit('close', 'Connection reset')
+      await vi.advanceTimersByTimeAsync(2_100 + 4_100 + 8_100)
+      const during = port.text().slice(before.length)
+      expect(during.match(/\[netaira\]/g)).toHaveLength(2)
+      expect(during).toContain('Connection lost. Reconnecting…')
+      expect(during).toMatch(/Reconnected after 14s/)
+      expect(during).not.toMatch(/Connection failed|authenticated with/)
+      expect(tab.state).toBe('connected')
+      tab.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('G7: after the last attempt the tab is down with gaveUp in its vitals, and Enter starts over', async () => {
+    vi.useFakeTimers()
+    try {
+      const first = new FakeTransport()
+      const failing = () => Object.assign(new FakeTransport(), { fail: new Error('connect ECONNREFUSED') })
+      const tab = new HostTab({ ...spec(), settings: { ...spec().settings, autoReconnect: true } }, { state: () => {}, makeTransport: () => (first.listenerCount('close') ? failing() : first) })
+      await tab.connect()
+      const port = new FakePort()
+      tab.attach(port)
+      first.emit('close', 'Connection reset')
+      await vi.advanceTimersByTimeAsync(400_000)
+      expect(tab.state).toBe('down')
+      const vitals = port.sent.filter((m) => m.t === 'vitals').at(-1) as Extract<PortToRenderer, { t: 'vitals' }>
+      expect(vitals.sample.gaveUp).toMatchObject({ attempts: 10, since: expect.any(Number) })
+      const text = port.text()
+      expect(text.match(/\[netaira\]/g)).toHaveLength(2)
+      expect(text).toContain('Could not reconnect after 10 attempts. Press Enter to try again.')
       tab.dispose()
     } finally {
       vi.useRealTimers()

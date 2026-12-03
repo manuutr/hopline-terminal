@@ -128,7 +128,7 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await expect.poll(() => textOf(page, core)).toMatch(/core-sw1#\s*$/)
     await expect(unlockDialog(page)).toBeHidden()
     await expect(devicePassword(page)).toHaveCount(0)
-    await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('dist-eos1')
+    await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName('core-sw1 + dist-eos1')
     await expect(page.locator('[data-terminal-area] [data-pane-id][data-focused]')).toHaveAttribute('data-tab-id', dist)
   } finally {
     await again.app.close()

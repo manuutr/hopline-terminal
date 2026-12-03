@@ -1,19 +1,22 @@
+import { Columns3, WrapText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
-import { Button, Kbd, Tooltip, cn } from '../../design'
+import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
+import { useAiraActivity } from '../ai/useAiraState'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
+import { elapsed, fmtTime } from '../../lib/time'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
   const hasSample = sample?.connectedAt && sample.echoRtt !== undefined
-  return <Tooltip label={hasSample ? 'Device echo round trip, sampled ' + new Date(sample.sampledAt!).toLocaleTimeString() : 'Waiting for a matching device echo at the prompt'}><span className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
+  return <Tooltip label={hasSample ? 'Device echo round trip, sampled at ' + fmtTime(sample.sampledAt!, true) : 'Waiting for a matching device echo at the prompt'}><span className={cn('inline-flex gap-1', uiNum)} aria-label="Device echo round trip">
     <Roll value={hasSample ? sample.echoRtt! : '—'}>{hasSample ? sample.echoRtt + ' ms' : '—'}</Roll> RTT
   </span></Tooltip>
 }
@@ -74,6 +77,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const session = useUi((s) => sessionById(s, tab.sessionId))
   const v = useSignals((s) => s[tab.tabId]?.vitals)
   const paste = useSignals((s) => s[tab.tabId]?.paste)
+  const aira = useAiraActivity([tab.tabId])
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!visible || (!v?.retryAt && !v?.connectedAt)) return
@@ -83,8 +87,12 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     return () => clearInterval(timer)
   }, [visible, v?.retryAt, v?.connectedAt])
   const retry = v?.retryAt && tab.state === 'reconnecting' ? Math.max(0, Math.ceil((v.retryAt - now) / 1000)) : null
-  const lost = tab.state === 'down' || retry !== null
-  const connecting = !lost && (tab.state === 'connecting' || tab.state === 'reconnecting')
+  // G7: the whole outage keeps one layout. Between two countdowns the attempt itself is
+  // "Reconnecting…", not the connected-style strip flashing back for a second.
+  const reconnecting = tab.state === 'reconnecting'
+  const lost = tab.state === 'down' || reconnecting
+  const gaveUp = tab.state === 'down' && v?.gaveUp ? v.gaveUp : null
+  const connecting = !lost && tab.state === 'connecting'
   const steps = v?.steps ?? []
   // Terse state, detail in the tooltip (review F21): the host sends the reason only, the countdown
   // comes from `retryAt`/`retryWait` (one source, shown here and nowhere else).
@@ -95,44 +103,87 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
   // State text cross-fades as it changes (connecting → connected → lost): keyed, so each new text
-  // fades in. Opacity only, never inside the xterm canvas. TODO(batch1): a shared crossfade token.
-  const fadeIn = 'animate-fade-in'
-  return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
-    <StatusDot state={tab.state} />
+  // fades in with the shared cross-fade (.hop-xfade-in, design/motion CrossFade): opacity only, so it
+  // is the same under reduced motion, and never inside the xterm canvas.
+  const fadeIn = 'hop-xfade-in'
+  // One state indicator (G7): the countdown ring while waiting, the spinner while an attempt runs,
+  // the dot otherwise; never two at once.
+  const indicator = retry !== null
+    ? <svg aria-hidden data-retry-ring width="14" height="14" viewBox="0 0 16 16" className="-mx-0.5 shrink-0"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>
+    : <StatusDot state={tab.state} />
+  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : 'Disconnected'
+  return <>
+  <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
+    {indicator}
     {lost ? <>
-      <span key={retry !== null ? 'retry' : 'down'} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
-        {retry !== null
-          ? <strong data-retry className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-fg"><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>Reconnecting in {retry}s</strong>
-          : <strong className="shrink-0 font-medium text-fg">Disconnected</strong>}
-        {detail && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
+      <span key={retry !== null ? 'retry' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
+        <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
+        {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
+        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
       </span>
-      <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
-      {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
-      <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+      {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
+      {!gaveUp && <>
+        <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
+        {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
+        <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+      </>}
     </> : <>
       {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
           is cut at its end, the full name in the tooltip. */}
-      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 font-mono text-fg-muted">{session.protocol}</span>}
-      {session && <Tooltip label={session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.name}</span></span></Tooltip>}
+      {/* A narrow pane keeps what matters (second pass): the protocol pill goes first, the name keeps
+          a readable stub (never "c…"), and the status slot gives way before either. */}
+      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted @max-[420px]/strip:hidden">{session.protocol}</span>}
+      {/* A quick connect shows the name its tab took (the device's hostname, G6); the address stays in the tooltip. */}
+      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}><span data-strip-session className="flex h-5 min-w-14 max-w-[40%] shrink-0 items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.ephemeral ? tab.title : session.name}</span></span></Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
-      </> : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
-      <span className="ml-auto flex min-w-0 items-center gap-3">
+      </> : aira ? (
+        // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
+        <AgentAtWheel activity={aira} />
+      ) : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
+      <span className="ml-auto flex shrink-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
           <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">
-            <button type="button" data-wide-output className="shrink-0 rounded px-1.5 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
-              {wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'}
+            <button type="button" data-wide-output aria-label={wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'} className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
+              {/* Below 240 px (a split beside the device panel) the word clipped to "Wr": an icon, same name and tooltip. */}
+              {wide.wrapped ? <Columns3 aria-hidden className="hidden size-3.5 @max-[240px]/strip:block" /> : <WrapText aria-hidden className="hidden size-3.5 @max-[240px]/strip:block" />}
+              <span className="@max-[240px]/strip:hidden">{wide.wrapped ? 'Fit columns' : <><span className="@max-[520px]/strip:hidden">{wide.cols} columns · </span>Wrap</>}</span>
             </button>
           </Tooltip>
         )}
-        {tab.agentBusy ? <AgentAtWheel tabId={tab.tabId} /> : <RunTimer tabId={tab.tabId} now={now} />}
+        {!aira && <RunTimer tabId={tab.tabId} now={now} />}
         {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
         {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>
     </>}
     {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}
+  </div>
+  {gaveUp && <GaveUpPanel tab={tab} focused={focused} attempts={gaveUp.attempts} since={gaveUp.since} detail={detail} />}
+  </>
+}
+
+/**
+ * G7: every automatic attempt failed. One calm panel over the pane says so and holds the three
+ * ways on: Reconnect (also R or Enter in the terminal), Edit session, Close. The terminal keeps
+ * focus, so typing still works.
+ */
+function GaveUpPanel({ tab, focused, attempts, since, detail }: { tab: Tab; focused: boolean; attempts: number; since: number; detail?: string }) {
+  const session = useUi((s) => sessionById(s, tab.sessionId))
+  const name = session?.name ?? tab.title
+  return <div className="pointer-events-none absolute inset-x-0 bottom-0 top-7 z-10 flex items-center justify-center p-4">
+    <section role="group" aria-labelledby={`gave-up-${tab.tabId}`} data-gave-up className="hop-xfade-in pointer-events-auto w-full max-w-sm rounded-lg border border-line bg-overlay p-4 shadow-e3">
+      <h3 id={`gave-up-${tab.tabId}`} className="text-sm font-medium text-fg">Could not reconnect to <span className={dataText}>{name}</span></h3>
+      <p className="mt-1 text-xs text-fg-muted">
+        Tried {attempts} times over {elapsed(Date.now() - since, { whole: true })}.{detail ? <> Last error: {detail}.</> : null}
+      </p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+        {session && !session.ephemeral && <Button size="sm" variant="secondary" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
+        <Button size="sm" variant="primary" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
+      </div>
+    </section>
   </div>
 }

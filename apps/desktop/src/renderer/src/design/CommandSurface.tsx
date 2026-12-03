@@ -77,8 +77,9 @@ export const commandGroup =
   'px-1 py-0.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-0.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-subtle'
 
 /** A 28 px row; selected (bg-active) via cmdk's data-selected or aria-selected. */
+/** A row in a command list. A key chip on the highlighted row reads in fg: muted text on the active fill is under 4.5:1. */
 export const commandRow =
-  'flex h-7 cursor-default items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted data-[selected=true]:bg-active data-[selected=true]:text-fg aria-selected:bg-active aria-selected:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-subtle'
+  'flex h-7 cursor-default items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted data-[selected=true]:bg-active data-[selected=true]:text-fg data-[selected=true]:[&_kbd]:text-fg aria-selected:bg-active aria-selected:text-fg aria-selected:[&_kbd]:text-fg [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-subtle'
 
 /** The 28 px footer: key + label pairs. */
 export function CommandFooter({ hints }: { hints: [keys: string, label: string][] }): React.JSX.Element {

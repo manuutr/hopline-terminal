@@ -12,7 +12,8 @@ import type { AgentTab as TermTab, TabControl } from '../host/client'
 import type { SettingsService } from '../settings'
 import { asConfigLine } from '../productivity/runner'
 import { Changes } from './changes'
-import { stripInvisible } from './untrusted'
+import { stripInvisible, untrustedText } from './untrusted'
+import { extractStanza, stanzaReads } from './stanza'
 import { checkProposal, type CheckedProposal } from './config-apply'
 import type { RecentOutput } from './copied'
 import type { ToolResult } from './loop'
@@ -83,6 +84,8 @@ export interface ProposalsDeps {
   emit: (e: AgentEventBody) => void
   /** Recent redacted device output of a tab, for the copied-line flag. */
   recent?: (tabId: string) => RecentOutput | undefined
+  /** G3: read the changed stanzas' running config before the card (readStanzas). */
+  stanzaReads?: boolean
 }
 
 export function auditBase(tab: TermTab) {
@@ -132,7 +135,7 @@ export interface ProposeOpts {
 export function netFor(platform: PlatformId, choice: ProposalInput['safety_net'], minutes: number): { info: ChangeNet; net?: { spec: NonNullable<ReturnType<typeof safetyNet>>; name: string; minutes: number } } {
   const spec = choice === 'rollback_lines' ? undefined : safetyNet(platform)
   if (!spec) {
-    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'the assistant chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
+    const why = choice === 'rollback_lines' && safetyNet(platform) ? 'Aira chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
     return { info: { kind: 'rollback-lines', label: 'rollback lines', detail: `No device safety net (${why}): rolling back runs the rollback lines below.` } }
   }
   const name = `netaira-${randomBytes(4).toString('hex')}`
@@ -347,6 +350,9 @@ export class Proposals implements ChangeProposer {
       scan('verify', verify.map((v) => v.command))
     }
 
+    // G3: the current config of the stanzas this change touches, for the card's before and after.
+    const current = await this.readStanzas(runId, tab, commands, groups, signal)
+
     const netBefore = net ? net.spec.arm(net.name) : []
     const { approved, why, ack, lines: picked, proposalId } = await this.awaitDecision(
       runId,
@@ -362,7 +368,8 @@ export class Proposals implements ChangeProposer {
         ...(copied.length ? { copied } : {}),
         // Phase 8 M1: lines the command trees do not model (default-deny config) are flagged on the card.
         ...(checked.verdicts.some((v) => !v.resolved) ? { unknown: checked.verdicts.flatMap((v, i) => (v.resolved ? [] : [i])) } : {}),
-        groups
+        groups,
+        ...(current ? { current } : {})
       },
       signal,
       true
@@ -454,6 +461,55 @@ export class Proposals implements ChangeProposer {
     })
     const note = skipped.length ? `\nThe user approved ${chosen.length} of ${commands.length} lines; not applied: ${skipped.map((s) => `"${s}"`).join(', ')}.` : ''
     return { ...r, text: r.text + note }
+  }
+
+  /**
+   * G3: read the running config of each interface stanza a proposal changes, so its card can show
+   * before and after. Only commands main derives from the stored proposal's own section heads; each
+   * one must classify as `read` for this platform and pass the team policy, goes through the same
+   * guarded `exec(…, 'read')` as `run_show_command`, is audited and shown as a step, and its output
+   * is redacted before it leaves main. It never blocks the card: any failure is `error`, and the
+   * card says "Couldn't read the current config" and shows the plain lines. The model never sees it.
+   */
+  private async readStanzas(
+    runId: string,
+    tab: TermTab,
+    commands: readonly string[],
+    groups: readonly { head: number; members: number[] }[],
+    signal: AbortSignal
+  ): Promise<NonNullable<Extract<AgentEventBody, { type: 'proposal' }>['current']> | undefined> {
+    const platform = tab.session.platform
+    if (!this.d.stanzaReads || !isModelled(platform)) return undefined
+    const reads = stanzaReads(platform, commands, groups)
+    if (!reads.length) return undefined
+    const settings = this.d.settings.get()
+    const base = auditBase(tab)
+    const stanzas: { head: string; command: string; lines: string[] }[] = []
+    for (const { head, command } of reads) {
+      const v = classify(command, platform)
+      if (v.kind !== 'read' || (this.d.term.policyRules && policyBlocked(this.d.term.policyRules, platform, command))) return { error: 'not-allowed' }
+      if (signal.aborted) return { error: 'cancelled' }
+      const stepId = randomUUID()
+      this.ev({ type: 'step', runId, stepId, command, status: 'running', kind: 'read', reason: 'the current config for the change card' })
+      let r: ExecResult
+      try {
+        r = await this.d.term.exec(tab, command, 'read', { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal })
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        this.d.audit.append({ ...base, command, kind: 'read', decision: 'error', reason: msg, approver: null, durationMs: null, bytes: null, redactions: null })
+        this.ev({ type: 'step', runId, stepId, command, status: 'error', kind: 'read', reason: msg })
+        return { error: 'failed' }
+      }
+      const red = untrustedText(r.output)
+      const decision = r.status === 'ok' ? 'executed' : r.status === 'error' ? 'error' : r.status
+      this.d.audit.append({ ...base, command, kind: 'read', decision, reason: r.error ?? 'read-only: current config for a proposal card', approver: null, durationMs: r.durationMs, bytes: r.bytes, redactions: red.count })
+      const preview = red.text.length > 4000 ? red.text.slice(0, 4000) + '\n…' : red.text
+      this.ev({ type: 'step', runId, stepId, command, status: r.status === 'ok' ? 'ok' : r.status, kind: 'read', durationMs: r.durationMs, bytes: r.bytes, preview, reason: r.error })
+      const lines = r.status === 'ok' ? extractStanza(red.text) : null
+      if (!lines) return { error: 'unreadable' }
+      stanzas.push({ head, command, lines })
+    }
+    return { stanzas }
   }
 
   /** Show a proposal card and wait for the user (or the timeout, or a cancel). */

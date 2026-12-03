@@ -23,6 +23,8 @@ export interface Netaira {
   termText: () => Promise<string>
   /** Open a seeded session and log in through the password prompt. */
   connect: (name: string) => Promise<void>
+  /** Open another connection to a session that may already be open (Shift+Enter in the tree). */
+  connectAnother: (name: string) => Promise<void>
 }
 
 /**
@@ -182,9 +184,12 @@ export const test = base.extend<{ hop: Netaira; hopEnv: Record<string, string> }
     const ollama = await fakeOllama()
     const { app, page, dir } = await launchNetaira({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, anthropicUrl: anthropic.url, env: hopEnv })
     const termText = termTextOf(page)
-    const connect = async (name: string) => {
+    const connect = async (name: string, another = false) => {
       await showSessions(page)
-      await treeRow(page, name).first().dblclick()
+      if (another) {
+        await treeRow(page, name).first().click()
+        await page.keyboard.press('Shift+Enter')
+      } else await treeRow(page, name).first().dblclick()
       const ready = new RegExp(`${name}[#>]\\s*$`)
       const pw = page.locator('[role=dialog] input[type=password]')
       // Either the seeded credential works (keychain available) or we are asked for the password.
@@ -196,7 +201,7 @@ export const test = base.extend<{ hop: Netaira; hopEnv: Record<string, string> }
       await expect.poll(termText).toMatch(ready)
       await page.locator('.xterm').first().click()
     }
-    await use({ app, page, sims: { ios, eos }, llm: { anthropic, ollama }, dir, termText, connect })
+    await use({ app, page, sims: { ios, eos }, llm: { anthropic, ollama }, dir, termText, connect: (name: string) => connect(name), connectAnother: (name: string) => connect(name, true) })
     const csp = cspViolations.get(page) ?? []
     await app.close()
     await anthropic.close()

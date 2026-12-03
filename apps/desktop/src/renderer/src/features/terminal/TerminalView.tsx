@@ -5,7 +5,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { appendTerminalSelection } from '../workspace/store'
 import { reportShellDirectory, useFiles } from '../files/store'
 import { remoteDirectory } from '../files/terminal-directory'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -577,11 +577,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             // on), so it never covers device output beside it.
             const decoration = term.registerDecoration({ marker, layer: 'top', width: term.cols })
             decoration?.onRender((chip) => {
-              chip.classList.add('history-chip')
-              // TODO(batch1): move to the .history-chip rule (styles.css), which sets max-content.
-              chip.style.setProperty('width', '100%', 'important')
+              chip.classList.add('history-chip') // full width: the .history-chip rule (styles.css)
               chip.textContent = 'Restored · ' + when
-              chip.title = new Date(saved.savedAt).toLocaleString()
+              chip.title = fmtWhen(saved.savedAt, { seconds: true, cap: true })
             })
             const shade = () => {
               const rows = Math.max(0, Math.min(term.rows, marker.line - term.buffer.active.viewportY))
@@ -856,7 +854,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <ContextItem label="Copy for ticket" keys={sc('blocks.copyReport')} onSelect={() => void blocks.copyForTicket(menuBlock)} />
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
                 <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />
-                <ContextItem label="Ask AI about this block" onSelect={() => blocks.ask(menuBlock)} />
+                <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
             <CM.Separator className={menuSeparator} />

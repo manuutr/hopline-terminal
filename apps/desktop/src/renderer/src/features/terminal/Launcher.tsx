@@ -12,6 +12,7 @@ import { showWorkspaceChat } from '../ai/workspace-chat'
 import { showOverview } from '../workspace/store'
 import { useShortcutMap } from '../../lib/actions'
 import { FirstRun, usePrivacyFirst } from '../onboarding/FirstRun'
+import { useOnboarding } from '../onboarding/store'
 
 function endpoint(s: Session): string {
   if (s.protocol === 'serial') return s.host
@@ -52,6 +53,7 @@ export function Launcher({
   const [led, setLed] = useState(false)
   if (pendingPrivacy && !led) setLed(true)
   const privacyFirst = pendingPrivacy || led
+  const airaStep = useOnboarding((s) => s.airaStep)
   const parsed = parseQuickConnect(q)
   // A clear target (not a bare word that is probably a search): connect now, or save it first.
   const quick = parsed?.ok && !parsed.target.bare ? parsed.target : null
@@ -64,9 +66,10 @@ export function Launcher({
           <div className="mb-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <SquareTerminal aria-hidden className="size-5 shrink-0 text-accent" />
-              {/* TODO(batch1): text-title (17/22, page headings only); text-base is the nearest existing step. */}
-              <h2 className="mr-auto text-base font-semibold text-fg">Connect to a session</h2>
-              <Button size="sm" variant="secondary" onClick={showWorkspaceChat}><MessageSquare />Ask assistant</Button>
+              <h2 className="mr-auto text-title text-fg">Connect to a session</h2>
+              {/* While the first-run steps are on Meet Aira, her step is the one way in (two "Ask Aira"
+                  buttons a few rows apart opened different things). One weight for both header tools. */}
+              {!(airaStep && !onDismiss) && <Button size="sm" variant="ghost" onClick={showWorkspaceChat}><MessageSquare />Ask Aira</Button>}
               <Button size="sm" variant="ghost" onClick={showOverview}><PanelsTopLeft />Session overview</Button>
             </div>
             {loadError && <p role="alert" className="mt-1 text-xs text-danger">Could not read your sessions. Quick connect still works.</p>}

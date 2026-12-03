@@ -1,0 +1,512 @@
+/*
+ * Netaira design tokens: the one place every value lives (docs/design/VISUAL-DIRECTION.md).
+ * Imported by styles.css; components read only the semantic names (bg-surface, text-fg-muted,
+ * border-line, rounded-lg, shadow-e3, text-xs), never raw values. Raw values sit on the root
+ * selector and .dark / .contrast; the Tailwind @theme inline block at the end maps them to utilities.
+ *
+ * The scale, in one breath:
+ *  - Colour. Neutral greys in four surface steps (canvas, surface, raised, overlay) on a darker app
+ *    base; one accent (teal) for focus and selection; ok / warn / danger / info for state only,
+ *    never decoration. AI hues (--ai-*) only on surfaces that mean "AI is here or working".
+ *  - Space. A 4 px grid (--spacing: 4px, so p-1 = 4, p-2 = 8, gap-3 = 12); layout steps are 4 and 8
+ *    multiples. Control height 28 px (h-7), rows 28 px, the status bar 24 px, the title bar 36 px.
+ *  - Type. Five sizes: 2xs 11/14 (status bar, hints), xs 12/16 (secondary), sm 13/18 (body, the
+ *    default), base 14/20 (dialog titles, emphasis), title 17/22 semibold (page headings only).
+ *    The UI face is the system font per OS (--font-ui); mono is for terminal, code, commands,
+ *    hostnames, addresses and config only.
+ *  - Radius. sm 4 (badges, kbd, checkbox) · md 6 (buttons, inputs, rows) · lg 8 (menus, popovers,
+ *    cards, toasts, panels) · xl 12 (dialogs, palette, composer) · full (dots, toggles, chips).
+ *  - Elevation. e3 menus, popovers, tooltips · e4 dialogs, sheets, palette · e5 toasts. One edge per
+ *    surface: the ring shadow, never a border on top of it.
+ *  - Icons. lucide line icons: 16 px in chrome (stroke 1.5), 14 px inline (stroke 1.75), 12 px in
+ *    the status bar (stroke 1.75); see --icon-* below and the svg.lucide rules in styles.css.
+ *  - Motion. Springs (snappy, smooth, sheet, release) with their settle times, plus fixed durations
+ *    for fades and exits (120-200 ms). Exits are shorter than entries. Reduced motion: a 120 ms
+ *    opacity fade instead of movement (styles.css). The terminal never animates.
+ *  - Focus. A 2 px ring in --c-ring (3 px in high contrast), outside for controls, inset for rows.
+ */
+:root {
+  --spacing: 4px;
+  --z-terminal: 5;
+  --z-hints: 6;
+  --z-scrim: 40;
+  --z-dialog: 50;
+  /* menus, selects, popovers and tooltips: above dialogs they open from */
+  --z-popover: 60;
+  /*
+   * Springs (VISUAL-DIRECTION.md, "Motion vocabulary"): mass 1, sampled by design/spring.ts, which
+   * test/motion.test.ts checks these against. Each is a linear() easing plus the spring's own settle
+   * time; use them as a pair: `transition: transform var(--spring-smooth-duration) var(--spring-smooth)`.
+   * JS motion (design/motion.ts) runs the same springs from the element's current value.
+   */
+  /* ζ 1.0, response .25 s: press release, toggle thumb, segmented, indicators */
+  --spring-snappy: linear(0, .074 4.2%, .21 8.3%, .367 12.5%, .51 16.7%, .624 20.8%, .722 25%, .796 29.2%, .85 33.3%, .892 37.5%, .923 41.7%, .961 50%, .986 62.5%, .999 91.7%, 1);
+  --spring-snappy-duration: 400ms;
+  /* ζ 1.0, response .35 s: popovers, menus, the dock, disclosures, list reflow */
+  --spring-smooth: linear(0, .041 3%, .124 6.1%, .343 12.1%, .539 18.2%, .623 21.2%, .751 27.3%, .8 30.3%, .872 36.4%, .919 42.4%, .961 51.5%, .985 63.6%, .999 93.9%, 1);
+  --spring-smooth-duration: 550ms;
+  /* ζ .9, response .4 s: dialogs and sheets */
+  --spring-sheet: linear(0, .032 3.1%, .103 6.3%, .199 9.4%, .403 15.6%, .502 18.8%, .591 21.9%, .733 28.1%, .791 31.3%, .874 37.5%, .929 43.8%, .963 50%, .989 59.4%, 1.001 78.1%, 1);
+  --spring-sheet-duration: 533ms;
+  /* ζ .8, response .3 s: only after a drag (the gesture carried momentum) */
+  --spring-release: linear(0, .056 3.7%, .17 7.4%, .464 14.8%, .59 18.5%, .704 22.2%, .797 25.9%, .864 29.6%, .917 33.3%, .954 37%, .995 44.4%, 1.009 51.9%, 1);
+  --spring-release-duration: 450ms;
+  /* Legacy names, kept for callers: the smooth spring's constants (was 420/38). */
+  --spring-stiffness: 322;
+  --spring-damping: 36;
+  /* Sampled critically damped spring squeezed into --dur-base (layout moves with a fixed 200 ms). */
+  --ease-spring: linear(0, .173 10%, .443 20%, .659 30%, .803 40%, .892 50%, .943 60%, .973 70%, .99 85%, 1);
+  /* motion: chrome only (panels, menus, palette, dialogs); the terminal never animates */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  /* exits are the short end of the 120-180 ms range (VISUAL-DIRECTION.md, Motion) */
+  --dur-exit: 120ms;
+  /* overlays (PREMIUM-POLISH.md): popovers 150 in / 100 out, dialogs 200 / 120, the scrim 150,
+     collapsibles 200 / 160, button press 100 */
+  --dur-press: 100ms;
+  --dur-popover: 150ms;
+  --dur-chevron: 150ms;
+  --dur-popover-exit: 100ms;
+  --dur-scrim: 150ms;
+  --dur-dialog: 200ms;
+  --dur-dialog-exit: 140ms;
+  --dur-collapse: 200ms;
+  --dur-collapse-exit: 160ms;
+  --ease-std: var(--ease-in-out);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* overlay entrances: a fast start that settles softly */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* where dialogs and command surfaces sit; tall dialogs (88vh) use the tall offset */
+  --overlay-top: 12vh;
+  --overlay-top-tall: 6vh;
+
+  /*
+   * Surfaces (docs/design/VISUAL-DIRECTION.md). The window, title bar, status bar and terminal
+   * share one colour (canvas = term) so the window reads as one surface; side panels (surface)
+   * are one quiet step off it. Raised = inputs and code wells; overlay = menus, palette, dialogs.
+   */
+  --c-canvas: #fcfcfc;
+  --c-surface: #f4f4f5;
+  --c-raised: #ffffff;
+  --c-overlay: #ffffff;
+  --c-float: #f0f0f2;
+  --c-info: #245a96;
+  --c-hover: rgb(20 22 26 / 0.045);
+  --c-active: rgb(20 22 26 / 0.08);
+
+  /* text: all AA (>= 4.5:1) on canvas, surface and raised (test/design-tokens.test.ts) */
+  --c-fg: #17181b;
+  --c-fg-muted: #4f535a;
+  --c-fg-subtle: #61656d;
+
+  /* lines: 1 px, low contrast */
+  --c-line: rgb(20 22 26 / 0.08);
+  --c-line-strong: rgb(20 22 26 / 0.14);
+  /* form-control boundaries (inputs, selects, the Toggle's off track): 3:1 against the field */
+  --c-line-input: rgb(20 22 26 / 0.3);
+
+  /* the one accent */
+  --c-accent: #0a6c60;
+  --c-accent-fg: #ffffff;
+  --c-accent-soft: rgb(10 108 96 / 0.09);
+
+  /* semantic: state only, never decoration */
+  --c-ok: #17733f;
+  --c-warn: #875700;
+  --c-danger: #b42d33;
+  --c-ok-soft: rgb(23 115 63 / 0.09);
+  --c-warn-soft: rgb(135 87 0 / 0.09);
+  --c-danger-soft: rgb(180 45 51 / 0.08);
+
+  --c-ring: rgb(10 108 96 / 0.55);
+  /* modal scrim: a light veil in light (a heavy one turned the light theme grey), deeper in dark */
+  --c-scrim: rgb(20 22 26 / 0.25);
+  /*
+   * Elevation (VISUAL-DIRECTION.md, "Elevation"): one edge per surface, the ring shadow, never a
+   * border on top of it. e3 menus, popovers, tooltips · e4 dialogs, sheets, palette · e5 toasts.
+   * --edge-ring is the hairline ring (.5 px on 2x screens, 1 px at 1x, where .5 px vanishes).
+   */
+  --edge-ring: 0 0 0 1px var(--c-line-strong);
+  --shadow-e3: var(--edge-ring), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.14);
+  --shadow-e4: var(--edge-ring), 0 24px 64px -12px rgb(0 0 0 / 0.24);
+  --shadow-e5: var(--shadow-e3), 0 8px 24px rgb(0 0 0 / 0.1);
+  /* Legacy names, kept as aliases: menu = e3, dialog = e4, toast = e5, overlay (retired) = e3. */
+  --shadow-menu: var(--shadow-e3);
+  --shadow-dialog: var(--shadow-e4);
+  --shadow-toast: var(--shadow-e5);
+  --shadow-overlay: var(--shadow-e3);
+  /* Focus (VISUAL-DIRECTION.md, "Focus"): controls get a 2 px outline; rows and inputs inside cards a 2 px inset ring. */
+  --ring-width: 2px;
+  --ring-inset: inset 0 0 0 var(--ring-width) var(--c-ring);
+  --ring-outer: 0 0 0 var(--ring-width) var(--c-ring);
+
+  /* terminal (light) */
+  --term-bg: #fcfcfc;
+  --term-fg: #1d1f23;
+  --term-cursor: #0a6c60;
+  --term-selection: rgb(10 108 96 / 0.16);
+
+  /* window chrome: the title bar is 36 px; macOS traffic lights need 78 px on the left */
+  --titlebar-h: 36px;
+
+  /*
+   * Inset panels (1.8): the sidebar, the terminal area and the assistant are cards on the app base,
+   * a small gap apart. The base is the title bar, the status bar and the gaps; it sits one step below
+   * every panel. The edge is a soft inset ring drawn over the card, so it takes no pixels from the grid.
+   */
+  --c-app: #ebebee;
+  --c-panel-edge: rgb(20 22 26 / 0.07);
+  --panel-gap: 4px;
+  --panel-radius: 8px;
+  /* the pill and dot radius in plain CSS (Tailwind: rounded-full) */
+  --radius-full: 9999px;
+
+  /*
+   * Icons (lucide line icons): 16 px in chrome (panel headers, the title bar, composer controls),
+   * 14 px inline (rows, buttons, chips), 12 px in the 11 px status bar. Small icons take a slightly
+   * heavier stroke so all three read at the same weight. styles.css applies them to svg.lucide.
+   */
+  --icon-chrome: 16px;
+  --icon-inline: 14px;
+  --icon-status: 12px;
+  --icon-stroke: 1.5px;
+  --icon-stroke-small: 1.75px;
+}
+
+.dark {
+  /* near-neutral greys with a faint cool cast (blue +2-4), not blue-tinted slate */
+  --c-canvas: #0d0e10;
+  --c-surface: #131416;
+  --c-raised: #1a1b1e;
+  --c-overlay: #1d1e21;
+  --c-float: #26272b;
+  --c-info: #91bff9;
+  --c-hover: rgb(255 255 255 / 0.045);
+  --c-active: rgb(255 255 255 / 0.08);
+
+  --c-fg: #e6e7ea;
+  --c-fg-muted: #a4a7ae;
+  --c-fg-subtle: #969aa3;
+
+  --c-line: rgb(255 255 255 / 0.07);
+  --c-line-strong: rgb(255 255 255 / 0.12);
+  --c-line-input: rgb(255 255 255 / 0.2);
+
+  --c-accent: #5ec9b6;
+  --c-accent-fg: #06201b;
+  --c-accent-soft: rgb(94 201 182 / 0.12);
+
+  --c-ok: #62cb8c;
+  --c-warn: #e3ad57;
+  --c-danger: #f17a78;
+  --c-ok-soft: rgb(98 203 140 / 0.11);
+  --c-warn-soft: rgb(227 173 87 / 0.11);
+  --c-danger-soft: rgb(241 122 120 / 0.11);
+
+  --c-ring: rgb(94 201 182 / 0.6);
+  --c-scrim: rgb(0 0 0 / 0.5);
+  /* dark adds a 1 px inset top highlight: an edge, not a glow */
+  --shadow-e3: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 4px 12px rgb(0 0 0 / 0.16), 0 12px 32px -8px rgb(0 0 0 / 0.24);
+  --shadow-e4: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 24px 64px -12px rgb(0 0 0 / 0.45);
+  --shadow-e5: var(--shadow-e3), 0 8px 24px rgb(0 0 0 / 0.2);
+
+  --c-app: #08090a;
+  --c-panel-edge: rgb(255 255 255 / 0.06);
+
+  --term-bg: #0d0e10;
+  --term-fg: #dcdee2;
+  --term-cursor: #5ec9b6;
+  --term-selection: rgb(94 201 182 / 0.24);
+}
+
+.dark.contrast {
+  --c-canvas: #08090b;
+  --c-surface: #101113;
+  --c-raised: #18191c;
+  --c-overlay: #212226;
+  --c-float: #2a2b2f;
+  --c-app: #000000;
+  --c-panel-edge: #89949e;
+  --c-line: #89949e;
+  --c-line-strong: #b6c0cb;
+  --c-line-input: #cbd3db;
+  --c-fg: #ffffff;
+  --c-fg-muted: #e5ebf2;
+  --c-fg-subtle: #c7d2dd;
+  --c-accent: #8dffe3;
+  --c-ring: #ffda70;
+  --c-ok: #91efa4;
+  --c-warn: #ffda70;
+  --c-danger: #ffa6aa;
+  --c-info: #b3d5ff;
+  --term-bg: #08090b;
+  --term-fg: #ffffff;
+  --term-cursor: #ffda70;
+}
+
+/*
+ * Type per OS (VISUAL-DIRECTION.md, "Type"). The preload sets html[data-os] to process.platform
+ * before first paint; without it (the design page in a browser, tests) the stack is Inter.
+ * Tracking is for Inter: 11 px opens slightly, 13 px and up close in as the size grows.
+ */
+:root {
+  --font-ui: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-ui-features: 'cv11';
+  --track-2xs: 0.005em;
+  --track-xs: 0em;
+  --track-sm: -0.003em;
+  --track-base: -0.006em;
+  --track-title: -0.013em;
+}
+:root[data-os='darwin'] {
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-ui-features: normal;
+}
+:root[data-os='win32'] {
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+:root:is([data-os='darwin'], [data-os='win32']) {
+  --track-2xs: normal;
+  --track-xs: normal;
+  --track-sm: normal;
+  --track-base: normal;
+  --track-title: normal;
+}
+
+/* The hairline ring: .5 px where the screen can draw it (2x and up); 1 px solid in high contrast. */
+@media (min-resolution: 2dppx) {
+  :root { --edge-ring: 0 0 0 .5px var(--c-line-strong); }
+}
+.contrast {
+  --edge-ring: 0 0 0 1px var(--c-line-strong);
+  --ring-width: 3px;
+}
+
+/*
+ * AI presence (VISUAL-DIRECTION.md, "AI colour and glass (1.4)"): the one exception to the single
+ * accent. Only surfaces that mean "AI is here / AI is working" read these (styles/ai-glass.css);
+ * never a safety control, never while AI is idle and absent. Text never sits on the gradient.
+ * --ai-stops is the wrap-around hue set; consumers that rotate write their own
+ * conic-gradient(from var(--ai-angle), var(--ai-stops)).
+ */
+:root {
+  /* light: deep enough that every hue is >= 3:1 on white (the composer's focus ring) */
+  --ai-1: #2f6df6;
+  --ai-2: #8b4cf0;
+  --ai-3: #e5336f;
+  --ai-4: #c96800;
+  --ai-stops: var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-1);
+  --ai-gradient: conic-gradient(from 200deg, var(--ai-stops));
+  --ai-gradient-linear: linear-gradient(90deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 70%, var(--ai-4));
+  /* the soft halo of a small AI element (the live orb); the pane edge draws its own blurred band */
+  --ai-glow: 0 0 6px 0 color-mix(in srgb, var(--ai-2) 35%, transparent);
+  --ai-glow-opacity: 0.7;
+}
+.dark {
+  --ai-1: #4ea8ff;
+  --ai-2: #a879ff;
+  --ai-3: #ff5288;
+  --ai-4: #ffa53d;
+  --ai-glow: 0 0 7px 0 color-mix(in srgb, var(--ai-2) 55%, transparent);
+  --ai-glow-opacity: 0.9;
+}
+/* High contrast: one solid accent, no glow (and no glass: styles/ai-glass.css). */
+.contrast {
+  --ai-1: var(--c-accent);
+  --ai-2: var(--c-accent);
+  --ai-3: var(--c-accent);
+  --ai-4: var(--c-accent);
+  --ai-gradient-linear: linear-gradient(var(--c-accent), var(--c-accent));
+  --ai-glow: 0 0 0 0 transparent;
+  --ai-glow-opacity: 0;
+}
+/* Reduced transparency: the same collapse (solid surfaces, one accent). After .dark so it wins. */
+@media (prefers-reduced-transparency: reduce) {
+  :root, .dark {
+    --ai-1: var(--c-accent);
+    --ai-2: var(--c-accent);
+    --ai-3: var(--c-accent);
+    --ai-4: var(--c-accent);
+    --ai-gradient-linear: linear-gradient(var(--c-accent), var(--c-accent));
+    --ai-glow: 0 0 0 0 transparent;
+    --ai-glow-opacity: 0;
+  }
+}
+
+@theme inline {
+  --color-surface-0: var(--c-canvas);
+  --color-surface-1: var(--c-surface);
+  --color-surface-2: var(--c-raised);
+  --color-surface-3: var(--c-overlay);
+  --color-surface-4: var(--c-float);
+  --color-info: var(--c-info);
+  --color-canvas: var(--c-canvas);
+  --color-app: var(--c-app);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-overlay: var(--c-overlay);
+  --color-hover: var(--c-hover);
+  --color-active: var(--c-active);
+  --color-fg: var(--c-fg);
+  --color-fg-muted: var(--c-fg-muted);
+  --color-fg-subtle: var(--c-fg-subtle);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-line-input: var(--c-line-input);
+  --color-accent: var(--c-accent);
+  --color-accent-fg: var(--c-accent-fg);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-ok: var(--c-ok);
+  --color-warn: var(--c-warn);
+  --color-danger: var(--c-danger);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-ring: var(--c-ring);
+  --color-scrim: var(--c-scrim);
+  /* --term-paint: the background the active terminal theme actually paints (set by TerminalView). */
+  --color-term: var(--term-paint, var(--term-bg));
+
+  /* The UI face follows the OS (html[data-os], set by the preload): SF on macOS, Segoe UI Variable on
+     Windows, Inter elsewhere and as the fallback. Mono is JetBrains Mono everywhere. */
+  --font-sans: var(--font-ui);
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* type scale: dense UI, 13px base. Tracking is per size for Inter only (--track-*, normal for SF
+     and Segoe, which carry their own tracking tables). */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-2xs--letter-spacing: var(--track-2xs);
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-xs--letter-spacing: var(--track-xs);
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
+  --text-sm--letter-spacing: var(--track-sm);
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-base--letter-spacing: var(--track-base);
+  /* page headings only (the launcher, Settings, the persona gallery): 17/22 semibold */
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.375rem;
+  --text-title--letter-spacing: var(--track-title);
+  --text-title--font-weight: 600;
+
+  /* Radius (VISUAL-DIRECTION.md, "Radius"): sm badges, kbd, checkbox · md buttons, inputs, rows ·
+     lg menus, popovers, tooltips, cards, toasts · xl dialogs, sheets, panels, composer · full dots,
+     toggles, chips. Concentric: inner = outer − padding. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  /* retired: an alias of xl so old classes keep their look; the radius test bans new uses */
+  --radius-2xl: 12px;
+
+  --shadow-e3: var(--shadow-e3);
+  --shadow-e4: var(--shadow-e4);
+  --shadow-e5: var(--shadow-e5);
+  /* aliases (menu = e3, dialog = e4, toast = e5; overlay is retired and maps to e3) */
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-menu: var(--shadow-menu);
+  --shadow-dialog: var(--shadow-dialog);
+  --shadow-toast: var(--shadow-toast);
+  /* focus rings as shadows: shadow-ring (fields: outside the 1 px accent border), shadow-ring-inset (rows, inputs inside cards) */
+  --shadow-ring: var(--ring-outer);
+  --shadow-ring-inset: var(--ring-inset);
+
+  --ease-out-quint: var(--ease-out-quint);
+  --animate-menu-in: menu-in var(--dur-fast) var(--ease-out-quint);
+  --animate-evidence-in: evidence-in var(--dur-base) var(--ease-out-quint);
+  @keyframes menu-in {
+    from { opacity: 0; transform: translate(var(--menu-x, 0), var(--menu-y, 0)); }
+    to { opacity: 1; transform: none; }
+  }
+  --animate-workspace-in: workspace-in var(--dur-base) var(--ease-out-quint);
+  @keyframes workspace-in {
+    from { opacity: .6; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* a settings section arriving: a short rise, only for whole-view changes */
+  --animate-section-in: section-in 180ms var(--ease-out-quint);
+  @keyframes section-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes evidence-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  --animate-fade-in: fade-in var(--dur-fast) var(--ease-out-quint);
+  --animate-pop-in: pop-in var(--dur-base) var(--ease-out-quint);
+  /* something small arriving in place (the status bar's "needs you" pill): it grows from
+     .92 on the snappy spring, never from 0 */
+  --animate-scale-in: scale-in var(--spring-snappy-duration) var(--spring-snappy);
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: none; }
+  }
+  /* exits are shorter than entrances and accelerate away */
+  --animate-fade-out: fade-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-pop-out: pop-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+  /* overlays (keyframes below, outside @theme, so plain CSS can use them too) */
+  --animate-popover-in: popover-in var(--dur-popover) var(--ease-out-quint);
+  --animate-popover-out: popover-out var(--dur-popover-exit) var(--ease-in) forwards;
+  --animate-dialog-in: dialog-in var(--spring-sheet-duration) var(--spring-sheet);
+  --animate-dialog-out: dialog-out var(--dur-dialog-exit) var(--ease-in) forwards;
+  --animate-palette-in: palette-in var(--dur-fast) var(--ease-out-quint);
+  --animate-palette-out: fade-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-scrim-in: fade-in var(--dur-scrim) var(--ease-out-quint);
+  --animate-scrim-out: fade-out var(--dur-exit) var(--ease-in) forwards;
+  --animate-collapsible-open: collapsible-open var(--dur-collapse) var(--ease-out-quint);
+  --animate-collapsible-close: collapsible-close var(--dur-collapse-exit) var(--ease-in) forwards;
+  /* "needs approval": pulse twice, then hold still */
+  --animate-attention: attention 320ms var(--ease-out-quint) 2;
+  /* the arming delay of Approve / Confirm, shown (the element sets animation-duration to ARM_MS) */
+  --animate-arm: arm 1500ms linear forwards;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes pop-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(-2px) scale(0.99); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+  /* a scale nudge, not a glow */
+  @keyframes attention {
+    0%, 100% { transform: none; }
+    50% { transform: scale(1.25); }
+  }
+  @keyframes arm {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Aira (Track B, features/ai/Aira.tsx and styles/aira.css). Her pose cross-fade runs on the smooth
+ * spring's settle time (opacity, linear: a fade has no spring), and the breath when an answer lands
+ * on the sheet spring's. Appended here so every motion value still lives in this file.
+ * ------------------------------------------------------------------------------------------- */
+:root {
+  --aira-fade: var(--dur-slow);
+  --aira-breath: var(--spring-smooth-duration);
+  /* The persona avatar's 22 % corner, a little rounder for the state ring 2 px outside it. */
+  --radius-avatar: 26%;
+}

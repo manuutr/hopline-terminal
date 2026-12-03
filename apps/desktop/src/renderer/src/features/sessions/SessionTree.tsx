@@ -8,7 +8,6 @@ import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
 import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
 import { FocusFrame } from '../../design/FocusFrame'
-import { elapsed } from '../terminal/liveness'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
 import { backupNow, openBackups } from '../backups/store'
@@ -16,7 +15,7 @@ import { useMulti } from '../multi/store'
 import { useFleet } from '../fleet/store'
 import { askConfirm } from '../../lib/confirm'
 import { modalOpen } from '../../lib/keys'
-import { notifyError, openInSplit, openSession } from '../../lib/connect'
+import { isOpen, notifyError, openAnother, openInSplit, openSession } from '../../lib/connect'
 import { askText } from '../../lib/prompt'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
@@ -45,6 +44,7 @@ import {
 import { useShortcutMap } from '../../lib/actions'
 import { Checklist } from '../onboarding/Checklist'
 import { openOverrides } from '../overrides/OverridesDialog'
+import { ago, fmtWhen } from '../../lib/time'
 
 
 /**
@@ -186,7 +186,10 @@ export function SessionTree(): React.JSX.Element {
 
   const words = useMemo(() => terms(q), [q])
   const rowsRef = useRef<Row[]>([])
-  const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder }), [folders, sessions, collapsed, q, tagFilter, sessionOrder])
+  // Sessions with an open connection, as one stable string so a state change in a tab re-renders nothing here.
+  const openKey = useUi((s) => [...new Set(s.tabs.map((t) => t.sessionId))].sort().join(' '))
+  const openIds = useMemo(() => new Set(openKey ? openKey.split(' ') : []), [openKey])
+  const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder, open: openIds }), [folders, sessions, collapsed, q, tagFilter, sessionOrder, openIds])
   const rowKeys = useMemo(() => rows.map((r) => r.key).join('|'), [rows])
   useListMotion(treeRef, 'data-row-key', rowKeys)
   useLayoutEffect(() => {
@@ -256,7 +259,7 @@ export function SessionTree(): React.JSX.Element {
 
   /** More than a handful at once (Enter on a big selection) is asked first. */
   const connectAll = async (list: Session[]) => {
-    if (list.length > 5 && !(await askConfirm(`Connect to ${list.length} sessions?`, `This opens ${list.length} tabs and logs in to every selected device.`, 'Connect all'))) return
+    if (list.length > 5 && !(await askConfirm(`Connect to ${list.length} sessions?`, `This opens ${list.length} tabs and logs in to every selected device.`, 'Connect all', { tone: 'primary' }))) return
     list.forEach((s) => openSession(s))
   }
 
@@ -307,7 +310,7 @@ export function SessionTree(): React.JSX.Element {
             .join(', ')}${dependents.length > 5 ? ` and ${dependents.length - 5} more` : ''}: ${dependents.length === 1 ? 'it' : 'they'} will no longer connect through it.`
         : '',
       fs.length ? 'Sessions inside a deleted folder move up a level.' : '',
-      open ? `${open === 1 ? 'An open tab keeps' : `${open} open tabs keep`} running until closed.` : '',
+      open ? `${open === 1 ? 'An open connection stays' : `${open} open connections stay`} connected until closed.` : '',
       ss.length ? 'Saved terminal history for these sessions is deleted too.' : ''
     ]
       .filter(Boolean)
@@ -431,6 +434,8 @@ export function SessionTree(): React.JSX.Element {
         break
       case 'Enter': {
         if (r.kind === 'session' && e.altKey) openInSplit(r.session!)
+        // Enter focuses the session's open tab; Shift+Enter opens another connection to it on purpose.
+        else if (r.kind === 'session' && e.shiftKey) openAnother(r.session!)
         else if (r.kind === 'session') {
           const list = r.entity && selSet.has(r.entity) && selected.length > 1 ? selectedSessions() : [r.session!]
           void connectAll(list)
@@ -610,6 +615,12 @@ export function SessionTree(): React.JSX.Element {
             <MenuShortcut keys="Alt+Enter" />
           </CM.Item>
         )}
+        {!many && isOpen(s.id) && (
+          <CM.Item className={menuItem} onSelect={() => openAnother(s)}>
+            <span className="flex-1">Open another connection</span>
+            <MenuShortcut keys="Shift+Enter" />
+          </CM.Item>
+        )}
         <CM.Separator className={sep} />
         {/* Multi-device: the selected sessions, plus any selected folders. */}
         <CM.Item className={menuItem} onSelect={() => useMulti.getState().show('run', { sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
@@ -775,8 +786,8 @@ export function SessionTree(): React.JSX.Element {
     }
     const rowCls = cn(
       'group relative flex h-7 w-full cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-left text-sm outline-none',
-      // Review F27: rows take the 2 px inset ring. TODO(batch1): the ring width token.
-      'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring transition-colors duration-[var(--dur-fast)]',
+      // Review F27: rows take the inset focus ring (the --ring-width token, 3 px in high contrast).
+      'focus-visible:shadow-ring-inset transition-colors duration-[var(--dur-fast)]',
       // Selected: the bg-active pill; the twin of the row you are on a quieter step.
       twin ? 'bg-hover text-fg' : isSel ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
       dropHere && drop.zone === 'inside' && (drop.valid ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'ring-1 ring-inset ring-danger/60'),
@@ -867,7 +878,7 @@ export function SessionTree(): React.JSX.Element {
     // Matching tags first, so a hit is never hidden behind "+n".
     const shownTags = (words.length ? [...s.tags].sort((a, b) => Number(words.some((w) => b.includes(w))) - Number(words.some((w) => a.includes(w)))) : s.tags).slice(0, 2)
     const hitTag = words.length ? s.tags.find((t) => words.some((w) => t.includes(w))) : undefined
-    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}${r.section === 'recent' && s.lastConnectedAt ? ' · last connected ' + new Date(s.lastConnectedAt).toLocaleString() : ''}`
+    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}${r.section === 'recent' && s.lastConnectedAt ? ' · last connected ' + fmtWhen(s.lastConnectedAt) : ''}`
     return (
       <CM.Root key={r.key} modal={false} onOpenChange={(open) => setMenuRow((cur) => (open ? r.key : cur === r.key ? null : cur))}>
         <Tooltip label={hint} side="right">
@@ -876,7 +887,7 @@ export function SessionTree(): React.JSX.Element {
               {...common}
               onClick={(e) => !suppressClick.current && !fromRowActions(e) && selectRow(r, e)}
               onDoubleClick={(e) => !fromRowActions(e) && openSession(s)}
-              // A session arriving in Recent slides and fades in (mount only). TODO(batch1): a list-enter token.
+              // A session arriving in Recent slides and fades in on mount (useListMotion, on the motion tokens).
               className={rowCls}
               style={{ paddingLeft: pad + 14 }}
             >
@@ -909,10 +920,10 @@ export function SessionTree(): React.JSX.Element {
                     </span>
                   )}
                   {/* Review F29: an open session shows no age (its dot says it is live); under a minute is "just now". */}
-                  {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{Date.now() - s.lastConnectedAt < 60_000 ? 'just now' : elapsed(Date.now() - s.lastConnectedAt) + ' ago'}</time>}
+                  {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{ago(s.lastConnectedAt)}</time>}
                   <SessionStatus tabs={live} />
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
-                  <Marked className={cn('vendor-chip', s.platform === 'eos' ? 'vendor-eos' : s.platform === 'fortios' ? 'vendor-fos' : 'vendor-default', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
+                  <Marked className={cn('platform-chip', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
                   {!ghost && (
                     // Pointer shortcuts over the badge area, on an opaque patch so nothing shifts. Hidden
                     // from the tree's accessible names; Alt+Enter and the context menu key are the keyboard way.

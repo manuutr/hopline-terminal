@@ -12,6 +12,7 @@ import { TabFiles } from './files'
 import { SessionLogger } from './logger'
 import { TabModem } from './modem'
 import { SERIAL_DEFAULTS } from '@shared/types'
+import { elapsed } from '@shared/time'
 
 const TAIL_CHARS = 16 * 1024
 const FIRST_OUTPUT_CHARS = 4096
@@ -90,6 +91,12 @@ export class HostTab implements ExecTarget {
   private paused = false
   private retry = 0
   private retryTimer: NodeJS.Timeout | null = null
+  /**
+   * When the link was lost, while Netaira reconnects on its own (G7). The terminal says
+   * "Connection lost. Reconnecting…" once when it starts and "Reconnected after 9s" once when it
+   * ends; each failed attempt and the routine sign-in lines in between go to the session log only.
+   */
+  private outageAt: number | null = null
   private disposed = false
   private logFailed = false
   private lastUserInput = 0
@@ -184,6 +191,12 @@ export class HostTab implements ExecTarget {
     setTimeout(flush, NOTICE_QUIET_MS)
   }
 
+  /** A status line from main (a folded batch of device-panel reads, G12), written like a notice. */
+  note(text: string): void {
+    if (this.disposed || this.state !== 'connected') return
+    this.notice(text)
+  }
+
   /** When the device last sent output. */
   private lastData = 0
   private vitals: SessionVitals = { steps: [] }
@@ -208,6 +221,16 @@ export class HostTab implements ExecTarget {
   private above(text: string): string {
     if (!this.line) return DIM(text)
     return `\r\x1b[2K\x1b[2m[netaira] ${text}\x1b[0m\r\n${this.line}`
+  }
+
+  /**
+   * A transport status line while connecting. During an automatic reconnect the routine ones
+   * ("authenticated with password", "via jump1") were already shown for the first connection: they
+   * go to the log only, so the outage stays one line in, one line out. Anything else is shown.
+   */
+  private notice2(text: string): void {
+    if (this.outageAt !== null && /^(?:[^:]{1,80}: )?(?:authenticated with |via )/i.test(text)) this.logger?.note(text)
+    else this.output(DIM(text))
   }
 
   /** The device output after its last line break (a prompt, a half-typed command), capped. */
@@ -291,7 +314,7 @@ export class HostTab implements ExecTarget {
     else if (m.t === 'r' && Number.isInteger(m.cols) && Number.isInteger(m.rows) && m.cols >= 10 && m.cols <= 1000 && m.rows >= 2 && m.rows <= 500)
       this.resize(m.cols, m.rows)
     // BREAK and modem signals are input too: never while the agent holds the session or a file transfer runs.
-    else if ((m.t === 'b' || m.t === 'sig') && this.lock) this.postLines({ error: 'The assistant is using this session' })
+    else if ((m.t === 'b' || m.t === 'sig') && this.lock) this.postLines({ error: 'Aira is using this session' })
     else if ((m.t === 'b' || m.t === 'sig') && this.modem) this.postLines({ error: 'A file transfer is running on this session' })
     else if (m.t === 'b') {
       const brk = this.transport?.sendBreak?.(this.spec.session.options?.serial?.breakMs)
@@ -375,7 +398,7 @@ export class HostTab implements ExecTarget {
     }
     let t: Transport
     try {
-      t = this.hooks.makeTransport(this.spec, password, (text) => this.output(DIM(text)))
+      t = this.hooks.makeTransport(this.spec, password, (text) => this.notice2(text))
     } catch (e) {
       this.forgetTransient()
       const msg = e instanceof Error ? e.message : String(e)
@@ -404,8 +427,8 @@ export class HostTab implements ExecTarget {
       // Telnet echo negotiation (WONT ECHO / WILL ECHO).
       if (/server (?:does not echo|stopped echoing)/i.test(text)) this.echo = false
       else if (/server echoes/i.test(text)) this.echo = true
-      if (!live || /local echo|refused|forward/i.test(text)) this.output(DIM(text))
-      else this.logger?.note(text)
+      if (live && !/local echo|refused|forward/i.test(text)) this.logger?.note(text)
+      else this.notice2(text)
     })
     try {
       await t.connect()
@@ -416,9 +439,13 @@ export class HostTab implements ExecTarget {
       this.transport = null
       const msg = e instanceof Error ? e.message : String(e)
       const permanent = e instanceof TransportError ? e.permanent : /authentication/i.test(msg)
-      this.output(DIM(`Connection failed: ${msg}`))
       // Don't hammer a device with bad credentials or a changed host key.
-      if (!permanent && this.retry > 0) return this.scheduleReconnect(msg)
+      const retrying = !permanent && this.retry > 0
+      // While reconnecting, a failed attempt is a log line, not a terminal line: the strip counts down.
+      if (retrying && this.outageAt !== null) this.logger?.note(`reconnect attempt ${this.retry} failed: ${msg}`)
+      else this.output(DIM(`Connection failed: ${msg}`))
+      if (retrying) return this.scheduleReconnect(msg)
+      this.outageAt = null
       this.setState('down', msg)
       throw e
     }
@@ -434,6 +461,11 @@ export class HostTab implements ExecTarget {
     this.paused = false
     this.vitals.connectedAt = Date.now()
     this.vitals.steps.push(protocol === 'ssh' ? 'Authenticated as ' + this.spec.auth.username : protocol === 'serial' ? 'Port open' : 'Connected')
+    if (this.outageAt !== null) {
+      // One summary for the whole outage (G7).
+      this.output(DIM(`Reconnected after ${elapsed(Date.now() - this.outageAt, { whole: true })}`))
+      this.outageAt = null
+    }
     this.setState('connected')
     this.logger?.note('connected')
     this.postLines()
@@ -477,15 +509,23 @@ export class HostTab implements ExecTarget {
   private scheduleReconnect(reason: string, dropped = false): void {
     if (this.disposed) return
     if (this.retry >= BACKOFF.length) {
-      this.output(DIM(`Giving up after ${BACKOFF.length} attempts. Press Enter to reconnect.`))
+      const since = this.outageAt ?? Date.now()
+      this.output(DIM(`Could not reconnect after ${BACKOFF.length} attempts. Press Enter to try again.`))
+      this.outageAt = null
+      // The pane shows one panel for this (Reconnect, Edit session, Close), from `gaveUp`.
+      this.vitals.gaveUp = { attempts: BACKOFF.length, since }
       this.setState('down', reason)
       return
     }
     const first = this.retry === 0
     const wait = BACKOFF[this.retry++]!
-    // One line in the terminal per outage (review F21); the countdown lives in the pane's strip
-    // only, from `retryAt` (and `retryWait` for its ring), never parsed out of the detail text.
-    if (first) this.output(DIM(`Connection lost: ${reason}. Reconnecting… (Ctrl-C to cancel)`))
+    // One line in the terminal per outage (review F21, G7): the reason is in the strip's tooltip
+    // and the log, the countdown in the strip only, from `retryAt` (and `retryWait` for its ring).
+    if (first) {
+      this.outageAt ??= Date.now()
+      this.logger?.note(`connection lost: ${reason}`)
+      this.output(DIM('Connection lost. Reconnecting…'))
+    }
     this.vitals.retryWait = wait * 1000
     this.vitals.retryAt = Date.now() + wait * 1000
     this.setState('reconnecting', reason, dropped)
@@ -495,6 +535,8 @@ export class HostTab implements ExecTarget {
   async reconnect(password?: string): Promise<void> {
     if (password) this.spec.auth.password = password
     if (this.retryTimer) clearTimeout(this.retryTimer)
+    // Asked for by hand: this attempt's lines are shown in full again.
+    this.outageAt = null
     this.modem?.cancel('The session reconnected')
     const old = this.transport
     this.transport = null
@@ -597,7 +639,7 @@ export class HostTab implements ExecTarget {
    * command is over and the device shows its prompt again. `summary` is set once the command
    * returned; Netaira's own lines (notices, "Session closed") are never folded.
    */
-  private fold: { command: string; summary: string | null; timer?: NodeJS.Timeout } | null = null
+  private fold: { command: string; summary: string | null; kind?: 'backup' | 'read'; timer?: NodeJS.Timeout } | null = null
 
   /** The device's current line is an idle prompt (nothing typed after it). */
   private atPrompt(): boolean {
@@ -613,14 +655,14 @@ export class HostTab implements ExecTarget {
    * folded until the prompt is back, so the rest of the config never streams in either; the
    * connection dropping, or FOLD_MAX_MS without a prompt, ends it.
    */
-  async folded<R extends { status: string; output: string; hostname?: string }>(command: string, run: () => Promise<R>): Promise<R> {
+  async folded<R extends { status: string; output: string; hostname?: string }>(command: string, run: () => Promise<R>, kind: 'backup' | 'read' = 'backup'): Promise<R> {
     if (this.fold) return run()
     // Anything already batched for the window goes first, so nothing before the command is lost.
     if (this.flushTimer) {
       clearTimeout(this.flushTimer)
       this.flush()
     }
-    const fold: NonNullable<HostTab['fold']> = { command, summary: null }
+    const fold: NonNullable<HostTab['fold']> = { command, summary: null, kind }
     this.fold = fold
     let r: R | undefined
     try {
@@ -647,6 +689,9 @@ export class HostTab implements ExecTarget {
     this.fold = null
     clearTimeout(f.timer)
     if (this.disposed) return
+    // A device-panel read leaves the terminal exactly as it was: the prompt the user saw is still
+    // the device's line. Its caller writes one line for the whole batch (`note`).
+    if (f.kind === 'read') return
     const summary = f.summary ?? 'Running config not captured for backup (the connection closed)'
     this.output(`${f.command}\r\n\x1b[2m[netaira] ${summary}\x1b[0m\r\n${this.atPrompt() ? this.line : ''}`)
   }
@@ -790,6 +835,7 @@ export class HostTab implements ExecTarget {
         this.retryTimer = null
         this.retry = 0
         t.end()
+        this.outageAt = null
         this.output(DIM('Connection attempt cancelled. Press Enter to reconnect.'))
         this.setState('down', 'cancelled')
       }
@@ -799,10 +845,12 @@ export class HostTab implements ExecTarget {
       if (this.retryTimer && data.includes('\x03')) {
         clearTimeout(this.retryTimer)
         this.retryTimer = null
+        this.outageAt = null
         this.output(DIM('Reconnect cancelled. Press Enter to reconnect.'))
         this.setState('down', 'reconnect cancelled')
       } else if ((this.state === 'down' || this.state === 'idle') && /[\r\n]/.test(data)) {
         this.retry = 0
+        this.outageAt = null
         void this.connect().catch(() => {})
       }
       return

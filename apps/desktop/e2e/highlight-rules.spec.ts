@@ -66,9 +66,9 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await expect(editor.getByRole('button', { name: 'Move rule 2 up' })).toBeFocused()
   await editor.getByRole('button', { name: 'Delete rule 2' }).click()
 
-  // Turning on the Network examples goes through the Settings form and main.
+  // Turning on the Network examples applies at once, through main.
   await sets.getByRole('switch', { name: 'Use Network examples' }).click()
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(dlg).toBeHidden()
   const selection = () => page.evaluate(() => (window as unknown as { netaira: { settings: { get: () => Promise<{ termHighlightSets: string[] }> } } }).netaira.settings.get().then((s) => s.termHighlightSets))
   expect(await selection()).toEqual(['mine', 'network'])

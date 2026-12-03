@@ -113,7 +113,7 @@ export function SetPlatformDialog(): React.JSX.Element {
       description={session ? `How Netaira reads ${session.name}: prompts, the guard's command model and autocomplete. AI commands stay blocked while it is unknown.` : undefined}
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button variant="primary" disabled={busy || !session || value === session.platform} onClick={() => void save()}>

@@ -30,13 +30,13 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   expect(await preview.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto')
   await expect(preview).toContainText('changed state to down')
 
-  // Save, use it for the terminal, then Save the settings.
+  // Save, use it for the terminal (applied at once), then Done.
   await dlg.getByLabel('Theme name').fill('Harbor Dusk')
   await dlg.getByRole('button', { name: 'Save theme' }).click()
   await expect(dlg.locator('[data-custom-theme="custom-harbor-dusk"]')).toBeVisible()
   await dlg.getByRole('button', { name: 'Use for the terminal' }).click()
   await expect(dlg.locator('[data-custom-theme="custom-harbor-dusk"]')).toContainText('in use')
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(dlg).toBeHidden()
 
   const saved = (await themesOf(page)).find((t) => t.id === 'custom-harbor-dusk')!
@@ -108,12 +108,12 @@ test('MobaXterm and Royal TS palettes preview, save and apply to a live terminal
     await expect(themes.locator(`option[value="${id}"]`)).toHaveText(label!)
   }
   await themes.selectOption('custom-hq')
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect.poll(() => termPaint(page)).toBe('#211239')
 })
 
 
-test('terminal palettes: compare twenty presets, navigate by keyboard, cancel or apply to a live terminal', async ({ hop }) => {
+test('terminal palettes: compare twenty presets, navigate by keyboard, applied to a live terminal as picked', async ({ hop }) => {
   const { page, app } = hop
   await hop.connect('core-sw1')
   const initial = await termPaint(page)
@@ -132,10 +132,13 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, cancel or
   await expect(library.getByLabel('Preview of Glacier').locator('[data-term-preview]')).toHaveCSS('background-color', 'rgb(234, 244, 248)')
   await glacier.press('ArrowDown')
   await expect(choices.getByRole('radio', { name: 'Lavender' })).toBeChecked()
+  // F15: a picked palette applies at once; picking the original back restores the terminal.
+  await expect.poll(() => termPaint(page)).not.toBe(initial)
+  await filter.getByRole('radio', { name: 'All', exact: true }).click()
+  await choices.getByRole('radio', { name: 'Netaira', exact: true }).check()
   await expect.poll(() => termPaint(page)).toBe(initial)
-  await dlg.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(dlg).toBeHidden()
-  await expect.poll(() => termPaint(page)).toBe(initial)
 
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
@@ -149,7 +152,7 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, cancel or
   if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'terminal-palettes-compact.png') })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(library.locator('.animate-workspace-in')).toHaveCSS('animation-name', 'none')
-  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect.poll(() => termPaint(page)).toBe('#eaf4f8')
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()

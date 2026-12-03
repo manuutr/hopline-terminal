@@ -1,0 +1,52 @@
+import { ChevronRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { cn } from '../../design'
+import { DiffView } from '../backups/DiffView'
+import type { Entry } from './store'
+import { stanzaDiffs } from './stanza-diff'
+
+type ProposalEntry = Extract<Entry, { kind: 'proposal' }>
+
+/** Monaco's line height in DiffView (12.5 px type on 19 px lines). */
+const LINE = 19
+
+/**
+ * G3: the change against the running config, before the lines you tick. One inline diff per
+ * interface stanza, collapsed to that stanza: what the device has now (read by main, guarded and
+ * redacted) and what it should look like after the ticked lines (a prediction, labelled so). The
+ * diff opens with the card and can be folded; Monaco is mounted only while it is open.
+ * When main could not read the config, the card says so in one line and the plain lines below stay.
+ */
+export function StanzaDiff({ e, ticked, platform }: { e: ProposalEntry; ticked: readonly boolean[]; platform: string }): React.JSX.Element | null {
+  // Open while the card waits for a decision; a decided card keeps it folded (one Monaco less).
+  const [open, setOpen] = useState(e.state === 'pending')
+  const current = e.current
+  const diffs = useMemo(() => (current && 'stanzas' in current ? stanzaDiffs(current.stanzas, e.commands, e.groups, ticked) : []), [current, e.commands, e.groups, ticked])
+  if (!current || e.exec) return null
+  if ('error' in current)
+    return (
+      <div data-testid="stanza-unreadable" className="px-3 pt-2 text-xs text-fg-muted">
+        Couldn't read the current config. The lines below are the whole change.
+      </div>
+    )
+  if (!diffs.length) return null
+  return (
+    <div data-testid="stanza-diff" className="px-3 pt-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mb-1 flex items-center gap-1 text-xs font-medium text-fg-muted transition-colors duration-[var(--dur-fast)] hover:text-fg">
+        <ChevronRight aria-hidden className={cn('size-3.5 transition-transform duration-[var(--dur-chevron)]', open && 'rotate-90')} />
+        Before and after
+        <span className="font-normal text-fg-subtle">· running config, after predicted</span>
+      </button>
+      {open &&
+        diffs.map((d) => {
+          const added = d.after.filter((l) => !d.before.includes(l)).length
+          const height = Math.min(320, Math.max(3, d.before.length + added) * LINE + 8)
+          return (
+            <div key={d.head} data-testid="stanza-diff-view" data-changed={d.changed} className="mb-1.5 overflow-hidden rounded-md border border-line bg-term" style={{ height }}>
+              <DiffView original={{ text: d.before.join('\n'), platform }} modified={{ text: d.after.join('\n'), platform }} sideBySide={false} collapseUnchanged onChanges={() => {}} labels={[`${d.head}, running config`, `${d.head}, after the change (predicted)`]} />
+            </div>
+          )
+        })}
+    </div>
+  )
+}

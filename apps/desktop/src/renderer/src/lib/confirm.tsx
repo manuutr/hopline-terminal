@@ -7,9 +7,12 @@ import { activeWorkspace, useUi } from '../store'
 import { findPane, panes } from './layout'
 import { terminals } from './terminals'
 import { closePaneAnimated } from './pane-motion'
+import { toast } from './notify'
+import { useLive } from '../features/liveness/store'
 
 export interface ConfirmOptions {
-  /** 'danger' (default) for destructive actions, 'primary' for a plain go-ahead. */
+  /** 'danger' (default) for actions that destroy or disrupt (delete, discard, stop, close a live session);
+   *  'primary' for a safe go-ahead (connect, insert, open). A safe action is never red. */
   tone?: 'danger' | 'primary'
   /** Monospace preview under the description (e.g. the lines about to be pasted). */
   preview?: string
@@ -114,7 +117,8 @@ export function ConfirmHost(): React.JSX.Element {
               <span className={cn('min-w-0 flex-1 whitespace-pre', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
               {(l.kind === 'config' || l.kind === 'disruptive' || l.kind === 'blocked') && (
                 <Tooltip label={l.reason ?? ''} disabled={!l.reason}>
-                  <span className={cn('shrink-0 font-sans', l.kind === 'blocked' ? 'text-danger' : l.kind === 'disruptive' ? 'text-warn' : 'text-fg-subtle')}>{l.kind === 'blocked' ? 'deny-listed' : l.kind}</span>
+                  {/* One meaning per colour (F11): disruptive and deny-listed are danger, configuration is warn. */}
+                  <span className={cn('shrink-0 font-sans', l.kind === 'blocked' || l.kind === 'disruptive' ? 'text-danger' : 'text-warn')}>{l.kind === 'blocked' ? 'deny-listed' : l.kind}</span>
                 </Tooltip>
               )}
             </div>
@@ -128,32 +132,81 @@ export function ConfirmHost(): React.JSX.Element {
   )
 }
 
-/** Why closing these terminals needs a confirmation, or undefined when they can close right away. */
+/**
+ * Why closing these terminals needs a confirmation, or undefined when they can close right away.
+ * An idle connected session closes at once (Reopen is in the toast, and Mod+T): only work that
+ * closing would lose asks first. The assistant working or waiting on an approval, a prompt in
+ * configuration mode, or a command still running.
+ */
 export function liveReason(tabIds: string[]): string | undefined {
   const { tabs } = useUi.getState()
   const ai = useAi.getState().byTab
+  const live = useLive.getState()
   const list = tabs.filter((t) => tabIds.includes(t.tabId))
-  if (list.some((t) => ai[t.tabId]?.runId || t.agentBusy)) return 'The AI agent is working on it and will be stopped.'
-  if (list.some((t) => ai[t.tabId]?.entries.some((e) => e.kind === 'proposal' && e.state === 'pending')))
-    return 'The AI agent has a change proposal waiting for your approval.'
-  const live = list.filter((t) => t.state === 'connected')
-  if (live.length > 1) return `${live.length} sessions are connected and will be disconnected.`
-  if (live.length) return 'The session is connected and will be disconnected.'
+  if (list.some((t) => ai[t.tabId]?.runId || t.agentBusy)) return 'Aira is working on it and will be stopped.'
+  if (list.some((t) => ai[t.tabId]?.entries.some((e) => e.kind === 'proposal' && e.state === 'pending'))) return 'A change proposal is waiting for your approval.'
+  const connected = list.filter((t) => t.state === 'connected')
+  // The tab's own flag (the CFG glyph): the block tracker's mode can lag a prompt behind.
+  const config = connected.filter((t) => t.configMode)
+  if (config.length > 1) return `${config.length} sessions are in configuration mode. Closing drops anything not yet committed.`
+  if (config.length) return `${config[0]!.title} is in configuration mode. Closing drops anything not yet committed.`
+  // A run under two seconds old is usually a command that just returned and whose prompt the
+  // tracker has not parsed yet; asking then would be noise, and Reopen covers the rest.
+  const now = Date.now()
+  const running = connected.filter((t) => { const r = live[t.tabId]?.run; return !!r && now - r.startedAt >= 2000 })
+  if (running.length > 1) return `${running.length} sessions are still running a command.`
+  const cmd = live[running[0]?.tabId ?? '']?.run?.command.trim() ?? ''
+  if (running.length) return `${running[0]!.title} is still running ${cmd ? `“${cmd.length > 40 ? cmd.slice(0, 39) + '…' : cmd}”` : 'a command'}.`
   return undefined
 }
 
 const titleOf = (tabIds: string[], fallback: string) => useUi.getState().tabs.find((t) => t.tabId === tabIds[0])?.title ?? fallback
 
-/** Close a pane, asking first when its session is live. Empty, down or idle panes close at once. */
+/** Ask before closing live work: Cancel has focus, so Enter never closes by accident. */
+const askClose = (title: string, why: string) => askConfirm(title, why, 'Close anyway', { defaultCancel: true })
+
+/**
+ * After a close, one toast says what went and offers it back. `entries` is how many closed-tab
+ * entries the close adds (one per pane or tab that held a session); Reopen pops that many. A split
+ * pane closes inside a View Transition, a frame later, so the toast waits for the list to change.
+ * Quick connect tabs are never kept, so they get no Reopen.
+ */
+function closedToast(name: string, entries: number, quick: boolean, before: unknown[]): void {
+  const show = (reopen: boolean) =>
+    toast(`Closed ${name}`, {
+      id: 'closed-tab',
+      duration: 6000,
+      ...(reopen ? { action: { label: 'Reopen', onClick: () => { for (let i = 0; i < entries; i++) useUi.getState().reopenClosed() } } } : {})
+    })
+  const reopenable = entries > 0 && !quick
+  if (useUi.getState().closed !== before) return void show(reopenable)
+  let done = false
+  const finish = (changed: boolean) => {
+    if (done) return
+    done = true
+    unsub()
+    clearTimeout(timer)
+    if (changed || quick) show(changed && reopenable)
+  }
+  const unsub = useUi.subscribe((s) => s.closed !== before && finish(true))
+  const timer = setTimeout(() => finish(false), 1000)
+}
+const isQuick = (tabIds: string[]) => useUi.getState().tabs.some((t) => tabIds.includes(t.tabId) && t.sessionId.startsWith('quick-'))
+
+/** Close a pane, asking first when closing would lose work (see liveReason). */
 export async function requestClosePane(paneId: string): Promise<void> {
   const ws = useUi.getState().workspaces.find((w) => findPane(w.root, paneId))
   const tabId = ws && findPane(ws.root, paneId)?.tabId
   const ids = tabId ? [tabId] : []
   const why = liveReason(ids)
   const multi = !!ws && panes(ws.root).length > 1
-  if (why && !(await askConfirm(`Close ${titleOf(ids, 'pane')}?`, why, multi ? 'Close pane' : 'Close tab'))) return
+  const name = titleOf(ids, 'pane')
+  if (why && !(await askClose(`Close ${name}?`, why))) return
+  const before = useUi.getState().closed
+  const quick = isQuick(ids)
   if (multi) closePaneAnimated(paneId)
   else useUi.getState().closePane(paneId)
+  if (ids.length) closedToast(name, 1, quick, before)
 }
 
 /** Close the focused pane of the active tab (Mod+W). */
@@ -162,17 +215,22 @@ export function requestCloseFocusedPane(): void {
   if (ws) void requestClosePane(ws.focusedPaneId)
 }
 
-/** Close a whole tab (all its panes), asking first when any of its sessions is live. */
 /** Close several tabs (Close others, Close tabs below): one question for all of them. */
 export async function requestCloseWorkspaces(wsIds: string[]): Promise<void> {
   const list = useUi.getState().workspaces.filter((w) => wsIds.includes(w.id))
   if (!list.length) return
   const ids = list.flatMap((ws) => panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : [])))
   const why = liveReason(ids)
-  if (why && !(await askConfirm(`Close ${list.length} tab${list.length === 1 ? '' : 's'}?`, why, 'Close tabs'))) return
+  const label = `${list.length} tab${list.length === 1 ? '' : 's'}`
+  if (why && !(await askClose(`Close ${label}?`, why))) return
+  const before = useUi.getState().closed
+  const quick = isQuick(ids)
+  const entries = list.filter((ws) => panes(ws.root).some((p) => p.tabId)).length
   for (const ws of list) useUi.getState().closeWorkspace(ws.id)
+  if (ids.length) closedToast(list.length === 1 ? titleOf(ids, 'tab') : label, entries, quick, before)
 }
 
+/** Close a whole tab (all its panes), asking first when closing would lose work. */
 export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const ws = useUi.getState().workspaces.find((w) => w.id === wsId)
   if (!ws) return
@@ -181,6 +239,9 @@ export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const focused = findPane(ws.root, ws.focusedPaneId)?.tabId
   const name = titleOf(focused ? [focused] : ids, 'tab')
   const title = ids.length > 1 ? `Close ${name} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${name}?`
-  if (why && !(await askConfirm(title, why, 'Close tab'))) return
+  if (why && !(await askClose(title, why))) return
+  const before = useUi.getState().closed
+  const quick = isQuick(ids)
   useUi.getState().closeWorkspace(wsId)
+  if (ids.length) closedToast(name, 1, quick, before)
 }

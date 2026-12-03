@@ -13,7 +13,7 @@ test('fresh production workspace answers a queued question with an empty invento
     }))).toMatchObject({ lab: false, inventory: { sessions: [], folders: [] } })
     await page.evaluate(() => window.netaira.settings.update({ privacyReviewed: true, updateAutoCheck: false }))
     await page.reload()
-    await page.getByRole('button', { name: 'Ask assistant', exact: true }).click()
+    await page.getByRole('button', { name: 'Ask Aira', exact: true }).click()
     const question = page.getByRole('textbox', { name: 'Workspace question' })
     await question.fill('My laptop has no IP address. Where do I start?')
     await question.press('Enter')

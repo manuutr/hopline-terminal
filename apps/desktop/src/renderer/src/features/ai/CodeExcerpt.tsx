@@ -28,7 +28,7 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
   async function stage() {
     if (readOnly || !tab || !printable || tab.state !== 'connected') return
     const device = terminals.get(tab.tabId)
-    if (!device || !await askConfirm('Insert into ' + tab.title + '?', 'Review the exact line. Press Enter at the device prompt to run it.', 'Insert line', { preview: line, defaultCancel: true })) return
+    if (!device || !await askConfirm('Insert into ' + tab.title + '?', 'Review the exact line. Press Enter at the device prompt to run it.', 'Insert line', { tone: 'primary', preview: line, defaultCancel: true })) return
     const ui = useUi.getState()
     const active = activeTab(ui)
     if (ui.settings?.aiReadOnly !== false || active?.tabId !== tab.tabId || active.state !== 'connected' || terminals.get(tab.tabId) !== device) return

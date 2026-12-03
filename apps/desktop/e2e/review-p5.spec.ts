@@ -53,7 +53,7 @@ async function childrenInside(parent: Locator): Promise<string[]> {
 
 /** The trust bar's destination and the header's model chip are shown whole (review P1-7: "Olla…", "qwen3…"). */
 async function headerWhole(page: Page): Promise<void> {
-  const dest = page.getByTestId('ai-destination').locator('span.font-mono:visible')
+  const dest = page.getByTestId('ai-destination').locator('[data-testid^="ai-destination-"]:visible')
   await expect(dest).toHaveCount(1)
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
@@ -61,7 +61,7 @@ async function headerWhole(page: Page): Promise<void> {
   await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
   // The header shows the persona (avatar and name) where it said "Assistant".
   await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
-  await notTruncated(page.getByTestId('ai-persona').locator('span'))
+  await notTruncated(page.getByTestId('ai-persona').locator('[data-persona-name]'))
 }
 
 async function connectModel(hop: Netaira, model = 'qwen3:8b', readOnly = false): Promise<Locator> {
@@ -238,7 +238,9 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     const header = page.locator('aside[aria-label=Assistant] [data-panel-title]')
     await notTruncated(header)
     await headerWhole(page)
-    await oneLine(page.getByTestId('ai-readonly'), 24)
+    await oneLine(page.getByTestId('read-only-status'), 24)
+    // G10: read-only is shown in the panel as the lock on Aira's avatar, not a second switch.
+    await expect(page.getByTestId('ai-persona').getByTestId('aira-lock')).toBeVisible()
     await oneLine(page.getByTestId('ai-budget'), 18)
     await expect(page.getByTestId('ai-budget')).toHaveText(/^\d+(\.\d)?k? \/ 20k$|^\d+(\.\d)?k? \/ 200k$/)
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
@@ -329,7 +331,7 @@ test('P1-8 and fleet P2s: Esc keeps the run going with a status-bar item; Stop r
   await expect(implied.first()).toHaveAttribute('aria-checked', 'true')
   await expect(implied.first()).toContainText('via Lab (simulator)')
   await snap(page, 'fleet-scope')
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await expect(view.getByTestId('fleet-scope')).toBeVisible()
   await view.getByLabel('Parallel devices').selectOption('3')
   await view.getByLabel('Question').fill('What time is it?')
@@ -405,7 +407,9 @@ test('P2 health dot: a failed run marks the provider down, and the error row is 
     [900, 640]
   ] as const) {
     await sizeWindow(hop.app, page, w, h)
-    await oneLine(page.getByTestId('ai-readonly'), 24)
+    await oneLine(page.getByTestId('read-only-status'), 24)
+    // G10: read-only is shown in the panel as the lock on Aira's avatar, not a second switch.
+    await expect(page.getByTestId('ai-persona').getByTestId('aira-lock')).toBeVisible()
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
     await headerWhole(page)
     await snap(page, 'ai-panel-empty')

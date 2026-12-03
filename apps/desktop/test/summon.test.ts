@@ -51,7 +51,7 @@ describe('summon context chips', () => {
       ['readonly', false, 'neutral'],
       ['platform', false, 'warn']
     ])
-    expect(chips[2]!.label).toBe('Platform unknown — AI commands blocked')
+    expect(chips[2]!.label).toBe('Platform unknown — Aira can’t run commands')
   })
 
   it('drops removed chips; Backspace removes the last removable one', () => {

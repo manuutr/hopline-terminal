@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Tooltip } from '../../design'
+import { cn, Tooltip } from '../../design'
 import { clock, elapsed } from '../../lib/time'
-import { useAi } from '../ai/store'
+import { airaActivityText, airaVerb, type AiraActivity } from '../ai/aira-state'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
 
 /** `--dur-fast` in ms, so the JS removal matches the CSS fade (and still happens with motion off). */
@@ -56,31 +56,21 @@ export function RunTimer({ tabId, now }: { tabId: string; now: number }): React.
   )
 }
 
-/** The command the assistant is running in this tab now, if any (a primitive: no re-render per token). */
-export function useAgentCommand(tabId: string): string | undefined {
-  return useAi((s) => {
-    const entries = s.byTab[tabId]?.entries
-    if (!entries) return undefined
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i]!
-      if (e.kind === 'step' && e.status === 'running') return e.command
-    }
-    return undefined
-  })
-}
-
 /**
- * Assistant at the wheel (docs/design/LIVENESS-AI.md §6): what the assistant is running in this tab.
- * No "Esc to take over": Esc in the terminal goes to the device, it does not stop the run (Stop is in
- * the assistant panel).
+ * Aira at the wheel (docs/design/LIVENESS-AI.md §6, owner requirement 5): what she is doing on this
+ * device, in the one wording every marker uses ("Aira is reading show ip bgp summary", "Aira is
+ * waiting for you"). No "Esc to take over": Esc in the terminal goes to the device, it does not stop
+ * the run (Stop is in Aira's panel).
  */
-export function AgentAtWheel({ tabId }: { tabId: string }): React.JSX.Element {
-  const command = useAgentCommand(tabId)
+export function AgentAtWheel({ activity }: { activity: AiraActivity }): React.JSX.Element {
+  const text = airaActivityText(activity)
+  const command = activity.phase === 'working' ? activity.command : undefined
   return (
-    <Tooltip label={command ? 'Assistant running ' + command : 'The assistant is driving this session'} side="bottom">
-      <span data-agent-wheel="" className="inline-flex min-w-0 items-center gap-1">
-        <span className="shrink-0 text-accent">{command ? 'Assistant running' : 'Assistant working'}</span>
-        {command && <span className="min-w-0 max-w-[32ch] truncate font-mono text-fg-muted">{command}</span>}
+    <Tooltip label={text} side="bottom">
+      {/* Keyed by phase: a new phase cross-fades in (opacity only, so the same under reduced motion). */}
+      <span key={activity.phase} data-agent-wheel="" data-aira-on={activity.phase} role="status" className="hop-xfade-in flex min-w-0 flex-1 items-center gap-1">
+        <span className={cn('text-accent', command ? 'shrink-0' : 'min-w-0 truncate')}>{command ? airaVerb(activity) : text}</span>
+        {command && <span className="min-w-0 truncate font-mono text-fg-muted">{command}</span>}
       </span>
     </Tooltip>
   )

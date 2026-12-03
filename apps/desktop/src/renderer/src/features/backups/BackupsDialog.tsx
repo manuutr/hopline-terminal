@@ -6,7 +6,7 @@ import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from 
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
 import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, Loading, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'
@@ -30,7 +30,7 @@ export function BackupsDialog(): React.JSX.Element {
       open={open}
       onOpenChange={(o) => !o && set({ open: false })}
       title="Config backups"
-      description="Running configs captured read-only through the guard, stored encrypted. Shown with secrets redacted."
+      description="Captured read-only, stored encrypted on this machine, shown with secrets redacted."
       offset="tall"
       className="h-[88vh] w-[min(1320px,96vw)]"
       fill
@@ -201,7 +201,11 @@ function HistoryView(): React.JSX.Element {
   }
 
   const baseOptions = [
-    ...versions.filter((v) => v.id !== selected).map((v) => ({ value: v.id, label: stamp(v.ts), text: stamp(v.ts), hint: v.trigger === 'scheduled' ? 'scheduled' : undefined })),
+    // The version just before the selected one is the default base, and says so (F31).
+    ...versions.filter((v) => v.id !== selected).map((v) => {
+      const previous = v.id === versions[idx + 1]?.id
+      return { value: v.id, label: previous ? 'Previous version' : stamp(v.ts), text: previous ? `Previous version ${stamp(v.ts)}` : stamp(v.ts), hint: previous ? stamp(v.ts) : v.trigger === 'scheduled' ? 'scheduled' : undefined }
+    }),
     { value: LIVE, label: 'Live running config', text: 'Live running config', icon: <Radio className="size-3.5" />, disabled: !connected }
   ]
   const both = Boolean(left && right)
@@ -282,14 +286,14 @@ function HistoryView(): React.JSX.Element {
       <div className="@container/diff relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line">
         {/* Row 1: what is compared */}
         <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-line bg-surface px-2 py-1.5">
-          <span className="whitespace-nowrap pl-1 text-xs text-fg-subtle">Base</span>
+          <span className="whitespace-nowrap pl-1 text-xs text-fg-subtle">Compare with</span>
           <SelectMenu
             aria-label="Compare with"
             value={baseId ?? ''}
             onValueChange={(v) => (v === LIVE ? void compareLive() : setBase(v))}
             options={baseOptions}
-            placeholder="Pick a version"
-            className="h-7 w-48 min-w-[10rem] shrink-0"
+            placeholder={versions.length > 1 ? 'Pick a version' : 'No earlier version'}
+            className="h-7 w-52 min-w-[10rem] shrink-0"
           />
           {/* Narrow: the side labels under the toolbar already say which side is which. */}
           <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle @max-[719px]/diff:hidden" />

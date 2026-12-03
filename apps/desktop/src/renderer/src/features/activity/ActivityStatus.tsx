@@ -1,6 +1,6 @@
 import { Network } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, cn, Kbd, Popover, PopoverContent, PopoverTrigger, useRovingList } from '../../design'
+import { Button, cn, Kbd, Popover, PopoverContent, PopoverTrigger, Tooltip, useRovingList } from '../../design'
 import { menuLabel } from '../../design/Menu'
 import { activitySummary, type ActivityItem } from '../../lib/activity'
 import { useShortcutMap } from '../../lib/actions'
@@ -8,6 +8,7 @@ import type { Glyph } from '../../lib/layout'
 import { ago } from '../../lib/time'
 import { StatusGlyph } from '../layout/StatusGlyph'
 import { jumpTo } from './jump'
+import { showOverview } from '../workspace/store'
 import { clearAllFinished, openActivity, useActivity, useActivityList } from './store'
 
 const GLYPH: Partial<Record<ActivityItem['kind'], Glyph>> = {
@@ -68,6 +69,7 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
   const groups = (['needs', 'working', 'finished'] as const).filter((g) => rows.some((r) => r.group === g))
   return (
     <Popover open={open} onOpenChange={(o) => openActivity(o)}>
+      <Tooltip label={list.needs.length ? 'Waiting on you: open to see what, Enter jumps to it' : 'Background work: open to see it'} shortcut={sc('activity.open')} side="top" disabled={open}>
       <PopoverTrigger asChild>
         <button
           data-testid="activity-status"
@@ -78,6 +80,7 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
           <span className="tabular-nums">{summary || 'No activity'}</span>
         </button>
       </PopoverTrigger>
+      </Tooltip>
       <PopoverContent
         side="top"
         align="end"
@@ -91,7 +94,13 @@ export function ActivityStatus({ className }: { className: string }): React.JSX.
         }}
       >
         {rows.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-fg-muted">Nothing needs you.</p>
+          // One line, one action (empty states everywhere): where to look instead.
+          <div data-empty-state="" className="flex items-center gap-2 px-2 py-1.5">
+            <p className="flex-1 text-sm text-fg-muted">Nothing needs you.</p>
+            <Button size="sm" onClick={() => (openActivity(false), showOverview())}>
+              Session overview
+            </Button>
+          </div>
         ) : (
           <div {...roving.listProps} aria-label="Activity" className="flex max-h-[min(420px,60vh)] flex-col overflow-y-auto">
             {groups.map((g) => (

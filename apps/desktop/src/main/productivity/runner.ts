@@ -237,6 +237,8 @@ export interface RunOpts {
   onLine?: (line: string) => void
   /** The session as previewed, for the audit rows when the tab is gone at run time (review A2). */
   session?: { id: string; name: string; host: string; ephemeral?: boolean }
+  /** Fold read output on the user's tab (G12): it never reaches their terminal. Reads only. */
+  fold?: 'read'
 }
 
 export class GuardedRunner {
@@ -335,7 +337,7 @@ export class GuardedRunner {
       o.onLine?.(line)
       // A tab that closes or a host that refuses mid-run is a failed line (audited), not a thrown error.
       return this.d.term
-        .exec(tab, line, kind, { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal: o.signal, ...extra })
+        .exec(tab, line, kind, { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal: o.signal, ...(o.fold && kind === 'read' ? { fold: o.fold } : {}), ...extra })
         .catch((e: unknown): ExecResultMsg => ({ status: 'error', output: '', durationMs: 0, bytes: 0, error: o.signal?.aborted ? 'stopped' : e instanceof Error ? e.message : String(e) }))
         .then((r) => {
           // The device said the line did not run as typed (`% Invalid input`, `syntax error`): failed, not ok.

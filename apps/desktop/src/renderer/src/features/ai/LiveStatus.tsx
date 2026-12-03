@@ -32,10 +32,13 @@ export const LiveStatus = memo(function LiveStatus({
   hint,
   onStop,
   frozenAt,
+  noTime = false,
   link,
   className,
   testId = 'ai-status'
 }: {
+  /** No timer at all (waiting for the engineer: the time is theirs, not the run's). */
+  noTime?: boolean
   verb: string
   since: number
   /** Stop the timer at this time (the run waits for the engineer, not for the model or device). */
@@ -68,16 +71,22 @@ export const LiveStatus = memo(function LiveStatus({
           {link.label}
         </button>
       )}
-      <span aria-hidden className="flex shrink-0 items-center gap-2 text-fg-subtle">
-        <span>·</span>
-        <Elapsed since={since} until={frozenAt} live={frozenAt === undefined} />
-        {hint && (
-          <>
-            <span>·</span>
-            <span>{hint}</span>
-          </>
-        )}
-      </span>
+      {(!noTime || hint) && (
+        <span aria-hidden className="flex shrink-0 items-center gap-2 text-fg-subtle">
+          {!noTime && (
+            <>
+              <span>·</span>
+              <Elapsed since={since} until={frozenAt} live={frozenAt === undefined} />
+            </>
+          )}
+          {hint && (
+            <>
+              <span>·</span>
+              <span>{hint}</span>
+            </>
+          )}
+        </span>
+      )}
       {onStop && (
         <button
           type="button"

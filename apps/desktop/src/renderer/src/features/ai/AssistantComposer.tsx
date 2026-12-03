@@ -1,8 +1,8 @@
 import { ArrowUp, CircleStop, ImagePlus, Paperclip, Terminal, TriangleAlert, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
-import { Button, cn, Tooltip } from '../../design'
+import { Button, cn, Tooltip, PlatformChip } from '../../design'
 import { attachButton, composerField } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
@@ -16,14 +16,37 @@ import { useDrafts } from './drafts'
 import { attachImages, isImageFile, visionBlock } from './images'
 import { IMAGE_LIMITS, IMAGE_MEDIA_TYPES, IMAGE_NOTICE } from '@shared/images'
 import { useLocks, useTrust } from '../trust/store'
+import { setComposerListening } from './useAiraState'
 
 export function AssistantComposer({ tabId, sessionName, running }: { tabId: string; sessionName: string; running: boolean }): React.JSX.Element {
   const sessions = useUi((s) => s.sessions)
   const settings = useUi((s) => s.settings)
   const folders = useUi((s) => s.folders)
   const input = useRef<HTMLTextAreaElement>(null)
+  // Aira listens while the composer has focus and text (one boolean, set only when it flips).
+  const [focused, setFocused] = useState(false)
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  // The "@ adds devices" hint only while the field is wide enough to keep the placeholder on one
+  // line (second pass): a wrapped placeholder makes an empty composer look two lines tall.
+  const [roomy, setRoomy] = useState(true)
+  const asking = `Ask about ${sessionName}${readOnly ? ' (read-only)' : ''}…`
+  useEffect(() => {
+    const el = input.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    // The full placeholder's width in the field's own font (measured once per text, not per resize).
+    const ctx = document.createElement('canvas').getContext('2d')
+    const cs = getComputedStyle(el)
+    if (ctx) ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+    const need = (ctx?.measureText(`${asking} @ adds devices`).width ?? 300) + 4
+    const ro = new ResizeObserver(([e]) => setRoomy((e?.contentRect.width ?? 0) >= need))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [asking])
   const composer = useDrafts((s) => s.byTab[tabId])
   const draft = composer?.text ?? ''
+  const hasText = !!draft.trim()
+  useEffect(() => setComposerListening(focused && hasText), [focused, hasText])
+  useEffect(() => () => setComposerListening(false), [])
   const attachment = composer?.attachment
   const images = composer?.images ?? []
   const imageNote = composer?.imageNote
@@ -96,7 +119,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
         const session = m.kind === 'session' && sessions.find((s) => s.name.toLowerCase() === m.ref.toLowerCase())
         if (!session || (mOpen && active?.start === m.start)) return null
         return <button key={m.start} className="question-chip mb-1 mr-1" aria-label={'Remove mention ' + session.name} onClick={() => { setDraft(draft.slice(0, m.start) + draft.slice(m.end)); input.current?.focus() }}>
-          <span className="vendor-chip">{PLATFORM_SHORT[session.platform]}</span> {session.name} <X className="inline size-3" />
+          <PlatformChip>{PLATFORM_SHORT[session.platform]}</PlatformChip> {session.name} <X className="inline size-3" />
         </button>
       })}
       {attachment && (
@@ -145,6 +168,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             if (activeMention(e.target.value, e.target.selectionStart ?? e.target.value.length)?.start !== mClosed) setMClosed(null)
           }}
           onSelect={(e) => syncCaret(e.currentTarget)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onPaste={(e) => {
             // Text with an image beside it (cells from a spreadsheet, a word processor): the text is what was meant.
             if (e.clipboardData.types.includes('text/plain')) return
@@ -172,7 +197,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
             if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
-          placeholder={`Ask about ${sessionName}… @ adds devices`}
+          placeholder={`${asking}${roomy ? ' @ adds devices' : ''}`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
         />
         {running ? (
@@ -182,7 +207,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             </Button>
           </Tooltip>
         ) : (
-          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg" disabled={!draft.trim() || !!blind} onClick={() => send()}>
+          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg disabled:bg-hover disabled:text-fg-subtle" disabled={!draft.trim() || !!blind} onClick={() => send()}>
             <ArrowUp />
           </Button>
         )}

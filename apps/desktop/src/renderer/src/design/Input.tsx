@@ -12,7 +12,8 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       spellCheck={false}
       className={cn(
         'h-7 w-full rounded-md border border-line-input bg-surface px-2.5 text-sm text-fg placeholder:text-fg-subtle',
-        'transition-[color,background-color,border-color,box-shadow] duration-[var(--dur-fast)] focus:border-accent focus:shadow-ring focus:outline-none focus-visible:outline-none aria-[invalid=true]:border-danger/70',
+        'transition-[color,background-color,border-color,box-shadow] duration-[var(--dur-fast)] enabled:hover:border-fg-subtle/60 focus:border-accent focus:shadow-ring focus:outline-none focus-visible:outline-none aria-[invalid=true]:border-danger/70',
+        'disabled:border-line disabled:bg-hover disabled:text-fg-subtle',
         className
       )}
       {...props}
@@ -28,7 +29,7 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
   return (
     <select
       className={cn(
-        'hop-select h-7 w-full appearance-none rounded-md border border-line-input bg-surface pl-2.5 pr-7 text-sm text-fg transition-[border-color,box-shadow] duration-[var(--dur-fast)] focus:border-accent focus:shadow-ring focus:outline-none',
+        'hop-select h-7 w-full appearance-none rounded-md border border-line-input bg-surface pl-2.5 pr-7 text-sm text-fg transition-[border-color,box-shadow] duration-[var(--dur-fast)] enabled:hover:border-fg-subtle/60 focus:border-accent focus:shadow-ring focus:outline-none disabled:border-line disabled:bg-hover disabled:text-fg-subtle',
         className
       )}
       {...props}

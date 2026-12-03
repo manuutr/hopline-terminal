@@ -34,6 +34,7 @@ import { FilePreviewDialog } from './FilePreviewDialog'
 import { ConflictHost } from './ConflictDialog'
 import { cleanError, closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
 import { TransferQueue, useQueueItems } from './TransferQueue'
+import { fmtWhen } from '../../lib/time'
 
 const POLICIES: { value: OverwritePolicy; label: string; short: string }[] = [
   { value: 'ask', label: 'If it exists: ask', short: 'Ask' },
@@ -44,12 +45,8 @@ const POLICIES: { value: OverwritePolicy; label: string; short: string }[] = [
 
 type SortKey = 'name' | 'size' | 'mtime'
 
-const fmtDate = (s: number) => {
-  if (!s) return '—'
-  const d = new Date(s * 1000)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
-}
+/** A file's modified time (seconds since the epoch), in the app's one time format. */
+const fmtDate = (s: number) => (s ? fmtWhen(s * 1000) : '—')
 
 /**
  * The bottom panel: browse the device over SFTP (or copy single files over SCP) and watch transfers.

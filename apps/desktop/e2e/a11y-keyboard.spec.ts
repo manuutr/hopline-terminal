@@ -158,9 +158,8 @@ test('F6 leaves the terminal (Tab belongs to the device) and Shift+F6 comes back
   await page.keyboard.press('Shift+F6')
   await expect(page.locator('#session-search')).toBeFocused()
 
-  // The focused tab closes with Delete (its x is pointer-only), through the usual confirm.
+  // The focused tab closes with Delete (its x is pointer-only); idle, so it goes at once (F12).
   await page.getByRole('tab', { selected: true }).focus()
   await page.keyboard.press('Delete')
-  await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tab')).toHaveCount(0)
 })

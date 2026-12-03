@@ -37,6 +37,8 @@ export interface AgentDeps {
   emit: (e: AgentEvent) => void
   /** The team policy's locks (docs/POLICY.md); none: no policy. `assistantImagesDisabled` refuses images. */
   locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'>
+  /** G3: read each changed interface stanza's running config before a proposal card (a guarded, audited read). Off unless the app turns it on. */
+  stanzaReads?: boolean
 }
 
 export class Agent {
@@ -68,7 +70,8 @@ export class Agent {
       emit: (e) => self.ev(e),
       recent: (tabId) => self.recentOf(tabId)
     }
-    this.proposals = new Proposals(this.tools)
+    // The same live getters (term, settings, audit), plus the G3 switch.
+    this.proposals = new Proposals(Object.assign(Object.create(this.tools) as DeviceToolsDeps, { stanzaReads: !!d.stanzaReads }))
   }
 
   private privacyFor(tab: TermTab): NetworkPrivacy {
@@ -152,7 +155,7 @@ export class Agent {
 
   /** One run on a tab (a model run, or a clicked suggestion): the per-tab lock, cancellation and cleanup. */
   private begin(tabId: string, body: (runId: string, signal: AbortSignal) => Promise<void>): { runId: string } {
-    if (this.runByTab.has(tabId)) throw new Error('The assistant is already working on this session')
+    if (this.runByTab.has(tabId)) throw new Error('Aira is already working on this session')
     const runId = randomUUID()
     const ctrl = new AbortController()
     this.runs.set(runId, ctrl)
@@ -173,7 +176,7 @@ export class Agent {
   runSuggestion(suggestionId: string): { runId: string } {
     const peek = this.suggestions.peek(suggestionId)
     if (!peek) throw new Error('This suggestion is no longer available. Ask again.')
-    if (this.runByTab.has(peek.tabId)) throw new Error('The assistant is already working on this session')
+    if (this.runByTab.has(peek.tabId)) throw new Error('Aira is already working on this session')
     const s = this.suggestions.take(suggestionId)
     if (!s) throw new Error('This suggestion is no longer available. Ask again.')
     const tab = this.d.term.get(s.tabId)

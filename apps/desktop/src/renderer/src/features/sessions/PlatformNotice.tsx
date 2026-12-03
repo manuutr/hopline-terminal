@@ -18,7 +18,7 @@ export function PlatformNotice({ tab }: { tab: Pick<Tab, 'tabId' | 'sessionId' |
   return (
     <div role="status" className="flex items-center gap-2 border-t border-warn/25 bg-warn-soft px-3 py-1.5 text-xs text-warn">
       <ShieldOff className="size-3.5 shrink-0" />
-      <span className="min-w-0 flex-1">Platform unknown — AI commands blocked</span>
+      <span className="min-w-0 flex-1">Platform unknown — Aira can’t run commands</span>
       <button className="shrink-0 font-medium underline-offset-2 hover:underline" onClick={() => openSetPlatform(tab.sessionId)}>
         Set platform
       </button>

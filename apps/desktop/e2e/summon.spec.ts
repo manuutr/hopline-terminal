@@ -26,9 +26,9 @@ test('summon: shortcut, chips, answer in place, Insert without running, Esc, sam
 
   // Opens with the shortcut, over the pane, with the input focused.
   await page.keyboard.press(`${MOD}+L`)
-  const bar = page.getByRole('region', { name: 'Ask Netaira' })
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
   await expect(bar).toBeVisible()
-  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Aira' })
   await expect(input).toBeFocused()
   await expect(input).toHaveAttribute('placeholder', 'Ask about core-sw1…')
   // The edge ring listens on the focused pane; it never takes a pointer event.
@@ -87,7 +87,7 @@ test('summon: shortcut, chips, answer in place, Insert without running, Esc, sam
 
 test('summon: without a model, Connect a model opens the setup, with a tab and without', async ({ hop }) => {
   const { page } = hop
-  const bar = page.getByRole('region', { name: 'Ask Netaira' })
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
   const setup = page.getByRole('form', { name: 'Connect a model' })
 
   // No tab: the workspace chat's setup.
@@ -115,9 +115,9 @@ test('summon: without a tab it answers general questions; a click elsewhere clos
   const { page } = hop
   await useModel(hop)
   await page.keyboard.press(`${MOD}+L`)
-  const bar = page.getByRole('region', { name: 'Ask Netaira' })
-  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
-  await expect(input).toHaveAttribute('placeholder', 'Ask Netaira…')
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Aira' })
+  await expect(input).toHaveAttribute('placeholder', 'Ask Aira…')
   await expect(bar.getByRole('list', { name: 'Context' })).toHaveCount(0)
   await page.mouse.click(5, 300)
   await expect(input).toBeHidden()
@@ -127,14 +127,14 @@ test('summon: opens from the palette and the AI menu; Run keeps the keyboard in 
   const { page } = hop
   await useModel(hop)
   await hop.connect('core-sw1')
-  const bar = page.getByRole('region', { name: 'Ask Netaira' })
-  const input = bar.getByRole('textbox', { name: 'Ask Netaira' })
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Aira' })
 
   // The palette: the question goes to the bar, never to the device.
   await page.keyboard.press(`${MOD}+K`)
   const palette = page.getByRole('combobox', { name: 'Command palette' })
-  await palette.fill('>Ask Netaira')
-  await expect(page.getByRole('option', { name: /^Ask Netaira/ }).first()).toBeVisible()
+  await palette.fill('>Ask Aira')
+  await expect(page.getByRole('option', { name: /^Ask Aira/ }).first()).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(input).toBeFocused()
 
@@ -157,7 +157,7 @@ test('summon: opens from the palette and the AI menu; Run keeps the keyboard in 
 
   // The AI menu (Windows and Linux draw it in the window).
   if (process.platform !== 'darwin') {
-    await page.locator('[data-menubar]').getByRole('menuitem', { name: 'AI', exact: true }).click()
+    await page.locator('[data-menubar]').getByRole('menuitem', { name: 'Aira', exact: true }).click()
     await page.locator('[data-menu-content] [data-command="ai.summon"]').click()
     await expect(input).toBeFocused()
     await page.keyboard.press('Escape')

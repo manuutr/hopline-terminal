@@ -119,7 +119,7 @@ export function DesignPreview(): React.JSX.Element {
             <Button>Secondary</Button>
             <Button variant="ghost">Ghost</Button>
             <Button variant="ok"><Check />Approve</Button>
-            <Button variant="danger"><X />Reject</Button>
+            <Button variant="secondary"><X />Reject</Button>
             <Button size="sm">Small</Button>
             <Tooltip label="New tab" shortcut="Mod+T">
               <Button variant="ghost" size="icon" aria-label="New tab"><Terminal /></Button>
@@ -128,7 +128,7 @@ export function DesignPreview(): React.JSX.Element {
           </div>
           <div data-preview="disabled" className="flex flex-wrap items-center gap-2">
             <Button variant="primary" disabled>Add session</Button>
-            <Button variant="danger" disabled>Reject</Button>
+            <Button variant="secondary" disabled>Reject</Button>
             <Button variant="danger-solid" disabled>Run disruptive</Button>
             <Button variant="ok" disabled>Approve</Button>
             <Button variant="ghost" disabled>Ghost</Button>

@@ -69,11 +69,31 @@ test('auto-detect: Junos over its own SSH identification and version command', a
   })
 })
 
+test('G6: a quick connect takes the device hostname; the address stays in the tooltip; Save as offers the hostname', async ({ hop }) => {
+  const { page } = hop
+  await withSim('junos', async (port) => {
+    await quick(hop, port, />\s*$/)
+    const host = /(?:\w+@)?([\w.-]+)>\s*$/.exec(await hop.termText())![1]!
+    const row = page.getByRole('tab', { selected: true })
+    await expect(row).toHaveAccessibleName(host)
+    await expect(row).toHaveAttribute('aria-description', new RegExp(`quick connect to admin@127\\.0\\.0\\.1:${port}`))
+    await expect(page.locator('[data-strip-session]')).toHaveText(host)
+    await row.click({ button: 'right' })
+    await expect(page.getByRole('menuitem', { name: `Save as ${host}…` })).toBeVisible()
+    await page.keyboard.press('Escape')
+  })
+})
+
+test('G6: a quick connect to a saved host and port shows the saved name', async ({ hop }) => {
+  await quick(hop, hop.sims.ios.port, /core-sw1#/)
+  await expect(hop.page.getByRole('tab', { selected: true })).toHaveAccessibleName('core-sw1')
+})
+
 test('auto-detect: an unmodelled device stays unknown and the AI is blocked on it', async ({ hop }) => {
   const { page } = hop
   await withSim('routeros', async (port) => {
     await quick(hop, port, /\] >\s*$/)
-    const notice = page.getByRole('button', { name: /Platform unknown — AI commands blocked · Set platform/ })
+    const notice = page.getByRole('button', { name: /Platform unknown — Aira can’t run commands · Set platform/ })
     await expect(notice).toBeVisible({ timeout: 20_000 })
     await expect(page.locator('[data-glyph="unknown"]').first()).toBeVisible()
     // No autocomplete on an unknown platform.

@@ -16,6 +16,14 @@ interface OnboardingStore {
   dismiss: () => void
   /** Show the checklist again (palette, Settings), open. */
   reopen: () => void
+  /**
+   * Step 3, "Meet Aira", waits beside the new terminal: the first connection ended the steps under
+   * the launcher before Aira was introduced. Per window and not stored: it never comes back later.
+   */
+  meetAira: boolean
+  setMeetAira: (on: boolean) => void
+  /** The launcher's first-run steps are on Meet Aira (step 3). Per window, never stored. */
+  airaStep: boolean
 }
 
 /** Write through to main; the store is the truth for this window. */
@@ -25,6 +33,9 @@ export const useOnboarding = create<OnboardingStore>((set, get) => ({
   state: ONBOARDING_DEFAULT,
   loaded: false,
   expanded: false,
+  meetAira: false,
+  airaStep: false,
+  setMeetAira: (on) => set({ meetAira: on }),
   load: async () => {
     const state = await window.netaira.ux.onboarding.get()
     set({ state, loaded: true })
@@ -32,7 +43,8 @@ export const useOnboarding = create<OnboardingStore>((set, get) => ({
   finishSteps: () => {
     if (get().state.stepsDone) return
     const state = { ...get().state, stepsDone: true }
-    set({ state })
+    // One flow (F13): the first-run steps hand off to the checklist, which arrives open.
+    set({ state, expanded: !state.checklistDismissed })
     persist(state)
   },
   mark: (item) => {
@@ -78,6 +90,8 @@ export function wireOnboarding(): void {
     if (s.paletteOpen && !prev.paletteOpen) o.mark('palette')
     if (s.tabs !== prev.tabs && s.tabs.some((t) => t.state === 'connected' && prev.tabs.find((p) => p.tabId === t.tabId)?.state !== 'connected')) {
       o.mark('connect')
+      // Connected from the first-run steps: the last step, meeting Aira, follows beside the terminal.
+      if (o.loaded && !o.state.stepsDone) o.setMeetAira(true)
       o.finishSteps()
     }
   })

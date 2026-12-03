@@ -6,7 +6,7 @@ import { Badge, Button, Dialog, Input, Label } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { askConfirm } from '../../lib/confirm'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { openBackups } from '../backups/store'
 import { openImport, refreshNetBoxSource, resyncNetBox, useImport } from '../import/store'
 import { errorText, Row, Section, Toggle } from './parts'
@@ -124,7 +124,7 @@ function NetBoxRow(): React.JSX.Element {
   }
   if (!nb)
     return (
-      <Row k="netbox" label="NetBox / Nautobot" hint="Pull devices from your source of truth, then re-sync whenever it changes.">
+      <Row k="netbox" label="NetBox / Nautobot" hint="Import devices, then re-sync when they change.">
         <Button onClick={() => openImport({ source: 'netbox' })}>
           <Network /> Connect…
         </Button>
@@ -280,7 +280,7 @@ function ImportPassphraseDialog({ file, onClose }: { file: ImportFile | null; on
       description={file ? `${file.file} · exported ${fmtWhen(file.createdAt)}` : ''}
       footer={
         <>
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!pass || busy} onClick={() => void open()}>
@@ -352,7 +352,7 @@ export function ImportReviewDialog(): React.JSX.Element {
       className="w-[min(600px,94vw)]"
       footer={
         <>
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
           <Button variant={mode === 'replace' ? 'danger' : 'primary'} disabled={busy} onClick={() => void apply()}>

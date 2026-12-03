@@ -22,6 +22,7 @@ import { ConfirmHost } from '../../lib/confirm'
 import { dispatchKey, useKeymap } from '../../lib/actions'
 import { useUi } from '../../store'
 import { cn } from '../../design'
+import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
 import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
@@ -65,6 +66,7 @@ export function AppShell(): React.JSX.Element {
   const { sidebarOpen, aiOpen } = useUi()
   const left = useRef<PanelImperativeHandle | null>(null)
   const right = useRef<PanelImperativeHandle | null>(null)
+  const avoidToasts = useToastObstacle<HTMLElement>()
   const group = useRef<GroupImperativeHandle | null>(null)
   useScreenReaderOffer()
 
@@ -239,7 +241,8 @@ export function AppShell(): React.JSX.Element {
             }
           }}
         >
-          <aside role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock panel-card h-full bg-surface" inert={!(aiOpen || shownAi)}>
+          {/* Toasts stay off Aira's panel (her composer and card actions): they sit beside it (lib/toast-avoid). */}
+          <aside ref={avoidToasts} role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock panel-card h-full bg-surface" inert={!(aiOpen || shownAi)}>
             <AiPanel />
           </aside>
         </Panel>

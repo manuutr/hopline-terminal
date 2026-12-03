@@ -28,7 +28,7 @@ async function tapAlt(page: Page): Promise<void> {
 test('menu bar: inline at 1440 px, the ≡ button when narrow, roles for assistive technology', async ({ hop }) => {
   const { app, page } = hop
   await expect(bar(page)).toHaveAttribute('role', 'menubar')
-  for (const name of ['File', 'Edit', 'View', 'Session', 'AI', 'Window', 'Help']) await expect(bar(page).getByRole('menuitem', { name, exact: true })).toBeVisible()
+  for (const name of ['File', 'Edit', 'View', 'Session', 'Aira', 'Window', 'Help']) await expect(bar(page).getByRole('menuitem', { name, exact: true })).toBeVisible()
   // Every trigger is out of the drag region (a click would move the window otherwise).
   expect(await bar(page).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))).toBe('no-drag')
   await sizeWindow(app, page, 1100, 700)
@@ -84,7 +84,7 @@ test('menu bar: a command runs through the same gate as its key; disabled items 
   await openTop(page, 'View')
   await expect(cmd(page, 'palette.open')).toContainText(/Ctrl\+Shift\+K|⌘K/)
   await cmd(page, 'palette.open').click()
-  await expect(page.getByRole('dialog').getByPlaceholder(/Connect to a session/)).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Command palette' })).toBeVisible()
   await page.keyboard.press('Escape')
   // With a tab, they are enabled; Session › Duplicate tab opens a second tab of the session.
   await hop.connect('core-sw1')
@@ -108,6 +108,11 @@ test('menu bar: the read-only checkbox follows the setting and toggles it; a mod
   await expect(item).toHaveAttribute('role', 'menuitemcheckbox')
   await expect(item).toHaveAttribute('aria-checked', 'true')
   await item.click()
+  // Loosening asks first, at the status bar's switch (G10): the menu is not a quieter route.
+  const ask = page.getByTestId('read-only-confirm')
+  await expect(ask).toBeVisible()
+  expect(await readOnly()).toBe(true)
+  await ask.getByRole('button', { name: 'Allow changes' }).click()
   await expect.poll(readOnly).toBe(false)
   await openTop(page, 'Session')
   await expect(cmd(page, 'ai.readOnly')).toHaveAttribute('aria-checked', 'false')
@@ -208,10 +213,9 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await tabs.nth(0).click({ button: 'right' })
   for (const name of ['Rename…', 'Duplicate', 'Reconnect', 'Close others', 'Close tabs below', 'Close tab']) await expect(page.getByRole('menu').getByRole('menuitem', { name, exact: true })).toBeVisible()
   await page.getByRole('menu').getByRole('menuitem', { name: 'Close tabs below', exact: true }).click()
-  // One question for both live sessions, not one per tab.
-  const ask = page.getByRole('dialog', { name: 'Close 2 tabs?' })
-  await ask.getByRole('button', { name: 'Close tabs' }).click()
+  // Both sessions are idle: they close without a question, and one toast offers both back (F12).
   await expect(tabs).toHaveCount(1)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed 2 tabs' })).toBeVisible()
   // Rename: the tab shows the new name.
   await tabs.nth(0).click({ button: 'right' })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Rename…', exact: true }).click()

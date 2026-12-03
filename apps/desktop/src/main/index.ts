@@ -769,6 +769,8 @@ if (primary) void app.whenReady().then(async () => {
     audit,
     provider: () => ai.provider(),
     locks: () => policy.locks,
+    // G3: a proposal card shows its stanza's running config, read first (agent/proposals.ts readStanzas).
+    stanzaReads: true,
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)
@@ -823,7 +825,7 @@ if (primary) void app.whenReady().then(async () => {
   registerProductivityIpc({ ...keymapHandlers(productivity), ...snippetHandlers(productivity, snippets, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)), ...multiHandlers(multi) })
   registerBlocksIpc({ term, audit, settings, owns: (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents) })
   // Live neighbours and change checks of the open tab (read-only, through the guard, kept in memory).
-  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
+  registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices, host: term }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
   // Watch a show command (read-only, through the guard; a background connection unless asked otherwise).
   watch = new WatchService({ host: term, runner, emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('watch:event', ev) })
   registerAll(watchHandlers(watch, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))

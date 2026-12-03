@@ -77,7 +77,7 @@ export function ModemStrip({ tabId }: { tabId: string }): React.JSX.Element | nu
   return (
     <div data-modem-strip role="status" aria-label={label} className="absolute inset-x-0 top-7 z-10 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface px-3 text-2xs text-fg-muted">
       <Dir aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
-      <span className="shrink-0 font-mono uppercase text-fg-subtle">{name}</span>
+      <span className="shrink-0 font-medium uppercase tracking-[0.02em] text-fg-subtle">{name}</span>
       <span className="min-w-0 truncate text-fg" title={it.localName}>
         {it.localName}
       </span>

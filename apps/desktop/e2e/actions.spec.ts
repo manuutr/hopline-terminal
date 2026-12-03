@@ -50,6 +50,8 @@ test('keymap editor: reserved keys and conflicts are refused, a new key works an
   await expect(sheet).toBeVisible()
   await sheet.getByLabel('Filter shortcuts').fill('split right')
   await expect(sheet.getByTestId('shortcut-sheet')).toContainText(keyLabel('Ctrl+Alt+K'))
+  // The user's own binding is marked as theirs (G13).
+  await expect(sheet.locator('[data-action="pane.splitRight"][data-custom]')).toContainText('yours')
   await page.keyboard.press('Escape')
 
   // Kept in main: a reload brings it back.
@@ -62,6 +64,38 @@ test('keymap editor: reserved keys and conflicts are refused, a new key works an
   await row.getByRole('button', { name: 'Restore default for Split right' }).click()
   await expect(row).toContainText(keyLabel('Mod+D'))
   await expect(row).not.toContainText('changed')
+})
+
+test('cheat sheet: ? opens it outside the terminal and fields, never in them; grouped by task, searchable, with an empty state', async ({ hop }) => {
+  const { page } = hop
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  // In a text field, ? is a character.
+  const search = page.locator('[data-launcher] input')
+  await search.focus()
+  await page.keyboard.type('?')
+  await expect(search).toHaveValue('?')
+  await expect(sheet).toHaveCount(0)
+  await search.fill('')
+  // Nowhere to type: ? opens the sheet.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('?')
+  await expect(sheet).toBeVisible()
+  const groups = sheet.locator('[data-sheet-group]')
+  await expect(groups.first()).toHaveAttribute('data-sheet-group', 'Sessions')
+  for (const g of ['Sessions', 'Terminal', 'Aira', 'Panels', 'Window']) await expect(sheet.locator(`[data-sheet-group="${g}"]`)).toHaveCount(1)
+  await expect(sheet.locator('[data-sheet-group="Aira"]')).toContainText('Ask Aira')
+  await expect(sheet.locator('[data-action="view.zoomOut"]')).toContainText('device’s undo')
+  await sheet.getByLabel('Filter shortcuts').fill('qqqzzz')
+  await expect(sheet).toContainText('No shortcut for “qqqzzz”.')
+  await sheet.getByRole('button', { name: 'Clear search' }).click()
+  await expect(sheet.getByLabel('Filter shortcuts')).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  // In the terminal, ? is the device's context help and never opens the sheet.
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ?')
+  await expect.poll(hop.termText).toMatch(/show \?|clock|version/)
+  await expect(sheet).toHaveCount(0)
 })
 
 test('palette prefixes: > commands, @ sessions, # groups drill down, ? help', async ({ hop }) => {

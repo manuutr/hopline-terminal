@@ -42,11 +42,12 @@ test('quick connect from the palette reaches the simulator, then "Save as sessio
   const { page } = hop
   const target = `admin@127.0.0.1:${hop.sims.ios.port}`
   await page.keyboard.press(`${MOD}+K`)
-  await page.getByPlaceholder(/Connect to a session/).fill(target)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill(target)
   await expect(page.getByRole('option', { name: new RegExp(`Connect to.*${target.replace(/\./g, '\\.')}`) })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')
   await login(hop)
-  const tab = page.getByRole('tab', { name: target })
+  // G6: the address is the saved core-sw1's, so the quick tab shows that name (the address is in its tooltip).
+  const tab = page.getByRole('tab', { name: 'core-sw1' })
   await expect(tab).toHaveAttribute('data-quick', 'true')
   // Not in the tree, not in the database.
   await expect(item(page, target)).toHaveCount(0)
@@ -176,9 +177,9 @@ test('favorites pin to the top and survive a reload; color shows on the tab', as
   expect(await byName(page, 'dist-eos1')).toMatchObject({ favorite: true, color: 'purple' })
   await hop.connect('dist-eos1')
   await expect(page.getByRole('tab', { name: 'dist-eos1' })).toHaveAttribute('data-color', 'purple')
-  // Connecting records it in Recent (stamped by main).
-  await expect(tree(page).getByRole('treeitem', { name: 'Recent' })).toBeVisible()
+  // Connecting stamps it (main); Recent leaves it out, since Favorites pins it and it is open (G14).
   await expect.poll(async () => (await byName(page, 'dist-eos1')).lastConnectedAt).toBeGreaterThan(0)
+  await expect(tree(page).locator('[data-row-key="recent:s:' + (await byName(page, 'dist-eos1')).id + '"]')).toHaveCount(0)
   await shot(page, 'favorites-recent')
 })
 
