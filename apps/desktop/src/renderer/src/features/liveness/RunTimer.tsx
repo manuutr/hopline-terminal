@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Tooltip } from '../../design'
+import { cn, Tooltip } from '../../design'
 import { clock, elapsed } from '../../lib/time'
 import { airaActivityText, airaVerb, type AiraActivity } from '../ai/aira-state'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
@@ -68,9 +68,9 @@ export function AgentAtWheel({ activity }: { activity: AiraActivity }): React.JS
   return (
     <Tooltip label={text} side="bottom">
       {/* Keyed by phase: a new phase cross-fades in (opacity only, so the same under reduced motion). */}
-      <span key={activity.phase} data-agent-wheel="" data-aira-on={activity.phase} className="hop-xfade-in inline-flex min-w-0 items-center gap-1">
-        <span className="shrink-0 text-accent">{command ? airaVerb(activity) : text}</span>
-        {command && <span className="min-w-0 max-w-[32ch] truncate font-mono text-fg-muted">{command}</span>}
+      <span key={activity.phase} data-agent-wheel="" data-aira-on={activity.phase} role="status" className="hop-xfade-in flex min-w-0 flex-1 items-center gap-1">
+        <span className={cn('text-accent', command ? 'shrink-0' : 'min-w-0 truncate')}>{command ? airaVerb(activity) : text}</span>
+        {command && <span className="min-w-0 truncate font-mono text-fg-muted">{command}</span>}
       </span>
     </Tooltip>
   )

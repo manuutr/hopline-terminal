@@ -129,24 +129,29 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     </> : <>
       {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
           is cut at its end, the full name in the tooltip. */}
-      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted">{session.protocol}</span>}
+      {/* A narrow pane keeps what matters (second pass): the protocol pill goes first, the name keeps
+          a readable stub (never "c…"), and the status slot gives way before either. */}
+      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted @max-[420px]/strip:hidden">{session.protocol}</span>}
       {/* A quick connect shows the name its tab took (the device's hostname, G6); the address stays in the tooltip. */}
-      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}><span data-strip-session className="flex h-5 min-w-0 max-w-[40%] shrink items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.ephemeral ? tab.title : session.name}</span></span></Tooltip>}
+      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}><span data-strip-session className="flex h-5 min-w-14 max-w-[40%] shrink-0 items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.ephemeral ? tab.title : session.name}</span></span></Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
         <Button size="sm" variant="ghost" onClick={() => window.netaira.term.cancelPaste(tab.tabId)}>Stop paste {focused && <Kbd keys="Escape" />}</Button>
-      </> : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
-      <span className="ml-auto flex min-w-0 items-center gap-3">
+      </> : aira ? (
+        // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
+        <AgentAtWheel activity={aira} />
+      ) : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
+      <span className="ml-auto flex shrink-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
           <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">
-            <button type="button" data-wide-output className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
-              {wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'}
+            <button type="button" data-wide-output aria-label={wide.wrapped ? 'Fit columns' : wide.cols + ' columns · Wrap'} className="shrink-0 rounded px-1.5 py-0.5 tabular-nums text-fg-muted hover:bg-hover hover:text-fg" aria-pressed={!wide.wrapped} onClick={wide.toggle}>
+              {wide.wrapped ? 'Fit columns' : <><span className="@max-[520px]/strip:hidden">{wide.cols} columns · </span>Wrap</>}
             </button>
           </Tooltip>
         )}
-        {aira ? <AgentAtWheel activity={aira} /> : <RunTimer tabId={tab.tabId} now={now} />}
+        {!aira && <RunTimer tabId={tab.tabId} now={now} />}
         {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
         {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>
