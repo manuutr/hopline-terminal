@@ -65,15 +65,10 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
       </Button>
       <span className="mr-auto" />
       <Button variant="secondary" onClick={onDone}>Cancel</Button>
-      {/* F02: say why it is disabled. TODO(batch1): the Button's disabledReason prop. */}
-      <Tooltip label="Enter a name" disabled={busy || !!name.trim()}>
-        <span className="inline-flex">
-          <Button variant="primary" data-testid="persona-save" disabled={busy || !name.trim()} aria-describedby={!name.trim() ? 'persona-save-why' : undefined} onClick={() => void submit()}>
-            {editing ? 'Save' : 'Create'} <Kbd keys={isMac ? 'Meta+Enter' : 'Ctrl+Enter'} />
-          </Button>
-        </span>
-      </Tooltip>
-      {!name.trim() && <span id="persona-save-why" className="sr-only">Enter a name</span>}
+      {/* F02: say why it is disabled. */}
+      <Button variant="primary" data-testid="persona-save" disabled={busy || !name.trim()} disabledReason={!busy && !name.trim() ? 'Enter a name' : ''} onClick={() => void submit()}>
+        {editing ? 'Save' : 'Create'} <Kbd keys={isMac ? 'Meta+Enter' : 'Ctrl+Enter'} />
+      </Button>
     </>
   )
 

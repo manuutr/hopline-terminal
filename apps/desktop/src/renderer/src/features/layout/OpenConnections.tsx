@@ -110,7 +110,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         }
       }}
       className={cn(
-        // A new connection slides and fades in (mount only; nothing loops). TODO(batch1): a list-enter token.
+        // A new connection slides 4 px and fades in on mount (useListMotion, on the --dur-base and --ease-out-quint tokens).
         'group relative flex h-7 w-full shrink-0 cursor-default select-none items-center gap-2 rounded-md pl-3 pr-1 text-sm transition-colors duration-[var(--dur-fast)]',
         active ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
         dragging && 'opacity-50'

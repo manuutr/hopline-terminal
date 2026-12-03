@@ -119,7 +119,7 @@ export function ReadOnlyConfirm({
         // A click on the control itself toggles it closed (not dismiss, then reopen).
         onInteractOutside={(e) => anchor.current?.contains(e.target as Node) && e.preventDefault()}
       >
-        {/* TODO(batch1): text-base semibold is the dialog-title step until the type tokens land. */}
+        {/* A popover title: sm semibold (dialogs take base; tokens.css, "Type"). */}
         <h2 id="read-only-confirm-title" className="text-sm font-semibold text-fg">
           {READ_ONLY_COPY.title}
         </h2>

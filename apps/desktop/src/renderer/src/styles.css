@@ -237,8 +237,9 @@
   height: var(--history-height, 0);
   backdrop-filter: saturate(.55);
 }
+/* The restored-history chip takes its own full row (review F25), over xterm's inline decoration width. */
 .xterm .xterm-decoration.history-chip {
-  width: max-content !important;
+  width: 100% !important;
   max-width: 100%;
   pointer-events: auto;
   overflow: hidden;

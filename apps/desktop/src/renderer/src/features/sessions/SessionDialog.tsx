@@ -2,8 +2,8 @@ import { useFieldLabel } from '../../design/useFieldLabel'
 import { useEffect, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
 import { SERIAL_DEFAULTS, SESSION_COLORS, type SerialPortInfo, type SerialSettings, type SessionInput } from '@shared/types'
-import { Button, cn, Dialog, Input, Label, Select, Toggle, Tooltip } from '../../design'
-import { Disclosure } from '../../lib/disclosure'
+import { Button, cn, Dialog, Input, Label, Select, Toggle, Tooltip, Checkbox } from '../../design'
+import { Disclosure } from '../../design/Disclosure'
 import { SelectMenu } from '../../design/SelectMenu'
 import { platformGroups } from '../../lib/platforms'
 import { COLOR_CLASS } from './colors'
@@ -137,7 +137,7 @@ export function SessionDialog(): React.JSX.Element {
   }
 
   const valid = form.host.trim() && (isSerial || (form.port > 0 && form.port < 65536))
-  // F02: the disabled primary says why. TODO(batch1): Button disabledReason.
+  // F02: the disabled primary says why (the Button's disabledReason).
   const why = saving ? undefined : !form.host.trim() ? (isSerial ? 'Pick a serial port' : 'Enter a host') : !valid ? 'Enter a port from 1 to 65535' : undefined
   const setHost = (host: string) => setForm((f) => ({ ...f, host, ...(nameTouched ? {} : { name: host }) }))
 
@@ -151,13 +151,9 @@ export function SessionDialog(): React.JSX.Element {
           <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
-          <Tooltip label={why ?? ''} disabled={!why}>
-            <span className="inline-flex">
-              <Button variant="primary" disabled={!valid || saving} aria-description={why} onClick={() => void save()}>
-                {form.id ? 'Save' : 'Add session'}
-              </Button>
-            </span>
-          </Tooltip>
+          <Button variant="primary" disabled={!valid || saving} disabledReason={why ?? ''} onClick={() => void save()}>
+            {form.id ? 'Save' : 'Add session'}
+          </Button>
         </>
       }
     >
@@ -354,7 +350,7 @@ export function SessionDialog(): React.JSX.Element {
           onOpenChange={setAdvanced}
           summary="Advanced"
           summaryClassName="text-sm text-fg-muted"
-          contentClassName="-mx-1 px-1"
+          bodyClassName="-mx-1 px-1"
         >
           <div className="grid grid-cols-6 gap-3 pb-1 pt-2">
         <Field label="Tags" className="col-span-3">
@@ -411,14 +407,15 @@ export function SessionDialog(): React.JSX.Element {
                 ['legacyAlgorithms', 'Allow legacy algorithms', 'For old IOS images: group1 key exchange, ssh-dss, CBC ciphers.']
               ] as const
             ).map(([k, label, hint]) => (
-              // TODO(batch1): the design Checkbox; the switch is the nearest control today.
-              <div key={k} className="col-span-6 flex items-start justify-between gap-3">
-                <span className="text-sm text-fg">
-                  {label}
-                  <span className="block text-xs text-fg-subtle">{hint}</span>
-                </span>
-                <Toggle label={label} checked={k === 'legacyAlgorithms' ? ssh.legacyAlgorithms !== false : !!ssh[k]} onChange={(v) => upSsh(k, v)} />
-              </div>
+              // Options you tick in a form are checkboxes (switches are for settings that apply at once).
+              <Checkbox
+                key={k}
+                className="col-span-6"
+                label={label}
+                description={hint}
+                checked={k === 'legacyAlgorithms' ? ssh.legacyAlgorithms !== false : !!ssh[k]}
+                onChange={(e) => upSsh(k, e.target.checked)}
+              />
             ))}
             <ForwardsEditor strict={fwdStrict} value={ssh.forwards ?? []} onChange={(v) => upSsh('forwards', v.length ? v : undefined)} />
           </div>

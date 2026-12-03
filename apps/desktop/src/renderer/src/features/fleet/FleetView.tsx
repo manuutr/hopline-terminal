@@ -388,15 +388,13 @@ function ScopeStep(): React.JSX.Element {
           </div>
         )}
         <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-          {/* F02: a disabled start says why. TODO(batch1): Button disabledReason. */}
-          <Tooltip label={startBlocker ?? ''} disabled={!startBlocker}>
-          <span className="inline-flex">
+          {/* F02: a disabled start says why. */}
           <Button
             ref={startRef}
             variant="primary"
             onClick={go}
             disabled={!canStart}
-            aria-describedby={startBlocker ? 'fleet-start-why' : undefined}
+            disabledReason={startBlocker ?? ''}
             onKeyDown={(e) => {
               // A held Enter (the one that sent the @ai line) must not start the run: one fresh press does.
               if (e.key === 'Enter' && e.repeat) e.preventDefault()
@@ -406,9 +404,6 @@ function ScopeStep(): React.JSX.Element {
             Investigate {included.length ? `${included.length} device${included.length === 1 ? '' : 's'}` : ''}
             {preview && <Kbd keys="Mod+Enter" className="ml-1" />}
           </Button>
-          </span>
-          </Tooltip>
-          {startBlocker && <span id="fleet-start-why" className="sr-only">{startBlocker}</span>}
         </div>
       </div>
     </div>

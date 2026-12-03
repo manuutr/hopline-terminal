@@ -176,3 +176,13 @@ describe('buttons (VISUAL-DIRECTION.md, "Hover and press")', () => {
     expect(button).toMatch(/<Tooltip label=\{disabledReason\}/)
   })
 })
+
+describe('one of each', () => {
+  it('no batch markers are left: the tokens and props they waited for exist', () => {
+    const left = files(src).filter((f) => /TODO\(batch\d\)/.test(readFileSync(f, 'utf8'))).map((f) => relative(src, f))
+    expect(left).toEqual([])
+  })
+  it('there is one Disclosure: lib/disclosure re-exports design/Disclosure', () => {
+    expect(readFileSync(join(src, 'lib/disclosure.tsx'), 'utf8')).toMatch(/export \{ Disclosure \} from '\.\.\/design\/Disclosure'/)
+  })
+})

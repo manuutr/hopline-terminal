@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { PAGE_SIZE, type PacketView } from '@shared/packets'
 import { Button, cn, Input, Tooltip } from '../../design'
-import { Disclosure } from '../../lib/disclosure'
+import { Disclosure } from '../../design/Disclosure'
 import { inspect, packetTask, usePackets } from './store'
 
 function ProtocolDetails({ id, frame }: { id: string; frame: number }) {

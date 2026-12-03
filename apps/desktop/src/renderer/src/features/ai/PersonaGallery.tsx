@@ -368,8 +368,8 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
       <header className="flex items-center gap-3.5">
         <PersonaAvatar avatar={t.avatar} size={56} />
         <div className="min-w-0">
-          {/* F06: off the 18 px step the type scale does not have. TODO(batch1): text-title (17 px) once it lands. */}
-          <h3 data-testid="persona-gallery-name" className="truncate text-base font-semibold leading-tight text-fg">{t.name}</h3>
+          {/* F06: the page-heading step (text-title, 17/22 semibold), not an off-scale 18 px. */}
+          <h3 data-testid="persona-gallery-name" className="truncate text-title text-fg">{t.name}</h3>
           <p className="mt-0.5 text-xs text-fg-muted">{categoryLabel(t.category)} · Built in</p>
         </div>
       </header>

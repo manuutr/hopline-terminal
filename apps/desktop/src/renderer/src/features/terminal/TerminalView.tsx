@@ -577,9 +577,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             // on), so it never covers device output beside it.
             const decoration = term.registerDecoration({ marker, layer: 'top', width: term.cols })
             decoration?.onRender((chip) => {
-              chip.classList.add('history-chip')
-              // TODO(batch1): move to the .history-chip rule (styles.css), which sets max-content.
-              chip.style.setProperty('width', '100%', 'important')
+              chip.classList.add('history-chip') // full width: the .history-chip rule (styles.css)
               chip.textContent = 'Restored · ' + when
               chip.title = fmtWhen(saved.savedAt, { seconds: true, cap: true })
             })

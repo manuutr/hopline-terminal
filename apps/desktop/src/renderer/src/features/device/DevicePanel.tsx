@@ -358,13 +358,14 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
         </Select>
       </label>
       <div className="flex flex-wrap gap-2">
-        {/* Review F02: a disabled start says why. TODO(batch1): Button disabledReason. */}
-        <Tooltip label={canStart ? 'Runs on a second connection, so your terminal stays quiet' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>
-          <span className="inline-flex">
-            <Button type="submit" variant="primary" size="sm" disabled={!canStart} aria-describedby={canStart ? undefined : 'watch-start-why'}>Start watching</Button>
-          </span>
-        </Tooltip>
-        {!canStart && <span id="watch-start-why" className="sr-only">{busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}</span>}
+        {/* Review F02: a disabled start says why; enabled, the tooltip says where it runs. */}
+        {canStart ? (
+          <Tooltip label="Runs on a second connection, so your terminal stays quiet">
+            <Button type="submit" variant="primary" size="sm">Start watching</Button>
+          </Tooltip>
+        ) : (
+          <Button type="submit" variant="primary" size="sm" disabled disabledReason={busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>Start watching</Button>
+        )}
         {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
       <Status tabId={tabId} />

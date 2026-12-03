@@ -96,8 +96,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
   // State text cross-fades as it changes (connecting → connected → lost): keyed, so each new text
-  // fades in. Opacity only, never inside the xterm canvas. TODO(batch1): a shared crossfade token.
-  const fadeIn = 'animate-fade-in'
+  // fades in with the shared cross-fade (.hop-xfade-in, design/motion CrossFade): opacity only, so it
+  // is the same under reduced motion, and never inside the xterm canvas.
+  const fadeIn = 'hop-xfade-in'
   return <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     <StatusDot state={tab.state} />
     {lost ? <>

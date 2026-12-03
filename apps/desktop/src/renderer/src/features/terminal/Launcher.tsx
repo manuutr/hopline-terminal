@@ -64,8 +64,7 @@ export function Launcher({
           <div className="mb-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <SquareTerminal aria-hidden className="size-5 shrink-0 text-accent" />
-              {/* TODO(batch1): text-title (17/22, page headings only); text-base is the nearest existing step. */}
-              <h2 className="mr-auto text-base font-semibold text-fg">Connect to a session</h2>
+              <h2 className="mr-auto text-title text-fg">Connect to a session</h2>
               <Button size="sm" variant="secondary" onClick={showWorkspaceChat}><MessageSquare />Ask assistant</Button>
               <Button size="sm" variant="ghost" onClick={showOverview}><PanelsTopLeft />Session overview</Button>
             </div>

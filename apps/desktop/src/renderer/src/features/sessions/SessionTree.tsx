@@ -776,8 +776,8 @@ export function SessionTree(): React.JSX.Element {
     }
     const rowCls = cn(
       'group relative flex h-7 w-full cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-left text-sm outline-none',
-      // Review F27: rows take the 2 px inset ring. TODO(batch1): the ring width token.
-      'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring transition-colors duration-[var(--dur-fast)]',
+      // Review F27: rows take the inset focus ring (the --ring-width token, 3 px in high contrast).
+      'focus-visible:shadow-ring-inset transition-colors duration-[var(--dur-fast)]',
       // Selected: the bg-active pill; the twin of the row you are on a quieter step.
       twin ? 'bg-hover text-fg' : isSel ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
       dropHere && drop.zone === 'inside' && (drop.valid ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'ring-1 ring-inset ring-danger/60'),
@@ -877,7 +877,7 @@ export function SessionTree(): React.JSX.Element {
               {...common}
               onClick={(e) => !suppressClick.current && !fromRowActions(e) && selectRow(r, e)}
               onDoubleClick={(e) => !fromRowActions(e) && openSession(s)}
-              // A session arriving in Recent slides and fades in (mount only). TODO(batch1): a list-enter token.
+              // A session arriving in Recent slides and fades in on mount (useListMotion, on the motion tokens).
               className={rowCls}
               style={{ paddingLeft: pad + 14 }}
             >

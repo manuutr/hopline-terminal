@@ -225,8 +225,7 @@ export function StatusBar(): React.JSX.Element {
       <span className="flex-1" />
       {/* Groups with a hairline between them (styles.css .status-group): activity, the live session, views, safety, commands. */}
       <span className="status-groups flex min-w-0 items-center">
-      {/* TODO(batch1): a dedicated scale-in token; pop-in is the nearest existing one. */}
-      <span key={needsYou ? 'needs' : 'quiet'} className={cn('status-group', needsYou && 'animate-pop-in')}><ActivityStatus className={item} /></span>
+      <span key={needsYou ? 'needs' : 'quiet'} className={cn('status-group', needsYou && 'animate-scale-in')}><ActivityStatus className={item} /></span>
       <span className="status-group">
       {focusedTab && <FocusedVitals tab={focusedTab} />}
       {model && (

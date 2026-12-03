@@ -666,14 +666,10 @@ export function MultiDialog(): React.JSX.Element {
               ]}
             />
             <Button variant="secondary" onClick={close}>Cancel</Button>
-            {/* F02: a disabled button says why. TODO(batch1): Button disabledReason. */}
-            <Tooltip label={previewWhy ?? ''} disabled={!previewWhy}>
-              <span className="inline-flex">
-                <Button variant="primary" disabled={busy || !command.trim() || !runnable} aria-description={previewWhy} onClick={() => void doPreview()}>
-                  Preview <Kbd keys="Mod+Enter" className="ml-1" />
-                </Button>
-              </span>
-            </Tooltip>
+            {/* F02: a disabled button says why. */}
+            <Button variant="primary" disabled={busy || !command.trim() || !runnable} disabledReason={previewWhy ?? ''} onClick={() => void doPreview()}>
+              Preview <Kbd keys="Mod+Enter" className="ml-1" />
+            </Button>
           </>
         ) : step === 'preview' ? (
           <>
@@ -688,14 +684,10 @@ export function MultiDialog(): React.JSX.Element {
               <ArrowLeft /> Back
             </Button>
             <Button variant="secondary" onClick={close}>Cancel</Button>
-            <Tooltip label={startWhy ?? ''} disabled={!startWhy}>
-              <span className="inline-flex">
-                {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
-                <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} aria-description={startWhy} onClick={() => void start()}>
-                  <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
-                </Button>
-              </span>
-            </Tooltip>
+            {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
+            <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}>
+              <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
+            </Button>
           </>
         ) : (
           <>

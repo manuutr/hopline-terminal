@@ -439,8 +439,7 @@ export function SettingsDialog(): React.JSX.Element {
           }}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
-            {/* TODO(batch1): text-title (17 px) once Batch 1 adds it; text-base is the largest step today. */}
-            <h2 tabIndex={-1} data-settings-heading className="text-base font-semibold">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
+            <h2 tabIndex={-1} data-settings-heading className="text-title">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
             {tab !== 'credentials' && tab !== 'keyboard' && <Button size="sm" variant="ghost" aria-pressed={tips} onClick={() => setTips(!tips)}><CircleHelp aria-hidden />{tips ? 'Hide tips' : 'Show tips'}</Button>}
           </div>
           {tab === 'keyboard' && (

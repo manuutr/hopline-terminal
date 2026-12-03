@@ -311,8 +311,8 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       className={cn(
         // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
-        // TODO(batch1): radius lg (8) once the radius scale lands.
-        'overflow-hidden rounded-md border bg-raised outline-none focus-visible:ring-1',
+        // A card: radius lg (8), the card step of the radius scale.
+        'overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >
@@ -456,20 +456,15 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
             {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
           </span>
-          {approveBlocked && <span id={`${e.id}-why`} className="sr-only">{approveBlocked}</span>}
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
           <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
             <X /> Reject
           </Button>
-          {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button.
-              F02: the tooltip says why it is disabled. TODO(batch1): pass it as the Button's disabledReason. */}
-          <Tooltip label={approveBlocked ?? ''} disabled={!approveBlocked}>
-            <span className="inline-flex">
-              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'primary'} disabled={busy || !confirmed || !armed || !picked.length} aria-describedby={approveBlocked ? `${e.id}-why` : undefined} onClick={() => void answer(true)}>
-                <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
-              </ArmedButton>
-            </span>
-          </Tooltip>
+          {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
+              passed, so the wrapper never remounts the button when it arms. */}
+          <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'primary'} disabled={busy || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+            <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
+          </ArmedButton>
         </div>
       ) : (
         <ChangePanel e={e} card={card} />
