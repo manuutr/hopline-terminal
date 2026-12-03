@@ -52,9 +52,12 @@ export const LiveStatus = memo(function LiveStatus({
   return (
     <div data-testid={testId} className={cn('flex h-7 min-w-0 items-center gap-2 text-xs text-fg-muted', className)}>
       <LiveDot />
-      {/* Keyed by the verb: each phase fades in over the last one, never a hard swap. */}
-      <span key={verb} role="status" className="min-w-0 truncate animate-fade-in" title={verb}>
-        {verb}
+      {/* The live region stays put (a replaced region is often not announced); the verb inside it
+          is keyed, so each phase fades in over the last one instead of a hard swap. */}
+      <span role="status" className="min-w-0 truncate" title={verb}>
+        <span key={verb} className="animate-fade-in">
+          {verb}
+        </span>
       </span>
       {link && (
         <button

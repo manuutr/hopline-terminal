@@ -47,6 +47,13 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   expect(posts.some((r) => JSON.stringify(r.body).includes('why is bgp to 10.0.0.2 down?'))).toBe(true)
   expect(posts.every((r) => r.headers['authorization'] === `Bearer ${GOOD_KEY}` || r.headers['x-api-key'] === GOOD_KEY || /bad|nocredit/.test(String(r.headers['authorization'])))).toBe(true)
 
+  // New conversation can be undone from its toast (UX audit F16): the answer comes back as it was.
+  const answer = page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await expect(answer).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(answer).toBeVisible()
+
   // First-run card: dismissible, and stays dismissed.
   await page.getByRole('button', { name: 'New conversation' }).click()
   await expect(page.getByTestId('ai-intro')).toBeVisible()

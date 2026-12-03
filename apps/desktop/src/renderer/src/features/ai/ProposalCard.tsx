@@ -411,7 +411,7 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
               )
             })}
           </div>
-          {net && net.kind !== 'rollback-lines' && <div className="pt-1 text-2xs text-fg-subtle">Shown for review. Rolling back uses the {net.label}, which restores the previous configuration exactly.</div>}
+          {net && net.kind !== 'rollback-lines' && <div className="pt-1 text-2xs text-fg-subtle">For review only: the safety net below is what rolls back.</div>}
           {net?.kind === 'rollback-lines' && perLine && picked.length < e.commands.length && <div className="pt-1 text-2xs text-warn">These lines were written for every proposed line; check them before rolling back a partial approval.</div>}
         </Section>
       )}
