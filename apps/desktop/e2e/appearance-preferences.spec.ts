@@ -16,3 +16,14 @@ test('high contrast and reduced motion persist and reach an open terminal', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast')
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')
 })
+
+test('a quiet session stops its caret blinking; typing wakes it', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const caret = page.locator('.terminal-caret').first()
+  await expect(caret).toBeAttached()
+  // Five seconds with nothing typed or printed (caret.ts IDLE_MS).
+  await expect(caret).toHaveAttribute('data-idle', '', { timeout: 9000 })
+  await page.keyboard.press('Space')
+  await expect(caret).not.toHaveAttribute('data-idle', '')
+})

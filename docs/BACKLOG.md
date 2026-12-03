@@ -40,7 +40,7 @@
 - **Liveness and inline AI follow-ups (1.4).** These were deferred from [LIVENESS-AI.md](design/LIVENESS-AI.md):
   - Citations from answers back to terminal lines.
   - The inline `@ai` command card, next-check ghost text, a countdown to verify after a change, and proposals that stream in.
-  - Esc in the terminal and assistant runs. Decided in the UI consistency PR: Esc in the terminal stays the device's (Esc-prefixed word motion, leaving `?` help and pagers, editors on Linux hosts), even while the assistant drives the session, so it never stops a run. **Stop the assistant** (`Mod+.`, rebindable) works from the terminal and everywhere else, the same key as Summon's and the fleet view's Stop. Not done: the "Assistant running …" strip (`liveness/RunTimer.tsx`) could show "`Mod+.` to stop".
+  - Esc in the terminal and assistant runs. Decided in the UI consistency PR: Esc in the terminal stays the device's (Esc-prefixed word motion, leaving `?` help and pagers, editors on Linux hosts), even while the assistant drives the session, so it never stops a run. **Stop the assistant** (`Mod+.`, rebindable) works from the terminal and everywhere else, the same key as Summon's and the fleet view's Stop. Done in 1.8.1: while Aira thinks or works, the connection strip shows the user's Stop Aira key ("`Mod+.` to stop").
   - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
   - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
   - `.thinking-dots` in `styles.css` is unused and can go.
