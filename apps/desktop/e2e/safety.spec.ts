@@ -137,18 +137,17 @@ test('turning off restore history offers to delete what is saved', async ({ hop 
   await page.keyboard.press(`${MOD}+Comma`)
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  // F15: turning it off applies at once, and the offer comes up over Settings.
   await settings.getByRole('switch', { name: 'Restore history' }).click()
-  await settings.getByRole('button', { name: 'Save', exact: true }).click()
   const offer = page.getByRole('dialog', { name: 'Delete saved terminal history?' })
   await expect(offer).toBeVisible()
   await offer.getByRole('button', { name: 'Delete history' }).click()
   await expect(page.getByText('Saved terminal history deleted')).toBeVisible()
 
   // Turn restoring back on: the reopened session starts clean.
-  await page.keyboard.press(`${MOD}+Comma`)
-  await settings.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  await expect(settings).toBeVisible()
   await settings.getByRole('switch', { name: 'Restore history' }).click()
-  await settings.getByRole('button', { name: 'Save', exact: true }).click()
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(settings).toBeHidden()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await hop.connect('core-sw1')

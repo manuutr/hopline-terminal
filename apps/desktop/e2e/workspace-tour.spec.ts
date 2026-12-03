@@ -69,7 +69,7 @@ test('settings offer focused pages and keep drafts across a tour and immediate p
   await expect(checks).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true')
   await settings.getByRole('tab', { name: 'Connections' }).click()
   await expect(settings.getByLabel('Keep-alive seconds')).toHaveValue('75')
-  await settings.getByRole('button', { name: 'Save', exact: true }).click()
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(settings).toBeHidden()
   const saved = await page.evaluate(() => window.netaira.settings.get())
   expect(saved).toMatchObject({ keepAliveSec: 75, reduceMotion: true, updateAutoCheck: before !== 'true' })
