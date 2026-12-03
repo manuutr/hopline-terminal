@@ -1,5 +1,5 @@
 import { PersonaDialog } from '../ai/PersonaDialog'
-import { installMakeRoom, narrowestPane } from './make-room'
+import { installMakeRoom, narrowestPane, shrinkToMin } from './make-room'
 import { PersonaGallery } from '../ai/PersonaGallery'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
@@ -133,7 +133,11 @@ export function AppShell(): React.JSX.Element {
     if (!useUi.getState().aiOpen) right.current?.collapse()
   }, [])
   // A panel opened on a narrow window: the sidebar makes room for the terminals (C11).
-  useEffect(() => installMakeRoom(narrowestPane), [])
+  useEffect(() => {
+    shrinkToMin.ai = () => { if (right.current && !right.current.isCollapsed()) right.current.resize(300) }
+    const off = installMakeRoom(narrowestPane)
+    return () => { off(); shrinkToMin.ai = undefined }
+  }, [])
   // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
   useEffect(
     () =>

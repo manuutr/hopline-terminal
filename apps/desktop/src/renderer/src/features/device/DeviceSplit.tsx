@@ -5,6 +5,7 @@ import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
+import { shrinkToMin } from '../layout/make-room'
 
 const handle =
   'relative w-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-y-0 before:-left-1 before:-right-1 before:content-[""]'
@@ -19,6 +20,10 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     if (cur.tabs === prev.tabs) return
     for (const t of prev.tabs) if (!cur.tabs.some((x) => x.tabId === t.tabId)) forgetTab(t.tabId)
   }), [])
+  useEffect(() => {
+    shrinkToMin.device = () => { if (ref.current && !ref.current.isCollapsed()) ref.current.resize(264) }
+    return () => { shrinkToMin.device = undefined }
+  }, [])
   useEffect(() => {
     const p = ref.current
     if (!p) return
