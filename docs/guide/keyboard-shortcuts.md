@@ -70,11 +70,11 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 | --- | --- | --- | --- | --- |
 | Toggle AI panel | `Ctrl+Shift+I` | `⌘I` | Yes | `ai.toggle` |
 | Ask Netaira | `Ctrl+Shift+L` | `⌘L` | Yes | `ai.summon` |
-| Stop the assistant | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
-| New assistant conversation | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
-| Assistant: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |
+| Stop Aira | `Ctrl+Shift+.` | `⌘.` | Yes | `ai.stop` |
+| New conversation with Aira | `Ctrl+Alt+Shift+X` | `⌥⌘X` | Yes | `ai.newConversation` |
+| Aira: workspace chat | `Ctrl+Alt+Shift+1` | `⌥⌘1` | Yes | `ai.scope.workspace` |
 | Assistant: the active device | `Ctrl+Alt+Shift+2` | `⌥⌘2` | Yes | `ai.scope.device` |
-| Assistant: capture chat | `Ctrl+Alt+Shift+3` | `⌥⌘3` | Yes | `ai.scope.capture` |
+| Aira: capture chat | `Ctrl+Alt+Shift+3` | `⌥⌘3` | Yes | `ai.scope.capture` |
 | Investigate across devices… | `Ctrl+Alt+Shift+I` | `⌥⌘I` | Yes | `fleet.investigate` |
 | Switch model… | `Ctrl+Alt+Shift+A` | `⌥⌘A` | Yes | `ai.switchModel` |
 
