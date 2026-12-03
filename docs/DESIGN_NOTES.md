@@ -88,3 +88,25 @@ Format: **what** · why · what I wasn't sure about.
 **Not sure about:**
 - The poses are raster, so "animation" means cross-fades plus small transforms (a breath on state change, a blink, a tilt), not skeletal motion. That fits "calm, not loud" and the credit budget (2 credits).
 - A future pass could commission a Rive or Lottie rig if the owner wants more character motion.
+
+### Bringing in the dialogs batch (cherry-pick, not merge)
+
+**What:** the seven commits of the dialogs, settings, onboarding and palette batch were cherry-picked onto `ui-polish`. They cover these findings from the previous audit:
+- Settings apply instantly.
+- An idle tab closes with **Reopen**.
+- The first-run flow and Getting started are one flow.
+- The palette suggests commands.
+- The new session form puts Host first.
+- Disruptive actions use one colour.
+- The fleet copy was simplified.
+- The changelog conflicts were resolved by hand, keeping the newer wording.
+
+**Why:** that batch was briefed before this goal and had already pushed PR #78. The goal says never push or merge, so the commits come in locally, #78 is left untouched, and `main` does not move.
+
+**Verified after the pick:**
+- typecheck clean
+- 5,631 unit tests
+- `npm run build`
+- 42 e2e tests: settings-ux, onboarding, splits, safety, motion, trust-policy, backups, a11y-axe
+
+**Not sure about:** the stale PR #78 can be closed once `ui-polish` is reviewed, because its content is a subset of this branch.
