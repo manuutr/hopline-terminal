@@ -387,7 +387,7 @@ Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and
 | C4 | P2 | Meet Aira and an open Getting started stacked at the sidebar's foot: two progress rows, the session list pushed out at 700 px | Fixed `c8dc5886` |
 | C5 | P2 | An empty pane's status bar repeated the launcher's "Ctrl+Shift+P to connect" | Fixed `a17e8b90` |
 | C6 | P2 | The palette's first suggestion said "Show Aira" while her panel was open | Fixed `9d94cefb` |
-| C7 | P3 | First-run step 3 showed two "Ask Aira" buttons opening different things; mixed header weights | Fixed `2fe57573` |
+| C7 | P3 | First-run step 3 showed two "Ask Aira" buttons opening different things; mixed header weights | Fixed `2fe57573`, `5ac9aecb` |
 | C8 | P3 | The status bar's Session item had no icon beside Overview, Files and Device | Fixed `c2e7b63c` |
 | C9 | P3 | Beside the device panel at 1100 px, the wrap switch clipped to "Wr" | Fixed `627c94f3` |
 | C10 | P3 | An empty composer's Send kept an accent disc and looked ready | Fixed `db9099c4` |
@@ -409,7 +409,7 @@ Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and
 
 **C6 Show/Hide Aira.** · Title follows the panel; id, keys and keywords unchanged, so user overrides keep working. The shortcuts page lists "Show or hide Aira".
 
-**C7 one Ask Aira in the first run.** · The header's workspace-chat Ask Aira waits until the steps are done; both header tools are ghost buttons.
+**C7 one Ask Aira in the first run.** · The header's workspace-chat Ask Aira hides only while the steps show Meet Aira, where hers is the way in. Both header tools are ghost buttons. A first version hid it for the whole first run. The full e2e run caught that it removed a fresh install's only way into workspace chat, which `5ac9aecb` fixes.
 
 **C8 Session icon.** · `SquareActivity`; the word folds below 1000 px like its neighbours. The traffic blip stays.
 
