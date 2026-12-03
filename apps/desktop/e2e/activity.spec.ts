@@ -131,7 +131,7 @@ test('a fleet run that ends with its view closed lands in Finished; Enter reopen
   await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
   const view = page.getByRole('dialog', { name: 'Investigate across devices' })
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await view.getByLabel('Question').fill('What time is it?')
   await view.getByRole('button', { name: /Investigate \d+ devices?/ }).click()
   await expect(view.getByTestId('fleet-status')).toHaveText(/^(Starting|Running)/)

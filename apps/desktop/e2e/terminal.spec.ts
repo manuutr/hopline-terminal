@@ -105,9 +105,8 @@ test('scrollback: history comes back (encrypted) when the session is reopened', 
   await hop.connect('core-sw1')
   await hop.page.keyboard.type('show version\r')
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
+  // Idle at the prompt: closes without a question (F12).
   await hop.page.keyboard.press(`${MOD}+W`)
-  await expect(hop.page.getByRole('dialog', { name: 'Close core-sw1?' })).toBeVisible()
-  await hop.page.keyboard.press('Enter') // confirm closing the connected session
   await expect.poll(hop.termText).toBe('')
   await hop.connect('core-sw1')
   const text = await hop.termText()

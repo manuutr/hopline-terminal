@@ -92,11 +92,9 @@ test('split panes keep terminals alive, move focus, zoom, close and Ctrl+Tab', a
   await page.keyboard.press(`${MOD}+Enter`)
   await expect(panes(page)).toHaveCount(2)
 
-  // Close the focused pane (Mod+W, confirmed with Enter since it is connected): the tree collapses
-  // back to core-sw1, still the same terminal, and the keyboard is back in it.
+  // Close the focused pane (Mod+W; idle, so no question): the tree collapses back to core-sw1,
+  // still the same terminal, and the keyboard is back in it.
   await page.keyboard.press(`${MOD}+W`)
-  await expect(page.getByRole('dialog', { name: 'Close dist-eos1?' })).toBeVisible()
-  await page.keyboard.press('Enter')
   await expect(panes(page)).toHaveCount(1)
   await expect(focusedPane(page)).toHaveAttribute('data-tab-id', core)
   await expect(page.locator(`[data-terminal-container="${core}"] textarea`)).toBeFocused()
@@ -139,8 +137,8 @@ test('tab glyphs show config mode, and Mod+T reopens a closed tab', async ({ hop
   await page.keyboard.type('end\r')
   await expect(page.getByRole('tab', { selected: true }).locator('[data-glyph]')).toHaveCount(0)
 
+  // Idle at the prompt again: Mod+W closes without a question (F12).
   await page.keyboard.press(`${MOD}+W`)
-  await page.getByRole('dialog', { name: 'Close core-sw1?' }).getByRole('button', { name: 'Close tab' }).click()
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(page.locator('[data-launcher]')).toBeVisible()
   await page.keyboard.press(`${MOD}+T`)

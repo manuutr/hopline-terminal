@@ -187,7 +187,7 @@ test('axe: fleet scope and run', async ({ hop }) => {
   const view = page.getByRole('dialog', { name: 'Investigate across devices' })
   await expect(view).toBeVisible()
   await axeCheck(page, 'fleet scope')
-  await view.getByRole('button', { name: 'Resolve scope' }).click()
+  await view.getByRole('button', { name: 'Preview devices' }).click()
   await expect(view.getByTestId('fleet-scope')).toBeVisible()
   await axeCheck(page, 'fleet scope resolved')
   await view.getByLabel('Question').fill('What time is it?')

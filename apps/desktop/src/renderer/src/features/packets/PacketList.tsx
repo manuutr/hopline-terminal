@@ -2,13 +2,14 @@ import { ChevronLeft, ChevronRight, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { PAGE_SIZE, type PacketView } from '@shared/packets'
 import { Button, cn, Input, Tooltip } from '../../design'
+import { Disclosure } from '../../lib/disclosure'
 import { inspect, packetTask, usePackets } from './store'
 
 function ProtocolDetails({ id, frame }: { id: string; frame: number }) {
   const [text, setText] = useState('')
   return text
-    ? <details open><summary className="w-fit cursor-pointer py-1 text-fg">Full protocol details</summary>
-      <pre aria-label="Local protocol details" className="max-h-60 overflow-auto rounded-md bg-surface p-2">{text}</pre></details>
+    ? <Disclosure defaultOpen summary="Full protocol details" summaryClassName="text-fg">
+      <pre aria-label="Local protocol details" className="max-h-60 overflow-auto rounded-md bg-surface p-2">{text}</pre></Disclosure>
     : <Button size="sm" onClick={() => void packetTask('Reading frame details…', async () => {
       setText(await window.netaira.packets.details({ id, frame }))
     })}>Show full protocol details</Button>
@@ -32,8 +33,7 @@ export function PacketList({ view }: { view: PacketView }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted" aria-label="Protocol counts">
       {view.protocols.slice(0, 8).map((p) => <span key={p.name}>{p.name} <b className="font-mono font-medium text-fg">{p.count.toLocaleString()}</b></span>)}
     </div>
-    {!!view.conversations.length && <details className="text-xs">
-      <summary className="w-fit cursor-pointer py-1 text-fg-muted">Busiest conversations by bytes</summary>
+    {!!view.conversations.length && <Disclosure className="text-xs" summaryClassName="text-fg-muted" summary="Busiest conversations by bytes">
       {view.conversationsLimited && <p className="text-fg-muted">Ranking covers the first 20,000 matching streams.</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-left" aria-label="TCP and UDP conversations">
@@ -43,7 +43,7 @@ export function PacketList({ view }: { view: PacketView }) {
             <td className="whitespace-nowrap px-2 font-mono">{stream.endpoints}</td><td className="px-2 tabular-nums">{stream.frames}</td><td className="px-2 tabular-nums">{stream.bytes.toLocaleString()}</td>
           </tr>)}</tbody>
         </table>
-      </div></details>}
+      </div></Disclosure>}
     {!!view.signals.length && <div className="flex flex-wrap gap-1" aria-label="Observed signals">{view.signals.map((s) =>
       <Tooltip key={s.label} label={'Show matching frames. First observed in frame ' + s.firstFrame}><Button size="sm" onClick={() => void inspect(view, view.filter ? '(' + view.filter + ') && (' + s.filter + ')' : s.filter)}>{s.label} · {s.count}</Button></Tooltip>)}</div>}
     <div className="max-h-[32vh] min-h-16 overflow-auto rounded-md border border-line bg-surface">
@@ -60,8 +60,8 @@ export function PacketList({ view }: { view: PacketView }) {
     <div className="flex items-start justify-between gap-3">
       {row && <section aria-label="Selected frame" className="min-w-0 space-y-0.5 text-xs text-fg-muted"><strong className="text-fg">Frame {row.frame}</strong>
         <div className="break-all font-mono">{row.layers.split(':').join(' › ')}</div><div>{row.detail}</div>
-        <details key={row.frame}><summary className="cursor-pointer py-1 text-fg">Decoded header fields</summary>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 font-mono">{row.headers.map((h) => <div key={h.name} className="contents"><dt>{h.name}</dt><dd>{h.value}</dd></div>)}</dl></details>
+        <Disclosure key={row.frame} summary="Decoded header fields" summaryClassName="text-fg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 font-mono">{row.headers.map((h) => <div key={h.name} className="contents"><dt>{h.name}</dt><dd>{h.value}</dd></div>)}</dl></Disclosure>
         {!!row.signals.length && <div className="text-warn">{row.signals.join(' · ')}</div>}
         <ProtocolDetails key={row.frame} id={view.id} frame={row.frame} /></section>}
       {pages > 1 && <div className="ml-auto flex shrink-0 items-center gap-1 text-xs text-fg-muted">
