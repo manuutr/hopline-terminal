@@ -55,6 +55,12 @@ export interface ExecSpec {
   timeoutMs: number
   capBytes: number
   allowConfig?: boolean
+  /**
+   * Fold the command's output on the user's tab (review F20): the device's answer reaches the
+   * executor, never the terminal or the session log, and one summary line is shown instead.
+   * `backup`: "Running config captured for backup (N lines)".
+   */
+  fold?: 'backup'
 }
 
 export interface ExecResultMsg {

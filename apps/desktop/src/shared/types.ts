@@ -198,7 +198,10 @@ export type ConnState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | '
 export interface SessionVitals {
   steps: string[]
   connectedAt?: number
+  /** Reconnecting: when the next attempt starts (epoch ms). The strip's countdown, the one place it shows. */
   retryAt?: number
+  /** Reconnecting: how long this wait is in total (ms), for the countdown ring. */
+  retryWait?: number
   rxAt?: number
   txAt?: number
   echoRtt?: number

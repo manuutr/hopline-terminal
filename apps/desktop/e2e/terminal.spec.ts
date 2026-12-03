@@ -137,11 +137,29 @@ test('exit ends the session without logging back in', async ({ hop }) => {
   await hop.page.keyboard.type('exit\r')
   await expect.poll(hop.termText).toMatch(/Session closed: session ended by the device\. Press Enter to reconnect\./)
   await hop.page.waitForTimeout(3000)
-  expect(await hop.termText()).not.toMatch(/Reconnecting in/)
+  expect(await hop.termText()).not.toMatch(/Reconnecting/)
   // P1-12: a pane-level strip says so, and its Reconnect button logs back in.
   const strip = hop.page.getByRole('status').filter({ hasText: 'Disconnected' })
   await expect(strip).toContainText('session ended by the device')
   await strip.getByRole('button', { name: /Reconnect/ }).click()
   await expect(strip).toBeHidden()
   await expect.poll(hop.termText, { timeout: 15_000 }).toMatch(/core-sw1[#>]\s*$/)
+})
+
+test('F21: a lost link counts down in the strip only, and the terminal says so once', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  // The device reboots: the link drops and new connections are refused for a while.
+  hop.sims.ios.faults.refuse(9_000)
+  hop.sims.ios.faults.drop('close')
+  const strip = page.locator('[data-connection-strip]')
+  await expect(strip).toContainText(/Reconnecting in \d+s/)
+  // A second attempt fails too (the wait grows to 4 s): still one line in the terminal, no countdown there.
+  await expect(strip).toContainText(/Reconnecting in 4s/, { timeout: 10_000 })
+  const text = await hop.termText()
+  expect(text.match(/Reconnecting/g)).toHaveLength(1)
+  expect(text).not.toMatch(/Reconnecting in/)
+  expect(text).toMatch(/Connection lost: .*Reconnecting…/)
+  // The session comes back on its own.
+  await expect(strip).toContainText('Authenticated as admin', { timeout: 30_000 })
 })

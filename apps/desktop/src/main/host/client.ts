@@ -33,6 +33,8 @@ export interface ExecOpts {
    * checks it against the platform's fixed net templates instead of the deny-list. Config kind only.
    */
   net?: boolean
+  /** Fold the output on a tab the user sees (backups, review F20): see ExecSpec.fold. */
+  fold?: 'backup'
 }
 export type ExecKind = 'read' | 'config' | 'disruptive'
 export interface TabControl {
@@ -662,7 +664,7 @@ export class SessionHostClient implements TabControl {
         return {
           t: 'exec',
           id: i,
-          spec: { tabId: tab.tabId, command, kind, token, timeoutMs: opts.timeoutMs, capBytes: opts.capBytes, allowConfig: opts.allowConfig }
+          spec: { tabId: tab.tabId, command, kind, token, timeoutMs: opts.timeoutMs, capBytes: opts.capBytes, allowConfig: opts.allowConfig, ...(opts.fold ? { fold: opts.fold } : {}) }
         }
       })
     } catch (e) {

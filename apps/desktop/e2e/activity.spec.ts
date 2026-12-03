@@ -79,18 +79,35 @@ test('a background approval: "1 needs you", the list jumps to the card, and noth
   await expect(card).toBeFocused()
 })
 
-test('the read-only control is one button: a click toggles the mode', async ({ hop }) => {
+// Review F01: one switch ("Assistant can propose changes"). Loosening asks first; tightening is one
+// click and says so.
+test('the read-only control is one switch: loosening asks, tightening is one click', async ({ hop }) => {
   const { page } = hop
   const ctl = page.getByTestId('read-only-status')
-  await expect(ctl).toHaveAttribute('aria-pressed', 'true')
+  await expect(ctl).toHaveRole('switch')
+  await expect(ctl).toHaveAccessibleName('Assistant can propose changes')
+  await expect(ctl).toHaveAttribute('aria-checked', 'false')
   await expect(ctl).toHaveText('Read-only')
+  // Keep read-only: nothing changes.
   await ctl.click()
-  await expect(ctl).toHaveAttribute('aria-pressed', 'false')
+  const ask = page.getByTestId('read-only-confirm')
+  await expect(ask).toHaveAccessibleName('Let the assistant propose changes?')
+  await expect(ask).toContainText('Every change still waits for your approval and is logged with your name.')
+  await expect(ask.getByRole('button', { name: 'Keep read-only' })).toBeFocused()
+  await ask.getByRole('button', { name: 'Keep read-only' }).click()
+  await expect(ctl).toHaveAttribute('aria-checked', 'false')
+  expect((await page.evaluate(() => window.netaira.settings.get())).aiReadOnly).toBe(true)
+  // Allow changes.
+  await ctl.click()
+  await ask.getByRole('button', { name: 'Allow changes' }).click()
+  await expect(ctl).toHaveAttribute('aria-checked', 'true')
   await expect(ctl).toHaveText('Changes allowed')
   expect((await page.evaluate(() => window.netaira.settings.get())).aiReadOnly).toBe(false)
+  // Back to read-only: no question, a toast.
   await ctl.click()
-  await expect(ctl).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
+  await expect(ctl).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByText('Assistant is read-only. It can read and explain, not propose changes.')).toBeVisible()
+  await expect(ask).toHaveCount(0)
 })
 
 const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })

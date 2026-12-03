@@ -198,6 +198,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const cols = overflow && !wrap.current ? preserved : dims.cols
       term.element.style.width = cols > dims.cols ? Math.ceil(cols * cellWidth + 16) + 'px' : ''
       if (term.cols !== cols || term.rows !== dims.rows) term.resize(cols, dims.rows)
+      // Review F25: a grid that fits the pane is never left scrolled sideways (a dialog's focus
+      // moves, a dock closing). Wide output kept at its columns scrolls on purpose and keeps it.
+      if (cols <= dims.cols && host.current.scrollLeft) host.current.scrollLeft = 0
       setWide(overflow ? preserved : 0)
     }
     fitRef.current = fitGrid
@@ -570,9 +573,13 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           if (disposed) return
           const marker = term.registerMarker(-1)
           if (marker) {
-            const decoration = term.registerDecoration({ marker, layer: 'top' })
+            // Review F25: the chip takes its own full row (the dim "restored history" line it sits
+            // on), so it never covers device output beside it.
+            const decoration = term.registerDecoration({ marker, layer: 'top', width: term.cols })
             decoration?.onRender((chip) => {
               chip.classList.add('history-chip')
+              // TODO(batch1): move to the .history-chip rule (styles.css), which sets max-content.
+              chip.style.setProperty('width', '100%', 'important')
               chip.textContent = 'Restored · ' + when
               chip.title = new Date(saved.savedAt).toLocaleString()
             })
@@ -657,6 +664,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       fitTimer = window.setTimeout(fitNow, Math.max(0, 100 - (performance.now() - lastFit)))
     })
     ro.observe(el)
+    // Review F25: focus coming back (a dialog closed) resets a sideways scroll the grid doesn't need.
+    const unscroll = () => {
+      if (!term.element?.style.width && el.scrollLeft) el.scrollLeft = 0
+    }
+    term.textarea?.addEventListener('focus', unscroll)
     // The padding around the grid takes the terminal theme's background too.
     const paintBg = () => {
       const bg = term.options.theme?.background ?? ''
@@ -718,6 +730,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       saveScrollback()
       clearTimeout(fitTimer)
       ro.disconnect()
+      term.textarea?.removeEventListener('focus', unscroll)
       el.removeEventListener('paste', onPaste, true)
       motionQuery.removeEventListener('change', reapply)
       window.removeEventListener('netaira:theme', onTheme)
@@ -891,7 +904,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}
       </button>}
-      {blockTools && blocks && <BlockLayer ctl={blocks} />}
+      {/* Review F21: no block tools over the output of a session that is down or reconnecting. */}
+      {blockTools && blocks && tab.state === 'connected' && <BlockLayer ctl={blocks} />}
       {blocks && <ErrorChip ctl={blocks} />}
       {blocks && <SelectionChip ctl={blocks} onShown={setSelectionChip} />}
       {blocks && <TableView ctl={blocks} />}

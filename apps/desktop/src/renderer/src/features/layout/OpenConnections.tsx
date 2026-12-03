@@ -110,6 +110,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         }
       }}
       className={cn(
+        // A new connection slides and fades in (mount only; nothing loops). TODO(batch1): a list-enter token.
         'group relative flex h-7 w-full shrink-0 cursor-default select-none items-center gap-2 rounded-md pl-3 pr-1 text-sm transition-colors duration-[var(--dur-fast)]',
         active ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-active',
         dragging && 'opacity-50'
@@ -118,9 +119,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
         {glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
-      <span aria-hidden className="flex min-w-0 flex-1">
-        <span className="truncate">{title.slice(0, -3)}</span><span className="shrink-0">{title.slice(-3)}</span>
-      </span>
+      {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
+      <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
       <span className="sr-only">{title}</span>
       {accent && <span aria-hidden className={cn('h-0.5 w-2.5 shrink-0 rounded-full', accent.bar)} />}
       {ws.zoomedPaneId && (
@@ -251,6 +251,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
 
 export function OpenConnections(): React.JSX.Element | null {
   const workspaces = useUi((s) => s.workspaces)
+  const sessionCount = workspaces.reduce((n, ws) => n + panes(ws.root).filter((p) => p.tabId).length, 0)
   const activeWsId = useUi((s) => s.activeWsId)
   const sidebarOpen = useUi((s) => s.sidebarOpen)
   const list = useRef<HTMLDivElement>(null)
@@ -371,7 +372,8 @@ export function OpenConnections(): React.JSX.Element | null {
     <div data-open-connections className="flex max-h-[40%] min-h-0 shrink-0 flex-col border-b border-line bg-surface pb-2">
       {/* No hairline under the title: the list belongs to it, and the section ends with one. */}
       <PanelHeader title={<h2 id="open-connections-title">Open connections</h2>} icon={<Cable />} className="border-b-0 pr-3">
-        <CountBadge n={workspaces.length} />
+        {/* Review F24: sessions, not tabs (a split tab holds two). */}
+        <CountBadge n={sessionCount} />
       </PanelHeader>
       <div
         ref={list}

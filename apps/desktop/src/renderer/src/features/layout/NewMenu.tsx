@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { NEW_MENU_DEFAULT, type NewMenuItem, type NewMenuPrefs } from '@shared/ux'
 import { Button, Dialog, Kbd, MenuShortcut, MenuText, Tooltip, cn, menuContent, menuItem, menuSeparator, menuSurface } from '../../design'
+import { kbdLabel } from '../../design/Kbd'
+import { isMac } from '../../lib/keys'
 import { getAction, runAction, useActionsVersion, useShortcutMap } from '../../lib/actions'
 import { notifyError } from '../../lib/connect'
 
@@ -52,6 +54,25 @@ export const useNewMenu = create<NewMenuState>((set, get) => ({
 /** Items this build can run (the lab exists only in builds that bundle the simulator). */
 const runnable = (id: NewMenuItem) => !!getAction(id)
 
+/** Review F28: at most this many three-modifier chords (Ctrl+Shift+Alt+… off macOS) in the "+" menu. */
+export const MAX_LONG_CHORDS = 2
+
+/**
+ * The shortcut shown beside each "+" item: every short chord, and only the first MAX_LONG_CHORDS
+ * long ones in menu order (the rest stay in the palette, tooltips and Settings › Keyboard). Nothing
+ * is rebound; this only keeps the menu readable.
+ */
+export function menuHints(ids: readonly NewMenuItem[], sc: (id: string) => string | undefined, mac = isMac): Map<NewMenuItem, string | undefined> {
+  let long = 0
+  return new Map(
+    ids.map((id) => {
+      const keys = sc(id)
+      const isLong = !!keys && kbdLabel(keys, mac).split('+').length >= 4
+      return [id, isLong && ++long > MAX_LONG_CHORDS ? undefined : keys]
+    })
+  )
+}
+
 /** The title bar "+": start a session, a connection, an investigation, a capture or a chat. */
 export function NewMenuButton({ className }: { className?: string }): React.JSX.Element {
   useActionsVersion()
@@ -59,6 +80,7 @@ export function NewMenuButton({ className }: { className?: string }): React.JSX.
   const prefs = useNewMenu((s) => s.prefs)
   useEffect(() => void useNewMenu.getState().load(), [])
   const shown = prefs.order.filter((id) => runnable(id) && !prefs.hidden.includes(id))
+  const hints = menuHints(shown, sc)
   return (
     <>
       <DM.Root>
@@ -74,7 +96,7 @@ export function NewMenuButton({ className }: { className?: string }): React.JSX.
             {shown.map((id) => (
               <DM.Item key={id} data-new-item={id} className={menuItem} onSelect={() => void runAction(id)}>
                 <MenuText label={NEW_MENU_LABELS[id]} />
-                <MenuShortcut keys={sc(id)} />
+                <MenuShortcut keys={hints.get(id)} />
               </DM.Item>
             ))}
             {shown.length > 0 && <DM.Separator className={menuSeparator} />}

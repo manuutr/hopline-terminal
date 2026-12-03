@@ -14,6 +14,8 @@ test('the "+" menu starts things, shows shortcuts, and can be customised', async
     await expect(menu.getByRole('menuitem', { name: label })).toBeVisible()
   // Each item shows its own key (New session is Mod+N).
   await expect(menu.locator('[data-new-item="session.new"]')).toContainText(process.platform === 'darwin' ? '⌘N' : 'Ctrl+Shift+N')
+  // Review F28: at most two long chords (Ctrl+Shift+Alt+…) beside the items; nothing is rebound.
+  if (process.platform !== 'darwin') expect((await menu.getByRole('menuitem').allInnerTexts()).filter((t) => /Ctrl\+Shift\+Alt\+/.test(t))).toHaveLength(2)
 
   // Packet capture opens its dialog.
   await menu.getByRole('menuitem', { name: 'Packet capture…' }).click()

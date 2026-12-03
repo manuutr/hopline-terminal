@@ -97,9 +97,9 @@ describe('backups are bound to the device hostname', { timeout: 30_000 }, () => 
     expect(r.store.list(s.id)).toHaveLength(2)
   })
 
-  it('a tab that shows another device falls back to a background connection to the session host', async () => {
+  it('a connected tab that shows another device is not used: the background connection goes to the session host first', async () => {
     const r = rig()
-    const s = r.mk({ name: 'core-sw1' })
+    const s = r.mk({ name: 'core-sw1', options: { ssh: { useAgent: true } } } as never)
     await r.store.add({ sessionId: s.id, sessionName: s.name, platform: 'iosxe', text: CFG('core-sw1'), trigger: 'manual', command: 'show running-config', hostname: 'core-sw1' })
     const userTab = { tabId: 'tab-1', session: s } as unknown as AgentTab
     const bg = { tabId: 'bg-1', session: s } as unknown as AgentTab
@@ -119,9 +119,15 @@ describe('backups are bound to the device hostname', { timeout: 30_000 }, () => 
       store: r.store
     })
     const [res] = await svc.take([s.id])
-    expect(used).toEqual(['tab-1', 'bg-1'])
+    // Review F20: the background connection is preferred over a connected tab.
+    expect(used).toEqual(['bg-1'])
     expect(res).toMatchObject({ outcome: 'unchanged' })
-    expect(backupRows(r).map((a) => a.decision).sort()).toEqual(['executed', 'refused'])
+    expect(backupRows(r).map((a) => a.decision)).toEqual(['executed'])
+    // From the tab that connected (a scheduled backup waiting for it), the tab is used and a hop
+    // there still falls back to the background connection.
+    used.length = 0
+    expect(await svc.takeOne(s.id, 'scheduled', undefined, undefined, true)).toMatchObject({ outcome: 'unchanged' })
+    expect(used).toEqual(['tab-1', 'bg-1'])
   })
 
   it('a version from before hostnames were recorded learns its hostname on the next unchanged capture', async () => {
@@ -144,12 +150,16 @@ describe('backups use only the asking window\'s tabs', () => {
     const used: string[] = []
     const mine = {}
     const theirs = {}
+    let bgFails = false
     const svc = new BackupService({
       host: {
         exec: async (t) => (used.push(t.tabId), { status: 'ok', output: CFG('core-sw1'), durationMs: 1, bytes: 1 }),
         tabsOf: () => [userTab],
         ownedBy: (tabId, owner) => tabId === userTab.tabId && owner === theirs,
-        openBackground: async () => bg,
+        openBackground: async () => {
+          if (bgFails) throw new Error('needs a typed sign-in')
+          return bg
+        },
         close: () => {}
       },
       repo: r.repo,
@@ -159,7 +169,11 @@ describe('backups use only the asking window\'s tabs', () => {
     })
     await svc.take([s.id], 'manual', mine)
     expect(used).toEqual(['bg-1'])
+    // Without a background connection, only the owning window's tab is used.
+    bgFails = true
     await svc.live(s.id, theirs)
+    expect(used).toEqual(['bg-1', 'tab-other-window'])
+    await expect(svc.live(s.id, mine)).rejects.toThrow(/background connection failed/)
     expect(used).toEqual(['bg-1', 'tab-other-window'])
   })
 })

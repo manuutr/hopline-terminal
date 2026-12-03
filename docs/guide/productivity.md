@@ -91,7 +91,7 @@ For a single command, hover its terminal block or right-click and choose **Copy 
 
 Back up the running configuration from a tab (tab menu › **Back up config**), a selection in the tree, or on a schedule (folder menu › **Schedule backups…**). **Config history…** opens a device's versions.
 
-- **Capture:** each platform's own read-only command runs through the guard and is audited as `backup`. Sessions without an open tab are reached over a background connection (stored credentials only).
+- **Capture:** each platform's own read-only command runs through the guard and is audited as `backup`. It runs over a background connection with stored credentials, even when a tab is open, so the config never scrolls through your terminal. Sessions that can't (telnet, serial, a typed password) use the open tab, which shows one line instead: "Running config captured for backup (N lines)".
 - **Schedules** are per folder or tag, daily or weekly at a set time, and run while Netaira is open. A missed run catches up once at start.
 - **Storage:** history is encrypted with the vault's key, identical configs are kept once, and retention is configurable.
 - **Binding:** each version stores the hostname the prompt showed. A capture whose prompt shows another device is refused, so a hop can't file one device's config under another. A real rename shows **Device renamed: accept <new>**.

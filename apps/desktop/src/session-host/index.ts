@@ -232,13 +232,17 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       const ctrl = new AbortController()
       execs.set(m.id, ctrl)
       try {
-        const r = await execute(tab, platform, spec.command, {
-          ...(platform !== 'auto' && completesOnSpace(platform) ? { expanded: hostExpanded(spec.command, platform, spec.kind, tab.tail) } : {}),
-          timeoutMs: spec.timeoutMs,
-          capBytes: spec.capBytes,
-          allowConfig: spec.kind !== 'read' && spec.allowConfig,
-          signal: ctrl.signal
-        })
+        const run = () =>
+          execute(tab, platform, spec.command, {
+            ...(platform !== 'auto' && completesOnSpace(platform) ? { expanded: hostExpanded(spec.command, platform, spec.kind, tab.tail) } : {}),
+            timeoutMs: spec.timeoutMs,
+            capBytes: spec.capBytes,
+            allowConfig: spec.kind !== 'read' && spec.allowConfig,
+            signal: ctrl.signal
+          })
+        // A backup on the user's tab: the configuration never reaches their terminal (review F20).
+        // Folding is read-only output handling, so only a read verdict may ask for it.
+        const r = spec.fold === 'backup' && spec.kind === 'read' ? await tab.folded(spec.command, run) : await run()
         return ok(m.id, r)
       } finally {
         execs.delete(m.id)

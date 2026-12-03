@@ -518,3 +518,34 @@ describe('paced paste in the session host', () => {
     expect(t.written).toEqual([blank])
   })
 })
+
+// Review F21: one countdown (the strip's, from retryAt), and one terminal line per outage.
+describe('HostTab reconnect: one retryAt, one line', () => {
+  it('the terminal says "Connection lost" once; the detail carries no countdown; vitals carry retryAt and retryWait', async () => {
+    vi.useFakeTimers()
+    try {
+      const first = new FakeTransport()
+      const failing = () => Object.assign(new FakeTransport(), { fail: new Error('connect ECONNREFUSED') })
+      const ts = [first, failing(), failing(), failing()]
+      const infos: { state: string; detail?: string }[] = []
+      const tab = new HostTab({ ...spec(), settings: { ...spec().settings, autoReconnect: true } }, { state: (i) => infos.push(i), makeTransport: () => ts.shift() ?? failing() })
+      await tab.connect()
+      const port = new FakePort()
+      tab.attach(port)
+      first.emit('close', 'Connection reset')
+      const vitals = () => port.sent.filter((m) => m.t === 'vitals').at(-1) as Extract<PortToRenderer, { t: 'vitals' }>
+      await vi.advanceTimersByTimeAsync(300)
+      expect(vitals().sample).toMatchObject({ retryWait: 2000, retryAt: expect.any(Number) })
+      await vi.advanceTimersByTimeAsync(2_100)
+      await vi.advanceTimersByTimeAsync(4_100)
+      const reconnecting = infos.filter((i) => i.state === 'reconnecting' && i.detail)
+      expect(reconnecting.length).toBeGreaterThanOrEqual(2)
+      for (const i of reconnecting) expect(i.detail).not.toMatch(/retry in/)
+      expect(port.text().match(/Reconnecting/g)).toHaveLength(1)
+      expect(port.text()).toContain('Connection lost: Connection reset. Reconnecting… (Ctrl-C to cancel)')
+      tab.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
