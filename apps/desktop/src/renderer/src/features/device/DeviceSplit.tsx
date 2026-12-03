@@ -21,7 +21,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     for (const t of prev.tabs) if (!cur.tabs.some((x) => x.tabId === t.tabId)) forgetTab(t.tabId)
   }), [])
   useEffect(() => {
-    shrinkToMin.device = () => { if (ref.current && !ref.current.isCollapsed()) ref.current.resize(264) }
+    // An automatic squeeze for this window, not a new preference: the saved width comes back after
+    // the resize reports have landed, so a wider window opens the panel at your size again.
+    shrinkToMin.device = () => {
+      if (!ref.current || ref.current.isCollapsed()) return
+      const keep = panelSize('device', 360, 264, 640)
+      ref.current.resize(264)
+      setTimeout(() => savePanelSize('device', keep, 264), 400)
+    }
     return () => { shrinkToMin.device = undefined }
   }, [])
   useEffect(() => {

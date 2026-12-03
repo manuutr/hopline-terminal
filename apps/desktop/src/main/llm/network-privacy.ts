@@ -40,8 +40,10 @@ const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
 // An interface name. LLDP and CDP port descriptions are often just the port's own name
 // ("GigabitEthernet1/0/1", "ge-0/0/3", "1/1/1"): aliasing that as a label would rewrite the
 // interface in every line ("label-2 is up") and hide nothing private. Without a family prefix only
-// slot/port digits count ("1/1/1"): a bare number or "123456/ACME" may be a circuit ID.
-const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)-?\d+(?:[/.:]\w+)*|\d+(?:\/\d+)+)$/i
+// slot/port digits count ("1/1/1"): a bare number or "123456/ACME" may be a circuit ID. Numbers are
+// at most four digits and segments are numbers or a node part (RP0, CPU0): "PO88213" and
+// "eth0.acmecorp" are labels.
+const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)-?\d{1,4}(?:[/.:](?:\d{1,4}|[a-z]{2,3}\d{1,2}))*|\d{1,4}(?:\/\d{1,4})+)$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -189,6 +189,8 @@ describe('network labels and device evidence', () => {
       'Port Description: 4471.acmecorp',
       'Port Description: 123456/ACME',
       'Port Description: PO 88213',
+      'Port Description: PO88213',
+      'Port Description: eth0.acmecorp',
       'Port Description: 1/1/1'
     ].join('\n'))
     expect(out).not.toMatch(/30012345|acmecorp|123456|88213/)

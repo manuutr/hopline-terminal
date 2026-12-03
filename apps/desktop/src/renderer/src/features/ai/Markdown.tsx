@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { Tooltip } from '../../design'
 import { citeRow, revealCite } from '../../lib/cite'
+import { toast } from '../../lib/notify'
 import { CodeExcerpt } from './CodeExcerpt'
 import { parseMarkdown, type Align, type Block, type Inline } from './markdown-parse'
 
@@ -21,7 +22,7 @@ function CodeSpan({ v, tabId }: { v: string; tabId?: string }): React.JSX.Elemen
       <button
         type="button"
         data-cite=""
-        onClick={() => revealCite(tabId, v)}
+        onClick={() => { if (!revealCite(tabId, v)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
         className={codeClass + ' select-text underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent'}
       >
         {v}

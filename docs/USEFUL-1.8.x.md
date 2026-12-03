@@ -22,10 +22,6 @@ finding easier to verify, or a change easier to review. Fixes to features that a
 Every step: `npm run typecheck`, `npm test`, `npm run build`, the e2e specs it touches (never
 `p8-security`). Nothing weakens the guard, read-only, redaction or the egress log.
 
-## Left for the owner
-
-Anything that needs real hardware, signing credentials or the Mac/Windows pass.
-
 ## Progress
 
 - **1. Divider toggle desync: done.** It failed 12 of 15 runs under full CPU load, at lines 75 and 92. After the fix, all 3 divider tests passed 10 times each under load (30 runs), and 45 panel-related e2e tests pass.
@@ -45,6 +41,8 @@ Anything that needs real hardware, signing credentials or the Mac/Windows pass.
   - The terminal no longer takes focus back a frame after a zoom or tab switch. That race made the pane-divider test fail about 1 run in 12 on Linux, and it is the likely cause of the Windows `fixme`.
 
 ## Left for the owner
+
+Anything that needs real hardware, signing credentials or the Mac/Windows pass, and:
 
 - **Review and release.** Everything is on the local branch `useful-1.8.x`. It isn't pushed. The release would be **1.8.1**: a patch, as the owner asked, with no minor bump.
 - **Live model eval** (`NETAIRA_EVAL_LIVE=1 npm run eval`, paid) after the system prompt now asks for exact quotes in backticks. It wasn't run. The scripted baseline passes.

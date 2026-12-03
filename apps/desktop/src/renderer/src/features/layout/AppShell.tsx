@@ -134,7 +134,13 @@ export function AppShell(): React.JSX.Element {
   }, [])
   // A panel opened on a narrow window: the sidebar makes room for the terminals (C11).
   useEffect(() => {
-    shrinkToMin.ai = () => { if (right.current && !right.current.isCollapsed()) right.current.resize(300) }
+    // Like the device panel's: the saved width survives the squeeze (make-room.ts).
+    shrinkToMin.ai = () => {
+      if (!right.current || right.current.isCollapsed()) return
+      const keep = panelSize('ai', 380, 300, 720)
+      right.current.resize(300)
+      setTimeout(() => savePanelSize('ai', keep, 300), 400)
+    }
     const off = installMakeRoom(narrowestPane)
     return () => { off(); shrinkToMin.ai = undefined }
   }, [])
