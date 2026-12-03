@@ -248,6 +248,7 @@ Covered by a new e2e test in `proposals.spec.ts`.
 - "No API key · Add"
 - "Not signed in · Sign in"
 - "Model not available · Pick"
+- "Vault is locked · Unlock"
 
 Danger colour (and the red dot) only for `network`; everything else is warn. The narrow label now names the provider ("Anthropic", "Ollama") instead of "cloud" or "local". · Not sure about: "Unlock" opens Settings at the API key row rather than the vault unlock dialog. I found no single unlock entry point to call from here.
 
@@ -264,6 +265,12 @@ Danger colour (and the red dot) only for `network`; everything else is warn. The
 · Why interface stanzas only: they are the common change, and every IOS-family platform plus NX-OS, EOS, ASA and AOS-CX has a guarded per-interface read. Global lines, Junos `set` lines and others keep the plain lines. · Not sure about:
 - The prediction is a model of IOS-style configs. A platform that rewrites lines (abbreviations expanded, defaults hidden) can differ from it, which is why it is labelled.
 - The read adds one device round trip before the card.
+
+**Sizes: 22, 28 and 64 px, not the brief's 20, 28 and 56.** The header is 28 px, and 22 px when the panel is narrow: at 20 px the lock badge's minimum of 10 px covers half her face. The empty-state greeting is 64 px, picked by eye next to the two-line greeting; 56 px would also work. `Aira` takes any `size`, so 20 and 56 work if Track C wants them. · Not sure about: whether a 64 px hero is too large in a narrow panel; see `AIRA_HERO`.
+
+**A run that ends in a rejection still gives the brief success beat.** The success beat means "the run finished and answered", and a rejected card ends a normal run with "Not applied.". · Not sure about: an engineer may read the check as "applied". If so, gate `useBlip` on runs whose last proposal was not rejected. That is a one-line change in `useAiraState`.
+
+**The stanza diff does not wrap long lines.** Its height is counted from lines (19 px each), and `DiffView` belongs to backups. Long lines, such as a description or an IP and mask, scroll sideways inside the editor; the tick list below shows each full line. · Not sure about: a `wordWrap` option on `DiffView` would need its own height measurement.
 
 **A rejected card folds to one line (G18).** "Rejected · label the port" (the rationale's first line, else the first non-head command), with a chevron. A click opens it as it was, and the header's "rejected" chip folds it again. The chip is neutral now, not red, because a rejection is a safe outcome.
 
