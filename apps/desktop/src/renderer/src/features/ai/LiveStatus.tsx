@@ -1,5 +1,7 @@
+import { Aira } from './Aira'
+import { usePersonas } from './personas'
 import { memo, useEffect, useState } from 'react'
-import { cn } from '../../design'
+import { cn, Halo } from '../../design'
 import { fmtElapsed } from './status'
 
 /** Elapsed time since `since`, ticking every 100 ms while `live` (a leaf, so its parent never re-renders per tick). */
@@ -52,9 +54,13 @@ export const LiveStatus = memo(function LiveStatus({
   className?: string
   testId?: string
 }): React.JSX.Element {
+  const avatar = usePersonas().active.avatar
   return (
-    <div data-testid={testId} className={cn('flex h-7 min-w-0 items-center gap-2 text-xs text-fg-muted', className)}>
-      <LiveDot />
+    <div data-testid={testId} className={cn('flex min-h-7 min-w-0 items-center text-xs text-fg-muted', className)}>
+      {/* Aira at work: her moving face, with the light circling the line that says what she is doing. */}
+      <div className="relative flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-line/60 bg-surface pl-1 pr-3">
+      <Halo mode="run" />
+      <Aira state={/^(Thinking|Writing|Waiting)/i.test(verb) ? 'thinking' : 'working'} avatar={avatar} size={28} className="[&_.aira-body]:rounded-full" />
       {/* The live region stays put (a replaced region is often not announced); the verb inside it
           is keyed, so each phase fades in over the last one instead of a hard swap. */}
       <span role="status" className="min-w-0 truncate" title={verb}>
@@ -87,6 +93,7 @@ export const LiveStatus = memo(function LiveStatus({
           )}
         </span>
       )}
+      </div>
       {onStop && (
         <button
           type="button"

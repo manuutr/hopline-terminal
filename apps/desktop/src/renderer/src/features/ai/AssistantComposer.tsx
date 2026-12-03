@@ -2,7 +2,7 @@ import { ArrowUp, CircleStop, Paperclip, Terminal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
-import { Button, cn, Tooltip, PlatformChip, Halo } from '../../design'
+import { Button, cn, Tooltip, PlatformChip } from '../../design'
 import { attachButton, composerField } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
@@ -127,8 +127,6 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       <ImageChips draftKey={tabId} focus={focusInput} />
       {/* Dropped images reach this draft through the panel's drop handler (AiPanel.tsx). */}
       <div className={cn('ai-focus relative', composerField)}>
-        {/* While Aira thinks or works, one light circles her composer (the reference: "Halo"). */}
-        {running && <Halo mode="run" />}
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}

@@ -1,7 +1,7 @@
 import { WORKSPACE_QUESTION_MAX, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
 import { ArrowUp, ArrowUpRight, BookOpen, CircleStop, ListChecks, MessageSquare, Network, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Button, cn, Halo } from '../../design'
+import { Button, cn } from '../../design'
 import { AI_INSET, composerField, suggestionChip } from './look'
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
@@ -138,7 +138,6 @@ export function WorkspaceChat() {
       </> : <>
         <ImageChips draftKey={WORKSPACE_DRAFT} focus={focusInput} />
         <form className={cn('ai-focus relative', composerField)} onSubmit={(e) => { e.preventDefault(); askWorkspace(draft) }}>
-          {pendingId && !waitingForModel && <Halo mode="run" />}
           <textarea ref={input} rows={1} aria-label="Workspace question" placeholder="Ask about your network…" maxLength={WORKSPACE_QUESTION_MAX} value={draft}
             className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
