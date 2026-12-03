@@ -1,6 +1,7 @@
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Button, cn, Popover, PopoverAnchor, PopoverContent, Tooltip } from '../../design'
+import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { useUi } from '../../store'
@@ -66,13 +67,13 @@ export function useReadOnlyToggle(): ReadOnlyToggle {
     if (readOnly) return setConfirming((c) => !c)
     setConfirming(false)
     // Explicit values only (never `!current`): a double click can't flip it back.
-    void save(true).then(() => toast(READ_ONLY_COPY.tightened))
+    void save(true).then(() => toast(READ_ONLY_COPY.tightened), (e) => notifyError('Read-only mode did not change', e))
   }, [loaded, locked, readOnly])
   const allow = useCallback(async () => {
     setConfirming(false)
     // The policy may have turned it on while the popover was open.
     if (useTrust.getState().policy.locks.readOnly) return
-    await save(false)
+    await save(false).catch((e) => notifyError('Read-only mode did not change', e))
   }, [])
   const keep = useCallback(() => setConfirming(false), [])
   const hint = locked ? `${READ_ONLY_ON} Managed by policy: your administrator turned it on.` : readOnly ? READ_ONLY_ON : READ_ONLY_OFF
