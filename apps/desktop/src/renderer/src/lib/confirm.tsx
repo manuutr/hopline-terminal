@@ -162,17 +162,30 @@ const titleOf = (tabIds: string[], fallback: string) => useUi.getState().tabs.fi
 const askClose = (title: string, why: string) => askConfirm(title, why, 'Close anyway', { defaultCancel: true })
 
 /**
- * After a close, one toast says what went and offers it back. Reopen pops the closed list once
- * per tab that went (quick connect tabs are never kept, so they get no Reopen).
+ * After a close, one toast says what went and offers it back. `entries` is how many closed-tab
+ * entries the close adds (one per pane or tab that held a session); Reopen pops that many. A split
+ * pane closes inside a View Transition, a frame later, so the toast waits for the list to change.
+ * Quick connect tabs are never kept, so they get no Reopen.
  */
-function closedToast(name: string, before: number, quick: boolean): void {
-  const added = useUi.getState().closed.length - before
-  if (added <= 0 && !quick) return
-  toast(`Closed ${name}`, {
-    id: 'closed-tab',
-    duration: 6000,
-    ...(added > 0 ? { action: { label: 'Reopen', onClick: () => { for (let i = 0; i < added; i++) useUi.getState().reopenClosed() } } } : {})
-  })
+function closedToast(name: string, entries: number, quick: boolean, before: unknown[]): void {
+  const show = (reopen: boolean) =>
+    toast(`Closed ${name}`, {
+      id: 'closed-tab',
+      duration: 6000,
+      ...(reopen ? { action: { label: 'Reopen', onClick: () => { for (let i = 0; i < entries; i++) useUi.getState().reopenClosed() } } } : {})
+    })
+  const reopenable = entries > 0 && !quick
+  if (useUi.getState().closed !== before) return void show(reopenable)
+  let done = false
+  const finish = (changed: boolean) => {
+    if (done) return
+    done = true
+    unsub()
+    clearTimeout(timer)
+    if (changed || quick) show(changed && reopenable)
+  }
+  const unsub = useUi.subscribe((s) => s.closed !== before && finish(true))
+  const timer = setTimeout(() => finish(false), 1000)
 }
 const isQuick = (tabIds: string[]) => useUi.getState().tabs.some((t) => tabIds.includes(t.tabId) && t.sessionId.startsWith('quick-'))
 
@@ -185,11 +198,11 @@ export async function requestClosePane(paneId: string): Promise<void> {
   const multi = !!ws && panes(ws.root).length > 1
   const name = titleOf(ids, 'pane')
   if (why && !(await askClose(`Close ${name}?`, why))) return
-  const before = useUi.getState().closed.length
+  const before = useUi.getState().closed
   const quick = isQuick(ids)
   if (multi) closePaneAnimated(paneId)
   else useUi.getState().closePane(paneId)
-  if (ids.length) closedToast(name, before, quick)
+  if (ids.length) closedToast(name, 1, quick, before)
 }
 
 /** Close the focused pane of the active tab (Mod+W). */
@@ -206,10 +219,11 @@ export async function requestCloseWorkspaces(wsIds: string[]): Promise<void> {
   const why = liveReason(ids)
   const label = `${list.length} tab${list.length === 1 ? '' : 's'}`
   if (why && !(await askClose(`Close ${label}?`, why))) return
-  const before = useUi.getState().closed.length
+  const before = useUi.getState().closed
   const quick = isQuick(ids)
+  const entries = list.filter((ws) => panes(ws.root).some((p) => p.tabId)).length
   for (const ws of list) useUi.getState().closeWorkspace(ws.id)
-  if (ids.length) closedToast(list.length === 1 ? titleOf(ids, 'tab') : label, before, quick)
+  if (ids.length) closedToast(list.length === 1 ? titleOf(ids, 'tab') : label, entries, quick, before)
 }
 
 /** Close a whole tab (all its panes), asking first when closing would lose work. */
@@ -222,8 +236,8 @@ export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const name = titleOf(focused ? [focused] : ids, 'tab')
   const title = ids.length > 1 ? `Close ${name} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${name}?`
   if (why && !(await askClose(title, why))) return
-  const before = useUi.getState().closed.length
+  const before = useUi.getState().closed
   const quick = isQuick(ids)
   useUi.getState().closeWorkspace(wsId)
-  if (ids.length) closedToast(name, before, quick)
+  if (ids.length) closedToast(name, 1, quick, before)
 }
