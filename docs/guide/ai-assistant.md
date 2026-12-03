@@ -148,6 +148,10 @@ Device output reaches the model redacted and inside an `untrusted` frame that de
 
 A run stops after 16 model turns, at most 8 tool calls per turn, and at its [token budget](#budgets).
 
+### Checking the evidence
+
+Aira quotes the lines her findings rest on in `code` style. When a quote is a line in this session's terminal (spacing and case aside, at least 8 characters, in the last 5,000 rows), it is underlined with dots: click it (**Show in terminal**) and the terminal scrolls to that line and selects it, so you can read it in context. A quoted command links to where it ran. Anything else, such as a command she suggests, stays plain. Nothing is sent anywhere: the match is made in this window, against what your terminal already shows.
+
 ## Proposals, diff and approval
 
 With [read-only mode](safety-and-audit.md#read-only-mode) on (the default), proposals are refused. Turn it off from the status bar ("Read-only"), the switch in the panel header (**Assistant can propose changes**, in the device and workspace conversations), the palette (**Turn read-only mode off**) or Settings. The header switch asks first ("Let the assistant propose changes?"); turning read-only back on is one click. You still approve every change.

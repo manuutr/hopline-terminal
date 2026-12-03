@@ -2,8 +2,10 @@
 
 ## Unreleased (1.8.1)
 
+- **Check Aira's evidence in one click.** When an answer quotes a line that is in the session's terminal, the quote links back to it: click it and the terminal scrolls to the line and selects it. Aira is now asked to quote the device's lines exactly, so most findings can be checked this way.
 - **Fewer names reach the model.** VLAN names (in `show vlan`, Junos `show vlans`, `vlan` stanzas and `set vlans`), the Junos LLDP neighbor's system name and the `<hostname> uptime is` line are now replaced with aliases before anything is sent. Stock names such as `default` and one-word role names such as `Voice` stay readable.
 - **The panel toggles stay in step.** Pressing Home then Enter on the sidebar or assistant divider could reopen the panel and leave its title-bar toggle off. Fixed.
+- **Room for the terminals on a laptop screen.** When opening the device panel or Aira's panel would squeeze a terminal pane under about 38 columns (a split at 1100 px used to leave each pane about 110 px wide), the session sidebar steps aside and a toast offers **Show**. Resizing the window yourself never hides it.
 - **A quiet caret stops blinking** after 5 seconds with nothing typed or printed, and wakes when you type.
 - **The strip says how to stop Aira.** While she thinks or works on a device, its strip shows your Stop Aira key ("Ctrl+Shift+. to stop", ⌘. on a Mac), which works from the terminal too.
 
