@@ -56,12 +56,12 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   // A built-in avatar first, then an uploaded picture.
   await dlg.getByTestId('persona-avatar').click()
   await page.getByRole('button', { name: 'Teacher avatar' }).click()
-  await expect(dlg.getByTestId('persona-avatar').locator('img:not(.aira-plate)')).toHaveAttribute('src', /teacher[^/]*\.webp$/)
+  await expect(dlg.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /teacher[^/]*\.webp$/)
   await dlg.getByTestId('persona-avatar').click()
   const file = join(dir, 'avatar.png')
   writeFileSync(file, PNG)
   await page.getByTestId('persona-avatar-file').setInputFiles(file)
-  await expect(dlg.getByTestId('persona-avatar').locator('img:not(.aira-plate)')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect(dlg.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
   await dlg.getByTestId('persona-about').fill('Calm at 3 am. Short answers.')
   await dlg.getByTestId('persona-about').press(`${mod}+Enter`)
   await expect(dlg).toBeHidden()
@@ -120,7 +120,7 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   const photo = join(dir, 'noise.png')
   writeFileSync(photo, noisePng())
   await page.getByTestId('persona-avatar-file').setInputFiles(photo)
-  await expect(noisy.getByTestId('persona-avatar').locator('img:not(.aira-plate)')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect(noisy.getByTestId('persona-avatar').locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
   await noisy.getByTestId('persona-save').click()
   await expect(noisy).toBeHidden()
   const stored = (await settings(page)).assistantPersonas.find((p) => p.name === 'Noisy')!
