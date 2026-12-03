@@ -117,7 +117,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     {lost ? <>
       <span key={retry !== null ? 'retry' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
         <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
-        {detail && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
+        {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
+        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
       </span>
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
       {!gaveUp && <>
