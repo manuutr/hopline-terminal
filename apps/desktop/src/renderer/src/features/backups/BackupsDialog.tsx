@@ -6,7 +6,7 @@ import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from 
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
 import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, Loading, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'

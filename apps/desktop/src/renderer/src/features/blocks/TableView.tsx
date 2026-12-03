@@ -2,7 +2,7 @@ import { ViewerGrip } from '../../design/ViewerGrip'
 import { useMemo, useState } from 'react'
 import { cn, DataTable } from '../../design'
 import { diffTables } from '../../lib/table'
-import { fmtTime } from '../../lib/when'
+import { fmtTime } from '../../lib/time'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
 

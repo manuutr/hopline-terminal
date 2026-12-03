@@ -9,10 +9,11 @@ import { usePrivacy } from '../privacy/store'
 import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 import { Row, Section, Toggle } from './parts'
+import { fmtWhen } from '../../lib/time'
 
 /** Updates and privacy choices apply immediately. */
 
-const when = (t: number) => new Date(t).toLocaleString()
+const when = (t: number) => fmtWhen(t)
 
 export function updateLine(u: UpdateStatus): string {
   const s = u.state

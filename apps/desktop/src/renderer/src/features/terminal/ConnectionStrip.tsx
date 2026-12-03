@@ -9,11 +9,12 @@ import { sessionById, useUi, type Tab } from '../../store'
 import { useSignals } from './liveness'
 import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
+import { fmtTime } from '../../lib/time'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
   const hasSample = sample?.connectedAt && sample.echoRtt !== undefined
-  return <Tooltip label={hasSample ? 'Device echo round trip, sampled ' + new Date(sample.sampledAt!).toLocaleTimeString() : 'Waiting for a matching device echo at the prompt'}><span className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
+  return <Tooltip label={hasSample ? 'Device echo round trip, sampled at ' + fmtTime(sample.sampledAt!, true) : 'Waiting for a matching device echo at the prompt'}><span className="inline-flex gap-1 font-mono tabular-nums" aria-label="Device echo round trip">
     <Roll value={hasSample ? sample.echoRtt! : '—'}>{hasSample ? sample.echoRtt + ' ms' : '—'}</Roll> RTT
   </span></Tooltip>
 }

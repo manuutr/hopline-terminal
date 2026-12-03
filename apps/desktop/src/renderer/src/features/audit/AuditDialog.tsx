@@ -6,6 +6,7 @@ import { toast } from '../../lib/notify'
 import type { AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
 import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, useLoad } from '../../design'
 import { useUi } from '../../store'
+import { fmtWhen } from '../../lib/time'
 
 const TONE: Record<AuditRow['decision'], 'ok' | 'warn' | 'danger' | 'neutral'> = {
   executed: 'ok',
@@ -25,7 +26,8 @@ const TONE: Record<AuditRow['decision'], 'ok' | 'warn' | 'danger' | 'neutral'> =
   unknown: 'danger'
 }
 
-const fmtTime = (ts: number) => {
+/** The local date and time as YYYY-MM-DD HH:MM:SS: the date filter compares its first ten characters. */
+const isoStamp = (ts: number) => {
   const d = new Date(ts)
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
@@ -40,7 +42,7 @@ function toCsv(rows: AuditRow[]): string {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(c === 'ts' ? new Date(r.ts).toISOString() : r[c])).join(','))].join('\n')
 }
 
-const dateOf = (ts: number) => fmtTime(ts).slice(0, 10)
+const dateOf = (ts: number) => isoStamp(ts).slice(0, 10)
 
 /** The result of "Verify integrity", in one quiet line under the filter. */
 function VerifyLine({ state }: { state: { busy: true } | { busy: false; result: AuditVerifyResult } }): React.JSX.Element {
@@ -203,7 +205,7 @@ export function AuditDialog(): React.JSX.Element {
             <tbody className="selectable">
               {shown.map((r) => (
                 <tr key={r.id} className="border-t border-line align-top hover:bg-hover">
-                  <td className="whitespace-nowrap px-2.5 py-1.5 tabular-nums text-fg-subtle">{fmtTime(r.ts)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-1.5 tabular-nums text-fg-subtle">{fmtWhen(r.ts, { seconds: true })}</td>
                   <td className="whitespace-nowrap px-2.5 py-1.5 text-fg-muted">
                     {r.sessionName}
                     <div className="font-mono text-2xs text-fg-subtle">{r.host}</div>

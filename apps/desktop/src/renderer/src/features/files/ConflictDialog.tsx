@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ConflictChoice } from '@shared/files'
 import { Button, Dialog } from '../../design'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { answerConflict, formatBytes, useFiles } from './store'
 
 const when = (s: number) => (s ? fmtWhen(s * 1000) : '')

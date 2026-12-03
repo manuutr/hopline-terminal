@@ -13,7 +13,7 @@ import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
-import { ago, elapsed } from '../../lib/time'
+import { ago, elapsed, fmtTime } from '../../lib/time'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors' },
@@ -33,7 +33,8 @@ function CopyTicket({ text, what }: { text: () => string; what: string }) {
   )
 }
 
-const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+/** Reads are minutes apart and often compared, so the device panel shows seconds ("22:35:15"). */
+const time = (at: number) => fmtTime(at, true)
 
 /** The clock, re-read every `ms` (0: not ticking). Real time only: nothing here animates on its own. */
 function useNow(ms: number): number {

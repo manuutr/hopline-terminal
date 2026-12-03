@@ -5,12 +5,10 @@ import { toast } from '../../lib/notify'
 import type { EgressDetail, EgressRow, EgressStats } from '@shared/egress'
 import { Badge, Button, cn, Dialog, Input, useRovingList } from '../../design'
 import { useTrust } from './store'
+import { fmtWhen } from '../../lib/time'
 
-const p2 = (n: number) => String(n).padStart(2, '0')
-const fmtTime = (ts: number) => {
-  const d = new Date(ts)
-  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
-}
+/** The egress log is an audit trail: every row keeps its seconds. */
+const fmtStamp = (ts: number) => fmtWhen(ts, { seconds: true })
 const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 const tokens = (r: EgressRow) => (r.inputTokens === null && r.outputTokens === null ? '—' : `${(r.inputTokens ?? 0).toLocaleString('en-US')} / ${(r.outputTokens ?? 0).toLocaleString('en-US')}`)
 const errText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
@@ -38,7 +36,7 @@ function RequestRow({ r, selected, option, onPick }: { r: EgressRow; selected: b
       )}
     >
       {/* fg-subtle is under 4.5:1 on bg-active: a selected row's metadata is fg-muted. */}
-      <span className={cn('font-mono text-2xs tabular-nums', selected ? 'text-fg-muted' : 'text-fg-subtle')}>{fmtTime(r.ts).slice(5)}</span>
+      <span className={cn('font-mono text-2xs tabular-nums', selected ? 'text-fg-muted' : 'text-fg-subtle')}>{fmtStamp(r.ts)}</span>
       <span className="min-w-0 truncate text-fg">
         {providerName(r.provider)} · <span className="font-mono">{r.destination}</span>
       </span>
@@ -182,7 +180,7 @@ export function EgressDialog(): React.JSX.Element {
             <dl className="mb-2 grid shrink-0 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-2xs">
               <dt className="text-fg-subtle">Sent</dt>
               <dd className="font-mono text-fg-muted">
-                {fmtTime(current.ts)}
+                {fmtStamp(current.ts)}
                 {current.durationMs !== null ? ` · ${(current.durationMs / 1000).toFixed(1)} s` : ''}
                 {current.attempts && current.attempts > 1 ? ` · sent ${current.attempts} times (retries)` : ''}
               </dd>

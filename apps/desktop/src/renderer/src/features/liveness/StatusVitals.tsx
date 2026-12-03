@@ -7,6 +7,7 @@ import { AlertJump, EchoLatency } from '../terminal/ConnectionStrip'
 import { elapsed, useSignals } from '../terminal/liveness'
 import { RttSparkline } from './Sparkline'
 import { useLive } from './store'
+import { fmtWhen } from '../../lib/time'
 
 const MODE_TEXT = { exec: 'User EXEC', priv: 'Privileged EXEC', config: 'Configuration mode' } as const
 
@@ -33,7 +34,7 @@ function Uptime({ id }: { id: string }): React.JSX.Element | null {
   }, [connectedAt])
   if (!connectedAt) return null
   return (
-    <Tooltip label={'Connected at ' + new Date(connectedAt).toLocaleTimeString()} side="top">
+    <Tooltip label={'Connected ' + fmtWhen(connectedAt, { seconds: true })} side="top">
       <span aria-label="Session uptime" className="tabular-nums max-[1100px]:hidden"><Roll value={elapsed(now - connectedAt)} off={now - connectedAt < 60_000} /></span>
     </Tooltip>
   )

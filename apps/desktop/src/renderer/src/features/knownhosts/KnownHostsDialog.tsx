@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Download, Search, Trash2 } from 'lucide-react'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { toast } from '../../lib/notify'
 import type { KnownHost } from '@shared/types'
 import { Badge, Button, Dialog, EmptyState, Input, LoadError, Loading, useLoad } from '../../design'

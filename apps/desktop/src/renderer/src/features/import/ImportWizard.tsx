@@ -2,7 +2,7 @@ import { AppWindow, FileCode2, FolderTree, LoaderCircle, Network, RefreshCw, She
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SessionImportPlan, SessionImportSource } from '@shared/types'
 import { Button, cn, Dialog, Input, Label, Segmented } from '../../design'
-import { fmtWhen } from '../../lib/when'
+import { fmtWhen } from '../../lib/time'
 import { errorText } from '../settings/parts'
 import { ReviewBody, ReviewFooter, useReview } from './ImportReview'
 import { closeImport, resyncNetBox, showPlan, useImport } from './store'

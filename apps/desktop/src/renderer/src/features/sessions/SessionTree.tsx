@@ -45,6 +45,7 @@ import {
 import { useShortcutMap } from '../../lib/actions'
 import { Checklist } from '../onboarding/Checklist'
 import { openOverrides } from '../overrides/OverridesDialog'
+import { fmtWhen } from '../../lib/time'
 
 
 /**
@@ -867,7 +868,7 @@ export function SessionTree(): React.JSX.Element {
     // Matching tags first, so a hit is never hidden behind "+n".
     const shownTags = (words.length ? [...s.tags].sort((a, b) => Number(words.some((w) => b.includes(w))) - Number(words.some((w) => a.includes(w)))) : s.tags).slice(0, 2)
     const hitTag = words.length ? s.tags.find((t) => words.some((w) => t.includes(w))) : undefined
-    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}${r.section === 'recent' && s.lastConnectedAt ? ' · last connected ' + new Date(s.lastConnectedAt).toLocaleString() : ''}`
+    const hint = `${s.name} · ${s.username ? s.username + '@' : ''}${s.host}${s.port ? ':' + s.port : ''}${s.tags.length ? ' · ' + s.tags.map((t) => '#' + t).join(' ') : ''}${r.section === 'recent' && s.lastConnectedAt ? ' · last connected ' + fmtWhen(s.lastConnectedAt) : ''}`
     return (
       <CM.Root key={r.key} modal={false} onOpenChange={(open) => setMenuRow((cur) => (open ? r.key : cur === r.key ? null : cur))}>
         <Tooltip label={hint} side="right">

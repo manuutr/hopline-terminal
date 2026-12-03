@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fmtTime, fmtWhen } from '../src/renderer/src/lib/when'
+import { fmtTime, fmtWhen } from '../src/renderer/src/lib/time'
 
 /** Round 2: one date helper, 24-hour clock, relative words for yesterday/today/tomorrow. */
 describe('fmtWhen', () => {
@@ -22,5 +24,29 @@ describe('fmtWhen', () => {
   })
   it('adds seconds on request', () => {
     expect(fmtTime(new Date(2026, 0, 1, 8, 9, 7).getTime(), true)).toBe('08:09:07')
+  })
+})
+
+describe('one time format', () => {
+  const now = new Date(2026, 11, 2, 23, 0, 0).getTime()
+  it('the device panel and the strip read the same: 24-hour, seconds on request', () => {
+    const read = new Date(2026, 11, 2, 22, 35, 15).getTime()
+    expect(fmtTime(read, true)).toBe('22:35:15')
+    expect(fmtWhen(read, { now })).toBe('today 22:35')
+    expect(fmtWhen(read, { now, seconds: true, cap: true })).toBe('Today 22:35:15')
+  })
+  it('the coming week names the weekday; another year names the year', () => {
+    expect(fmtWhen(new Date(2026, 11, 5, 8, 0).getTime(), { now })).toMatch(/^\S+.*08:00$/)
+    expect(fmtWhen(new Date(2026, 11, 5, 8, 0).getTime(), { now })).not.toMatch(/today|tomorrow|yesterday/)
+    expect(fmtWhen(new Date(2024, 5, 1, 8, 0).getTime(), { now })).toMatch(/2024/)
+  })
+  it('nothing in the renderer formats a clock time by hand (lib/time owns it)', () => {
+    const src = join(__dirname, '../src/renderer/src')
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.tsx?$/.test(f) ? [join(d, f)] : []))
+    const bad = walk(src).flatMap((f) => {
+      const text = readFileSync(f, 'utf8')
+      return [/toLocaleTimeString\(/, /toLocaleDateString\(/, /new Date\([^)]*\)\.toLocaleString\(/, /hour12/].filter((re) => re.test(text)).map((re) => `${relative(src, f)}: ${re}`)
+    })
+    expect(bad).toEqual([])
   })
 })
