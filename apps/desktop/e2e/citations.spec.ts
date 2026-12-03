@@ -44,7 +44,5 @@ test('a quoted output line in an answer jumps to the terminal line', async ({ ho
     return { text: t.getSelection(), row: pos?.start.y ?? -1, top: t.buffer.active.viewportY, rows: t.rows }
   })
   await expect.poll(async () => (await term())?.text ?? '').toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
-  const t = (await term())!
-  expect(t.row).toBeGreaterThanOrEqual(t.top)
-  expect(t.row).toBeLessThan(t.top + t.rows)
+  await expect.poll(async () => { const t = (await term())!; return t.row >= t.top && t.row < t.top + t.rows }).toBe(true)
 })
