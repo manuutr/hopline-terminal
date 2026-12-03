@@ -85,8 +85,12 @@ function watch(on: boolean): void {
   }
 }
 
+/** A surface that changes size in place (Aira's panel opening or being resized) is checked again. */
+let sizes: ResizeObserver | null = null
+
 function register(el: HTMLElement): void {
   obstacles.add(el)
+  if (typeof ResizeObserver !== 'undefined') (sizes ??= new ResizeObserver(schedule)).observe(el)
   watch(true)
   schedule()
   // Once more after the surface's entrance has settled (it grows in from its trigger).
@@ -96,6 +100,7 @@ function register(el: HTMLElement): void {
 
 function unregister(el: HTMLElement): void {
   obstacles.delete(el)
+  sizes?.unobserve(el)
   if (!obstacles.size) watch(false)
   schedule()
 }

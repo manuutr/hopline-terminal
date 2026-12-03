@@ -205,6 +205,13 @@ test('toasts step aside from an open popover or dialog, and come back when it cl
     await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-sonner-toast] [data-close-button]').forEach((b) => b.click()))
     await expect(copied).toHaveCount(0, { timeout: 10_000 })
   }
+  // Aira's panel open: a toast sits beside it, never over her composer or a card's buttons.
+  await page.keyboard.press(`${MOD}+I`)
+  const aside = page.locator('aside[aria-label=Assistant]')
+  await expect(aside).toHaveAttribute('data-shown', 'true')
+  await page.getByRole('button', { name: /copy address/ }).click()
+  await expect(copied).toBeVisible()
+  await expect.poll(async () => apart(await box(copied), await box(aside))).toBe(true)
 })
 
 const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })
