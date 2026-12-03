@@ -19,7 +19,8 @@ export function StreamingAnswer({ text }: { text: string }) {
     const timer = setTimeout(paint, remaining)
     return () => clearTimeout(timer)
   }, [text])
-  return <div className="selectable whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">
+  // The same type as the finished answer (Markdown.tsx), so the swap at the end does not move lines.
+  return <div className="selectable whitespace-pre-wrap text-sm leading-[1.6] text-fg-muted">
     {shown.parts.map((part) => <span key={part.offset} className="animate-fade-in">{part.value}</span>)}
   </div>
 }

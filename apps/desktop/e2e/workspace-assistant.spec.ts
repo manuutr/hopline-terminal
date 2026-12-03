@@ -105,10 +105,11 @@ test('workspace chat shows the phase and its timer while a model without reasoni
   llm.ollama.script.push({ text: 'Start with the access switch uplink.', delayMs: 2500 })
   await input.fill('Where should I start?')
   await input.press('Enter')
-  // The same live block as the assistant panel: a Thinking header at once, then the phase and timer.
+  // The same live status as the assistant panel: the phase and its timer.
   const log = page.getByRole('log', { name: 'Workspace messages' })
-  await expect(log.getByTestId('ai-thinking')).toContainText('Thinking…')
   await expect(log.getByTestId('ai-status')).toContainText(/Thinking\s*·\s*\d+\.\ds/)
+  // One run status (UX audit F19): no empty Thinking block beside it while no reasoning arrived.
+  await expect(log.getByTestId('ai-thinking')).toHaveCount(0)
   await expect(log).toContainText('Start with the access switch uplink.')
   await expect(log.getByTestId('ai-status')).toHaveCount(0)
 })

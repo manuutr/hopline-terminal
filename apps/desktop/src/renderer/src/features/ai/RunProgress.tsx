@@ -1,10 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { providerName } from '@shared/providers'
-import type { Settings } from '@shared/types'
-import { cn, PopoverTrigger, Tooltip } from '../../design'
-import { headerPill } from './look'
-import { ModelMenu, modelShort } from './ModelMenu'
+import { cn } from '../../design'
 import { nextPhase, silenceText, watchSilence, type PhaseClock } from './status'
 import { useAi } from './store'
 
@@ -75,26 +72,3 @@ export function useSilence(tabId: string | undefined): { provider: string; quiet
 
 /** The status line's verb while silent: "No response from ChatGPT for 45s". */
 export const silenceVerb = (q: { provider: string; quietMs: number }): string => silenceText(providerName(q.provider), q.quietMs)
-
-/**
- * The chip in the panel header: the short model name (never just the provider), and a click opens
- * the model menu, the same one as the composer pill.
- */
-export function ModelChip({ settings }: { settings: Settings }): React.JSX.Element {
-  const reported = useAi((s) => s.reported)
-  const { text, title } = modelShort(settings, reported)
-  return (
-    <ModelMenu settings={settings} place="header">
-      <Tooltip label={`${title}. Click to switch model.`}>
-        <PopoverTrigger asChild>
-          <button
-            data-testid="ai-provider"
-            className={cn(headerPill, 'min-w-0 max-w-44 shrink border-line text-fg-muted hover:text-fg data-[state=open]:bg-hover data-[state=open]:text-fg')}
-          >
-            <span className="truncate">{text}</span>
-          </button>
-        </PopoverTrigger>
-      </Tooltip>
-    </ModelMenu>
-  )
-}

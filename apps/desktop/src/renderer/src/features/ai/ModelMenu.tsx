@@ -3,13 +3,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { localOnlyRefusal, localOnlySource } from '@shared/local-only'
 import { normalizeEndpoint } from '@shared/ollama'
-import { ANTHROPIC_MODELS, type AiProviderId, type ModelList, type OllamaModel, type Settings } from '@shared/types'
+import { type AiProviderId, type ModelList, type OllamaModel, type Settings } from '@shared/types'
 import { EFFORT_LABELS, isAccount, isModelId, keyInfo, PROVIDERS, providerAllowed, providerName } from '@shared/providers'
 import { cn, MenuCheck, menuItem, menuLabel, menuSeparator, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { openSettings } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { useLocks } from '../trust/store'
 import { curatedChoices, EffortField, loadModelList, modelPatch, modelValue, type ModelPatch } from './ModelPicker'
+import { modelDisplayName } from './status'
 import { useAi } from './store'
 
 /**
@@ -19,17 +20,20 @@ import { useAi } from './store'
  * Typing filters; arrows and Enter pick. Main still checks every value it saves.
  */
 
-/** Which trigger has the menu open (one at a time). */
+/**
+ * Which trigger has the menu open (one at a time). The model is picked only in the composer (UX
+ * audit F18): 'header' is kept for callers that still ask for it and opens the composer pill.
+ */
 export const useModelMenu = create<{ open: 'composer' | 'header' | null; setOpen: (o: 'composer' | 'header' | null) => void }>((set) => ({
   open: null,
-  setOpen: (open) => set({ open })
+  setOpen: (open) => set({ open: open === 'header' ? 'composer' : open })
 }))
 
 /** The short model name a pill shows ("Opus 5.5 · Low", "gpt-6.2-sol", "Default model"). */
 export function modelShort(s: Settings, reported: Record<string, string>): { text: string; title: string } {
   const p = s.aiProvider
   const id = modelValue(p, s)
-  let name = p === 'anthropic' ? (ANTHROPIC_MODELS.find((m) => m.id === id)?.label ?? id).replace(/^Claude /, '') : id
+  let name = modelDisplayName(p, id)
   let title = `${providerName(p)} · ${name}`
   if (isAccount(p) && !id) {
     name = reported[p] || 'Default model'

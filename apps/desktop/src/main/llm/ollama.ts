@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { endpointUrl, isInsecureEndpoint, isLoopbackEndpoint, parseOrigin } from '@shared/ollama'
+import { endpointUrl, isInsecureEndpoint, isLoopbackEndpoint, missingModelMessage, parseOrigin } from '@shared/ollama'
 import type { Effort } from '@shared/providers'
 import type { AiHealth, AiTestCode, AiTestResult, OllamaModel, OllamaModelsError, OllamaModelsResult } from '@shared/types'
 import { providerEvent } from './cloud-http'
@@ -91,7 +91,11 @@ async function request(endpoint: string, path: string, body: unknown, signal: Ab
     }
     // Ollama has no structured error codes: these two are its documented behaviours. The server's
     // text is only matched here, never passed on (L4): every message is fixed.
-    if (res.status === 404) throw new OllamaError('model_not_found', 'Model not found on the Ollama server. Pull it first ("ollama pull …").', 'not_ollama')
+    // The model is named from Netaira's own request body (checked as a model id), never from the server's text.
+    if (res.status === 404) {
+      const model = (body as { model?: unknown } | undefined)?.model
+      throw new OllamaError('model_not_found', missingModelMessage(typeof model === 'string' ? model : null), 'not_ollama')
+    }
     if (res.status === 400 && /does not support tools/i.test(msg)) throw new OllamaError('no_tools', 'This model does not support tool calling, which the assistant needs to run commands. Pick one marked "tools".')
     throw new OllamaError('other', `The Ollama server answered with an error (HTTP ${res.status}).`, 'http_error')
   }
@@ -507,7 +511,7 @@ export async function ollamaHealth(endpoint: string, model: string): Promise<AiH
     return { ...base, ok: true, version, tools: info.tools, contextLength: info.contextLength, ...(info.thinking ? { thinking: true } : {}), ...(info.vision ? { vision: true } : {}), numCtx, latencyMs: Date.now() - t0, message: `${model} is ready · ${mode} · context ${window.toLocaleString('en-US')} tokens` }
   } catch (e) {
     const err = e instanceof OllamaError ? e : new OllamaError('other', 'The Ollama check failed.')
-    return { ...base, ok: false, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? `Model ${model} is not on the server. Pull it first ("ollama pull ${model}").` : err.message }
+    return { ...base, ok: false, latencyMs: Date.now() - t0, message: err.code === 'model_not_found' ? missingModelMessage(model) : err.message }
   }
 }
 

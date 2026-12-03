@@ -146,6 +146,7 @@ test.describe('team policy: Ollama only, read-only, extra blocked commands', () 
     await expect(setup.getByTestId('managed-by-policy')).toBeVisible()
     await expect(page.getByTestId('ai-readonly')).toHaveAttribute('aria-disabled', 'true')
     await page.getByTestId('ai-readonly').click({ force: true })
+    await expect(page.getByTestId('read-only-confirm')).toHaveCount(0)
     expect((await page.evaluate(() => window.netaira.settings.get())).aiReadOnly).toBe(true)
     // main refuses too, whatever the window sends.
     await expect(page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))).rejects.toThrow(/managed by the team policy/)

@@ -1,8 +1,8 @@
-import { CircleAlert, Clock, FileUp, RotateCcw, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { ModelChip, silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
+import { missingOllamaModel } from '@shared/ollama'
+import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
-import { READ_ONLY_OFF, READ_ONLY_ON } from '../../lib/read-only'
 import { activeTab, sessionById, useUi } from '../../store'
 import { PlatformNotice } from '../sessions/PlatformNotice'
 import { openSettings } from '../../lib/settings-nav'
@@ -21,16 +21,17 @@ import { DeviceFindings } from './DeviceFindings'
 import { foldedSteps } from './fold'
 import { LiveStatus, RunSummary } from './LiveStatus'
 import { StepRow } from './StepRow'
-import { liveVerb, runSummary } from './status'
+import { isWaitingVerb, liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
 import { UserText } from './UserText'
 import { PersonaMenu } from './PersonaMenu'
 import { usePersonas } from './personas'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
-import { useLocks } from '../trust/store'
 import { attachImages, isImageFile } from './images'
-import { AI_INSET, headerPill } from './look'
+import { AI_INSET } from './look'
+import { ReadOnlySwitch } from './read-only-toggle'
+import { MissingModel } from './MissingModel'
 
 /**
  * GitHub Copilot CLI streams no reasoning in prompt mode on most models: until anything arrives the
@@ -45,26 +46,18 @@ function waitingVerb(verb: string, provider: string | undefined, run: readonly E
 const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
 
 /**
- * Optional first-run note (F2): what the assistant does and how it is kept safe. Flat text under a
- * hairline, no box and no icons (review P2). Dismissible, never blocking.
+ * Optional first-run note (F2): the one thing the panel does not show elsewhere, how it is kept
+ * safe. One line under a hairline; dismissed once, never shown again (UX audit: no repeats of the
+ * read-only switch, the masking note or the suggestion chips).
  */
 function IntroCard(): React.JSX.Element {
   const dismiss = async () => useUi.getState().setSettings(await window.netaira.settings.update({ aiIntroDismissed: true }))
   return (
-    <div data-testid="ai-intro" className="border-t border-line pt-2 text-xs leading-snug text-fg-muted animate-fade-in">
-      <div className="flex h-6 items-center">
-        <span className="flex-1 font-medium text-fg">How the assistant works</span>
-        <Button variant="ghost" size="sm" aria-label="Dismiss" onClick={() => void dismiss()}>
-          Dismiss
-        </Button>
-      </div>
-      <ul className="list-none space-y-1">
-        <li>Every command is checked before it runs. Read-only by default; a config change runs only after you approve its exact lines.</li>
-        <li>
-          Type <code className="font-mono text-fg">@ai</code> in the terminal, or select output and choose Explain.
-        </li>
-        <li>Long output is filtered in Netaira (tail, grep, count), the same on every vendor.</li>
-      </ul>
+    <div data-testid="ai-intro" className="flex items-start gap-2 border-t border-line pt-2 text-xs leading-snug text-fg-muted animate-evidence-in">
+      <p className="flex-1 pt-1">Every command is checked before it runs. A change runs only after you approve its exact lines.</p>
+      <Button variant="ghost" size="sm" aria-label="Dismiss" onClick={() => void dismiss()}>
+        Dismiss
+      </Button>
     </div>
   )
 }
@@ -74,7 +67,7 @@ export function AiPanel(): React.JSX.Element {
   const { settings, sessions, quick, aiOpen } = useUi()
   const thread = useAi((s) => (tab ? s.byTab[tab.tabId] : undefined))
   const persona = usePersonas().active
-  const reset = useAi((s) => s.reset)
+  const clear = useAi((s) => s.clear)
   const scroller = useRef<HTMLDivElement>(null)
   const session = tab && sessionById({ sessions, quick }, tab.sessionId)
   const running = !!thread?.runId
@@ -93,13 +86,11 @@ export function AiPanel(): React.JSX.Element {
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
   const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
-  const locks = useLocks()
   const folded = foldedSteps(entries)
   const lastRun = thread?.lastRun
   // The status line's phase and its own timer (usePhaseSince).
   const phase = liveVerb(entries.slice(thread?.run?.from ?? 0), session?.name)
   const phaseSince = usePhaseSince(phase, thread?.run?.at ?? 0)
-  const last = entries.at(-1)
   // Follow the conversation while the reader is at the bottom; asking something (or coming back to
   // this conversation) goes back to the bottom. A reply never moves a view scrolled up to read.
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id
@@ -116,9 +107,14 @@ export function AiPanel(): React.JSX.Element {
     useAi.getState().cancel(tab.tabId)
   }
 
-  const toggleReadOnly = async () => {
-    if (!settings || locks.readOnly) return
-    useUi.getState().setSettings(await window.netaira.settings.update({ aiReadOnly: !settings.aiReadOnly }))
+  // F19: while a card waits for the engineer the timer stops (the run's time so far) and the line
+  // links to the card.
+  const waitingForYou = isWaitingVerb(phase)
+  const showCard = () => {
+    const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-proposal-id]')
+    const target = cards?.[cards.length - 1]
+    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    target?.focus({ preventScroll: true })
   }
 
   return (
@@ -157,32 +153,18 @@ export function AiPanel(): React.JSX.Element {
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
       <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
-        {settings?.aiConfigured && <ModelChip settings={settings} />}
-        {settings && conversation === 'device' && (
-          <Tooltip label={locks.readOnly ? `${READ_ONLY_ON} Managed by policy: your administrator turned it on.` : `${settings.aiReadOnly ? READ_ONLY_ON : READ_ONLY_OFF} Click to turn it ${settings.aiReadOnly ? 'off' : 'on'}.`}>
-            <button
-              data-testid="ai-readonly"
-              aria-label={settings.aiReadOnly ? 'Read-only' : 'Changes allowed'}
-              aria-disabled={locks.readOnly || undefined}
-              onClick={() => void toggleReadOnly()}
-              className={cn(headerPill, settings.aiReadOnly ? 'border-accent/35 text-accent' : 'border-warn/45 text-warn')}
-            >
-              {settings.aiReadOnly ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
-              {/* Narrow (900 px): "Changes", so the model name beside it is not cut (review P1-7). */}
-              {settings.aiReadOnly ? 'Read-only' : <>Changes<span className="hidden @[20.5rem]:inline">&nbsp;allowed</span></>}
-            </button>
-          </Tooltip>
-        )}
+        {/* F18: the header shows the mode; the model is picked only in the composer. */}
+        {settings && conversation !== 'capture' && <ReadOnlySwitch />}
         {conversation === 'device' && tab && entries.length > 0 && (
           <Tooltip label="New conversation">
-            <Button variant="ghost" size="icon-sm" aria-label="New conversation" disabled={running} onClick={() => reset(tab.tabId)}>
-              <RotateCcw />
+            <Button variant="ghost" size="icon-sm" aria-label="New conversation" disabled={running} onClick={() => clear(tab.tabId)}>
+              <SquarePen />
             </Button>
           </Tooltip>
         )}
         {conversation === 'workspace' && workspaceHasTurns && (
           <Tooltip label="New workspace conversation">
-            <Button variant="ghost" size="icon-sm" aria-label="New workspace conversation" disabled={workspaceBusy} onClick={() => void resetWorkspaceChat()}><RotateCcw /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="New workspace conversation" disabled={workspaceBusy} onClick={() => void resetWorkspaceChat()}><SquarePen /></Button>
           </Tooltip>
         )}
       </PanelHeader>
@@ -224,7 +206,7 @@ export function AiPanel(): React.JSX.Element {
               switch (e.kind) {
                 case 'user':
                   return (
-                    <div key={e.id} data-entry="user" className="border-t border-line pt-3 text-sm text-fg animate-fade-in first:border-0 first:pt-0">
+                    <div key={e.id} data-entry="user" className="border-t border-line pt-3 text-sm text-fg animate-evidence-in first:border-0 first:pt-0">
                       <div className="mb-0.5 text-2xs font-medium text-fg-subtle">You</div>
                       {e.images && e.images.length > 0 && (
                         <div className="mb-1 flex flex-wrap gap-1.5" data-testid="user-images">
@@ -241,8 +223,9 @@ export function AiPanel(): React.JSX.Element {
                   )
                 case 'assistant':
                   return (
-                    <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-fade-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
-                      {(i === 0 || entries[i - 1]?.kind === 'user') && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona?.name ?? persona.name}</div>}
+                    <div key={e.id} data-entry="assistant" className={cn('space-y-1.5 animate-evidence-in', i > 0 && entries[i - 1]?.kind === 'user' && 'pt-2')}>
+                      {/* The header names the persona; an answer names it only when another persona gave it. */}
+                      {(i === 0 || entries[i - 1]?.kind === 'user') && e.persona && e.persona.name !== persona.name && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona.name}</div>}
                       {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
                     </div>
@@ -254,7 +237,9 @@ export function AiPanel(): React.JSX.Element {
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} />
                 case 'suggestions':
                   return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly} />
-                case 'error':
+                case 'error': {
+                  const missing = missingOllamaModel(e.text)
+                  if (missing) return <MissingModel key={e.id} model={missing} />
                   if (isNoProvider(e.text))
                     return (
                       <div key={e.id} className="flex items-center gap-2 px-1 text-xs text-fg-muted animate-fade-in">
@@ -262,18 +247,14 @@ export function AiPanel(): React.JSX.Element {
                       </div>
                     )
                   return (
-                    <div key={e.id} role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 px-2.5 py-1.5 text-xs text-danger animate-fade-in">
+                    <div key={e.id} role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 px-2.5 py-1.5 text-xs text-danger animate-evidence-in">
                       <CircleAlert className="mt-px size-3.5 shrink-0" /> {e.text}
                     </div>
                   )
+                }
               }
             })}
-            {/* From the first moment of a model request: a Thinking block that fills in when reasoning arrives (gone if none does). */}
-            {running && thread?.run?.wait && !(last?.kind === 'assistant' && (last.text || last.thinking)) && phase === 'Thinking' && (
-              <div className="animate-fade-in">
-                <ThinkingBlock text="" live />
-              </div>
-            )}
+            {/* F19: no empty "Thinking…" block in the thread; the status line under it is the one run status. A Thinking block appears with the reasoning itself. */}
             {waiting && (
               <div data-testid="ai-waiting" className="flex items-center gap-2 px-1 text-xs text-fg-muted animate-fade-in">
                 <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
@@ -285,8 +266,10 @@ export function AiPanel(): React.JSX.Element {
             <LiveStatus
               className={cn('border-t border-line', AI_INSET)}
               verb={silence ? silenceVerb(silence) : waitingVerb(phase, thread?.run?.wait?.provider, entries.slice(thread?.run?.from ?? 0))}
-              since={phaseSince}
-              hint={applying ? undefined : 'Esc to stop'}
+              since={waitingForYou ? (thread?.run?.at ?? phaseSince) : phaseSince}
+              frozenAt={waitingForYou ? phaseSince : undefined}
+              link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
+              hint={applying || waitingForYou ? undefined : 'Esc to stop'}
             />
           )}
 

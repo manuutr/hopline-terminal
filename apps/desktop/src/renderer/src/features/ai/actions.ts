@@ -56,7 +56,7 @@ function newConversation(): void {
   const c = shownConversation()
   if (c === 'workspace') return void resetWorkspaceChat()
   const tab = deviceTab()
-  if (c === 'device' && tab) useAi.getState().reset(tab.tabId)
+  if (c === 'device' && tab) useAi.getState().clear(tab.tabId)
 }
 
 function canStartOver(): boolean {

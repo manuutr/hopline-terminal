@@ -57,7 +57,7 @@ async function headerWhole(page: Page): Promise<void> {
   await expect(dest).toHaveCount(1)
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
-  await notTruncated(page.getByTestId('ai-provider').locator('span'))
+  await notTruncated(page.getByTestId('model-pill').locator('span'))
   await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
   // The header shows the persona (avatar and name) where it said "Assistant".
   await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
@@ -238,8 +238,8 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     await oneLine(page.getByTestId('ai-budget'), 18)
     await expect(page.getByTestId('ai-budget')).toHaveText(/^\d+(\.\d)?k? \/ 20k$|^\d+(\.\d)?k? \/ 200k$/)
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
-    // The destination is shown once: the header shows the model.
-    await expect(page.getByTestId('ai-provider')).toHaveText('llama2:7b')
+    // The destination is shown once; the model is named once, in the composer pill (F18).
+    await expect(page.getByTestId('model-pill')).toHaveText('llama2:7b')
     await expect(page.getByText(/^Ollama · 127\.0\.0\.1:\d+/)).toHaveCount(1)
     // P2: the interface name is not split.
     // Rendered as exactly its two lines: the interface name is never split across lines.

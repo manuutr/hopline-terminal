@@ -1,11 +1,23 @@
 import { Check, ChevronRight, Clock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
-import { forwardRef, useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
 import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
+import { drawIn, expandIn } from './motion'
+
+/** The approved mark: a check that draws in once (reduced motion: shown at once). */
+function DrawnCheck(): React.JSX.Element {
+  const path = useRef<SVGPathElement>(null)
+  useLayoutEffect(() => drawIn(path.current), [])
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+      <path ref={path} d="M20 6 9 17l-5-5" pathLength={1} strokeDasharray={1} />
+    </svg>
+  )
+}
 
 /**
  * The approval card (Proposals v2): the exact lines as a diff inside the platform's wrapper, one
@@ -234,11 +246,18 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
     if (fresh && !d) card.current?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // A new card opens to its height in the thread (once; a re-opened panel shows it in place).
+  useLayoutEffect(() => {
+    if (fresh) expandIn(card.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // Approve or Reject unmounts the button that had focus: keep focus on the card (not the page),
   // so the keyboard stays here for Confirm / Roll back.
   useEffect(() => {
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
   }, [pending])
+  /** Why Approve is disabled (F02), in the order the engineer meets it. */
+  const approveBlocked = !pending || busy ? null : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
     if (busy || (approve && (!armed || !confirmed || !picked.length))) return
@@ -287,13 +306,15 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
       data-state={e.state}
       data-armed={armed}
       className={cn(
-        // Review P1-3: the teal ring covered the amber or red frame. The ring is drawn outside it,
-        // offset, in the card's own risk colour.
-        'overflow-hidden rounded-md border bg-raised outline-none hop-pop focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
-        !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger' : 'border-warn/50 focus-visible:ring-warn'
+        // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
+        // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
+        // TODO(batch1): radius lg (8) once the radius scale lands.
+        'overflow-hidden rounded-md border bg-raised outline-none focus-visible:ring-1',
+        !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
     >
-      <div className="@container flex h-8 items-center gap-2 border-b border-line px-3">
+      {/* The header carries the risk tint while a decision or the change is open. */}
+      <div className={cn('@container flex h-8 items-center gap-2 border-b px-3 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
         {d ? <OctagonAlert className="size-3.5 shrink-0 text-danger" /> : <ShieldAlert className="size-3.5 shrink-0 text-warn" />}
         {/* Review P1-4: the long label truncated the hostname away at 900 px. */}
         <span className={cn('flex min-w-0 flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
@@ -304,8 +325,13 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
           </span>
         </span>
         {d ? <RiskLabel tone="danger">Disruptive</RiskLabel> : !e.exec && <RiskLabel tone="warn">Configuration</RiskLabel>}
-        {e.state === 'approved' && <RiskLabel tone="ok">approved</RiskLabel>}
-        {e.state === 'rejected' && <RiskLabel tone="danger">rejected</RiskLabel>}
+        {e.state === 'approved' && (
+          <span className="inline-flex items-center gap-1 text-ok animate-fade-in">
+            <DrawnCheck />
+            <RiskLabel tone="ok">approved</RiskLabel>
+          </span>
+        )}
+        {e.state === 'rejected' && <span className="inline-flex animate-fade-in"><RiskLabel tone="danger">rejected</RiskLabel></span>}
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
       {e.state === 'expired' && e.closed && (
@@ -427,13 +453,15 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
             {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
           </span>
+          {approveBlocked && <span id={`${e.id}-why`} className="sr-only">{approveBlocked}</span>}
           <Button variant={d ? 'secondary' : 'danger'} disabled={busy} onClick={() => void answer(false)}>
             <X /> Reject
           </Button>
-          {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button. */}
-          <Tooltip label="Read the change first" disabled={armed}>
+          {/* The wrapper keeps the hint reachable while the button is disabled; it never remounts the button.
+              F02: the tooltip says why it is disabled. TODO(batch1): pass it as the Button's disabledReason. */}
+          <Tooltip label={approveBlocked ?? ''} disabled={!approveBlocked}>
             <span className="inline-flex">
-              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} onClick={() => void answer(true)}>
+              <ArmedButton armed={armed} variant={d ? 'danger-solid' : 'ok'} disabled={busy || !confirmed || !armed || !picked.length} aria-describedby={approveBlocked ? `${e.id}-why` : undefined} onClick={() => void answer(true)}>
                 <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
               </ArmedButton>
             </span>

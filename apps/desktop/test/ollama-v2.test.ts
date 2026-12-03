@@ -59,7 +59,7 @@ describe('model info: tool support and context length', () => {
     const o = await fakeOllama({ version: '0.12.9' })
     expect(await ollamaHealth(o.url, 'qwen3:8b')).toMatchObject({ ok: true, provider: 'ollama', local: true, version: '0.12.9', tools: true, contextLength: 40_960, numCtx: 32_768, message: 'qwen3:8b is ready · tool calling · context 32,768 tokens' })
     expect(await ollamaHealth(o.url, 'llama2:7b')).toMatchObject({ ok: true, tools: false, message: expect.stringMatching(/suggest mode/) })
-    expect(await ollamaHealth(o.url, 'mistral:7b')).toMatchObject({ ok: false, message: expect.stringMatching(/not on the server/) })
+    expect(await ollamaHealth(o.url, 'mistral:7b')).toMatchObject({ ok: false, message: expect.stringMatching(/^mistral:7b isn't on your Ollama server\. Pull it with "ollama pull mistral:7b"/) })
     await o.close()
     expect(await ollamaHealth('http://127.0.0.1:9', 'qwen3:8b')).toMatchObject({ ok: false, message: expect.stringMatching(/Cannot reach/) })
   })
