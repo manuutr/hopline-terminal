@@ -789,7 +789,8 @@ if (primary) void app.whenReady().then(async () => {
     devices.inventory,
     () => ai.provider(),
     (e) => { if (!wc.isDestroyed()) wc.send('workspaceChat:progress', e) },
-    () => personaBlock(settings.get())
+    () => personaBlock(settings.get()),
+    () => policy.locks
   )))
   // Phase 4: keymap, snippets and the button bar, send-to-many and multi-device runs.
   const productivity = new ProductivityStore(repo)

@@ -1,10 +1,19 @@
+import { createHash, randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
+import { IMAGE_LIMITS, IMAGES_POLICY_OFF, type AgentImage } from '@shared/images'
 import type { Session } from '@shared/types'
 import { WorkspaceChat } from '../src/main/agent/workspace-chat'
-import { workspaceChatHandlers } from '../src/main/ipc/workspace-chat'
+import { openDb } from '../src/main/db'
+import { EgressLog } from '../src/main/egress/store'
+import { WorkspaceQuestion, workspaceChatHandlers } from '../src/main/ipc/workspace-chat'
+import { AiService } from '../src/main/llm/service'
 import type { LlmProvider, TurnRequest, TurnResult } from '../src/main/llm/types'
+import type { SettingsService } from '../src/main/settings'
+import { DataKey } from '../src/main/vault/datakey'
+import { fakeAnthropic } from './fake-llm'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' }, ipcMain: { handle: () => {} } }))
 
@@ -129,5 +138,106 @@ describe('workspace assistant', () => {
     expect(JSON.stringify(requests.at(-1)?.messages)).not.toMatch(/First question|Waiting|Stale reply/)
     await invoke(b, 'Follow up in second window')
     expect(requests.at(-1)?.messages).toHaveLength(3)
+  })
+})
+
+/** A real PNG of random noise, `w`×`h` (main reads the size from its header). */
+function png(w = 64, h = 48): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([len, body, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const rows = Buffer.concat(Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), randomBytes(w * 3)])))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
+
+describe('workspace assistant and images', () => {
+  const PNG = png()
+  const img = (over: Partial<AgentImage> = {}): AgentImage => ({ mediaType: 'image/png', data: PNG.toString('base64'), ...over })
+  const types = (req: TurnRequest) => req.messages.map(m => m.parts.map(p => p.type))
+  const seeing = (turn: LlmProvider['turn'], vision: () => boolean, locked = () => false) => new WorkspaceChat(
+    () => ({ sessions: [deviceA], folders }),
+    async () => ({ id: 'anthropic', selection: { model: vision() ? 'claude-opus-5-5' : 'text-only-1' }, capabilities: { tools: false, maxContext: 200_000, vision: vision() }, turn }),
+    undefined, undefined, () => ({ assistantImagesDisabled: locked() })
+  )
+
+  it('the workspaceChat:ask request takes up to four images, with the device chat limits', () => {
+    expect(WorkspaceQuestion.parse({ question: 'what is this?', images: [img(), img(), img(), img()] }).images).toHaveLength(4)
+    for (const bad of [
+      { question: 'q', images: [img(), img(), img(), img(), img()] },
+      { question: 'q', images: [] },
+      { question: 'q', images: [img({ data: 'data:image/png;base64,' + img().data })] },
+      { question: 'q', images: [img({ mediaType: 'image/bmp' as AgentImage['mediaType'] })] },
+      { question: 'q', images: [{ ...img(), name: 'x.png' }] }
+    ]) expect(WorkspaceQuestion.safeParse(bad).success).toBe(false)
+  })
+
+  it('images go before the text and stay in history; a model without vision is refused before anything is sent', async () => {
+    const requests: TurnRequest[] = []
+    let vision = true
+    const chat = seeing(async req => { requests.push(req); return reply('A spine-leaf fabric.') }, () => vision)
+    await chat.ask('What does this diagram show?', [img()])
+    expect(types(requests[0]!)).toEqual([['image', 'text']])
+    expect(requests[0]!.meta?.source).toBe('workspace')
+    // The model was switched to one without vision: the earlier image is not dropped silently.
+    vision = false
+    await expect(chat.ask('And the uplinks?')).rejects.toThrow(/This conversation has images, and text-only-1 can't read them/)
+    await expect(chat.ask('And this one?', [img()])).rejects.toThrow("text-only-1 can't read images. Pick a model that can, or remove the image.")
+    expect(requests).toHaveLength(1)
+    // A new conversation without images is fine, and the refused questions left no trace.
+    chat.reset()
+    await chat.ask('What is OSPF?')
+    expect(types(requests[1]!)).toEqual([['text']])
+  })
+
+  it(`keeps the last ${IMAGE_LIMITS.history} images of the conversation; older ones become a placeholder`, async () => {
+    const requests: TurnRequest[] = []
+    const chat = seeing(async req => { requests.push(req); return reply('Noted.') }, () => true)
+    for (let i = 0; i < 3; i++) await chat.ask('Rack photo ' + i, [img(), img(), img(), img()])
+    const sent = requests.at(-1)!.messages.flatMap(m => m.parts)
+    expect(sent.filter(p => p.type === 'image')).toHaveLength(IMAGE_LIMITS.history)
+    expect(sent.filter(p => p.type === 'text' && p.text === '[image removed from history: 64x48]')).toHaveLength(4)
+  })
+
+  it('the team policy lock and bad bytes are refused before the provider is asked', async () => {
+    const turn = vi.fn(async () => reply('OK'))
+    let locked = true
+    const chat = seeing(turn, () => true, () => locked)
+    await expect(chat.ask('look', [img()])).rejects.toThrow(IMAGES_POLICY_OFF)
+    await chat.ask('Text alone is fine')
+    locked = false
+    await expect(chat.ask('look', [img({ mediaType: 'image/webp' })])).rejects.toThrow(/bytes are image\/png/)
+    expect(turn).toHaveBeenCalledTimes(1)
+  })
+
+  it('the egress log stores a placeholder, never the image bytes', async () => {
+    const api = await fakeAnthropic({ answer: 'A rack.' })
+    const key = new DataKey()
+    key.setKey(randomBytes(32))
+    const log = new EgressLog(openDb(':memory:'), key)
+    try {
+      const settings = { get: () => ({ aiProvider: 'anthropic', aiModel: 'claude-opus-5-5', egressLog: true, aiConfigured: true }), apiKey: async () => 'sk-ant-api03-WORKSPACE-IMAGES' } as unknown as SettingsService
+      const ai = new AiService(settings, { anthropicBaseURL: api.url, egress: log })
+      const chat = new WorkspaceChat(() => ({ sessions: [], folders: [] }), () => ai.provider())
+      await chat.ask('What is in this rack?', [img()])
+      const sent = api.requests.find(r => r.path.startsWith('/v1/messages'))!.body as { messages: { content: { type: string }[] }[] }
+      expect(sent.messages.at(-1)!.content.map(b => b.type)).toEqual(['image', 'text'])
+      const row = log.list()[0]!
+      expect(row.source).toBe('workspace')
+      const payload = (await log.get(row.id))!.payload ?? ''
+      expect(payload).not.toContain(img().data.slice(0, 200))
+      expect(JSON.parse(payload).messages.at(-1).content[0].source.data).toEqual({ image: { mediaType: 'image/png', width: 64, height: 48, bytes: PNG.length, sha256: createHash('sha256').update(PNG).digest('hex') } })
+    } finally {
+      await api.close()
+    }
   })
 })

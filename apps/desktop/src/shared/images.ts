@@ -37,6 +37,9 @@ export const IMAGE_NOTICE = "Images are sent as they are: text in them (hostname
 /** The refusal when the model can't read images (main says it before anything is sent; the composer says it before send). */
 export const noVisionMessage = (model: string): string => `${model || 'This model'} can't read images. Pick a model that can, or remove the image.`
 
+/** The refusal when earlier images are still in the conversation and the model (switched since) can't read them. */
+export const historyNoVisionMessage = (model: string): string => `This conversation has images, and ${model} can't read them. Pick a model that can, or start a new conversation.`
+
 export const IMAGES_POLICY_OFF = 'Image attachments are turned off by your team policy.'
 
 /**
