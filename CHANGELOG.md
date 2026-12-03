@@ -2,6 +2,8 @@
 
 ## Unreleased (1.8.1)
 
+- **Aira moves.** Her idle, read-only, listening, thinking, working and success poses now play short loops animated from her own art: she breathes and blinks at rest, puts a paw to her chin while thinking, and types while she works on a device. They play only while she is on screen in a focused window, at 28 px and up. Under Reduce motion she stays still.
+- **A proposal rises into place** when Aira sends one, so a card that needs you is noticed. Reopening the panel doesn't replay it.
 - **Check Aira's evidence in one click.** When an answer quotes a line that is in the session's terminal, the quote links back to it: click it and the terminal scrolls to the line and selects it. Aira is now asked to quote the device's lines exactly, so a finding can usually be checked this way. A line that holds a masked name can't link, because Aira only saw its alias.
 - **Fewer names reach the model.** VLAN names (in `show vlan`, Junos `show vlans`, `vlan` stanzas and `set vlans`), the Junos LLDP neighbor's system name and the `<hostname> uptime is` line are now replaced with aliases before anything is sent. Stock names such as `default` and one-word role names such as `Voice` stay readable, and so does a neighbor port description that is only an interface name (`GigabitEthernet1/0/1`). Before, that rewrote the interface in every line the model saw.
 - **Focus stays where you put it.** After a zoom, a split or a tab switch, the terminal no longer takes focus back a frame later from a divider or control you had just moved to.

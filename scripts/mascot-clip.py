@@ -10,7 +10,8 @@ committed; run it again only when a clip is regenerated.
 - A stretch where the character drifts off the tile (a head turn, a redraw) is cut: frames whose
   difference from the first frame passes --max-drift are dropped, so what is left is the original
   pose and small, faithful motion around it.
-- The loop is closed with a short cross-fade from the last kept frame back to the first.
+- Each cut is bridged by two blended frames, and the loop is closed with a short cross-fade from
+  the last kept frame back to the first.
 """
 import glob
 import os
@@ -44,7 +45,17 @@ def main() -> None:
     frames = [f.resize((SIZE, SIZE), Image.LANCZOS) for f in frames[::step]]
     small = [np.asarray(f.convert('L').resize((64, 64)), float) for f in frames]
     drift = [float(np.abs(s - small[0]).mean()) for s in small]
-    keep = [f for f, d in zip(frames, drift) if d <= max_drift]
+    # Where a stretch was cut, two in-between frames blend across the gap, so the cut is not a pop.
+    keep: list[Image.Image] = []
+    gap = False
+    for f, d in zip(frames, drift):
+        if d > max_drift:
+            gap = bool(keep)
+            continue
+        if gap:
+            keep += [Image.blend(keep[-1], f, t) for t in (1 / 3, 2 / 3)]
+            gap = False
+        keep.append(f)
     print(f'{pose}: {len(frames)} frames, kept {len(keep)} (max drift {max(drift):.1f}, cut above {max_drift})')
     # Close the loop: blend the last few frames toward the first.
     n = min(4, len(keep) // 4)
