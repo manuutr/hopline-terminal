@@ -96,9 +96,10 @@ test('workspace chat: a dropped image stays in the workspace, goes before the qu
   const log = page.getByRole('log', { name: 'Workspace messages' })
   await expect(log.getByTestId('user-images').locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
   await expect(page.getByTestId('image-chip')).toHaveCount(0)
+  await expect(log).toContainText('the uplink to isp-r2, is administratively down')
 
-  await expect.poll(() => hop.llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages')).length).toBeGreaterThan(0)
-  const sent = hop.llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages'))
+  // The question's request (connecting sends a non-streamed check first).
+  const sent = hop.llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages') && (r.body as { stream?: boolean }).stream)
   const content = (sent.at(-1)!.body as { messages: { content: { type: string; text?: string; source?: { media_type: string; data: string } }[] }[] }).messages.at(-1)!.content
   expect(content.map((b) => b.type)).toEqual(['image', 'text'])
   expect(content[1]!.text).toContain('what does this topology show?')
@@ -110,6 +111,17 @@ test('workspace chat: a dropped image stays in the workspace, goes before the qu
   expect(JSON.stringify(detail)).not.toContain(image.data.slice(0, 200))
   const logged = JSON.parse(detail.payload!) as { messages: { content: { source?: { data: unknown } }[] }[] }
   expect(logged.messages.at(-1)!.content[0]!.source!.data).toEqual({ image: { mediaType: image.media_type, width: 120, height: 80, bytes: expect.any(Number), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) } })
+})
+
+test('with no session open, a dropped image attaches to the workspace question', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+I`)
+  const field = page.getByRole('textbox', { name: 'Workspace question' })
+  await expect(field).toBeVisible()
+  await dropImage(field, noisePng(80, 60))
+  await expect(page.getByTestId('image-chip')).toHaveCount(1)
+  await expect(page.getByRole('img', { name: /Attached image 1, 80×60/ })).toBeVisible()
+  await expect(page.getByTestId('drop-note')).toHaveCount(0)
 })
 
 test.describe('team policy: no images in the workspace chat', () => {

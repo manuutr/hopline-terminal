@@ -193,10 +193,16 @@ describe('workspace assistant and images', () => {
     await expect(chat.ask('And the uplinks?')).rejects.toThrow(/This conversation has images, and text-only-1 can't read them/)
     await expect(chat.ask('And this one?', [img()])).rejects.toThrow("text-only-1 can't read images. Pick a model that can, or remove the image.")
     expect(requests).toHaveLength(1)
-    // A new conversation without images is fine, and the refused questions left no trace.
+    // Back on a model with vision: the refused questions left no trace in the conversation.
+    vision = true
+    await chat.ask('Which link is the uplink?')
+    expect(types(requests[1]!)).toEqual([['image', 'text'], ['text'], ['text']])
+    expect(JSON.stringify(requests[1]!.messages)).not.toMatch(/And the uplinks|And this one/)
+    // A new conversation without images is fine on a model without vision.
+    vision = false
     chat.reset()
     await chat.ask('What is OSPF?')
-    expect(types(requests[1]!)).toEqual([['text']])
+    expect(types(requests[2]!)).toEqual([['text']])
   })
 
   it(`keeps the last ${IMAGE_LIMITS.history} images of the conversation; older ones become a placeholder`, async () => {
