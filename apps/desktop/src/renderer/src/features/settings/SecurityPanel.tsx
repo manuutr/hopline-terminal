@@ -89,7 +89,7 @@ export function SecurityPanel(): React.JSX.Element {
             <Row
               k="autoLock"
               label="Auto-lock"
-              hint="Lock after this many minutes without keyboard or mouse activity in Netaira. 0 never locks. Open sessions keep running. Changing it needs the current master password. Netaira also locks when the machine sleeps or the screen locks; on Linux the screen lock is only seen where the desktop reports it, so rely on sleep and this timer there."
+              hint="Minutes without activity. 0 never locks. Open sessions keep running. Also locks when the machine sleeps."
             >
               <div className="flex items-center gap-2">
                 <Input

@@ -95,6 +95,8 @@ test('split panes keep terminals alive, move focus, zoom, close and Ctrl+Tab', a
   // Close the focused pane (Mod+W; idle, so no question): the tree collapses back to core-sw1,
   // still the same terminal, and the keyboard is back in it.
   await page.keyboard.press(`${MOD}+W`)
+  // The pane closes inside a View Transition; the toast still names it and offers it back.
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed dist-eos1' }).getByRole('button', { name: 'Reopen' })).toBeVisible()
   await expect(panes(page)).toHaveCount(1)
   await expect(focusedPane(page)).toHaveAttribute('data-tab-id', core)
   await expect(page.locator(`[data-terminal-container="${core}"] textarea`)).toBeFocused()

@@ -124,7 +124,7 @@ function NetBoxRow(): React.JSX.Element {
   }
   if (!nb)
     return (
-      <Row k="netbox" label="NetBox / Nautobot" hint="Pull devices from your source of truth, then re-sync whenever it changes.">
+      <Row k="netbox" label="NetBox / Nautobot" hint="Import devices, then re-sync when they change.">
         <Button onClick={() => openImport({ source: 'netbox' })}>
           <Network /> Connect…
         </Button>

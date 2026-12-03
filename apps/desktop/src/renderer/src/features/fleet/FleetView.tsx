@@ -301,7 +301,7 @@ function ScopeStep(): React.JSX.Element {
         </div>
         {!preview && !mention?.errors.length && (
           <div data-testid="fleet-scope-empty" className="text-xs text-fg-subtle">
-            {resolving ? 'Finding the devices…' : pickedCount(picked) ? 'Preview the devices before you investigate.' : 'Pick folders, tags or sessions on the left, or start from a device.'}
+            {resolving ? 'Finding the devices…' : pickedCount(picked) ? 'Nothing runs until you investigate.' : 'Pick folders, tags or sessions on the left, or start from a device.'}
           </div>
         )}
         {preview && (

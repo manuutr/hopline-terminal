@@ -4,7 +4,7 @@ The campus core (`10.0.0.5`, IOS XE) peers with the transit edge (`10.0.0.6`, Ju
 
 ## Ask Netaira to investigate both routers
 
-With a tool-capable model connected, right-click **Transit peering** in **Sessions** and choose **Investigate across devices…**. Click **Resolve scope**, check that **Campus core** and **Transit edge** are selected, and enter this question.
+With a tool-capable model connected, right-click **Transit peering** in **Sessions** and choose **Investigate across devices…**. Click **Preview devices**, check that **Campus core** and **Transit edge** are selected, and enter this question.
 
 > Why is BGP between 10.0.0.5 and 10.0.0.6 stuck in Active? Check both ends and quote the device output that explains it.
 
