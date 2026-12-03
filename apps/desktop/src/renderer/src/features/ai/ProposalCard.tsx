@@ -156,7 +156,6 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
     }
   }
   const tone = ch.phase === 'confirmed' ? 'ok' : ch.phase === 'unknown' ? 'danger' : ch.phase === 'failed' || ch.phase === 'expired' || ch.phase === 'rolled-back' ? 'warn' : 'neutral'
-  const unverified = !!ch.judgement && !ch.judgement.verified
   return (
     <div data-testid="change-panel" data-phase={ch.phase} className="mt-2 border-t border-line">
       <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
@@ -195,12 +194,12 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for the assistant\'s judgement. You can decide now.'}
           </span>
-          {/* The recommended step is the primary one: Confirm normally, Roll back once the change failed
-              verification. Rolling back restores the saved config, so it is never red. */}
-          <Button variant={unverified ? 'primary' : 'secondary'} disabled={busy || !armed} onClick={() => void run('rollback')}>
+          {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
+              config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}
+          <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
             <RotateCcw /> Roll back
           </Button>
-          <ArmedButton armed={armed} ref={confirmBtn} variant={unverified ? 'secondary' : 'primary'} disabled={busy || !armed} onClick={() => void run('confirm')}>
+          <ArmedButton armed={armed} ref={confirmBtn} variant="primary" disabled={busy || !armed} onClick={() => void run('confirm')}>
             <Check /> Confirm
           </ArmedButton>
         </div>

@@ -77,6 +77,8 @@
   [data-statusbar] svg.lucide {
     stroke-width: var(--icon-stroke-small);
   }
+  /* a parent that sets 16 px (Button size="icon": [&_svg]:size-4!) wins back the chrome stroke */
+  [class*='svg]:size-4'] svg.lucide { stroke-width: var(--icon-stroke); }
   svg.lucide.icon-micro { stroke-width: 2px; }
   input,
   textarea,
