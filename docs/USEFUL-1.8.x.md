@@ -31,3 +31,4 @@ Anything that needs real hardware, signing credentials or the Mac/Windows pass.
 - **1. Divider toggle desync: done.** It failed 12 of 15 runs under full CPU load, at lines 75 and 92. After the fix, all 3 divider tests passed 10 times each under load (30 runs), and 45 panel-related e2e tests pass.
 - **4. Idle caret: done.** After 5 s with nothing typed or printed the caret stops blinking (`caret.ts` sets `data-idle`). An e2e test checks it.
 - **5. Stop hint: done.** The strip shows the user's Stop Aira key while she thinks or works, outside the live region. Checked in `activity.spec.ts`.
+- **7. Privacy aliasing: done.** VLAN names, the Junos LLDP system name and `uptime is` hosts are masked. Checked against every `show vlan`, `show vlans`, LLDP and `show version` parser fixture: NX-OS "Kernel/System uptime is", stock and one-word role VLAN names stay.

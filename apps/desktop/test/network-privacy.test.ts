@@ -58,6 +58,69 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('10.9.9.4')
   })
 
+  it('masks VLAN names in tables and config, but keeps IDs, states, ports and the stock names', () => {
+    const p = new NetworkPrivacy()
+    const sample = [
+      // IOS / NX-OS / EOS `show vlan` (packages/parsers fixtures), a wrapped ports row included.
+      'VLAN Name                             Status    Ports',
+      '---- -------------------------------- --------- -------------------------------',
+      '1    default                          active    Gi0/1',
+      '10   Payroll-Floor3                   active    Fa0/1, Fa0/2',
+      '                                                Fa0/10, Fa0/11',
+      '20   Voice                            active    Fa0/3',
+      '30   VLAN0030                         suspended',
+      '1002 fddi-default                     act/unsup ',
+      '',
+      // Junos `show vlans`.
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic-Cameras        100',
+      '                                                           ae0.0*',
+      '',
+      // Config: Cisco-style `vlan` stanza and the Junos set form.
+      'vlan 40',
+      ' name Guest_Wifi_Lobby',
+      'interface Vlan40',
+      ' name not-a-vlan-name',
+      'set vlans Research-Lab vlan-id 50'
+    ].join('\n')
+    const out = p.protect(sample)
+    expect(out).not.toMatch(/Payroll-Floor3|Clinic-Cameras|Guest_Wifi_Lobby|Research-Lab/)
+    expect(out).toMatch(/^10\s+label-[\w-]+\s+active\s+Fa0\/1, Fa0\/2$/m)
+    expect(out).toContain('                                                Fa0/10, Fa0/11')
+    expect(out).toMatch(/^1\s+default\s+active\s+Gi0\/1$/m)
+    expect(out).toContain('VLAN0030')
+    // A one-word role name stays (masking it would rewrite "Voice" everywhere).
+    expect(out).toMatch(/^20\s+Voice\s+active/m)
+    expect(out).toContain('fddi-default')
+    expect(out).toContain('default-switch')
+    expect(out).toContain('ae0.0*')
+    expect(out).toContain('set vlans label-')
+    expect(out).toContain('vlan-id 50')
+    // A `name` outside a vlan stanza is not a VLAN name.
+    expect(out).toContain('not-a-vlan-name')
+  })
+
+  it('masks the Junos LLDP system name column and the IOS "uptime is" host line', () => {
+    const p = new NetworkPrivacy()
+    const sample = [
+      'Local Interface    Parent Interface    Chassis Id          Port info          System Name',
+      'xe-0/1/1           ae7                 00:1c:73:ee:c0:46   Ethernet3/29/1     core01.sjc01',
+      'ge-0/0/1           -                   2c:6b:f5:a1:c2:c0   ge-0/0/1           vmx2',
+      '',
+      'router1 uptime is 2 years, 31 weeks, 6 days, 9 hours, 55 minutes',
+      'Uptime for this control processor is 1 week',
+      'Kernel uptime is 0 day(s), 4 hour(s)',
+      'System uptime is 0 days, 4 hours'
+    ].join('\n')
+    const out = p.protect(sample + '\nvmx2 and core01 and router1 again')
+    expect(out).not.toMatch(/vmx2|core01|sjc01|router1/)
+    expect(out).toMatch(/^xe-0\/1\/1\s+ae7\s+00:1c:73:ee:c0:46\s+Ethernet3\/29\/1\s+device-/m)
+    expect(out).toMatch(/^device-[\w-]+ uptime is 2 years/m)
+    expect(out).toContain('Uptime for this control processor is 1 week')
+    expect(out).toContain('Kernel uptime is 0 day(s)')
+    expect(out).toContain('System uptime is 0 days')
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)

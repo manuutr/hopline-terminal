@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (1.8.1)
+
+- **Fewer names reach the model.** VLAN names (in `show vlan`, Junos `show vlans`, `vlan` stanzas and `set vlans`), the Junos LLDP neighbor's system name and the `<hostname> uptime is` line are now replaced with aliases before anything is sent. Stock names such as `default` and one-word role names such as `Voice` stay readable.
+- **The panel toggles stay in step.** Pressing Home then Enter on the sidebar or assistant divider could reopen the panel and leave its title-bar toggle off. Fixed.
+- **A quiet caret stops blinking** after 5 seconds with nothing typed or printed, and wakes when you type.
+- **The strip says how to stop Aira.** While she thinks or works on a device, its strip shows your Stop Aira key ("Ctrl+Shift+. to stop", ⌘. on a Mac), which works from the terminal too.
+
 ## 1.8.0 · 2026-12-03
 
 - **Aira takes the centre.** The assistant is now a character with nine matched poses that follow what she is actually doing: idle, listening, thinking, working on a device, success, warning, error and read-only (with a lock badge). She greets you in empty states and in onboarding, and the session she is working on is marked on its row, its pane and its strip ("Aira is reading ping 192.0.2.1…"). While she works, a live step timeline shows each command and folds to one line when she is done. At rest she only blinks; under reduced motion she stays still.

@@ -17,6 +17,21 @@ const peerDescription = /^\s*(?:set\s+protocols\s+bgp\s+(?:group\s+\S+\s+)?)?nei
 const snmpLocation = /^\s*(?:(?:snmp-server|set\s+snmp)\s+location\s+(.+?)|location\s+("[^"\n]+")\s*;?)\s*$/i
 const staticHost = /^\s*ip\s+host\s+(?:vrf\s+\S+\s+)?([\w.-]+)\s+\S/i
 const portDescription = /^\s*(?:-\s*)?(?:(?:Local |Remote )?Port Description|ifAlias)\s*:\s*(.+?)\s*$/i
+// `<hostname> uptime is …` (IOS, IOS XE `show version`). NX-OS prints "Kernel uptime is" and
+// "System uptime is": words, not hosts (aliasing "System" would rewrite it everywhere).
+const uptimeHost = /^\s*(?!(?:kernel|system|switch|router|controller|chassis)\s)([\w.-]+)\s+uptime is\s/i
+// VLAN names. `show vlan` (IOS, NX-OS, EOS) and Junos `show vlans` headers; the Cisco-style
+// `vlan 10` stanza's ` name X`; the Junos `set vlans NAME`. Stock names are evidence, not labels:
+// masking "default" would rewrite that word everywhere.
+const vlanHeader = /^\s*(?:VLAN\s+(Name)\s+Status|Routing instance\s+(VLAN name)\s+Tag)\b/i
+const vlanStanza = /^vlan\s+\d[\d,-]*\s*$/i
+const junosVlan = /^\s*set\s+vlans\s+(\S+)/i
+const stockVlan = /^(?:default|vlan\d+|(?:fddi|token-ring|fddinet|trnet|trcrf|trbrf)-default|default-switch)$/i
+// A VLAN named after its role in one plain word ("Management", "Voice") says nothing about the
+// customer, and aliasing it would rewrite that word in every line ("Management address").
+const roleVlan = /^(?:management|mgmt|voice|data|users?|guests?|servers?|web|native|printers?|wifi|wireless|lab|dmz|iot|storage|backup|vmotion|cameras?|security|transit|uplink)$/i
+// Junos `show lldp neighbors`: the system name is the last column.
+const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -80,6 +95,16 @@ export class NetworkPrivacy {
     return (line.match(/(?:device|label)-\d+-[a-f0-9]{6}\b/gi) ?? []).some((token) => this.issued.has(token.toLowerCase()))
   }
 
+  private rememberVlan(name: string): void {
+    const value = fieldValue(name)
+    if (value && !stockVlan.test(value) && !roleVlan.test(value)) this.remember(value, 'label')
+  }
+
+  private rememberHost(value: string): void {
+    this.remember(value, 'device')
+    if (value.includes('.') && !isIP(value)) this.remember(value.split('.')[0]!, 'device')
+  }
+
   discoverField(name: string, value: string): void {
     if (hostField.test(name)) this.remember(value, 'device')
     if (labelField.test(name)) this.remember(value, 'label')
@@ -95,6 +120,10 @@ export class NetworkPrivacy {
     let columns: string[] = []
     let fixed: { start: number; end?: number; states: boolean } | undefined
     let neighborLocalColumn: number | undefined
+    // Where the name column starts in a VLAN table, or the system name in a Junos LLDP table.
+    let vlanColumn: number | undefined
+    let lldpSystemColumn: number | undefined
+    let inVlanStanza = false
     for (const line of text.split(/\r?\n/)) {
       for (const field of line.matchAll(/<(description|port-description|host-name|hostname|system-name)>([^<>]+)<\/\1>/gi)) {
         this.discoverField(field[1]!.replace(/-/g, '_'), field[2]!)
@@ -105,6 +134,44 @@ export class NetworkPrivacy {
         columns = []
         fixed = undefined
         neighborLocalColumn = undefined
+        vlanColumn = undefined
+        lldpSystemColumn = undefined
+        continue
+      }
+      // A stanza ends at the next top-level line.
+      if (!/^\s/.test(line)) inVlanStanza = vlanStanza.test(line)
+      else if (inVlanStanza) {
+        const named = /^\s+name\s+(.+?)\s*$/i.exec(line)
+        if (named) this.rememberVlan(named[1]!)
+      }
+      const junos = junosVlan.exec(line)
+      if (junos) this.rememberVlan(junos[1]!)
+      const vlans = vlanHeader.exec(line)
+      if (vlans) {
+        vlanColumn = line.indexOf((vlans[1] ?? vlans[2])!)
+        fixed = undefined
+        continue
+      }
+      if (vlanColumn !== undefined) {
+        if (/^\s*[-=\s]+$/.test(line)) continue
+        // A wrapped ports (or Junos interfaces) row starts right of the name column.
+        if (line.search(/\S/) > vlanColumn) continue
+        const row = /^\s*\S+\s+(\S+)/.exec(line)
+        if (row) {
+          this.rememberVlan(row[1]!)
+          continue
+        }
+        vlanColumn = undefined
+      }
+      const lldp = lldpSystemHeader.exec(line)
+      if (lldp) {
+        lldpSystemColumn = line.search(/System Name\s*$/i)
+        fixed = undefined
+        continue
+      }
+      if (lldpSystemColumn !== undefined) {
+        const name = line.slice(lldpSystemColumn).trim()
+        if (name && !/\s/.test(name)) this.rememberHost(name)
         continue
       }
       const cells = line.split('\t')
@@ -155,12 +222,8 @@ export class NetworkPrivacy {
         continue
       }
       fixed = undefined
-      const host = neighbor.exec(line) ?? declaration.exec(line) ?? prompt.exec(line) ?? syslogHost.exec(line) ?? staticHost.exec(line)
-      if (host) {
-        const value = fieldValue(host[1]!)
-        this.remember(value, 'device')
-        if (value.includes('.') && !isIP(value)) this.remember(value.split('.')[0]!, 'device')
-      }
+      const host = neighbor.exec(line) ?? declaration.exec(line) ?? prompt.exec(line) ?? syslogHost.exec(line) ?? staticHost.exec(line) ?? uptimeHost.exec(line)
+      if (host) this.rememberHost(fieldValue(host[1]!))
       const located = snmpLocation.exec(line)
       const label = (description.exec(line) ?? peerDescription.exec(line) ?? panInterfaceComment.exec(line))?.[1] ?? located?.[1] ?? located?.[2]
       if (label) this.remember(fieldValue(label), 'label')
