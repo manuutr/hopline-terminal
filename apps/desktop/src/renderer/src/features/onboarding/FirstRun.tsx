@@ -2,12 +2,13 @@ import { startTour } from './tour'
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@shared/types'
-import { Button, cn } from '../../design'
+import { Button, cn, Tooltip } from '../../design'
 import { notifyError, openSession } from '../../lib/connect'
 import { useUi } from '../../store'
 import { openImport } from '../import/store'
 import { useOnboarding } from './store'
 import { PrivacyStep } from '../privacy/PrivacyScreen'
+import { Pips } from './Checklist'
 
 type Step = 0 | 1 | 2
 
@@ -16,6 +17,8 @@ const STEPS: { title: string; body: string }[] = [
   { title: 'Add a host', body: 'A name, an address and how to sign in. SSH, Telnet or a serial port.' },
   { title: 'Connect', body: 'Open a saved session or add the device you want to connect to.' }
 ]
+/** The bundled lab's first device: the step offers it by name (F13). */
+const LAB_DEVICE = 'core-sw1'
 
 /** Start the bundled lab and open its first device. */
 export async function openLab(): Promise<void> {
@@ -60,6 +63,15 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
   // Sessions that existed when the step started: anything new was imported or added by it.
   const baseline = useRef<Set<string> | null>(null)
   const [added, setAdded] = useState<Session[]>([])
+  // Step 3 names the lab device when the lab is there: the one it opens, not a generic "lab".
+  const [labName, setLabName] = useState(LAB_DEVICE)
+  useEffect(() => {
+    if (!__NETAIRA_DEV_LAB__ || !window.netaira.lab) return
+    void window.netaira.lab.info().then((info) => {
+      const first = useUi.getState().sessions.find((s) => s.id === info.sessionIds[0])
+      if (first) setLabName(first.name)
+    }).catch(() => {})
+  }, [])
   // The privacy step leads the flow when it was unanswered as the flow began (Phase 7, D8).
   const reviewed = useUi((s) => s.settings?.privacyReviewed ?? true)
   const withPrivacy = useRef<boolean | null>(null)
@@ -96,17 +108,21 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
           </Button>
         )}
         {!target && !__NETAIRA_DEV_LAB__ && <Button size="sm" variant="primary" onClick={() => useUi.getState().set({ editing: { open: true } })}>Add host…</Button>}
-        {__NETAIRA_DEV_LAB__ && <Button size="sm" variant={target ? 'secondary' : 'primary'} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
-          {busy ? 'Starting the lab…' : 'Open the simulator lab'}
-        </Button>}
+        {__NETAIRA_DEV_LAB__ && (
+          <Tooltip label="Starts the simulator lab on this machine">
+            <Button size="sm" variant={target ? 'secondary' : 'primary'} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
+              {busy ? 'Starting the lab…' : `Connect to ${labName}`}
+            </Button>
+          </Tooltip>
+        )}
       </div>
     )
   }
 
-  const header = (where: string) => (
+  const header = (where: React.ReactNode) => (
     <div className="mb-2 flex items-center">
       <h2 className="text-xs font-medium text-fg-muted">Get started</h2>
-      <span className="ml-2 text-2xs text-fg-subtle">{where}</span>
+      {where}
       {reviewed && <Button size="sm" variant="ghost" className="ml-auto mr-2" onClick={startTour}>Take a tour</Button>}
       <button type="button" className={cn(!reviewed && 'ml-auto', 'text-2xs text-fg-subtle hover:text-fg')} onClick={finishSteps}>
         Skip setup
@@ -123,7 +139,7 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
   if (!reviewed)
     return (
       <section aria-label="Get started" data-first-run className={frame}>
-        {header('Before you start')}
+        {header(<span className="ml-2 text-2xs text-fg-subtle">Before you start</span>)}
         <ol className="flex flex-col">
           <li data-step="privacy" aria-current="step" className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2 py-1.5">
             {num(null, false, true)}
@@ -146,7 +162,12 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
 
   return (
     <section aria-label="Get started" data-first-run className={frame}>
-      {header(`Step ${step + 1} of ${total}`)}
+      {header(
+        <span className="ml-2 flex items-center gap-2">
+          <Pips done={step} total={total} />
+          <span className="text-2xs text-fg-subtle">Step {step + 1} of {total}</span>
+        </span>
+      )}
       <ol className="flex flex-col">
         {shownPrivacy && (
           <li data-step="privacy" className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2 py-1.5 text-fg-subtle">
@@ -166,7 +187,8 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
                   {s.title}
                 </button>
                 {current && (
-                  <div className="mt-0.5 space-y-2">
+                  // Cross-fade into the step that opens.
+                  <div key={i} className="mt-0.5 animate-fade-in space-y-2">
                     <p className="text-xs text-fg-muted">{s.body}</p>
                     <div className="flex items-center gap-2">
                       {action(i as Step)}

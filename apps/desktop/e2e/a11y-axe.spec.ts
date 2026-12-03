@@ -246,7 +246,8 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   await showSessions(page)
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  await list.getByRole('button', { name: /Getting started/ }).click()
+  // The first connection hands off from the first run to the checklist, already open (F13).
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(list.locator('[data-item=connect]')).toBeVisible()
   await axeCheck(page, 'getting started checklist')
 

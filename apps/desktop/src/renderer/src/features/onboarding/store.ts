@@ -32,7 +32,8 @@ export const useOnboarding = create<OnboardingStore>((set, get) => ({
   finishSteps: () => {
     if (get().state.stepsDone) return
     const state = { ...get().state, stepsDone: true }
-    set({ state })
+    // One flow (F13): the first-run steps hand off to the checklist, which arrives open.
+    set({ state, expanded: !state.checklistDismissed })
     persist(state)
   },
   mark: (item) => {
