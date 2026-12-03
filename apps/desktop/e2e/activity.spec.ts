@@ -106,8 +106,18 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   // Back to read-only: no question, a toast.
   await ctl.click()
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByText('Aira is read-only. She can read and explain, not change.')).toBeVisible()
+  const tightened = page.getByText('Aira is read-only. She can read and explain, not change.')
+  await expect(tightened).toBeVisible()
   await expect(ask).toHaveCount(0)
+  // G10: asking again right away, the toast leaves rather than covering the confirm.
+  await ctl.click()
+  await expect(ask).toBeVisible()
+  await expect(tightened).toHaveCount(0)
+  await ask.getByRole('button', { name: 'Keep read-only' }).click()
+  // The lock and the word stay at any width (G10): no icon-only switch below 1000 px.
+  await page.setViewportSize({ width: 900, height: 700 })
+  await expect(ctl).toHaveText('Read-only')
+  await expect(ctl.getByText('Read-only')).toBeVisible()
 })
 
 const call = (name: string, args: unknown): OllamaTurn => ({ tools: [{ name, arguments: args }] })

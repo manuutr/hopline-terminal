@@ -28,7 +28,7 @@ async function tapAlt(page: Page): Promise<void> {
 test('menu bar: inline at 1440 px, the ≡ button when narrow, roles for assistive technology', async ({ hop }) => {
   const { app, page } = hop
   await expect(bar(page)).toHaveAttribute('role', 'menubar')
-  for (const name of ['File', 'Edit', 'View', 'Session', 'AI', 'Window', 'Help']) await expect(bar(page).getByRole('menuitem', { name, exact: true })).toBeVisible()
+  for (const name of ['File', 'Edit', 'View', 'Session', 'Aira', 'Window', 'Help']) await expect(bar(page).getByRole('menuitem', { name, exact: true })).toBeVisible()
   // Every trigger is out of the drag region (a click would move the window otherwise).
   expect(await bar(page).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))).toBe('no-drag')
   await sizeWindow(app, page, 1100, 700)
