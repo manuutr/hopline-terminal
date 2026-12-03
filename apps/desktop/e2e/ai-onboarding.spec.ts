@@ -101,6 +101,9 @@ test('local model (Ollama): discover models, connect, and a run with a local out
   await composer.fill('anything in the logs?')
   await composer.press('Enter')
   await expect(page.getByText('The last events show Gi1/0/2 going down.')).toBeVisible()
+  // Finished steps fold to one line; open it to see the command card.
+  await expect(page.getByTestId('step-summary')).toContainText('show logging')
+  await page.getByTestId('step-summary').click()
   // The command card shows the plain command and the local filter.
   await expect(page.getByText('show logging', { exact: true })).toBeVisible()
   await expect(page.getByTestId('step-filter')).toHaveText('· last 3 lines')
