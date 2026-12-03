@@ -39,6 +39,17 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   await expect(input).toHaveCount(0)
   expect(await page.evaluate(() => document.querySelectorAll('[data-pane-id]').length)).toBe(tabsBefore)
 
+  // An exact command title: the command is first and Ask Aira last, so Enter runs the command.
+  await page.keyboard.press(`${MOD}+K`)
+  await input.fill('Show Aira')
+  const options = list.getByRole('option')
+  await expect(options.first()).toHaveAccessibleName(/^Show Aira/)
+  await expect(options.last()).toHaveAccessibleName('Ask Aira: “Show Aira”')
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: 'Assistant' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Ask Aira' })).toHaveCount(0)
+
   // A question: Ask Aira is offered last; it drafts the question in the bar and sends nothing.
   await page.keyboard.press(`${MOD}+K`)
   await input.fill('why is the bgp neighbor flapping')

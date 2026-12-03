@@ -1,3 +1,4 @@
+import { defaultFilter } from 'cmdk'
 import { describe, expect, it } from 'vitest'
 import { askScore, closedSessions } from '../src/renderer/src/features/palette/rank'
 
@@ -14,5 +15,10 @@ describe('palette lists (G1, G13)', () => {
     expect(askScore('why is bgp down')).toBeGreaterThan(0)
     // Below the bare quick-connect guess (0.05) and any real cmdk match.
     expect(askScore('why is bgp down')).toBeLessThan(0.05)
+  })
+
+  it('an exact command or device name outranks Ask Aira, so Enter runs the obvious match', () => {
+    for (const [value, q] of [['action Show Aira ai.toggle', 'Show Aira'], ['tab core-sw1 t1', 'core-sw1'], ['session core-sw1 s1', 'core-sw1'], ['action Split right pane.split', 'split']])
+      expect(defaultFilter(value, q)).toBeGreaterThan(askScore(q))
   })
 })
