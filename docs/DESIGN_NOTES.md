@@ -63,3 +63,28 @@ _Next step: a fresh capture of current main, used as a network engineer would us
 ## Decisions log
 
 Format: **what** · why · what I wasn't sure about.
+
+### Aira's state art
+
+**What:** nine matched poses, one 3×3 sheet made with Nano Banana 2 from the shipped Aira tile as reference. They are cut into 256 px WebP tiles in `renderer/src/assets/aira/`, about 12 KB each, and previewed in `docs/ui-polish/aira-states.png`:
+
+- idle
+- blink
+- listening
+- thinking
+- working
+- success
+- warning
+- error
+- read-only
+
+**Why:**
+- Aira becomes the protagonist, so she needs real expressions, not one static tile with a coloured ring.
+- Every tile shares the same framing, so states can cross-fade without the character jumping.
+- One sheet keeps the style identical across states; separate generations drift.
+
+**What I fixed by hand:** the "working" laptop had a third-party logo, which I painted out with the lid's gradient. Nothing else was retouched.
+
+**Not sure about:**
+- The poses are raster, so "animation" means cross-fades plus small transforms (a breath on state change, a blink, a tilt), not skeletal motion. That fits "calm, not loud" and the credit budget (2 credits).
+- A future pass could commission a Rive or Lottie rig if the owner wants more character motion.
