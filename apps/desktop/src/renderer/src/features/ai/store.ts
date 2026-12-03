@@ -32,6 +32,8 @@ export type Entry =
       notice?: string
       unknown?: number[]
       groups?: { head: number; members: number[] }[]
+      /** G3: the running config of the stanzas it changes (or why it could not be read). */
+      current?: Extract<AgentEvent, { type: 'proposal' }>['current']
       /** After the approval: the applied change (arm, apply, verify, confirm or rollback). */
       change?: ChangeUpdate
       state: 'pending' | 'approved' | 'rejected' | 'expired'
@@ -428,7 +430,7 @@ export const useAi = create<AiState>((set, get) => {
             return { ...t, entries }
           }
           case 'proposal':
-            entries.push({ kind: 'proposal', id: e.proposalId, commands: e.commands, rationale: e.rationale, wrapper: e.wrapper, disruptive: e.disruptive, exec: e.exec, rollback: e.rollback, verify: e.verify, net: e.net, copied: e.copied, notice: e.notice, unknown: e.unknown, groups: e.groups, state: 'pending' })
+            entries.push({ kind: 'proposal', id: e.proposalId, commands: e.commands, rationale: e.rationale, wrapper: e.wrapper, disruptive: e.disruptive, exec: e.exec, rollback: e.rollback, verify: e.verify, net: e.net, copied: e.copied, notice: e.notice, unknown: e.unknown, groups: e.groups, ...(e.current ? { current: e.current } : {}), state: 'pending' })
             return { ...t, entries }
           case 'proposal-closed':
             // 'decided': the click that decided it updates the card (approved/rejected).

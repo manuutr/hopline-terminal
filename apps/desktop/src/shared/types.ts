@@ -520,6 +520,11 @@ export type AgentEventBody =
       copied?: { section: 'commands' | 'rollback' | 'verify'; index: number; from: string }[]
       /** Indexes of `commands` that enter a sub-mode, with the indexes of the lines typed in it (deselect together). */
       groups?: { head: number; members: number[] }[]
+      /**
+       * G3: the running config of the interface stanzas this change touches, read (guarded, redacted)
+       * before the card, for its before and after. `error`: it could not be read; the card shows the plain lines.
+       */
+      current?: { stanzas: { head: string; command: string; lines: string[] }[] } | { error: string }
     }
   /** A pending proposal closed in main (decided, timed out or cancelled); the card must stop offering a decision. */
   | { type: 'proposal-closed'; runId: string; proposalId: string; reason: 'timeout' | 'cancelled' | 'decided' }

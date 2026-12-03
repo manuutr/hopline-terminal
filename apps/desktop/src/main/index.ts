@@ -769,6 +769,8 @@ if (primary) void app.whenReady().then(async () => {
     audit,
     provider: () => ai.provider(),
     locks: () => policy.locks,
+    // G3: a proposal card shows its stanza's running config, read first (agent/proposals.ts readStanzas).
+    stanzaReads: true,
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)

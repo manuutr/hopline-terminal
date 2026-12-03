@@ -7,6 +7,7 @@ import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
+import { StanzaDiff } from './StanzaDiff'
 import { useUi } from '../../store'
 import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
 
@@ -260,7 +261,7 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
   )
 }
 
-export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabId: string; sessionName: string }): React.JSX.Element {
+export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: ProposalEntry; tabId: string; sessionName: string; platform?: string }): React.JSX.Element {
   const decide = useAi((s) => s.decide)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -408,6 +409,8 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
           {e.notice}
         </div>
       )}
+
+      <StanzaDiff e={e} ticked={ticked} platform={platform} />
 
       <Section label={e.exec ? 'Command' : 'Change'} testId="plan-lines">
         <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">

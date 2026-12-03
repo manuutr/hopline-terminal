@@ -243,7 +243,7 @@ export function AiPanel(): React.JSX.Element {
                   // Grouped above; an approved card's own lines are shown in the card, not again as rows.
                   return null
                 case 'proposal':
-                  return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} />
+                  return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} platform={session.platform} />
                 case 'suggestions':
                   return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly} />
                 case 'error': {

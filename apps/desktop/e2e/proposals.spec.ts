@@ -57,6 +57,13 @@ test('proposal: approve, verify passes, the user confirms (IOS-XE archive net)',
   await expect(card.getByTestId('verify-plan')).toContainText('show running-config interface Gi1/0/2')
   await expect(card.getByTestId('safety-net')).toHaveAttribute('data-net', 'archive')
   await expect(card.getByTestId('copied-flag')).toHaveCount(0)
+  // G3: before and after against the running config, read first with a guarded, audited read.
+  const diff = card.getByTestId('stanza-diff')
+  await expect(diff.getByTestId('stanza-diff-view')).toHaveCount(1)
+  await expect(diff.getByTestId('backup-diff')).toContainText('description E2E-CONFIRM', { timeout: 10_000 })
+  await expect(diff.getByTestId('backup-diff')).toContainText('interface GigabitEthernet1/0/2')
+  expect((await audit(page)).find((r) => r.command === 'show running-config interface Gi1/0/2')).toMatchObject({ kind: 'read', decision: 'executed', source: 'agent' })
+  await shot(page, 'proposal-v2-diff')
   const approve = card.getByRole('button', { name: /^Approve/ })
   // Armed after a short delay, so a click meant for something else cannot approve it.
   await expect(approve).toBeDisabled()

@@ -37,6 +37,8 @@ export interface AgentDeps {
   emit: (e: AgentEvent) => void
   /** The team policy's locks (docs/POLICY.md); none: no policy. `assistantImagesDisabled` refuses images. */
   locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'>
+  /** G3: read each changed interface stanza's running config before a proposal card (a guarded, audited read). Off unless the app turns it on. */
+  stanzaReads?: boolean
 }
 
 export class Agent {
@@ -68,7 +70,8 @@ export class Agent {
       emit: (e) => self.ev(e),
       recent: (tabId) => self.recentOf(tabId)
     }
-    this.proposals = new Proposals(this.tools)
+    // The same live getters (term, settings, audit), plus the G3 switch.
+    this.proposals = new Proposals(Object.assign(Object.create(this.tools) as DeviceToolsDeps, { stanzaReads: !!d.stanzaReads }))
   }
 
   private privacyFor(tab: TermTab): NetworkPrivacy {
