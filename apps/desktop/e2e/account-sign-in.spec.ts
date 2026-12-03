@@ -86,7 +86,7 @@ for (const [id, label, bin] of [['chatgpt','ChatGPT','codex'], ['copilot','GitHu
       const dialog = page.getByRole('dialog', { name: 'Settings' })
       await dialog.getByRole('button', { name: 'Disconnect account' }).click()
       await expect(dialog.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()
-      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Done', exact: true }).click()
       await expect(setup.getByRole('button', { name: 'Sign in with ' + label })).toBeVisible()
       const settings = await page.evaluate(() => window.netaira.settings.get())
       expect(settings.connectedAccounts?.[id]).toBe(false)

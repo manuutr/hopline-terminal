@@ -114,7 +114,8 @@ test('the active connection has a selection marker on the leading edge of its ro
 test('a short window keeps saved sessions reachable while the open list scrolls', async ({ hop }) => {
   const { page } = hop
   await sizeWindow(hop.app, page, 900, 560)
-  for (let i = 0; i < 7; i++) await hop.connect(i % 2 ? 'dist-eos1' : 'core-sw1')
+  // Opening a session focuses its tab (G1), so the extra rows are deliberate second connections.
+  for (let i = 0; i < 7; i++) await (i < 2 ? hop.connect : hop.connectAnother)(i % 2 ? 'dist-eos1' : 'core-sw1')
   const list = page.getByRole('tablist', { name: 'Open connections' })
   await expect(list.getByRole('tab')).toHaveCount(7)
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)

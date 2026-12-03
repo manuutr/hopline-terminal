@@ -5,7 +5,7 @@ test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route
   const palette = page.getByRole('combobox', { name: 'Command palette' })
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('Open the simulator lab')
-  await page.getByRole('option', { name: /Open the simulator lab/ }).click()
+  await page.getByRole('option', { name: 'Open the simulator lab', exact: true }).click()
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
 
   await page.keyboard.press(`${MOD}+K`)
@@ -79,7 +79,7 @@ test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route
   await dlg.getByRole('button', { name: 'Done' }).click()
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('Reopen last multi-device results')
-  await page.getByRole('option', { name: /Reopen last multi-device results/ }).click()
+  await page.getByRole('option', { name: /^Reopen last multi-device results/ }).click()
   await dlg.getByRole('button', { name: 'Copy run report' }).click()
   const report = await clipboard()
   for (const field of ['Device: fgt-edge1', 'Device: fw1', 'Platform: Fortinet FortiOS', 'Platform: Palo Alto PAN-OS', 'get router info routing-table all', 'show routing route', 'vlan100']) {
