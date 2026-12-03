@@ -4,7 +4,7 @@ Netaira is an Electron desktop terminal for network engineers. The working surfa
 
 ## Design decisions and phase order
 
-1. **Foundation.** Keep Netaira’s signal teal for focus and selection. Use five quiet elevation steps, solid readable text and translucent shadows. Offer dark, light, system and high contrast. Use 4 px spacing, 4/6/8/12 px radii, tabular numerals and 16 px line icons. Standardize feedback, navigation and large surfaces at 120, 200 and 320 ms. OS and application reduced motion take priority. [Geist colors](https://vercel.com/geist/colors) · [Tailwind durations](https://tailwindcss.com/docs/transition-duration)
+1. **Foundation.** Keep Netaira’s signal teal for focus and selection. Use five quiet elevation steps, solid readable text and translucent shadows. Offer dark, light, system and high contrast. Use 4 px spacing, 4/6/8/12 px radii, proportional figures (tabular only for counters and columns) and 16 px line icons. Standardize feedback, navigation and large surfaces at 120, 200 and 320 ms. OS and application reduced motion take priority. [Geist colors](https://vercel.com/geist/colors) · [Tailwind durations](https://tailwindcss.com/docs/transition-duration)
 2. **Terminal output.** Keep the device transcript selectable. Give wide device output its own horizontal viewport. Keep raw output available alongside semantic colors. Put timestamp, copy, rerun, attachment and error actions on the associated command. Mark restored history at its buffer position. Keep the reader’s position during incoming output. [Warp blocks](https://docs.warp.dev/terminal/blocks)
 3. **Liveness.** Derive state, activity, timing and alerts from transport events. Give each connection state a distinct shape. Keep retries and urgent syslog lines local to the affected pane. Show an unavailable RTT when no measurement exists. [Upstash metrics](https://upstash.com/docs/redis/howto/metrics-and-charts)
 4. **Workspace.** Preserve device names and their distinguishing suffixes. Use a moving selection rail, vendor pills and matched text in the sidebar. Surface recency, onboarding progress and drop positions where they help choose a device. Keep a mounted terminal across splits, moves and tab changes. Snap dividers to useful proportions. [Zed workspace](https://zed.dev/features) · [Linear search](https://linear.app/docs/search)
@@ -23,5 +23,22 @@ A single teal indicator travels between device tabs, leaving a soft edge beneath
 
 ## Premium polish in 1.4
 
-Dark surfaces are near-neutral greys with a faint cool cast; the terminal stays the canvas colour. Floating layers take their edge from a shadow ring (`shadow-menu`, `shadow-dialog`, `shadow-toast`), with a 1 px inset top highlight in dark only. Menus, select, popovers and tooltips grow from their Radix origin with a 4 px side slide over 150 ms and fade out in 100 ms; dialogs scale in over 200 ms; the palette fades in over 120 ms. Menus share one sliding `bg-active` highlight, buttons press to `scale(0.97)`, scrollbars are a quiet 6 px thumb, and theme switches never stage colour transitions. Reduced motion turns all of it off. Decisions: [PREMIUM-POLISH.md](docs/design/PREMIUM-POLISH.md) · tokens: [VISUAL-DIRECTION.md](docs/design/VISUAL-DIRECTION.md)
+Dark surfaces are near-neutral greys with a faint cool cast; the terminal stays the canvas colour. Floating layers take their edge from a shadow ring (`shadow-menu`, `shadow-dialog`, `shadow-toast`), with a 1 px inset top highlight in dark only. Menus, select, popovers and tooltips grow from their Radix origin with a 4 px side slide over 150 ms and fade out in 100 ms; dialogs scale in over 200 ms; the palette fades in over 120 ms. Menus share one sliding `bg-active` highlight, buttons press to `scale(0.97)`, scrollbars are a quiet 6 px thumb, and theme switches never stage colour transitions. Reduced motion turns all of it off (since the 2026-12 pass: a 120 ms cross-fade instead). Decisions: [PREMIUM-POLISH.md](docs/design/PREMIUM-POLISH.md) · tokens: [VISUAL-DIRECTION.md](docs/design/VISUAL-DIRECTION.md)
+
+## Premium tokens (2026-12)
+
+The owner asked for an Apple-like finish.
+
+- **Type.** The UI font follows the OS: SF on macOS, Segoe UI Variable on Windows and Inter on Linux. Tracking is set per size, and there is one 17 px title step.
+- **Shadows and radii.** Shadows come in three elevations (e3 menus, e4 dialogs, e5 toasts), each with a single hairline ring. Radii follow a strict 4/6/8/12 scale that a test enforces.
+- **Motion.**
+  - Moving things run on four spring tokens and start from where they are on screen. A panel toggled again mid-way reverses instead of jumping.
+  - The dock sweeps in as one clipped motion.
+  - A connected dot is still after a single ring.
+  - Reduced motion is a 120 ms cross-fade, not nothing.
+  - A small motion vocabulary covers presence, auto height, disclosure, counters, the indicator slide and text cross-fades, and says when not to animate.
+- **Buttons.** Disabled buttons keep a faint form of their variant and can say why.
+- **macOS material.** The sidebar uses the native sidebar material.
+
+Rules: [VISUAL-DIRECTION.md](docs/design/VISUAL-DIRECTION.md) ("Type", "Radius", "Elevation", "Materials", "Focus", "Hover and press", "Motion").
 

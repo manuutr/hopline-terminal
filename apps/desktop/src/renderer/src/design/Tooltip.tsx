@@ -33,7 +33,7 @@ export function Tooltip({
           className="hop-pop z-[var(--z-popover)] data-[side=bottom]:pt-1.5 data-[side=top]:pb-1.5 data-[side=left]:pr-1.5 data-[side=right]:pl-1.5"
         >
           {/* Keep the visual gap inside the hit area, including after Popper flips sides. */}
-          <div className="flex items-center gap-2 rounded-md bg-overlay px-2 py-1 text-xs text-fg shadow-menu">
+          <div className="flex items-center gap-2 rounded-lg bg-overlay px-2 py-1 text-xs text-fg shadow-e3">
             {label}
             {shortcut && <Kbd keys={shortcut} />}
           </div>

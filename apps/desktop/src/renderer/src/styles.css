@@ -26,9 +26,28 @@
   --z-dialog: 50;
   /* menus, selects, popovers and tooltips: above dialogs they open from */
   --z-popover: 60;
-  --spring-stiffness: 420;
-  --spring-damping: 38;
-  /* Sampled critically damped spring for compositor-driven movement. */
+  /*
+   * Springs (VISUAL-DIRECTION.md, "Motion vocabulary"): mass 1, sampled by design/spring.ts, which
+   * test/motion.test.ts checks these against. Each is a linear() easing plus the spring's own settle
+   * time; use them as a pair: `transition: transform var(--spring-smooth-duration) var(--spring-smooth)`.
+   * JS motion (design/motion.ts) runs the same springs from the element's current value.
+   */
+  /* ζ 1.0, response .25 s: press release, toggle thumb, segmented, indicators */
+  --spring-snappy: linear(0, .074 4.2%, .21 8.3%, .367 12.5%, .51 16.7%, .624 20.8%, .722 25%, .796 29.2%, .85 33.3%, .892 37.5%, .923 41.7%, .961 50%, .986 62.5%, .999 91.7%, 1);
+  --spring-snappy-duration: 400ms;
+  /* ζ 1.0, response .35 s: popovers, menus, the dock, disclosures, list reflow */
+  --spring-smooth: linear(0, .041 3%, .124 6.1%, .343 12.1%, .539 18.2%, .623 21.2%, .751 27.3%, .8 30.3%, .872 36.4%, .919 42.4%, .961 51.5%, .985 63.6%, .999 93.9%, 1);
+  --spring-smooth-duration: 550ms;
+  /* ζ .9, response .4 s: dialogs and sheets */
+  --spring-sheet: linear(0, .032 3.1%, .103 6.3%, .199 9.4%, .403 15.6%, .502 18.8%, .591 21.9%, .733 28.1%, .791 31.3%, .874 37.5%, .929 43.8%, .963 50%, .989 59.4%, 1.001 78.1%, 1);
+  --spring-sheet-duration: 533ms;
+  /* ζ .8, response .3 s: only after a drag (the gesture carried momentum) */
+  --spring-release: linear(0, .056 3.7%, .17 7.4%, .464 14.8%, .59 18.5%, .704 22.2%, .797 25.9%, .864 29.6%, .917 33.3%, .954 37%, .995 44.4%, 1.009 51.9%, 1);
+  --spring-release-duration: 450ms;
+  /* Legacy names, kept for callers: the smooth spring's constants (was 420/38). */
+  --spring-stiffness: 322;
+  --spring-damping: 36;
+  /* Sampled critically damped spring squeezed into --dur-base (layout moves with a fixed 200 ms). */
   --ease-spring: linear(0, .173 10%, .443 20%, .659 30%, .803 40%, .892 50%, .943 60%, .973 70%, .99 85%, 1);
   /* motion: chrome only (panels, menus, palette, dialogs); the terminal never animates */
   --dur-fast: 120ms;
@@ -44,7 +63,7 @@
   --dur-popover-exit: 100ms;
   --dur-scrim: 150ms;
   --dur-dialog: 200ms;
-  --dur-dialog-exit: 120ms;
+  --dur-dialog-exit: 140ms;
   --dur-collapse: 200ms;
   --dur-collapse-exit: 160ms;
   --ease-std: var(--ease-in-out);
@@ -97,12 +116,25 @@
 
   --c-ring: rgb(10 108 96 / 0.55);
   /* modal scrim: a light veil in light (a heavy one turned the light theme grey), deeper in dark */
-  --c-scrim: rgb(20 22 26 / 0.14);
-  --shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.16), 0 0 0 1px var(--c-line-strong);
-  /* floating layers: a soft drop shadow plus the 1 px ring (the edge; never a border on top) */
-  --shadow-menu: 0 1px 3px rgb(0 0 0 / 0.06), 0 6px 16px -4px rgb(0 0 0 / 0.12), 0 0 0 1px var(--c-line-strong);
-  --shadow-dialog: 0 4px 12px rgb(0 0 0 / 0.06), 0 16px 40px -8px rgb(0 0 0 / 0.18), 0 0 0 1px var(--c-line-strong);
-  --shadow-toast: 0 2px 6px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.14), 0 0 0 1px var(--c-line-strong);
+  --c-scrim: rgb(20 22 26 / 0.25);
+  /*
+   * Elevation (VISUAL-DIRECTION.md, "Elevation"): one edge per surface, the ring shadow, never a
+   * border on top of it. e3 menus, popovers, tooltips · e4 dialogs, sheets, palette · e5 toasts.
+   * --edge-ring is the hairline ring (.5 px on 2x screens, 1 px at 1x, where .5 px vanishes).
+   */
+  --edge-ring: 0 0 0 1px var(--c-line-strong);
+  --shadow-e3: var(--edge-ring), 0 4px 12px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.14);
+  --shadow-e4: var(--edge-ring), 0 24px 64px -12px rgb(0 0 0 / 0.24);
+  --shadow-e5: var(--shadow-e3), 0 8px 24px rgb(0 0 0 / 0.1);
+  /* Legacy names, kept as aliases: menu = e3, dialog = e4, toast = e5, overlay (retired) = e3. */
+  --shadow-menu: var(--shadow-e3);
+  --shadow-dialog: var(--shadow-e4);
+  --shadow-toast: var(--shadow-e5);
+  --shadow-overlay: var(--shadow-e3);
+  /* Focus (VISUAL-DIRECTION.md, "Focus"): controls get a 2 px outline; rows and inputs inside cards a 2 px inset ring. */
+  --ring-width: 2px;
+  --ring-inset: inset 0 0 0 var(--ring-width) var(--c-ring);
+  --ring-outer: 0 0 0 var(--ring-width) var(--c-ring);
 
   /* terminal (light) */
   --term-bg: #fcfcfc;
@@ -122,6 +154,8 @@
   --c-panel-edge: rgb(20 22 26 / 0.07);
   --panel-gap: 4px;
   --panel-radius: 8px;
+  /* the pill and dot radius in plain CSS (Tailwind: rounded-full) */
+  --radius-full: 9999px;
 }
 
 .dark {
@@ -156,11 +190,10 @@
 
   --c-ring: rgb(94 201 182 / 0.6);
   --c-scrim: rgb(0 0 0 / 0.5);
-  --shadow-overlay: 0 3px 8px rgb(0 0 0 / 0.16), 0 14px 36px -10px rgb(0 0 0 / 0.28), 0 0 0 1px var(--c-line-strong);
   /* dark adds a 1 px inset top highlight: an edge, not a glow */
-  --shadow-menu: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 28px -8px rgb(0 0 0 / 0.36), 0 0 0 1px var(--c-line-strong);
-  --shadow-dialog: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.22), 0 20px 48px -12px rgb(0 0 0 / 0.45), 0 0 0 1px var(--c-line-strong);
-  --shadow-toast: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 8px rgb(0 0 0 / 0.2), 0 12px 32px -8px rgb(0 0 0 / 0.38), 0 0 0 1px var(--c-line-strong);
+  --shadow-e3: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 4px 12px rgb(0 0 0 / 0.16), 0 12px 32px -8px rgb(0 0 0 / 0.24);
+  --shadow-e4: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 24px 64px -12px rgb(0 0 0 / 0.45);
+  --shadow-e5: var(--shadow-e3), 0 8px 24px rgb(0 0 0 / 0.2);
 
   --c-app: #08090a;
   --c-panel-edge: rgb(255 255 255 / 0.06);
@@ -194,6 +227,64 @@
   --term-bg: #08090b;
   --term-fg: #ffffff;
   --term-cursor: #ffda70;
+}
+
+/*
+ * Type per OS (VISUAL-DIRECTION.md, "Type"). The preload sets html[data-os] to process.platform
+ * before first paint; without it (the design page in a browser, tests) the stack is Inter.
+ * Tracking is for Inter: 11 px opens slightly, 13 px and up close in as the size grows.
+ */
+:root {
+  --font-ui: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-ui-features: 'cv11';
+  --track-2xs: 0.005em;
+  --track-xs: 0em;
+  --track-sm: -0.003em;
+  --track-base: -0.006em;
+  --track-title: -0.013em;
+}
+:root[data-os='darwin'] {
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-ui-features: normal;
+}
+:root[data-os='win32'] {
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+}
+:root:is([data-os='darwin'], [data-os='win32']) {
+  --track-2xs: normal;
+  --track-xs: normal;
+  --track-sm: normal;
+  --track-base: normal;
+  --track-title: normal;
+}
+
+/*
+ * Materials (VISUAL-DIRECTION.md, "Materials"). macOS only: the window has the native sidebar
+ * material behind the page (main/ipc/window.ts), and the preload sets data-vibrancy. The session
+ * sidebar lets it through (surface at 72 %) and so do the 4 px gaps between panels; the title bar,
+ * status bar, terminal, assistant, dialogs and menus stay opaque. Reduced transparency, increased
+ * contrast and the high-contrast theme keep everything solid. The material follows the macOS
+ * appearance, not the app theme, so it only shows when the two agree (a dark app on a light Mac
+ * stays solid instead of turning grey). Not tested on a Mac yet.
+ */
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (prefers-color-scheme: dark) {
+  :root[data-vibrancy].dark:not(.contrast) :is(body, #root > .bg-app) { background: transparent; }
+  :root[data-vibrancy].dark:not(.contrast) :is([data-titlebar], [data-statusbar]) { background: var(--c-app); }
+  :root[data-vibrancy].dark:not(.contrast) .side-dock { background: color-mix(in srgb, var(--c-surface) 72%, transparent); }
+}
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (prefers-color-scheme: light) {
+  :root[data-vibrancy]:not(.dark) :is(body, #root > .bg-app) { background: transparent; }
+  :root[data-vibrancy]:not(.dark) :is([data-titlebar], [data-statusbar]) { background: var(--c-app); }
+  :root[data-vibrancy]:not(.dark) .side-dock { background: color-mix(in srgb, var(--c-surface) 72%, transparent); }
+}
+
+/* The hairline ring: .5 px where the screen can draw it (2x and up); 1 px solid in high contrast. */
+@media (min-resolution: 2dppx) {
+  :root { --edge-ring: 0 0 0 .5px var(--c-line-strong); }
+}
+.contrast {
+  --edge-ring: 0 0 0 1px var(--c-line-strong);
+  --ring-width: 3px;
 }
 
 /*
@@ -251,11 +342,6 @@
   animation-duration: var(--dur-base);
   animation-timing-function: var(--ease-out);
 }
-[data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after {
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
-}
 
 @theme inline {
   --color-surface-0: var(--c-canvas);
@@ -291,29 +377,52 @@
   /* --term-paint: the background the active terminal theme actually paints (set by TerminalView). */
   --color-term: var(--term-paint, var(--term-bg));
 
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The UI face follows the OS (html[data-os], set by the preload): SF on macOS, Segoe UI Variable on
+     Windows, Inter elsewhere and as the fallback. Mono is JetBrains Mono everywhere. */
+  --font-sans: var(--font-ui);
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
 
-  /* type scale: dense UI, 13px base */
+  /* type scale: dense UI, 13px base. Tracking is per size for Inter only (--track-*, normal for SF
+     and Segoe, which carry their own tracking tables). */
   --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-2xs--letter-spacing: var(--track-2xs);
   --text-xs: 0.75rem;
-  --text-xs--line-height: 1.125rem;
+  --text-xs--line-height: 1rem;
+  --text-xs--letter-spacing: var(--track-xs);
   --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.25rem;
+  --text-sm--line-height: 1.125rem;
+  --text-sm--letter-spacing: var(--track-sm);
   --text-base: 0.875rem;
-  --text-base--line-height: 1.375rem;
+  --text-base--line-height: 1.25rem;
+  --text-base--letter-spacing: var(--track-base);
+  /* page headings only (the launcher, Settings, the persona gallery): 17/22 semibold */
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.375rem;
+  --text-title--letter-spacing: var(--track-title);
+  --text-title--font-weight: 600;
 
+  /* Radius (VISUAL-DIRECTION.md, "Radius"): sm badges, kbd, checkbox · md buttons, inputs, rows ·
+     lg menus, popovers, tooltips, cards, toasts · xl dialogs, sheets, panels, composer · full dots,
+     toggles, chips. Concentric: inner = outer − padding. */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
+  /* retired: an alias of xl so old classes keep their look; the radius test bans new uses */
   --radius-2xl: 12px;
 
+  --shadow-e3: var(--shadow-e3);
+  --shadow-e4: var(--shadow-e4);
+  --shadow-e5: var(--shadow-e5);
+  /* aliases (menu = e3, dialog = e4, toast = e5; overlay is retired and maps to e3) */
   --shadow-overlay: var(--shadow-overlay);
   --shadow-menu: var(--shadow-menu);
   --shadow-dialog: var(--shadow-dialog);
   --shadow-toast: var(--shadow-toast);
+  /* focus rings as shadows: shadow-ring (fields: outside the 1 px accent border), shadow-ring-inset (rows, inputs inside cards) */
+  --shadow-ring: var(--ring-outer);
+  --shadow-ring-inset: var(--ring-inset);
 
   --ease-out-quint: var(--ease-out-quint);
   --animate-menu-in: menu-in var(--dur-fast) var(--ease-out-quint);
@@ -346,7 +455,7 @@
   /* overlays (keyframes below, outside @theme, so plain CSS can use them too) */
   --animate-popover-in: popover-in var(--dur-popover) var(--ease-out-quint);
   --animate-popover-out: popover-out var(--dur-popover-exit) var(--ease-in) forwards;
-  --animate-dialog-in: dialog-in var(--dur-dialog) var(--ease-out-quint);
+  --animate-dialog-in: dialog-in var(--spring-sheet-duration) var(--spring-sheet);
   --animate-dialog-out: dialog-out var(--dur-dialog-exit) var(--ease-in) forwards;
   --animate-palette-in: palette-in var(--dur-fast) var(--ease-out-quint);
   --animate-palette-out: fade-out var(--dur-exit) var(--ease-in) forwards;
@@ -402,8 +511,10 @@
   body {
     @apply bg-canvas text-fg font-sans text-sm antialiased;
     -webkit-font-smoothing: antialiased;
-    /* Inter: tabular figures stay opt-in (tabular-nums); cv11 = single-storey a, calmer at 12-13 px */
-    font-feature-settings: 'cv11', 'tnum';
+    /* Proportional figures by default ("1.7.0", "2/4" without gaps); counters, timers and columns opt
+       in with tabular-nums. cv11 = Inter's single-storey a, calmer at 12-13 px (none on macOS). */
+    font-feature-settings: var(--font-ui-features);
+    font-optical-sizing: auto;
     user-select: none;
   }
   ::selection {
@@ -423,8 +534,8 @@
     user-select: text;
   }
   :focus-visible {
-    outline: 2px solid var(--c-ring);
-    outline-offset: 1px;
+    outline: var(--ring-width) solid var(--c-ring);
+    outline-offset: 2px;
   }
   /* a 6 px thumb (10 px gutter, 2 px clear on each side), quiet until hovered */
   ::-webkit-scrollbar {
@@ -435,7 +546,7 @@
     background: color-mix(in srgb, var(--c-fg-subtle) 28%, transparent);
     border: 2px solid transparent;
     background-clip: content-box;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
   }
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in srgb, var(--c-fg-subtle) 48%, transparent);
@@ -447,22 +558,53 @@
   ::-webkit-scrollbar-track {
     background: transparent;
   }
-  /*
-   * Reduced motion: nothing moves. Not "very short" (0.01ms still starts a transition and fires
-   * its events): no animation and no transition at all. e2e/motion.spec.ts checks that opening the
-   * palette, a menu, a dialog and a panel runs none. The arming delay of Approve/Confirm is a timer,
-   * not an animation, so it still holds; only its progress bar stops drawing.
-   */
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation: none !important;
-      transition: none !important;
-      scroll-behavior: auto !important;
-    }
-  }
 }
+
+/*
+ * Reduced motion: nothing moves, but changes still read (VISUAL-DIRECTION.md, "Motion vocabulary").
+ * Both the OS setting and Settings → Reduce motion ([data-reduce-motion]). Unlayered on purpose:
+ * an !important in a layer would beat the cross-fade exceptions below whatever their specificity.
+ *  - Deny by default: no keyframe animation runs (loops stop, slides and scales go).
+ *  - Transitions are limited to colour and opacity, so hover and state changes still ease.
+ *  - Surfaces that appear and leave (.hop-pop popovers, .hop-fade dialogs, the scrim, the palette)
+ *    cross-fade in 120 ms instead of moving. Toasts keep Sonner's opacity transition.
+ * e2e/motion.spec.ts checks that nothing but opacity and colour animates. The arming delay of
+ * Approve/Confirm is a timer, so it still holds; only its progress bar stops drawing.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity !important;
+    scroll-behavior: auto !important;
+  }
+  :is(.hop-pop, .hop-fade):not([data-state=closed]) { animation: rm-fade-in var(--dur-fast) linear !important; }
+  :is(.hop-pop, .hop-fade)[data-state=closed] { animation: rm-fade-out var(--dur-exit) linear forwards !important; }
+  .hop-pop:is([data-state=instant-open], [data-instant]) { animation: none !important; }
+}
+[data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after {
+  animation: none !important;
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity !important;
+  scroll-behavior: auto !important;
+}
+[data-reduce-motion] :is(.hop-pop, .hop-fade):not([data-state=closed]) { animation: rm-fade-in var(--dur-fast) linear !important; }
+[data-reduce-motion] :is(.hop-pop, .hop-fade)[data-state=closed] { animation: rm-fade-out var(--dur-exit) linear forwards !important; }
+[data-reduce-motion] .hop-pop:is([data-state=instant-open], [data-instant]) { animation: none !important; }
+@keyframes rm-fade-in { from { opacity: 0; } }
+/* Checkbox (design/Checkbox.tsx): the check draws itself in on the snappy spring; the dash for mixed. */
+.hop-check-mark { stroke-dasharray: 11; stroke-dashoffset: 11; transition: stroke-dashoffset var(--spring-snappy-duration) var(--spring-snappy); }
+.hop-check-dash { opacity: 0; }
+.hop-checkbox:checked:not(:indeterminate) + svg .hop-check-mark { stroke-dashoffset: 0; }
+.hop-checkbox:indeterminate + svg .hop-check-dash { opacity: 1; }
+/* CrossFade (design/motion.tsx): opacity only, so it stays the same with reduced motion. */
+.hop-xfade-in { animation: rm-fade-in var(--dur-fast) linear; }
+.hop-xfade-out { animation: rm-fade-out var(--dur-fast) linear forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .hop-xfade-in { animation: rm-fade-in var(--dur-fast) linear !important; }
+  .hop-xfade-out { animation: rm-fade-out var(--dur-fast) linear forwards !important; }
+}
+[data-reduce-motion] .hop-xfade-in { animation: rm-fade-in var(--dur-fast) linear !important; }
+[data-reduce-motion] .hop-xfade-out { animation: rm-fade-out var(--dur-fast) linear forwards !important; }
+@keyframes rm-fade-out { to { opacity: 0; } }
 
 /* An inset panel (AppShell): rounded, clipped, its edge a ring drawn above the contents. */
 .panel-card {
@@ -506,7 +648,7 @@
   display: flex;
   gap: 12px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 .hop-hint-word {
@@ -558,19 +700,30 @@
 }
 .terminal-pill {
   z-index: var(--z-hints);
-  border: 1px solid var(--c-line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   padding: 4px 10px;
   background: var(--c-overlay);
   color: var(--c-fg-muted);
   font-size: var(--text-xs);
-  box-shadow: var(--shadow-overlay);
+  /* one edge: the e3 ring (it had a border and a ring) */
+  box-shadow: var(--shadow-e3);
   animation: fade-in var(--dur-fast) var(--ease-out);
 }
 .terminal-pill:hover { color: var(--c-fg); }
 
-.connection-alive { animation: breathe 2.4s ease-in-out infinite; }
-.connection-spin { animation: spin .9s linear infinite; }
+/* Connected is still: nothing loops at rest (the dot rings once on connect: styles/motion.css). */
+.connection-alive { animation: none; }
+/* Connecting and reconnecting: the ring spinner (design/Badge.tsx), the one loop, for real work. */
+.connection-spin { animation: hop-spin .9s linear infinite; }
+.status-spinner { display: inline-block; flex: none; overflow: visible; animation: hop-spin .9s linear infinite; }
+@keyframes hop-spin { to { transform: rotate(360deg); } }
+.status-spinner .spinner-half { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .status-spinner :is(.spinner-arc, .spinner-track) { display: none; }
+  .status-spinner .spinner-half { display: inline; }
+}
+[data-reduce-motion] .status-spinner :is(.spinner-arc, .spinner-track) { display: none; }
+[data-reduce-motion] .status-spinner .spinner-half { display: inline; }
 .connection-drop { animation: disconnect var(--dur-base) var(--ease-out); }
 .activity-blip {
   position: absolute;
@@ -578,7 +731,7 @@
   bottom: 0;
   width: 2px;
   height: 5px;
-  border-radius: 1px;
+  border-radius: var(--radius-full);
   background: var(--c-accent);
   pointer-events: none;
   animation: activity var(--dur-slow) var(--ease-out) both;
@@ -586,10 +739,11 @@
 .connect-progress { transform-origin: left; animation: progress-scan 1.2s ease-in-out infinite; }
 .syslog-sweep { pointer-events: none; background: var(--c-danger-soft); animation: activity var(--dur-slow) var(--ease-out) both; }
 .metric-value { animation: roll-value var(--dur-fast) var(--ease-out); }
-@keyframes breathe { 50% { opacity: .7; transform: scale(.9); } }
+.metric-value[data-roll=down] { animation-name: roll-value-down; }
 @keyframes disconnect { 25%, 75% { transform: translateX(-1px); } 50% { transform: translateX(2px); } }
 @keyframes activity { from { opacity: 1; } to { opacity: 0; } }
 @keyframes roll-value { from { opacity: .45; transform: translateY(2px); } }
+@keyframes roll-value-down { from { opacity: .45; transform: translateY(-2px); } }
 @keyframes progress-scan { from { transform: translateX(-50%) scaleX(.35); } to { transform: translateX(110%) scaleX(.35); } }
 
 .focus-frame, .selection-rail {
@@ -610,7 +764,7 @@
 .pane-shade { box-shadow: inset 0 0 0 2px var(--c-fg); opacity: .08; }
 .contrast .pane-shade { display: none; }
 .contrast .question-chip { border-color: var(--c-line-strong); }
-.contrast :focus-visible { outline: 2px solid var(--c-ring); outline-offset: 2px; }
+.contrast :focus-visible { outline: var(--ring-width) solid var(--c-ring); outline-offset: 2px; }
 
 .terminal-caret {
   position: absolute;
@@ -620,6 +774,9 @@
   pointer-events: none;
   animation: cursor-breathe 1.1s ease-in-out infinite alternate;
 }
+/* Idle caret (nothing typed or printed for 5 s): it stops blinking and stays lit. The caret owner sets
+   data-idle (features/terminal/caret.ts; not wired yet). */
+.terminal-caret[data-idle] { animation: none; opacity: 1; }
 .terminal-caret[data-smooth=true] { transition: transform var(--dur-fast) var(--ease-out); }
 @keyframes cursor-breathe { 0%, 20% { opacity: 1; } 100% { opacity: .18; } }
 
@@ -627,7 +784,7 @@
   width: 3.3em;
   flex-shrink: 0;
   text-align: center;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font: 500 var(--text-2xs)/1.55 var(--font-mono);
 }
 .vendor-default { color: var(--c-info); background: color-mix(in srgb, var(--c-info) 11%, transparent); }
@@ -759,8 +916,8 @@
   border-radius: var(--radius-sm); background: var(--c-active);
   box-shadow: inset 0 1px color-mix(in srgb, var(--c-fg) 12%, transparent);
 }
-[data-selection-face=tab] { background: var(--c-accent); border-radius: 2px; z-index: 2; }
-.switch-thumb { transition: translate var(--dur-base) var(--ease-spring), scale var(--dur-fast) var(--ease-out); }
+[data-selection-face=tab] { background: var(--c-accent); border-radius: var(--radius-full); z-index: 2; }
+.switch-thumb { transition: translate var(--spring-snappy-duration) var(--spring-snappy), scale var(--dur-fast) var(--ease-out); }
 [role=switch][aria-checked=false] .switch-thumb { transform-origin: left; }
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
 [role=switch]:enabled:active .switch-thumb { scale: 1.16 .92; }
@@ -777,10 +934,11 @@
   border-radius: var(--radius-lg);
   background: var(--c-overlay);
   color: var(--c-fg);
-  box-shadow: var(--shadow-toast);
+  box-shadow: var(--shadow-e5);
 }
-[data-sonner-toaster] [data-sonner-toast][data-styled=true]:focus-visible { box-shadow: var(--shadow-toast), 0 0 0 2px var(--c-ring); }
-[data-sonner-toaster] [data-sonner-toast] { transition-duration: var(--dur-base); transition-timing-function: var(--ease-out-quint); }
+[data-sonner-toaster] [data-sonner-toast][data-styled=true]:focus-visible { box-shadow: var(--shadow-e5), var(--ring-outer); }
+/* Toasts arrive and reflow on the smooth spring (stack moves are interruptible: Sonner re-targets its transitions) and leave in 120 ms. */
+[data-sonner-toaster] [data-sonner-toast] { transition-duration: var(--spring-smooth-duration); transition-timing-function: var(--spring-smooth); }
 [data-sonner-toaster] [data-sonner-toast][data-removed=true] { transition-duration: var(--dur-exit); transition-timing-function: var(--ease-in); }
 [data-sonner-toaster] [data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false] { transition-duration: var(--dur-exit); }
 @keyframes toast-ack {
@@ -796,6 +954,31 @@
 /* Status bar groups: a short hairline before every group that follows a shown one; empty groups take
    no room. In the components layer, so a utility (max-[1000px]:hidden) can still hide a group. */
 @layer components {
+  /*
+   * Press feedback (design/Button.tsx and any pressable): colour eases in 120 ms; the press scales
+   * to .97 in 100 ms ease-out and springs back on the snappy spring. .hop-press-flat (destructive)
+   * never scales, it only darkens. In the components layer, so a utility can still override.
+   */
+  .hop-press {
+    transition:
+      background-color var(--dur-fast) var(--ease-std),
+      color var(--dur-fast) var(--ease-std),
+      border-color var(--dur-fast) var(--ease-std),
+      opacity var(--dur-fast) var(--ease-std),
+      filter var(--dur-fast) var(--ease-std),
+      scale var(--spring-snappy-duration) var(--spring-snappy);
+  }
+  .hop-press:not(:disabled, .hop-press-flat):active {
+    scale: 0.97;
+    transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-press);
+    transition-timing-function: var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hop-press:not(:disabled, .hop-press-flat):active { scale: none; }
+  }
+  [data-reduce-motion] .hop-press:not(:disabled, .hop-press-flat):active { scale: none; }
+  /* Inputs and rows inside cards: the 2 px inset focus ring (outlines would be clipped). */
+  .hop-ring-inset:focus-visible, .hop-ring-inset:has(:focus-visible) { outline: none; box-shadow: var(--ring-inset); }
   .status-group { display: flex; align-items: center; gap: 12px; }
   .status-group:empty { display: none; }
   .status-group:not(:empty) ~ .status-group:not(:empty)::before {
@@ -837,7 +1020,7 @@
 [data-setting-tips] [data-settings-fields]:has(> [data-settings-row]) {
   background: var(--c-surface);
   border: 1px solid var(--c-line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 [data-setting-tips] [data-settings-fields] > [data-settings-row] {
   margin-inline: 0;

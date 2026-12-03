@@ -10,8 +10,18 @@ import type { FrameState } from '@shared/types'
  */
 export const TITLEBAR_HEIGHT = 36
 
+/**
+ * macOS also gets the native sidebar material (VISUAL-DIRECTION.md, "Materials"): the window is
+ * transparent behind its web contents with `vibrancy: 'sidebar'`, following the window's active
+ * state like Finder. The renderer keeps every surface opaque except the session sidebar and the
+ * thin gaps between panels (styles.css, `:root[data-vibrancy]`, set by the preload on macOS); reduced
+ * transparency, increased contrast and the high-contrast theme stay fully opaque. Windows and Linux
+ * are opaque, unchanged. Spread after `backgroundColor` in main/index.ts, so it wins on macOS.
+ */
 export function frameOptions(platform = process.platform): BrowserWindowConstructorOptions {
-  return platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 } } : { frame: false }
+  return platform === 'darwin'
+    ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 11 }, vibrancy: 'sidebar', visualEffectState: 'followWindow', backgroundColor: '#00000000' }
+    : { frame: false }
 }
 
 const none = { parse: (): undefined => undefined }

@@ -7,7 +7,8 @@ const tokenMs = (el: HTMLElement, name: string) => {
 }
 
 /**
- * Reconcile already-laid-out rows with compositor transforms (FLIP). Moved rows glide on the spring;
+ * List presence (VISUAL-DIRECTION.md, "Motion vocabulary": enter/exit and reflow for rows: new
+ * sessions, open connections, messages). Reconcile already-laid-out rows with compositor transforms (FLIP). Moved rows glide on the spring;
  * a new row slides 4 px down into place and fades in (200 ms ease-out-quint); a removed row leaves an
  * inert face that folds up and fades in 160 ms while the rows below glide up into its space, so the
  * list closes the gap without animating any row's height.
@@ -16,8 +17,16 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, attribute: str
   const last = useRef(new Map<string, { node: HTMLElement; left: number; top: number; width: number; height: number }>())
   useLayoutEffect(() => {
     const container = ref.current
-    if (!container || reducedMotion()) { last.current.clear(); return }
+    if (!container) { last.current.clear(); return }
     const nodes = Array.from(container.querySelectorAll<HTMLElement>('[' + attribute + ']'))
+    // Reduced motion: rows never move; a row that arrives fades in over 120 ms, one that leaves just goes.
+    if (reducedMotion()) {
+      const seen = last.current
+      last.current = new Map(nodes.map((node) => [node.getAttribute(attribute)!, { node, left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }]))
+      if (!seen.size) return
+      const fades = nodes.filter((node) => !seen.has(node.getAttribute(attribute)!)).map((node) => node.animate({ opacity: [0, 1] }, { duration: 120, easing: 'linear' }))
+      return () => fades.forEach((a) => a.cancel())
+    }
     const now = new Map(nodes.map((node) => [node.getAttribute(attribute)!, {
       node, left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight
     }]))

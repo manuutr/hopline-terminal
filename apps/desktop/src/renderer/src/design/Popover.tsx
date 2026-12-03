@@ -3,7 +3,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from 'reac
 import { cn } from './cn'
 
 /** The floating surface shared by menus and popovers: overlay, 8 px radius, the shadow ring as its edge. */
-export const popoverContent = 'hop-pop z-[var(--z-popover)] rounded-lg bg-overlay p-3 text-sm text-fg shadow-menu outline-none'
+export const popoverContent = 'hop-pop z-[var(--z-popover)] rounded-lg bg-overlay p-3 text-sm text-fg shadow-e3 outline-none'
 
 export const Popover = P.Root
 export const PopoverTrigger = P.Trigger
