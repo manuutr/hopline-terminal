@@ -53,7 +53,7 @@ export function Launcher({
   const [led, setLed] = useState(false)
   if (pendingPrivacy && !led) setLed(true)
   const privacyFirst = pendingPrivacy || led
-  const firstRun = useOnboarding((s) => s.loaded && !s.state.stepsDone)
+  const airaStep = useOnboarding((s) => s.airaStep)
   const parsed = parseQuickConnect(q)
   // A clear target (not a bare word that is probably a search): connect now, or save it first.
   const quick = parsed?.ok && !parsed.target.bare ? parsed.target : null
@@ -67,9 +67,9 @@ export function Launcher({
             <div className="flex flex-wrap items-center gap-2.5">
               <SquareTerminal aria-hidden className="size-5 shrink-0 text-accent" />
               <h2 className="mr-auto text-title text-fg">Connect to a session</h2>
-              {/* While the first-run steps show, their Meet Aira step is the one way in (two "Ask Aira"
+              {/* While the first-run steps are on Meet Aira, her step is the one way in (two "Ask Aira"
                   buttons a few rows apart opened different things). One weight for both header tools. */}
-              {!(firstRun && !onDismiss) && <Button size="sm" variant="ghost" onClick={showWorkspaceChat}><MessageSquare />Ask Aira</Button>}
+              {!(airaStep && !onDismiss) && <Button size="sm" variant="ghost" onClick={showWorkspaceChat}><MessageSquare />Ask Aira</Button>}
               <Button size="sm" variant="ghost" onClick={showOverview}><PanelsTopLeft />Session overview</Button>
             </div>
             {loadError && <p role="alert" className="mt-1 text-xs text-danger">Could not read your sessions. Quick connect still works.</p>}

@@ -90,12 +90,18 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     await dlg.getByRole('button', { name: 'Add session' }).click()
     await expect(steps).toContainText('Step 2 of 3')
     await expect(steps.getByRole('button', { name: 'Connect to edge-lab' })).toBeVisible()
+    // Before Meet Aira, the launcher's header keeps its Ask Aira (workspace chat)...
+    const launcher = page.locator('[data-launcher]')
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     // Skip: Aira's step, in the launcher, with her avatar and one line.
     await steps.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(steps).toContainText('Step 3 of 3')
     await expect(steps.locator('[data-meet-aira] [data-aira-state="idle"]')).toHaveCount(1)
     await expect(steps.getByRole('button', { name: 'Ask Aira' })).toBeVisible()
+    // ...and on it, hers is the only one on screen.
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     await steps.getByRole('button', { name: 'Skip setup' }).click()
+    await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     await expect(steps).toHaveCount(0)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')

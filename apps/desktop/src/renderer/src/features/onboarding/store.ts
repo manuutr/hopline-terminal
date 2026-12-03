@@ -22,6 +22,8 @@ interface OnboardingStore {
    */
   meetAira: boolean
   setMeetAira: (on: boolean) => void
+  /** The launcher's first-run steps are on Meet Aira (step 3). Per window, never stored. */
+  airaStep: boolean
 }
 
 /** Write through to main; the store is the truth for this window. */
@@ -32,6 +34,7 @@ export const useOnboarding = create<OnboardingStore>((set, get) => ({
   loaded: false,
   expanded: false,
   meetAira: false,
+  airaStep: false,
   setMeetAira: (on) => set({ meetAira: on }),
   load: async () => {
     const state = await window.netaira.ux.onboarding.get()

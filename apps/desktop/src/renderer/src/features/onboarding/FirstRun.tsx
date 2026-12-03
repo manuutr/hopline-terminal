@@ -61,6 +61,12 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
   const ready = useUi((s) => s.settings !== null)
   const reviewed = useUi((s) => s.settings?.privacyReviewed ?? true)
   const [step, setStep] = useState<Step>(reviewed ? 1 : 0)
+  // Tells the launcher's header when Meet Aira is on screen, so it shows one "Ask Aira", not two.
+  const onAiraStep = loaded && !state.stepsDone && step === 2
+  useEffect(() => {
+    useOnboarding.setState({ airaStep: onAiraStep })
+    return () => useOnboarding.setState({ airaStep: false })
+  }, [onAiraStep])
   const [busy, setBusy] = useState(false)
   // Sessions that existed when the steps started: anything new was imported or added from here.
   const baseline = useRef<Set<string> | null>(null)
