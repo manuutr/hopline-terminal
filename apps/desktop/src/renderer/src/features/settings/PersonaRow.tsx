@@ -14,7 +14,7 @@ export function PersonaRow(): React.JSX.Element {
   const { all, active } = usePersonas()
   const dialog = usePersonaDialog.getState()
   return (
-    <Row k="assistantPersonas" label="Persona" hint="The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply. Saved at once.">
+    <Row k="assistantPersonas" label="Persona" hint="The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply.">
       <ul aria-label="Personas" className="-mx-1">
         {all.map((p) => {
           const own = !isBuiltinPersona(p.id)

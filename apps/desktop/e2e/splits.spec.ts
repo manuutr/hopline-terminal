@@ -139,8 +139,12 @@ test('tab glyphs show config mode, and Mod+T reopens a closed tab', async ({ hop
   await page.keyboard.type('end\r')
   await expect(page.getByRole('tab', { selected: true }).locator('[data-glyph]')).toHaveCount(0)
 
-  // Idle at the prompt again: Mod+W closes without a question (F12).
+  // Idle at the prompt again: Mod+W closes without a question (F12), also once the
+  // two-second grace for a just-finished command is over.
+  await page.waitForTimeout(2500)
   await page.keyboard.press(`${MOD}+W`)
+  await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toHaveCount(0)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed core-sw1' })).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(page.locator('[data-launcher]')).toBeVisible()
   await page.keyboard.press(`${MOD}+T`)
