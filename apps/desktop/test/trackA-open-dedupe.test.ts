@@ -5,7 +5,7 @@ vi.stubGlobal('window', { netaira: { term: { close: vi.fn(async () => {}) } }, a
 
 const { useUi } = await import('../src/renderer/src/store')
 const { openSession, openAnother, openInSplit } = await import('../src/renderer/src/lib/connect')
-const { uniqueTitle, splitTitle, baseTitle } = await import('../src/renderer/src/lib/tab-title')
+const { uniqueTitle, splitTitle, baseTitle, connectionCount } = await import('../src/renderer/src/lib/tab-title')
 const { panes } = await import('../src/renderer/src/lib/layout')
 
 const core = { id: 'core', name: 'core-sw1', host: '10.0.0.1', protocol: 'ssh', port: 22, username: 'admin', platform: 'iosxe' } as Session
@@ -93,6 +93,16 @@ describe('openSession (G1): one tab per saved session unless asked', () => {
     openAnother(core)
     openAnother(core)
     expect(useUi.getState().tabs.map((t) => t.title)).toEqual(['core-sw1', 'core-sw1 · 2', 'core-sw1 · 3'])
+  })
+
+  it('G17: the Open connections count counts connections, not rows', () => {
+    openSession(core)
+    openInSplit(dist)
+    useUi.getState().split('column')
+    openAnother(core)
+    const s = useUi.getState()
+    expect(s.workspaces).toHaveLength(2)
+    expect(connectionCount(s.workspaces)).toBe(3)
   })
 
   it('a copy opened in a split pane is numbered too, so Mod+P never lists two identical rows', () => {

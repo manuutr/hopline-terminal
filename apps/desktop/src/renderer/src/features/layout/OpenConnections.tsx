@@ -10,7 +10,7 @@ import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDang
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
 import { openAnother, saveQuickSession } from '../../lib/connect'
-import { splitTitle } from '../../lib/tab-title'
+import { connectionCount, splitTitle } from '../../lib/tab-title'
 import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
@@ -252,7 +252,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
 
 export function OpenConnections(): React.JSX.Element | null {
   const workspaces = useUi((s) => s.workspaces)
-  const sessionCount = workspaces.reduce((n, ws) => n + panes(ws.root).filter((p) => p.tabId).length, 0)
+  const sessionCount = connectionCount(workspaces)
   const activeWsId = useUi((s) => s.activeWsId)
   const sidebarOpen = useUi((s) => s.sidebarOpen)
   const list = useRef<HTMLDivElement>(null)

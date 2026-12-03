@@ -4,7 +4,17 @@
  * the shown name, not the session id: a quick connect can take a saved session's name too.
  */
 
+import { panes, type LayoutNode } from './layout'
+
 const SEP = ' · '
+
+/**
+ * The Open connections count (G17): open connections, not rows. A split row holds two or more; an
+ * empty "Connect to…" pane holds none.
+ */
+export function connectionCount(workspaces: readonly { root: LayoutNode }[]): number {
+  return workspaces.reduce((n, ws) => n + panes(ws.root).filter((p) => p.tabId).length, 0)
+}
 
 /**
  * Quick-connect sessions still named by their address ("admin@10.0.0.1:2222"). Their tab takes the
