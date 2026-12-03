@@ -854,7 +854,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <ContextItem label="Copy for ticket" keys={sc('blocks.copyReport')} onSelect={() => void blocks.copyForTicket(menuBlock)} />
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
                 <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />
-                <ContextItem label="Ask AI about this block" onSelect={() => blocks.ask(menuBlock)} />
+                <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
             <CM.Separator className={menuSeparator} />

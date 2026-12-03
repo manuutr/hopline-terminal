@@ -65,7 +65,7 @@ export function Launcher({
             <div className="flex flex-wrap items-center gap-2.5">
               <SquareTerminal aria-hidden className="size-5 shrink-0 text-accent" />
               <h2 className="mr-auto text-title text-fg">Connect to a session</h2>
-              <Button size="sm" variant="secondary" onClick={showWorkspaceChat}><MessageSquare />Ask assistant</Button>
+              <Button size="sm" variant="secondary" onClick={showWorkspaceChat}><MessageSquare />Ask Aira</Button>
               <Button size="sm" variant="ghost" onClick={showOverview}><PanelsTopLeft />Session overview</Button>
             </div>
             {loadError && <p role="alert" className="mt-1 text-xs text-danger">Could not read your sessions. Quick connect still works.</p>}
