@@ -356,3 +356,84 @@ Screenshots: `docs/ui-polish/after/trackC-*.png`; recording: `trackC-onboarding.
 **Onboarding is three steps (G8).** · 1 What leaves this machine, 2 Connect to a device (the lab first, Add host…, Import…), 3 Meet Aira (her avatar, one line: "Aira reads your sessions with you and proposes changes. Nothing runs without your OK.", Ask Aira or Done). A first connection closes the launcher, so step 3 then shows as a small card at the foot of the session sidebar, above Getting started ("Meet Aira", pips 3 of 3). It covers nothing, never takes focus, and leaves when Aira's panel opens. A first try floated it over the terminal's corner; it covered her panel's model pill, so it moved to where onboarding already lives. Its flag is in memory only: main's strict onboarding schema is unchanged, so no stored state resets. Skip setup never shows it. She is Track B's animated `<Aira state="idle">` (56 px in the launcher, 40 px in the sidebar card): idle, so she blinks and waits; decorative there, since the line beside her names her. The Getting started checklist with pips is unchanged apart from "Ask Aira". · Not sure: if the app quits before Done, the card doesn't return; that matches "it never pops up by itself".
 
 **Empty states.** · Palette: "Nothing matches." + Clear search. Cheat sheet: "No shortcut for “…”." + Clear search. Needs you, empty: "Nothing needs you." + Session overview.
+
+## Second pass (branch `pass2`, from `ui-polish`)
+
+**Test scope supersedes the ground rule above.** This pass's brief asked for a full e2e run (every spec except `p8-security`) after the last code commit. That overrides "Never run … the full e2e suite" in *Ground rules for this pass* for this pass only. `p8-security` is still never run.
+
+Capture script: `apps/desktop/e2e/capture/pass2.capture.shots.ts` (1440×900 and 1100×700, dark and light; `NETAIRA_PASS2_FINAL=1` writes `docs/ui-polish/after/final-*.png`, `NETAIRA_PASS2_FRAMES=<dir>` the hero frames). Hero: `docs/ui-polish/after/final-aira.webp`.
+
+### Part 1: leftovers
+
+**The session Aira acts on is marked everywhere (owner requirement 5).** · What: one derived activity per tab (`airaActivity` in `features/ai/aira-state.ts`: thinking, working, writing, waiting, plus the running command and whether it only reads). It drives the Open connections row (her avatar in the leading slot), the pane (a soft Siri-gradient rail and glow at the left edge, breathing only while she works), the strip ("Aira is reading ping 192.0.2.1 …"), Mod+P and the palette (the same mark). One wording function, so every surface says the same words. · Why: you should never wonder which device she is touching. · Not sure: the glow is 28 px of 16 % `--ai-2`; on light themes it is faint by design. Reduced motion keeps it steady.
+
+**Aira wherever she is the actor.** · What: transcript tools, device panel tips, packet capture, platform notice, activity verbs, notifications, errors, the audit empty state and setup copy now say Aira. · Kept on purpose: the title bar "Assistant" toggle and landmark, "AI settings…", Settings → Assistant, the persona dialog. They name the panel or the provider, not her. · Not sure: a renamed persona still reads "Aira" in these strings.
+
+**After a reconnect gives up, the error is said once.** · What: the strip drops its detail tooltip once it reads "Could not reconnect". · Why: the same error was in the line and its tooltip. · Not sure: no automated e2e (giving up takes about 5 minutes); the trackA capture covers it by hand.
+
+**Ask Aira ranks last for a strong match.** · It already did (`askScore` 0.01). A unit test and an e2e now hold it: an exact command title puts the command first and Ask Aira last, and Enter runs the command.
+
+**Toasts never cover a popover's or dialog's primary action.** · What: `lib/toast-avoid.ts`. Any design `PopoverContent` or `Dialog` registers as an obstacle; the toast stack moves left of it if that clears everything, else up. It uses one CSS `translate` with the spring timing, so reduced motion makes it instant. The observer runs only while an obstacle is open. · Why: the read-only confirm and a copy toast landed on each other at 1100 px. · Not sure: a toast that cannot clear both ways (a full-height dialog at a tiny window) still overlaps; it moves up as far as it can.
+
+**User-visible Hopline strings.** · What: a policy found at the legacy `…/hopline/policy.json` path is labelled "(legacy location)"; the banner says Aira is off under an invalid policy. Storage paths are unchanged (ground rule).
+
+### Critique (from the pass-2 capture, ranked)
+
+| # | Pri | Finding | Status |
+|---|---|---|---|
+| C1 | P1 | In a split at 1100 px the strip cut the session name to "c…", kept "80 columns · Wrap" and pushed "Aira is reading…" under the info icon | Fixed `c23a147b` |
+| C2 | P1 | Toasts landed on Aira's composer and a pending card's Approve/Reject | Fixed `6012ce13` |
+| C3 | P2 | The composer placeholder wrapped to two lines at 1100 px and with "(read-only)" | Fixed `814bbd62` |
+| C4 | P2 | Meet Aira and an open Getting started stacked at the sidebar's foot: two progress rows, the session list pushed out at 700 px | Fixed `c8dc5886` |
+| C5 | P2 | An empty pane's status bar repeated the launcher's "Ctrl+Shift+P to connect" | Fixed `a17e8b90` |
+| C6 | P2 | The palette's first suggestion said "Show Aira" while her panel was open | Fixed `9d94cefb` |
+| C7 | P3 | First-run step 3 showed two "Ask Aira" buttons opening different things; mixed header weights | Fixed `2fe57573` |
+| C8 | P3 | The status bar's Session item had no icon beside Overview, Files and Device | Fixed `c2e7b63c` |
+| C9 | P3 | Beside the device panel at 1100 px, the wrap switch clipped to "Wr" | Fixed `627c94f3` |
+| C10 | P3 | An empty composer's Send kept an accent disc and looked ready | Fixed `db9099c4` |
+| C11 | P2 | Device panel + Aira's panel + a split at 1100 px squeeze each terminal to about 110 px | Open |
+| C12 | P3 | "Authenticated as admin" stays in the strip for the whole session | Open (kept) |
+| C13 | P3 | The read-only toast repeats what the status bar switch shows | Open (kept) |
+| C14 | P3 | The block toolbar floats over device output on hover | Open |
+| C15 | P3 | Open connections truncates a split's name ("core-sw1 + …") at 1100 px | Open |
+
+**C1 strip priorities.** · What: while Aira acts, her words take the status slot (one slot, cut at its end) instead of a second label on the right; the name keeps a readable 56 px stub; the protocol pill leaves under 420 px; "80 columns ·" leaves under 520 px; under 240 px the wrap switch is an icon (C9). Accessible names are unchanged. · Why: the name and what Aira is doing are the two facts you need at a glance. · Not sure: 420/520/240 are tuned to the lab's names; very long session names still truncate first.
+
+**C2 Aira's panel is a toast obstacle.** · What: the Assistant aside registers with `toast-avoid`; a ResizeObserver re-checks when a surface resizes, so opening or resizing her panel moves a toast already up. · Why: her composer and card buttons are where you act. · Not sure: with her panel wide and a dialog open, toasts can end up mid-window; still nothing actionable is covered.
+
+**C3 placeholder.** · What: the field measures the full placeholder in its own font (once per text) and drops "@ adds devices" when it would wrap. · Not sure: the @ hint is the only in-place discovery of mentions at narrow widths; the cheat sheet and docs still carry it.
+
+**C4 one onboarding card.** · What: Meet Aira comes alone; Getting started follows once she is met (Done, Ask Aira, or her panel opening). Its list also caps at 40 % of the window and scrolls. · Not sure: someone who ignores the card never sees the checklist until they open her panel or press Done; that matches "it never pops up by itself".
+
+**C5 "No connection".** · The pane's own launcher carries the keys; the bar names the state.
+
+**C6 Show/Hide Aira.** · Title follows the panel; id, keys and keywords unchanged, so user overrides keep working. The shortcuts page lists "Show or hide Aira".
+
+**C7 one Ask Aira in the first run.** · The header's workspace-chat Ask Aira waits until the steps are done; both header tools are ghost buttons.
+
+**C8 Session icon.** · `SquareActivity`; the word folds below 1000 px like its neighbours. The traffic blip stays.
+
+**C10 quiet Send.** · Composer only; Button's shared disabled look is unchanged (the accent/20 contract in `Button.tsx` stands elsewhere).
+
+**Left open, and why.**
+- **C11:** fixing it means collapsing the sidebar or refusing the device panel at that width. Raising the terminal column's minimum only moves the squeeze to the device diagram. It needs a layout decision, not a polish commit.
+- **C12:** e2e specs (`terminal`, `session-vitals`) and the session popover treat the last connect step as the connection's identity. Hiding it on a timer would add a ticking element.
+- **C13:** turning read-only on is a safety change; a one-line confirmation is the point. It now sits beside her panel (C2).
+- **C14 and C15:** out of this pass's time box.
+
+### Numbers
+
+`node bench/run.mjs --grep latency` before and after this pass. Results are kept out of the repo.
+
+| Metric (ms) | webgl before | webgl after | dom before | dom after |
+|---|---|---|---|---|
+| idle p50 | 26.30 | 26.60 | 26.60 | 26.80 |
+| idle p95 | 27.50 | 27.60 | 28.00 | 28.10 |
+| idle max | 55.50 | 55.60 | 56.70 | 55.10 |
+| idle recv p50 | 9.90 | 10.00 | 10.90 | 10.70 |
+| flood other tab p50 | 43.70 | 40.00 | 40.90 | 41.20 |
+| flood other tab p95 | 51.80 | 65.00 | 56.90 | 55.00 |
+| flood other tab max | 60.70 | 73.40 | 63.60 | 70.10 |
+| flood other tab recv p50 | 27.50 | 28.10 | 26.20 | 25.60 |
+
+The medians are flat. The flood p95 and max move ±15 ms between runs on this WSL machine in either direction (the "after" dom p95 is lower than "before"). `bench/compare.mjs` reports 0 regressions over 15 % against `bench/baseline.json`. Nothing in this pass touches the terminal write path. Aira's rail and the toast avoidance only change CSS on their own elements, and the avoidance observer runs only while a dialog, popover or her panel is open.
