@@ -5,16 +5,22 @@ import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { uniqueTitle } from './tab-title'
+import { endpointOf } from './endpoint'
 
 /**
  * Open a saved session: focus its tab if it is already open (in a tab or a split pane), otherwise
  * connect in a new tab. Every way of opening a session (tree, palette, menus, first run, deep link)
  * goes through here, so one device never ends up in two tabs by accident. A tab that is down is
- * focused too: its strip offers Reconnect, and Enter in it reconnects.
+ * focused too: its strip offers Reconnect, and Enter in it reconnects. A tab opened before the
+ * session was edited to point elsewhere does not count.
  */
 export function openSession(s: Session): void {
   const ui = useUi.getState()
-  const open = ui.tabs.find((t) => t.sessionId === s.id && t.tabId === ui.activeTabId) ?? ui.tabs.find((t) => t.sessionId === s.id)
+  // Only a tab still pointing where the session points: one opened before the session was edited
+  // (another host, port, user or jump chain) would connect to the old address.
+  const endpoint = endpointOf(s)
+  const same = ui.tabs.filter((t) => t.sessionId === s.id && (t.endpoint === undefined || t.endpoint === endpoint))
+  const open = same.find((t) => t.tabId === ui.activeTabId) ?? same[0]
   if (open) ui.activate(open.tabId)
   else openAnother(s)
 }
@@ -23,7 +29,7 @@ export function openSession(s: Session): void {
 export function openAnother(s: Session): void {
   const ui = useUi.getState()
   const tabId = crypto.randomUUID()
-  ui.addTab({ tabId, sessionId: s.id, title: uniqueTitle(s.name, ui.tabs.map((t) => t.title)), state: 'connecting' })
+  ui.addTab({ tabId, sessionId: s.id, title: uniqueTitle(s.name, ui.tabs.map((t) => t.title)), state: 'connecting', endpoint: endpointOf(s) })
 }
 
 /** Kept for callers that name the behaviour: the same as `openSession`. */

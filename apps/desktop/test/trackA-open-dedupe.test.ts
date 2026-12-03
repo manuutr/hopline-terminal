@@ -63,6 +63,31 @@ describe('openSession (G1): one tab per saved session unless asked', () => {
     expect(useUi.getState().activeTabId).toBe(id)
   })
 
+  it('a tab opened before the session was edited to point elsewhere is not reused', () => {
+    openSession(core)
+    const stale = useUi.getState().tabs[0]!.tabId
+    for (const edit of [{ host: '10.0.0.9' }, { port: 2222 }, { username: 'ops' }, { protocol: 'telnet' }, { options: { ssh: { jump: ['bastion'] } } }] as Partial<Session>[]) {
+      useUi.setState({ ...useUi.getInitialState(), sessions: [core] })
+      openSession(core)
+      const old = useUi.getState().tabs[0]!.tabId
+      const edited = { ...core, ...edit }
+      useUi.setState({ sessions: [edited] })
+      openSession(edited)
+      const s = useUi.getState()
+      expect(s.tabs).toHaveLength(2)
+      expect(s.activeTabId).not.toBe(old)
+      // The new tab matches the edited session: opening again focuses it, not a third tab.
+      openSession(edited)
+      expect(useUi.getState().tabs).toHaveLength(2)
+    }
+    expect(stale).toBeTruthy()
+    // An unrelated edit (name, notes) keeps the tab.
+    useUi.setState({ ...useUi.getInitialState(), sessions: [core] })
+    openSession(core)
+    openSession({ ...core, name: 'core-sw1-renamed', notes: 'x' } as Session)
+    expect(useUi.getState().tabs).toHaveLength(1)
+  })
+
   it('openAnother opens a numbered copy on purpose', () => {
     openSession(core)
     openAnother(core)

@@ -26,6 +26,7 @@ import {
   type SplitDir
 } from './lib/layout'
 import { uniqueTitle } from './lib/tab-title'
+import { endpointOf } from './lib/endpoint'
 
 /** One terminal: a connection to one session. `tabId` is its id for IPC and the AI thread. */
 export interface Tab {
@@ -43,6 +44,8 @@ export interface Tab {
   bell?: boolean
   /** Output arrived while the pane was not visible. */
   unread?: boolean
+  /** The session's endpoint when this tab was opened (lib/endpoint): an edited session no longer matches. */
+  endpoint?: string
 }
 
 /**
@@ -129,7 +132,7 @@ interface UiState {
 const MAX_CLOSED = 20
 
 /** A new terminal for a session, titled so it never repeats an open tab's title ("core-sw1 · 2"). */
-const newTab = (s: Session, open: readonly Tab[]): Tab => ({ tabId: crypto.randomUUID(), sessionId: s.id, title: uniqueTitle(s.name, open.map((t) => t.title)), state: 'connecting' })
+const newTab = (s: Session, open: readonly Tab[]): Tab => ({ tabId: crypto.randomUUID(), sessionId: s.id, title: uniqueTitle(s.name, open.map((t) => t.title)), state: 'connecting', endpoint: endpointOf(s) })
 
 const closeTerminal = (tabId: string) => {
   useDrafts.getState().clear(tabId)
