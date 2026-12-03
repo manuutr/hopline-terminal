@@ -1,28 +1,133 @@
 # Design notes: ui-polish
 
-> Work log for the overnight `ui-polish` pass. The sections below the summary are written as the work progresses; the summary is filled in last.
+> The overnight `ui-polish` pass: 84 local commits on top of `main` (`f23c3fdc`). Nothing is pushed or merged. The ranked audit, the plan and every decision (**what** · why · not sure about) follow the first five sections.
 
 ## Summary
 
-_In progress._
+Netaira now reads as one calm, consistent product, with Aira at its centre.
+
+- **One tab per device.** Opening a device focuses its tab. A split is one row ("core-sw1 + dist-eos1"). A quick connect takes the device's hostname.
+- **Aira is a character, not an icon.** Nine matched poses follow what she is actually doing: idle, listening, thinking, working, success, warning, error and read-only, plus a blink. She greets you in empty states and in onboarding. The session she is working on is marked on its row, its pane and its strip ("Aira is reading ping 192.0.2.1…"). While she works, a live step timeline shows each command. Steps fold to one line when she's done.
+- **Reviewing a change is real review.** Each proposal shows before and after against the device's running config. Read-only now disables a pending card instead of leaving it armed. A rejected card folds to one line.
+- **Calm chrome.**
+  - **Status bar:** leads with the device name. Mode, uptime and round trip sit in one Session popover. There is one read-only switch, in the status bar.
+  - **Provider problems:** described in words ("Can't reach Anthropic · Retry"), never a bare red dot.
+  - **Reconnects:** one line on loss and one on recovery.
+  - **Device-panel reads:** they no longer flood the terminal.
+- **One system.**
+  - **Tokens:** in `styles/tokens.css`.
+  - **Type:** the system UI font, with monospace only for terminal, code, commands and host data.
+  - **Platform chips:** one neutral style.
+  - **Time:** one time format.
+  - **Icons:** one icon scale.
+  - **Buttons:** one button per role.
+  - **Motion:** one spring motion vocabulary, with a fade under reduced motion.
+- **Keyboard and palette.**
+  - **Palette (Ctrl/Cmd+K):** the hub for devices, actions and "Ask Aira". It drafts a question and never sends it.
+  - **Cheat sheet (`?`):** grouped by task and searchable. It marks your own bindings.
+  - **Onboarding:** three steps that end with meeting Aira.
+
+**All 18 audit gaps (G1–G18) are fixed.** The second pass fixed 10 of the 15 items in its critique. Its list of what's still open is in [Open questions](#open-questions).
+
+**Checks on the final tip:**
+- typecheck clean
+- 5,754 unit tests pass
+- the build succeeds
+- every e2e spec except `p8-security` passes: 245 passed, 9 skipped
+
+There is no lint script in the repo; see Ground rules. The terminal latency bench shows flat medians, and no metric worsened by more than the bench's 15% threshold ([Numbers](#numbers)).
 
 ## Screenshots
 
-Before/after captures live in [`docs/ui-polish/`](ui-polish/).
+Before is [`docs/ui-polish/before/`](ui-polish/before/) (39 shots from the audit). After is [`docs/ui-polish/after/`](ui-polish/after/), per track plus `final-*`.
+
+| | |
+|---|---|
+| Aira at work, her session highlighted | ![](ui-polish/after/final-aira-mid-run.png) |
+| Empty state: Aira greets you | ![](ui-polish/after/final-empty.png) |
+| A proposal with a before/after diff | ![](ui-polish/after/final-proposal-diff.png) |
+| Read-only with a pending card | ![](ui-polish/after/final-read-only.png) |
+| Palette | ![](ui-polish/after/final-palette.png) |
+| Keyboard cheat sheet | ![](ui-polish/after/final-cheat-sheet.png) |
+| Onboarding: meet Aira | ![](ui-polish/after/final-onboarding-aira.png) |
+| Settings | ![](ui-polish/after/final-settings.png) |
+| Light theme, after a reconnect | ![](ui-polish/after/final-light.png) |
+
+**Recordings** (animated WebP):
+- [Aira end to end](ui-polish/after/final-aira.webp): greeting, thinking, working on the highlighted session, proposing, approved, verified
+- [Reconnect](ui-polish/after/trackA-reconnect.webp)
+- [Aira's states in a run](ui-polish/after/trackB-run.webp)
+- [Diff review](ui-polish/after/trackB-diff.webp)
+- [Onboarding](ui-polish/after/trackC-onboarding.webp)
+
+Aira's poses: [`aira-states.png`](ui-polish/aira-states.png).
 
 ## Behaviour changes
 
-_In progress._
+Each change is listed by what a user notices. Safety is never weaker; where it changed, it got stricter.
+
+- **Opening a session**
+  - Double-click, Enter, the palette, the menus and first run now focus the session's open tab instead of opening a copy. The tab is reused only while its host, port, protocol, user and jump chain still match the saved session.
+  - Shift+Enter in the tree, the tree menu or Session › Duplicate tab opens a deliberate second connection, numbered "core-sw1 · 2".
+- **Quick connects** rename themselves to the device's hostname once, never after you have renamed the tab. They offer "Save as edge-r1…".
+- **Recent** in the tree leaves out favourites and sessions that are already open.
+- **Reconnect** prints one line on loss and one summary on recovery ("Reconnected after 6s"). Retries go to the session log only. After it gives up, one panel offers Close, Edit session and Reconnect.
+- **Device-panel reads** (neighbours, snapshots) use a background connection when the session can sign in on its own. Otherwise they are folded into one terminal line. Either way they stay guarded, read-only and audited.
+- **Read-only**
+  - There is exactly one switch, in the status bar. The header switch was removed; Aira wears a lock badge instead.
+  - Turning read-only *off* from the palette or the menus now goes through the same confirm as the switch. Before, they could change it quietly, so this is stricter.
+  - While read-only is on, pending cards cannot be approved and say why.
+- **Proposals**
+  - Before a card appears, Netaira reads the current config of up to three changed interfaces with `show running-config interface …`, through the guarded read path. The read is audited and redacted, and it is never sent to the model. This adds one device round trip per proposal.
+  - If the read fails, the card says so and still works.
+- **Aira's appearance**
+  - Her pose follows the real run state.
+  - The only idle motion is a blink every 6–10 s. It stops under reduced motion or when the window is hidden.
+  - She has a small loop only while she is actually working.
+- **Palette**
+  - With an empty query it lists Suggested, Open connections, then Devices.
+  - An exact command or device match outranks "Ask Aira".
+  - "Ask Aira" puts your words in her composer and never sends them.
+- **Keys**
+  - `?` (outside the terminal and text fields) opens the cheat sheet.
+  - A new top-level **Aira** menu.
+  - Zoom out keeps its Alt so Ctrl+_ stays the device's undo.
+- **Settings** apply as you change them, with **Undo** for risky ones. The footer says **Done**.
+- **Closing tabs**
+  - An idle tab closes with a "Closed core-sw1 · Reopen" toast.
+  - Closing still asks in config mode, while a command has run for 2 s or more, or while Aira is working.
+- **New sessions** made in the dialog save legacy SSH algorithms off. Existing sessions keep their behaviour; nothing was migrated away.
+- **Toasts** move aside from any open popover, dialog or Aira's panel.
+- **Times** are shown in 24-hour format everywhere, matching device logs.
+- **An invalid team policy** now turns Aira off rather than leaving her on. This is stricter; see the second pass.
 
 ## Open questions
 
-- **Brand casing: "NetAira" or "Netaira".** The goal brief writes "NetAira". The shipped product, the 1.7.0 release, the icon, the wordmark and the repo all use "Netaira".
-  - Changing the casing is a brand decision, so I kept "Netaira" and did not mass-rename.
-  - Any leftover user-visible "Hopline" text becomes "Netaira".
+- **Brand casing: "NetAira" or "Netaira".**
+  - The brief writes "NetAira". The shipped 1.7.0 product, the icon, the wordmark and the repo all use "Netaira", so I kept "Netaira" and did not mass-rename.
+  - There is no user-visible "Hopline" text left. Legacy file names, storage keys, the sync file and the Windows AppUserModelID still contain "hopline" on purpose, because renaming them would orphan existing installs.
+- **Proposal stanza read.** One extra `show running-config interface` per proposal (at most three interfaces) buys the before/after diff. It is a guarded read, but it shows in the device's AAA and command logs. You might want a setting.
+- **Background connections for device-panel reads** cost one extra SSH login per refresh, which shows in the device's AAA log. This is the same trade-off as the backup fix.
+- **Times are always 24-hour.** If "locale-aware" should mean 12-hour for some locales, that is a one-place change in `shared/time`.
+- **Avatar sizes.** Aira is drawn at 22, 28 and 64 px; the brief suggested 20, 28 and 56.
+- **"Assistant" stays on the title-bar toggle,** and "AI settings…" stays in the menu, as plain nouns. Everywhere else she is Aira.
+- **Not tested on real hardware:**
+  - macOS sidebar vibrancy and the SF / Segoe font stacks are in the code, but only Linux was captured.
+  - The 5-minute "gave up" reconnect path has no automated end-to-end test.
+- **Animation depth.** Aira's motion is cross-fades between poses plus small transforms. A Rive or Lottie rig would give more character motion if you want it.
+- **PR #78** (the dialogs batch, pushed before this goal began) is a subset of this branch and can be closed.
 
 ## Next steps
 
-_In progress._
+1. **Open critique items** from the second pass:
+   - **C11:** at 1100 px, with the device panel, Aira and a split all open, each terminal shrinks to about 110 px. This needs a layout rule: collapse the sidebar, or refuse the third panel.
+   - **C12:** "Authenticated as admin" stays in the strip all session.
+   - **C14:** the block toolbar floats over output.
+   - **C15:** a split's name truncates in Open connections.
+2. **Brand casing:** decide it, then a one-pass rename if you want "NetAira".
+3. **A real-Mac and Windows pass:** vibrancy, fonts and the title bar. Use the Mac at the usual Tailscale address.
+4. **After review,** open one PR from `ui-polish` and run CI on main as usual. The release would be 1.8.0.
+5. **Optional:** the "this device needs legacy SSH algorithms, allow for this session?" prompt (it needs transport work), an e2e test for "Couldn't read the current config", and stanza reads for non-interface config (routing, ACLs).
 
 ---
 
