@@ -20,8 +20,8 @@ export interface DiffSide {
 }
 
 /** Monaco's diff editor over two config texts: read-only, stanza folding and sticky headers. */
-export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: DiffSide; sideBySide: boolean; collapseUnchanged: boolean; onChanges: (c: LineChange[]) => void }>(function DiffView(
-  { original, modified, sideBySide, collapseUnchanged, onChanges },
+export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: DiffSide; sideBySide: boolean; collapseUnchanged: boolean; onChanges: (c: LineChange[]) => void; /** Accessible names of the two sides (Monaco's read-only text areas). */ labels?: readonly [string, string] }>(function DiffView(
+  { original, modified, sideBySide, collapseUnchanged, onChanges, labels = ['Before', 'After'] },
   ref
 ) {
   const host = useRef<HTMLDivElement>(null)
@@ -73,6 +73,13 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
           scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 }
         })
         editor.current = d
+        // Name each side's input node: Monaco leaves its EditContext textbox unnamed (axe: aria-input-field-name).
+        const name = () => {
+          for (const [side, label] of [[d.getOriginalEditor(), labels[0]], [d.getModifiedEditor(), labels[1]]] as const)
+            side.getDomNode()?.querySelectorAll('.native-edit-context, textarea.inputarea').forEach((n) => n.setAttribute('aria-label', label))
+        }
+        name()
+        d.onDidUpdateDiff(name)
         const sub = d.onDidUpdateDiff(() => onChangesRef.current((d.getLineChanges() ?? []) as LineChange[]))
         const onTheme = () => m.monaco.editor.setTheme(theme())
         window.addEventListener('netaira:theme', onTheme)

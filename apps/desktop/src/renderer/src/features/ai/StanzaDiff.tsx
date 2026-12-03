@@ -43,7 +43,7 @@ export function StanzaDiff({ e, ticked, platform }: { e: ProposalEntry; ticked: 
           const height = Math.min(320, Math.max(3, d.before.length + added) * LINE + 8)
           return (
             <div key={d.head} data-testid="stanza-diff-view" data-changed={d.changed} className="mb-1.5 overflow-hidden rounded-md border border-line bg-term" style={{ height }}>
-              <DiffView original={{ text: d.before.join('\n'), platform }} modified={{ text: d.after.join('\n'), platform }} sideBySide={false} collapseUnchanged onChanges={() => {}} />
+              <DiffView original={{ text: d.before.join('\n'), platform }} modified={{ text: d.after.join('\n'), platform }} sideBySide={false} collapseUnchanged onChanges={() => {}} labels={[`${d.head}, running config`, `${d.head}, after the change (predicted)`]} />
             </div>
           )
         })}
