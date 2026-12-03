@@ -1,4 +1,4 @@
-import { Aira } from './Aira'
+import { Aira, AIRA_AVATAR } from './Aira'
 import { usePersonas } from './personas'
 import { memo, useEffect, useState } from 'react'
 import { cn, Halo } from '../../design'
@@ -57,10 +57,10 @@ export const LiveStatus = memo(function LiveStatus({
   const avatar = usePersonas().active.avatar
   return (
     <div data-testid={testId} className={cn('flex min-h-7 min-w-0 items-center text-xs text-fg-muted', className)}>
-      {/* Aira at work: her moving face, with the light circling the line that says what she is doing. */}
+      {/* Aira at work: her moving face (round for Aira; another persona keeps its whole picture, uncropped), with the light circling the line that says what she is doing. */}
       <div className="relative flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-line/60 bg-surface pl-1 pr-3">
       <Halo mode="run" />
-      <Aira state={/^(Thinking|Writing|Waiting)/i.test(verb) ? 'thinking' : 'working'} avatar={avatar} size={28} className="[&_.aira-body]:rounded-full" />
+      <Aira state={/^(Thinking|Writing|Waiting)/i.test(verb) ? 'thinking' : 'working'} avatar={avatar} size={28} className={avatar === AIRA_AVATAR ? '[&_.aira-body]:rounded-full' : '[&_.aira-ring]:hidden'} />
       {/* The live region stays put (a replaced region is often not announced); the verb inside it
           is keyed, so each phase fades in over the last one instead of a hard swap. */}
       <span role="status" className="min-w-0 truncate" title={verb}>
