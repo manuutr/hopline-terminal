@@ -498,3 +498,15 @@
     50% { opacity: 0.35; }
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Aira (Track B, features/ai/Aira.tsx and styles/aira.css). Her pose cross-fade runs on the smooth
+ * spring's settle time (opacity, linear: a fade has no spring), and the breath when an answer lands
+ * on the sheet spring's. Appended here so every motion value still lives in this file.
+ * ------------------------------------------------------------------------------------------- */
+:root {
+  --aira-fade: var(--dur-slow);
+  --aira-breath: var(--spring-smooth-duration);
+  /* The persona avatar's 22 % corner, a little rounder for the state ring 2 px outside it. */
+  --radius-avatar: 26%;
+}

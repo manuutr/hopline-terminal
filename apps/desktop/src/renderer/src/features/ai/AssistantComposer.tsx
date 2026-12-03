@@ -1,5 +1,5 @@
 import { ArrowUp, CircleStop, ImagePlus, Paperclip, Terminal, TriangleAlert, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
 import { Button, cn, Tooltip, PlatformChip } from '../../design'
@@ -16,14 +16,21 @@ import { useDrafts } from './drafts'
 import { attachImages, isImageFile, visionBlock } from './images'
 import { IMAGE_LIMITS, IMAGE_MEDIA_TYPES, IMAGE_NOTICE } from '@shared/images'
 import { useLocks, useTrust } from '../trust/store'
+import { setComposerListening } from './useAiraState'
 
 export function AssistantComposer({ tabId, sessionName, running }: { tabId: string; sessionName: string; running: boolean }): React.JSX.Element {
   const sessions = useUi((s) => s.sessions)
   const settings = useUi((s) => s.settings)
   const folders = useUi((s) => s.folders)
   const input = useRef<HTMLTextAreaElement>(null)
+  // Aira listens while the composer has focus and text (one boolean, set only when it flips).
+  const [focused, setFocused] = useState(false)
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
   const composer = useDrafts((s) => s.byTab[tabId])
   const draft = composer?.text ?? ''
+  const hasText = !!draft.trim()
+  useEffect(() => setComposerListening(focused && hasText), [focused, hasText])
+  useEffect(() => () => setComposerListening(false), [])
   const attachment = composer?.attachment
   const images = composer?.images ?? []
   const imageNote = composer?.imageNote
@@ -145,6 +152,8 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             if (activeMention(e.target.value, e.target.selectionStart ?? e.target.value.length)?.start !== mClosed) setMClosed(null)
           }}
           onSelect={(e) => syncCaret(e.currentTarget)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onPaste={(e) => {
             // Text with an image beside it (cells from a spreadsheet, a word processor): the text is what was meant.
             if (e.clipboardData.types.includes('text/plain')) return
@@ -172,7 +181,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
             if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
-          placeholder={`Ask about ${sessionName}… @ adds devices`}
+          placeholder={readOnly ? `Ask about ${sessionName} (read-only)… @ adds devices` : `Ask about ${sessionName}… @ adds devices`}
           className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
         />
         {running ? (

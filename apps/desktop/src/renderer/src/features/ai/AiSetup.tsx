@@ -7,6 +7,8 @@ import { useState } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId } from '@shared/types'
 import { Button, cn, Input, PasswordInput, Segmented, SelectMenu, Tooltip } from '../../design'
 import { useUi } from '../../store'
+import { Aira } from './Aira'
+import { usePersonas } from './personas'
 import { insecureAcked, isInsecureEndpoint, normalizeEndpoint } from '@shared/ollama'
 import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from './setup-parts'
 
@@ -18,6 +20,7 @@ import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runChec
  */
 export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): React.JSX.Element {
   const settings = useUi((s) => s.settings)
+  const persona = usePersonas().active
   const vault = useUi((s) => s.vault)
   const locks = useLocks()
   const policy = useTrust((s) => s.policy)
@@ -90,6 +93,10 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
         void connect()
       }}
     >
+      <div data-testid="aira-intro" className="flex items-center gap-2.5">
+        <Aira state="idle" avatar={persona.avatar} size={28} />
+        <p className="min-w-0 text-xs text-fg">Hi, I'm {persona.name}. Connect a model and I'll read your devices with you.</p>
+      </div>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-xs font-medium text-fg">Connect a model</h2>
         {pendingQuestion && <span className="text-2xs text-fg-subtle">Your question is sent once connected</span>}

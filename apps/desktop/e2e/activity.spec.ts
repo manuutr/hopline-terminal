@@ -79,19 +79,19 @@ test('a background approval: "1 needs you", the list jumps to the card, and noth
   await expect(card).toBeFocused()
 })
 
-// Review F01: one switch ("Assistant can propose changes"). Loosening asks first; tightening is one
+// Review F01: one switch ("Aira can propose changes"). Loosening asks first; tightening is one
 // click and says so.
 test('the read-only control is one switch: loosening asks, tightening is one click', async ({ hop }) => {
   const { page } = hop
   const ctl = page.getByTestId('read-only-status')
   await expect(ctl).toHaveRole('switch')
-  await expect(ctl).toHaveAccessibleName('Assistant can propose changes')
+  await expect(ctl).toHaveAccessibleName('Aira can propose changes')
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
   await expect(ctl).toHaveText('Read-only')
   // Keep read-only: nothing changes.
   await ctl.click()
   const ask = page.getByTestId('read-only-confirm')
-  await expect(ask).toHaveAccessibleName('Let the assistant propose changes?')
+  await expect(ask).toHaveAccessibleName('Let Aira propose changes?')
   await expect(ask).toContainText('Every change still waits for your approval and is logged with your name.')
   await expect(ask.getByRole('button', { name: 'Keep read-only' })).toBeFocused()
   await ask.getByRole('button', { name: 'Keep read-only' }).click()
@@ -106,7 +106,7 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   // Back to read-only: no question, a toast.
   await ctl.click()
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByText('Assistant is read-only. It can read and explain, not propose changes.')).toBeVisible()
+  await expect(page.getByText('Aira is read-only. She can read and explain, not change.')).toBeVisible()
   await expect(ask).toHaveCount(0)
 })
 

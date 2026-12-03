@@ -30,7 +30,7 @@ import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { attachImages, isImageFile } from './images'
 import { AI_INSET } from './look'
-import { ReadOnlySwitch } from './read-only-toggle'
+import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
 
 /**
@@ -86,6 +86,11 @@ export function AiPanel(): React.JSX.Element {
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
   const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
+  // Aira's state follows the conversation on screen (G2): the device thread, the workspace chat, or a capture being read.
+  const deviceAira = useAiraState(tab?.tabId)
+  const workspaceAira = useWorkspaceAiraState()
+  const readOnly = settings?.aiReadOnly ?? true
+  const airaState = conversation === 'device' ? deviceAira : conversation === 'workspace' ? workspaceAira : captureBusy ? 'thinking' : readOnly ? 'readonly' : 'idle'
   const folded = foldedSteps(entries)
   const lastRun = thread?.lastRun
   // The status line's phase and its own timer (usePhaseSince).
@@ -151,10 +156,9 @@ export function AiPanel(): React.JSX.Element {
       if (rest[0]) void attachCapture(rest[0])
     }}>
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
-      <PanelHeader title={<PersonaMenu />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
+      <PanelHeader title={<PersonaMenu state={airaState} readOnly={readOnly} />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
-        {/* F18: the header shows the mode; the model is picked only in the composer. */}
-        {settings && conversation !== 'capture' && <ReadOnlySwitch />}
+        {/* G10: read-only has one control, in the status bar; here it shows as Aira's lock and pose. The model is picked only in the composer (F18). */}
         {conversation === 'device' && tab && entries.length > 0 && (
           <Tooltip label="New conversation">
             <Button variant="ghost" size="icon-sm" aria-label="New conversation" disabled={running} onClick={() => clear(tab.tabId)}>

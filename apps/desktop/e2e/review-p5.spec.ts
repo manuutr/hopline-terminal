@@ -61,7 +61,7 @@ async function headerWhole(page: Page): Promise<void> {
   await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
   // The header shows the persona (avatar and name) where it said "Assistant".
   await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
-  await notTruncated(page.getByTestId('ai-persona').locator('span'))
+  await notTruncated(page.getByTestId('ai-persona').locator('[data-persona-name]'))
 }
 
 async function connectModel(hop: Netaira, model = 'qwen3:8b', readOnly = false): Promise<Locator> {
@@ -238,7 +238,9 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     const header = page.locator('aside[aria-label=Assistant] [data-panel-title]')
     await notTruncated(header)
     await headerWhole(page)
-    await oneLine(page.getByTestId('ai-readonly'), 24)
+    await oneLine(page.getByTestId('read-only-status'), 24)
+    // G10: read-only is shown in the panel as the lock on Aira's avatar, not a second switch.
+    await expect(page.getByTestId('ai-persona').getByTestId('aira-lock')).toBeVisible()
     await oneLine(page.getByTestId('ai-budget'), 18)
     await expect(page.getByTestId('ai-budget')).toHaveText(/^\d+(\.\d)?k? \/ 20k$|^\d+(\.\d)?k? \/ 200k$/)
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
@@ -405,7 +407,9 @@ test('P2 health dot: a failed run marks the provider down, and the error row is 
     [900, 640]
   ] as const) {
     await sizeWindow(hop.app, page, w, h)
-    await oneLine(page.getByTestId('ai-readonly'), 24)
+    await oneLine(page.getByTestId('read-only-status'), 24)
+    // G10: read-only is shown in the panel as the lock on Aira's avatar, not a second switch.
+    await expect(page.getByTestId('ai-persona').getByTestId('aira-lock')).toBeVisible()
     expect(await childrenInside(page.getByTestId('ai-trust'))).toEqual([])
     await headerWhole(page)
     await snap(page, 'ai-panel-empty')

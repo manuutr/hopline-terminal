@@ -10,6 +10,7 @@
 @import './styles/summon.css';
 @import './styles/motion.css';
 @import './styles/ai-glass.css';
+@import './styles/aira.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
