@@ -7,7 +7,8 @@ type Kind = 'device' | 'label'
 const hostField = /^(?:HOST_?NAME|DEVICE_?ID|SYSTEM_?NAME|NEIGHBOR(?:_NAME)?)$/i
 const labelField = /^(?:DESCRIPTION|PORT_DESCRIPTION|INTERFACE_DESCRIPTION|ALIAS)$/i
 const dnsName = /(?<![\w.-])(?:[\da-z][\da-z-]{0,62}\.)+[a-z][a-z\d-]{1,62}(?![\w-]|\.[\w-])/gi
-const neighbor = /^\s*(?:-\s*)?(?:Device ID|(?:Local |Remote )?System Name|SysName)\s*:\s*(.+?)\s*$/i
+// AOS-CX `show lldp neighbor-info detail` labels them `Neighbor Chassis-Name` (`System-Name` on newer releases).
+const neighbor = /^\s*(?:-\s*)?(?:Device ID|(?:Local |Remote )?System Name|SysName|Neighbor (?:Chassis|System)-Name)\s*:\s*(.+?)\s*$/i
 const declaration = /^\s*(?:set\s+(?:system\s+)?)?(?:host[- ]?name|sysname)[\s:]+["']?([\w.-]+)/i
 const prompt = /^\s*(?:(?:[\w.-]+@)|(?:[\w/-]+:))?([\w.-]+)(?:\([\w/-]+\))?[#>]/
 const syslogHost = /^(?:<\d+>)?(?:\d{4}\s+)?[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+([\w.-]+)\s+(?:%|[\w-]+\[\d+\]:)/
@@ -16,7 +17,7 @@ const description = /^\s*(?:(?:set\s+(?:interfaces\s+\S+\s+(?:unit\s+\d+\s+)?)?)
 const peerDescription = /^\s*(?:set\s+protocols\s+bgp\s+(?:group\s+\S+\s+)?)?neighbor\s+\S+\s+description\s+(.+?)\s*$/i
 const snmpLocation = /^\s*(?:(?:snmp-server|set\s+snmp)\s+location\s+(.+?)|location\s+("[^"\n]+")\s*;?)\s*$/i
 const staticHost = /^\s*ip\s+host\s+(?:vrf\s+\S+\s+)?([\w.-]+)\s+\S/i
-const portDescription = /^\s*(?:-\s*)?(?:(?:Local |Remote )?Port Description|ifAlias)\s*:\s*(.+?)\s*$/i
+const portDescription = /^\s*(?:-\s*)?(?:(?:Local |Remote )?Port Description|Neighbor Port-Desc|ifAlias)\s*:\s*(.+?)\s*$/i
 // `<hostname> uptime is …` (IOS, IOS XE `show version`). NX-OS prints "Kernel uptime is" and
 // "System uptime is": words, not hosts (aliasing "System" would rewrite it everywhere).
 const uptimeHost = /^\s*(?!(?:kernel|system|switch|router|controller|chassis)\s)([\w.-]+)\s+uptime is\s/i

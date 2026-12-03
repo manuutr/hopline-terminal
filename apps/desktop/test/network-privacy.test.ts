@@ -121,6 +121,23 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('System uptime is 0 days')
   })
 
+  it('masks LLDP detail names on AOS-CX and VRP', () => {
+    const p = new NetworkPrivacy()
+    const sample = [
+      'Port                           : 1/1/52',
+      'Neighbor Chassis-Name          : rtr-agg-0620-a',
+      'Neighbor Port-Desc             : to payroll core',
+      'Port                           : 1/1/10',
+      'Neighbor System-Name           : SYSNAME_TEXT',
+      'GE1/0/25 has 1 neighbor(s):',
+      'System name                        :tsa-2960-sw01',
+      'Port description                   :uplink finance-floor'
+    ].join('\n')
+    const out = p.protect(sample + '\nrtr-agg-0620-a SYSNAME_TEXT tsa-2960-sw01 again')
+    expect(out).not.toMatch(/rtr-agg|SYSNAME_TEXT|tsa-2960|payroll|finance-floor/)
+    expect(out).toContain('Port                           : 1/1/52')
+  })
+
   it('masks a long selected description before taking the tail', () => {
     const text = 'hostname customer-sw\n description ' + 'projectword '.repeat(2400)
     expect(selectionForModel(text, new NetworkPrivacy())).not.toMatch(/customer-sw|projectword/)
