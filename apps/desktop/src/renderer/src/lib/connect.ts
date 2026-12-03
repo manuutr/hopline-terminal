@@ -4,20 +4,33 @@ import { useUi } from '../store'
 import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
+import { uniqueTitle } from './tab-title'
 
-/** Open a new tab for a session. Terminal sizing happens once the xterm mounts. */
+/**
+ * Open a saved session: focus its tab if it is already open (in a tab or a split pane), otherwise
+ * connect in a new tab. Every way of opening a session (tree, palette, menus, first run, deep link)
+ * goes through here, so one device never ends up in two tabs by accident. A tab that is down is
+ * focused too: its strip offers Reconnect, and Enter in it reconnects.
+ */
 export function openSession(s: Session): void {
-  const tabId = crypto.randomUUID()
-  useUi.getState().addTab({ tabId, sessionId: s.id, title: s.name, state: 'connecting' })
-}
-
-/** Focus the session if it is already open in a tab or pane, otherwise open it in a new tab. */
-export function focusOrOpen(s: Session): void {
   const ui = useUi.getState()
   const open = ui.tabs.find((t) => t.sessionId === s.id && t.tabId === ui.activeTabId) ?? ui.tabs.find((t) => t.sessionId === s.id)
   if (open) ui.activate(open.tabId)
-  else openSession(s)
+  else openAnother(s)
 }
+
+/** A second (third…) connection to the same session, on purpose: a new tab, numbered "core-sw1 · 2". */
+export function openAnother(s: Session): void {
+  const ui = useUi.getState()
+  const tabId = crypto.randomUUID()
+  ui.addTab({ tabId, sessionId: s.id, title: uniqueTitle(s.name, ui.tabs.map((t) => t.title)), state: 'connecting' })
+}
+
+/** Kept for callers that name the behaviour: the same as `openSession`. */
+export const focusOrOpen = openSession
+
+/** Whether the session has an open tab (for "Open another connection" entries). */
+export const isOpen = (sessionId: string): boolean => useUi.getState().tabs.some((t) => t.sessionId === sessionId)
 
 /** Open a session in a new pane split to the right of the focused one (or a new tab if none). */
 export function openInSplit(s: Session): void {
@@ -50,7 +63,7 @@ export function notifyError(title: string, e: unknown): void {
  */
 export async function quickConnect(target: QuickTarget): Promise<Session | undefined> {
   const s = await createQuickSession(target)
-  if (s) openSession(s)
+  if (s) openAnother(s)
   return s
 }
 

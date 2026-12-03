@@ -9,7 +9,8 @@ import { requestCloseWorkspace, requestCloseWorkspaces } from '../../lib/confirm
 import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDanger, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
-import { openSession, saveQuickSession } from '../../lib/connect'
+import { openAnother, saveQuickSession } from '../../lib/connect'
+import { splitTitle } from '../../lib/tab-title'
 import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
@@ -179,7 +180,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   })
                 }
               />
-              {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openSession(session)} />}
+              {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openAnother(session)} />}
               <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
@@ -231,7 +232,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
             </CM.SubTrigger>
             <CM.Portal><CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
               {all.filter((w) => w.id !== ws.id).map((w) => {
-                const name = s.tabs.find((t) => panes(w.root).some((p) => p.tabId === t.tabId))?.title ?? 'Empty pane'
+                const name = splitTitle(panes(w.root).map((p) => s.tabs.find((t) => t.tabId === p.tabId)?.title ?? '')) || 'Empty pane'
                 return <ContextItem key={w.id} label={'Beside ' + name} onSelect={() => s.splitWorkspace(ws.id, w.focusedPaneId, 'row')} />
               })}
             </CM.SubContent></CM.Portal>

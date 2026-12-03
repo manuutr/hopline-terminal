@@ -16,7 +16,7 @@ import { useMulti } from '../multi/store'
 import { useFleet } from '../fleet/store'
 import { askConfirm } from '../../lib/confirm'
 import { modalOpen } from '../../lib/keys'
-import { notifyError, openInSplit, openSession } from '../../lib/connect'
+import { isOpen, notifyError, openAnother, openInSplit, openSession } from '../../lib/connect'
 import { askText } from '../../lib/prompt'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
@@ -308,7 +308,7 @@ export function SessionTree(): React.JSX.Element {
             .join(', ')}${dependents.length > 5 ? ` and ${dependents.length - 5} more` : ''}: ${dependents.length === 1 ? 'it' : 'they'} will no longer connect through it.`
         : '',
       fs.length ? 'Sessions inside a deleted folder move up a level.' : '',
-      open ? `${open === 1 ? 'An open tab keeps' : `${open} open tabs keep`} running until closed.` : '',
+      open ? `${open === 1 ? 'An open connection stays' : `${open} open connections stay`} connected until closed.` : '',
       ss.length ? 'Saved terminal history for these sessions is deleted too.' : ''
     ]
       .filter(Boolean)
@@ -432,6 +432,8 @@ export function SessionTree(): React.JSX.Element {
         break
       case 'Enter': {
         if (r.kind === 'session' && e.altKey) openInSplit(r.session!)
+        // Enter focuses the session's open tab; Shift+Enter opens another connection to it on purpose.
+        else if (r.kind === 'session' && e.shiftKey) openAnother(r.session!)
         else if (r.kind === 'session') {
           const list = r.entity && selSet.has(r.entity) && selected.length > 1 ? selectedSessions() : [r.session!]
           void connectAll(list)
@@ -609,6 +611,12 @@ export function SessionTree(): React.JSX.Element {
           <CM.Item className={menuItem} onSelect={() => openInSplit(s)}>
             <span className="flex-1">Connect in split</span>
             <MenuShortcut keys="Alt+Enter" />
+          </CM.Item>
+        )}
+        {!many && isOpen(s.id) && (
+          <CM.Item className={menuItem} onSelect={() => openAnother(s)}>
+            <span className="flex-1">Open another connection</span>
+            <MenuShortcut keys="Shift+Enter" />
           </CM.Item>
         )}
         <CM.Separator className={sep} />

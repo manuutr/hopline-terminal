@@ -3,6 +3,7 @@ import { SessionSignal } from '../terminal/ConnectionStrip'
 import { cn, Tooltip } from '../../design'
 import { findPane, panes, topGlyph, type Glyph, type GlyphInput } from '../../lib/layout'
 import { useUi, type Tab, type Workspace } from '../../store'
+import { splitTitle } from '../../lib/tab-title'
 import { useAi } from '../ai/store'
 import { useUnknownPlatform } from '../sessions/PlatformDetect'
 import { useActivity } from '../activity/store'
@@ -92,7 +93,11 @@ function useFlags(tabIds: string[]): (tabId: string) => Flags {
   }
 }
 
-/** The tab-bar view of a workspace: its title (focused pane's session) and its most urgent glyph. */
+/**
+ * The tab-bar view of a workspace: its title and its most urgent glyph. A split is titled from all
+ * its panes in reading order ("core-sw1 + dist-eos1"), so it never reads like a second copy of the
+ * focused pane's device.
+ */
 export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyph | undefined; tabs: Tab[]; focused: Tab | undefined } {
   const allTabs = useUi((s) => s.tabs)
   const ids = panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : []))
@@ -100,7 +105,7 @@ export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyp
   const tabs = ids.map((id) => allTabs.find((t) => t.tabId === id)).filter((t): t is Tab => !!t)
   const focusedId = findPane(ws.root, ws.focusedPaneId)?.tabId
   const focused = tabs.find((t) => t.tabId === focusedId)
-  const title = focused?.title ?? tabs[0]?.title ?? 'Connect to…'
+  const title = splitTitle(tabs.map((t) => t.title)) || 'Connect to…'
   const unknown = useUnknownPlatform()
   const glyph = topGlyph(tabs.map((t) => ({ ...t, ...flags(t.tabId), platformUnknown: unknown(t) })))
   return { title, glyph, tabs, focused }

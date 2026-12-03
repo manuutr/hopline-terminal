@@ -42,7 +42,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
   const value = `open:${tab.tabId}`
   return (
     <Command.Item value={value} keywords={[tab.title, session?.host ?? '', session?.username ?? '']} onSelect={() => onPick(value)} className={row}>
-      {/* P2-11: one fixed 16 px status/icon column for open sessions and hosts alike. */}
+      {/* P2-11: one fixed 16 px status/icon column for open connections and hosts alike. */}
       <span className="flex w-4 shrink-0 justify-center">
         <SessionStatus tabs={[tab]} />
       </span>
@@ -55,7 +55,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
 
 /**
  * Mod+P: "Go to session or host", and anywhere else worth jumping to. Fuzzy over what needs you
- * first (the activity list), then open sessions, saved layouts, the Workspace chat, the fleet run
+ * first (the activity list), then open connections, saved layouts, the Workspace chat, the fleet run
  * and the open packet capture, then saved hosts. Enter focuses an open session (or connects a
  * host); Alt+Enter opens it in a split to the right. A "needs you" row only navigates.
  */
@@ -103,7 +103,7 @@ export function SessionSwitcher(): React.JSX.Element {
       open={open}
       onOpenChange={(o) => set({ switcherOpen: o })}
       title="Go to session or host"
-      description="Search open sessions and saved hosts"
+      description="Search open connections and saved hosts"
       onCloseAutoFocus={(e) => {
         // Focus goes to the terminal we switched to, not back to the one we came from.
         e.preventDefault()
@@ -143,7 +143,7 @@ export function SessionSwitcher(): React.JSX.Element {
                 </Command.Group>
               )}
               {tabs.length > 0 && (
-                <Command.Group heading="Open sessions" className={group}>
+                <Command.Group heading="Open connections" className={group}>
                   {tabs.map((t) => (
                     <OpenRow key={t.tabId} tab={t} session={sessionById({ sessions, quick }, t.sessionId)} onPick={(v) => pick(v, false)} />
                   ))}
@@ -181,7 +181,8 @@ export function SessionSwitcher(): React.JSX.Element {
                 )}
               </Command.Group>
               <Command.Group heading="Hosts" className={group}>
-                {sessions.map((s) => (
+                {/* A host with an open connection is already listed above, under the name its tab shows (G1). */}
+                {sessions.filter((s) => !tabs.some((t) => t.sessionId === s.id)).map((s) => (
                   <Command.Item
                     key={s.id}
                     value={`host:${s.id}`}
