@@ -63,10 +63,12 @@ test("a narrow window with Aira open: the device panel also gives way to its min
   await page.getByRole('button', { name: 'Show the device panel' }).first().click()
   await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'false')
   // Hiding the sidebar alone leaves each pane about 155 px here; the device panel goes to 264 px.
+  // Each pane then gets about 250 px on Linux and macOS and about 197 px on Windows (its window
+  // frame and classic scrollbars take the rest); both are well clear of the 110 px this fixed.
   const device = page.getByRole('region', { name: 'Device' })
   await expect.poll(() => device.evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBeLessThan(300)
   const widths = () => page.locator('[data-terminal-column] .xterm').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width).filter((w) => w > 0))
-  await expect.poll(async () => Math.min(...(await widths()))).toBeGreaterThan(220)
+  await expect.poll(async () => Math.min(...(await widths()))).toBeGreaterThan(180)
 })
 
 test('a narrow window with one terminal keeps the sidebar when Aira opens', async ({ hop }) => {
