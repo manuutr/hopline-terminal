@@ -2,7 +2,7 @@ import { Check, ChevronRight, Clock, OctagonAlert, RotateCcw, ShieldAlert, X } f
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
-import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip } from '../../design'
+import { Button, cn, DisruptiveReasons, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
@@ -13,7 +13,7 @@ function DrawnCheck(): React.JSX.Element {
   const path = useRef<SVGPathElement>(null)
   useLayoutEffect(() => drawIn(path.current), [])
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden viewBox="0 0 24 24" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
       <path ref={path} d="M20 6 9 17l-5-5" pathLength={1} strokeDasharray={1} />
     </svg>
   )
@@ -361,11 +361,11 @@ export function ProposalCard({ e, tabId, sessionName }: { e: ProposalEntry; tabI
             return (
               <div key={i} role="listitem" data-line={i} data-ticked={!!ticked[i]} data-copied={cp ? 'true' : undefined} className={cn('flex w-max min-w-full items-center gap-2 px-2', cp && 'bg-warn-soft')}>
                 {perLine && pending ? (
-                  // A 24 px target (WCAG 2.5.8) around a 12 px box: the native input fills the target, invisible, over the drawn box.
+                  // A 24 px target (WCAG 2.5.8) around a 14 px box: the native input fills the target, invisible, over the drawn box.
                   <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
                     <input type="checkbox" aria-label={`Apply line ${i + 1}: ${c}`} checked={!!ticked[i]} onChange={() => toggle(i)} className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded focus-visible:outline-none" />
-                    <span aria-hidden className="pointer-events-none flex size-3 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)] [&_svg]:size-2.5">
-                      {ticked[i] && <Check strokeWidth={3} />}
+                    <span aria-hidden className="pointer-events-none flex size-3.5 items-center justify-center rounded-sm border border-line-input bg-raised text-accent-fg peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--c-ring)]">
+                      {ticked[i] && <CheckMark />}
                     </span>
                   </label>
                 ) : null}

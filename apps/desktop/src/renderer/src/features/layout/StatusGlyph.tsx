@@ -33,7 +33,7 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
       case 'approval':
         return (
           <span className="flex size-3.5 animate-attention items-center justify-center rounded-full bg-accent text-accent-fg">
-            <Hand className="size-2.5" strokeWidth={2.5} />
+            <Hand className="icon-micro size-2.5" />
           </span>
         )
       case 'auth':

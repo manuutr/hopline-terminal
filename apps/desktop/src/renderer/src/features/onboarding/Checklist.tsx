@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { Check, ChevronRight, Compass, X } from 'lucide-react'
+import { ChevronRight, Compass, X } from 'lucide-react'
 import type { ChecklistItem } from '@shared/ux'
-import { Button, cn, Kbd, Tooltip } from '../../design'
+import { Button, cn, Kbd, Tooltip, CheckMark } from '../../design'
 import { useShortcutMap } from '../../lib/actions'
 import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
@@ -76,7 +76,7 @@ export function Checklist(): React.JSX.Element | null {
             return (
               <li key={it.id} data-item={it.id} data-done={ok || undefined} className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-1.5 px-1 py-1">
                 <span className={cn('mt-0.5 flex size-3.5 items-center justify-center rounded-full border', ok ? 'border-transparent bg-accent text-accent-fg' : 'border-line-input')} aria-hidden>
-                  {ok && <Check className="size-2.5" />}
+                  {ok && <CheckMark />}
                 </span>
                 <div className="min-w-0">
                   <div className={cn('text-xs', ok ? 'text-fg-subtle line-through decoration-fg-subtle/50' : 'text-fg')}>

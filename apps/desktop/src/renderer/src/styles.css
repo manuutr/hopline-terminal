@@ -60,12 +60,24 @@
     background: var(--term-selection);
     color: inherit;
   }
-  /* One icon language: lucide line icons at one stroke width. */
+  /*
+   * One icon scale (tokens.css, --icon-*): 16 px at stroke 1.5 by default (chrome); 14 and 12 px at
+   * stroke 1.75. The size comes from the icon's own class (size-3, size-3.5) or from a parent's
+   * [&_svg]:size-* (Button, rows); both paths get the small stroke, and so does everything in the
+   * status bar. This rule beats the strokeWidth attribute, so don't pass strokeWidth to an icon.
+   * .icon-micro is the one deliberate 10 px glyph: a mark inside a 14 px badge disc (StatusGlyph).
+   */
   svg.lucide {
-    stroke-width: 1.5px;
-    width: 16px;
-    height: 16px;
+    stroke-width: var(--icon-stroke);
+    width: var(--icon-chrome);
+    height: var(--icon-chrome);
   }
+  svg.lucide:is([class~='size-3'], [class~='size-3.5'], [class~='!size-3'], [class~='!size-3.5']),
+  [class*='svg]:size-3'] svg.lucide,
+  [data-statusbar] svg.lucide {
+    stroke-width: var(--icon-stroke-small);
+  }
+  svg.lucide.icon-micro { stroke-width: 2px; }
   input,
   textarea,
   [contenteditable],

@@ -163,6 +163,17 @@
   --panel-radius: 8px;
   /* the pill and dot radius in plain CSS (Tailwind: rounded-full) */
   --radius-full: 9999px;
+
+  /*
+   * Icons (lucide line icons): 16 px in chrome (panel headers, the title bar, composer controls),
+   * 14 px inline (rows, buttons, chips), 12 px in the 11 px status bar. Small icons take a slightly
+   * heavier stroke so all three read at the same weight. styles.css applies them to svg.lucide.
+   */
+  --icon-chrome: 16px;
+  --icon-inline: 14px;
+  --icon-status: 12px;
+  --icon-stroke: 1.5px;
+  --icon-stroke-small: 1.75px;
 }
 
 .dark {

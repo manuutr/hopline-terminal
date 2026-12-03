@@ -1,10 +1,10 @@
-import { Check, CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
+import { CircleAlert, Folder as FolderIcon, Loader2, Network, Search, Server, Square, Tag } from 'lucide-react'
 import { Roll } from '../../design/Roll'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
 import type { FleetReport, LaneStatus } from '@shared/fleet'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
-import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip, PlatformChip, uiNum, dataText } from '../../design'
+import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip, PlatformChip, uiNum, dataText, CheckMark } from '../../design'
 import { Divider } from '../../design/Divider'
 import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { notifyError } from '../../lib/connect'
@@ -125,7 +125,7 @@ function ScopePicker(): React.JSX.Element {
         )}
       >
         <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-sm border', own && !idle ? 'border-accent bg-accent text-accent-fg' : on && !idle ? 'border-accent text-accent' : 'border-line-input')}>
-          {on && <Check className="!size-2.5" strokeWidth={3} />}
+          {on && <CheckMark />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -324,7 +324,7 @@ function ScopeStep(): React.JSX.Element {
                             onClick={() => toggleSelected(d.sessionId)}
                             className={cn('flex size-3.5 items-center justify-center rounded-sm border outline-none focus-visible:ring-1 focus-visible:ring-ring', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}
                           >
-                            {on && <Check className="size-2.5" strokeWidth={3} />}
+                            {on && <CheckMark />}
                           </button>
                         )}
                       </td>

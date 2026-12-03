@@ -5,7 +5,7 @@ import { Tabs } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MultiPreviewRow, TargetSpec } from '@shared/productivity'
 import { compareOutputs, stripEcho } from '@shared/output-diff'
-import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip, PlatformChip, uiNum } from '../../design'
+import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip, PlatformChip, uiNum, CheckMark } from '../../design'
 import { sentence } from '../../lib/sentence'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
@@ -45,7 +45,7 @@ function PickRow({ item, on, props }: { item: PickItem; on: boolean; props: Opti
       )}
     >
       <span aria-hidden className={cn('flex size-3.5 shrink-0 items-center justify-center rounded-sm border', on ? 'border-accent bg-accent text-accent-fg' : 'border-line-input')}>
-        {on && <Check className="!size-2.5" strokeWidth={3} />}
+        {on && <CheckMark />}
       </span>
       <span aria-hidden className="shrink-0 text-fg-subtle">{item.icon}</span>
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
