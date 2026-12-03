@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { NeighborLink, NeighborView } from '@shared/device-reads'
 import { focusOrOpen } from '../../lib/connect'
 import { sessionById, useUi } from '../../store'
+import { canvasMeasure, CONNECT, diagramWidths, fitDetail, fitName, fitText, INSET, type Measure } from './fit'
 
 /**
  * The CDP/LLDP links of the device on screen, drawn like a patch panel: this device on the left,
@@ -13,14 +14,7 @@ import { sessionById, useUi } from '../../store'
 const ROW = 44
 const GROUP_GAP = 8
 const PAD = 4
-/** Approximate advance of the 11 px (text-2xs) monospace font, for fitting labels without measuring. */
-const CHAR = 6.6
-
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
-const fit = (s: string, px: number) => {
-  const n = Math.floor(px / CHAR)
-  return s.length <= n ? s : n <= 1 ? '' : s.slice(0, n - 1) + '…'
-}
 
 interface Group {
   name: string
@@ -56,20 +50,31 @@ export function NeighborDiagram({ v }: { v: NeighborView }): React.JSX.Element {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // Labels are measured in the faces they are drawn in, again once the web fonts have loaded.
+  const [fontsReady, setFontsReady] = useState(0)
+  useEffect(() => {
+    let live = true
+    void document.fonts?.ready.then(() => live && setFontsReady((n) => n + 1))
+    return () => {
+      live = false
+    }
+  }, [])
+  const svg = useRef<SVGSVGElement>(null)
+  const [svgEl, setSvgEl] = useState<SVGSVGElement | null>(null)
+  useLayoutEffect(() => setSvgEl(svg.current), [])
+  const measure = useMemo(() => canvasMeasure(svgEl), [fontsReady, svgEl])
   const { groups, height } = layout(v.links)
-  // The ports matter most: the cables keep room for about 11 characters, the boxes give way.
-  const devW = clamp(width * 0.22, 60, 132)
-  const nbW = Math.max(72, Math.min(clamp(width * 0.45, 110, 260), width - devW - 84))
-  const nbX = width - nbW
-  // The local port sits above its line and the neighbour's port below it, so each may use the whole line.
-  const label = nbX - devW - 14
   const device = v.device || 'this device'
+  // The local port sits above its line and the neighbour's port below it, so each may use the whole line.
+  const { devW, nbW, label } = diagramWidths(width, device, v.links, measure)
+  const nbX = width - nbW
+  const devName = fitName(device, devW - 2 * INSET, measure)
   return (
     <div ref={box} className="w-full">
-      <svg role="group" aria-label={`Diagram of the links of ${device}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block font-mono text-2xs">
+      <svg ref={svg} role="group" aria-label={`Diagram of the links of ${device}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block font-mono text-2xs">
         {/* This device: one tall box beside all its cables. */}
         <rect x={0.5} y={PAD + 0.5} width={devW - 1} height={height - 2 * PAD - 1} rx={5} fill="var(--c-raised)" stroke="var(--c-accent)" strokeOpacity={0.6} />
-        <text x={8} y={PAD + 17} fill="var(--c-fg)" fontSize={11.5}>{fit(device, devW - 14)}</text>
+        <text x={INSET} y={PAD + 17} fill="var(--c-fg)" fontSize={11.5}>{devName}{devName !== device && <title>{device}</title>}</text>
         <text x={8} y={PAD + 31} fill="var(--c-fg-subtle)" fontFamily="var(--font-sans)">{v.links.length} link{v.links.length === 1 ? '' : 's'}</text>
         {groups.map((g) => (
           <g key={g.name}>
@@ -81,12 +86,12 @@ export function NeighborDiagram({ v }: { v: NeighborView }): React.JSX.Element {
                   <line x1={devW} x2={nbX} y1={y} y2={y} stroke="var(--c-line-strong)" strokeWidth={1.25} />
                   <circle cx={devW} cy={y} r={2.25} fill="var(--c-accent)" />
                   <circle cx={nbX} cy={y} r={2.25} fill="var(--c-fg-subtle)" />
-                  <text x={devW + 7} y={y - 5} fill="var(--c-fg-muted)">{fit(l.localPort ?? '—', label)}</text>
-                  <text x={nbX - 7} y={y + 13} textAnchor="end" fill="var(--c-fg-subtle)">{fit(l.remotePort ?? '', label)}</text>
+                  <text x={devW + 7} y={y - 5} fill="var(--c-fg-muted)">{fitText(l.localPort ?? '—', label, measure, 'port')}</text>
+                  <text x={nbX - 7} y={y + 13} textAnchor="end" fill="var(--c-fg-subtle)">{fitText(l.remotePort ?? '', label, measure, 'port')}</text>
                 </g>
               )
             })}
-            <Neighbor g={g} x={nbX} w={nbW} />
+            <Neighbor g={g} x={nbX} w={nbW} measure={measure} />
           </g>
         ))}
       </svg>
@@ -94,7 +99,7 @@ export function NeighborDiagram({ v }: { v: NeighborView }): React.JSX.Element {
   )
 }
 
-function Neighbor({ g, x, w }: { g: Group; x: number; w: number }) {
+function Neighbor({ g, x, w, measure }: { g: Group; x: number; w: number; measure: Measure }) {
   const first = g.links[0]!
   const ref = first.session
   const session = useUi((s) => (ref ? sessionById(s, ref.id) : undefined))
@@ -107,9 +112,9 @@ function Neighbor({ g, x, w }: { g: Group; x: number; w: number }) {
   const body = (
     <>
       <rect x={x + 0.5} y={y + 0.5} width={w - 1} height={h - 1} rx={5} fill="var(--c-raised)" stroke={session ? 'var(--c-accent)' : 'var(--c-line-strong)'} strokeOpacity={session ? 0.6 : 1} className="transition-[fill] group-hover/nb:fill-[var(--c-hover)] group-focus-visible/nb:stroke-[var(--c-ring)]" />
-      <text x={x + 8} y={y + 15} fill={session ? 'var(--c-fg)' : 'var(--c-fg-muted)'} fontSize={11.5}>{fit(g.name, w - 16)} </text>
-      {detail && <text x={x + 8} y={y + 29} fill="var(--c-fg-subtle)" fontFamily="var(--font-sans)">{fit(detail, w - 16 - (session ? 52 : 0))} </text>}
-      {session && <text x={x + w - 8} y={y + 29} textAnchor="end" fill="var(--c-accent)" fontFamily="var(--font-sans)">Connect</text>}
+      <text x={x + INSET} y={y + 15} fill={session ? 'var(--c-fg)' : 'var(--c-fg-muted)'} fontSize={11.5}>{fitName(g.name, w - 2 * INSET, measure)} </text>
+      {detail && <text x={x + INSET} y={y + 29} fill="var(--c-fg-subtle)" fontFamily="var(--font-ui)">{fitDetail(first.platform, first.ip, w - 2 * INSET - (session ? CONNECT : 0), measure)} </text>}
+      {session && <text x={x + w - INSET} y={y + 29} textAnchor="end" fill="var(--c-accent)" fontFamily="var(--font-ui)">Connect</text>}
       {/* Hover text for the others; a saved neighbour's button name already says all of it (and axe reads <title> as content). */}
       {!session && <title>{[g.name, detail, 'Not a saved session'].filter(Boolean).join('\n')}</title>}
     </>
