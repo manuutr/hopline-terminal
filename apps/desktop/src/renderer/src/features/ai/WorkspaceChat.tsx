@@ -15,7 +15,7 @@ import { staggerIn } from './motion'
 import { AiraGreeting } from './AiraGreeting'
 import { WORKSPACE_DRAFT } from './drafts'
 import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from './ImageAttachments'
-import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
+import { askWorkspace, cancelHandoff, confirmHandoff, editWorkspaceQuestion, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
   const session = useUi((s) => s.sessions.find((item) => item.id === device.sessionId))
@@ -122,7 +122,7 @@ export function WorkspaceChat() {
           <Markdown text={turn.reply.text} />
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
-        {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => startWith(turn.question)}>Edit question</button></p>}
+        {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => { editWorkspaceQuestion(turn); focusInput() }}>Edit question</button></p>}
         {turn.id === pendingId && (waitingForModel
           ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
           : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}

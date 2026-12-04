@@ -142,3 +142,23 @@ test.describe('team policy: no images in the workspace chat', () => {
     await expect(field).toBeVisible()
   })
 })
+
+test('Edit question on a stopped workspace question brings its images back', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+I`)
+  const field = page.getByRole('textbox', { name: 'Workspace question' })
+  await expect(field).toBeVisible()
+  await dropImage(field, noisePng(80, 60))
+  await expect(page.getByTestId('image-chip')).toHaveCount(1)
+  // No model yet: the question waits for one, and Cancel question stops it.
+  await field.fill('what does this rack photo show?')
+  await field.press('Enter')
+  await page.getByRole('button', { name: 'Cancel question' }).click()
+  const log = page.getByRole('log', { name: 'Workspace messages' })
+  await expect(log).toContainText('Question stopped.')
+  await expect(page.getByTestId('image-chip')).toHaveCount(0)
+  await log.getByRole('button', { name: 'Edit question' }).click()
+  await expect(field).toHaveValue('what does this rack photo show?')
+  await expect(page.getByTestId('image-chip')).toHaveCount(1)
+  await expect(page.getByRole('img', { name: /Attached image 1, 80×60/ })).toBeVisible()
+})

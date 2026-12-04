@@ -9,7 +9,7 @@ import { usePackets } from '../packets/store'
 import type { AgentImage } from '@shared/images'
 import { useTrust } from '../trust/store'
 import { useDrafts, WORKSPACE_DRAFT } from './drafts'
-import { visionBlock, wireImage } from './images'
+import { visionBlock, wireImage, type DraftImage } from './images'
 import { personaStamp, useAi, type PersonaStamp } from './store'
 
 // A live connection can outlive edits to its saved endpoint. Reuse only a matching connection.
@@ -63,6 +63,12 @@ export function selectDeviceChat() {
   useWorkspaceChat.setState({ scope: 'device', focusRequest: false })
 }
 
+/**
+ * The images a question went with, by turn, until it is answered: a question main refused or the
+ * user stopped can be edited with its images back in the composer. Answered turns drop theirs.
+ */
+const askedImages = new Map<string, DraftImage[]>()
+
 function updateTurn(id: string, edit: (t: WorkspaceTurn) => WorkspaceTurn) {
   useWorkspaceChat.setState((s) => ({ turns: s.turns.map((t) => t.id === id ? edit(t) : t) }))
 }
@@ -73,6 +79,7 @@ async function dispatchWorkspaceQuestion(id: string, question: string) {
   try {
     markChecklist('assistant')
     const reply = await window.netaira.workspaceChat.ask({ question, ...(images.length ? { images } : {}) })
+    askedImages.delete(id)
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, reply }))
   } catch (err) {
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, error: errorText(err) }))
@@ -94,8 +101,16 @@ export function askWorkspace(text: string) {
     turns: [...state.turns, { id, question, handoffs: {}, persona: personaStamp(), ...(images.length ? { images: images.map((i) => i.thumb) } : {}) }],
     draft: '', pendingId: id, pendingImages: images.map(wireImage), waitingForModel
   })
+  if (images.length) askedImages.set(id, images)
   useDrafts.getState().clear(WORKSPACE_DRAFT)
   if (!waitingForModel) void dispatchWorkspaceQuestion(id, question)
+}
+
+/** Edit question on a refused or stopped turn: its text and images go back to the composer. */
+export function editWorkspaceQuestion(turn: Pick<WorkspaceTurn, 'id' | 'question'>) {
+  useWorkspaceChat.setState({ draft: turn.question })
+  const images = askedImages.get(turn.id)
+  if (images?.length) useDrafts.getState().edit(WORKSPACE_DRAFT, { images, imageNote: undefined })
 }
 
 export async function stopWorkspaceQuestion() {
@@ -117,6 +132,7 @@ export async function resetWorkspaceChat() {
     await window.netaira.workspaceChat.reset()
     useWorkspaceChat.setState({ turns: [], draft: '' })
     useDrafts.getState().clear(WORKSPACE_DRAFT)
+    askedImages.clear()
   } catch (e) { notifyError('Could not start a new conversation', e) }
   finally { useWorkspaceChat.setState({ resetting: false }) }
 }

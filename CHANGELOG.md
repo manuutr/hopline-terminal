@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2 · Unreleased
+
+- **Quoted output in code blocks links too.** When an answer pastes device output in a code block, each line that is in the session's terminal links back to it, the same way an inline quote does. Lines the device never printed stay plain text.
+- **Edit question keeps the images.** When a workspace question is stopped or refused, Edit question now puts its images back in the composer along with the text.
+
 ## 1.8.1 · 2026-12-03
 
 - **Aira moves.** All eight of her poses (idle, read-only, listening, thinking, working, success, warning and error) now play short loops animated from her own art: she glances around at rest, puts a paw to her chin and looks up while thinking, and types while she works on a device. They play only while she is on screen in a focused window, at 28 px and up. Under Reduce motion she stays still.

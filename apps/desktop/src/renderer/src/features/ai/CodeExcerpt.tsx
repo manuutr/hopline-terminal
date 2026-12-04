@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { notifyError } from '../../lib/connect'
 import { writeClipboard } from '../../lib/clipboard'
 import { askConfirm } from '../../lib/confirm'
+import { citeRow, revealCite } from '../../lib/cite'
+import { toast } from '../../lib/notify'
 import { terminals } from '../../lib/terminals'
 import { activeTab, useUi } from '../../store'
 
@@ -36,7 +38,7 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
     device.focus()
   }
   return <div className="my-2 rounded-md border border-line bg-term">
-    <pre tabIndex={0} className="selectable overflow-x-auto p-2.5 font-mono text-xs text-fg">{text}</pre>
+    <pre tabIndex={0} className="selectable overflow-x-auto p-2.5 font-mono text-xs text-fg">{tabId ? <CitedLines text={text} tabId={tabId} /> : text}</pre>
     <div className="flex flex-wrap items-center gap-2 border-t border-line p-1.5 text-2xs">
       <span className="mr-auto text-fg-subtle">{language || 'Code'}</span>
       <button aria-label={copied ? 'Copied' : 'Copy code'} className="inline-flex items-center gap-1" onClick={() => void copy()}>{copied ? <Check /> : <Copy />} Copy</button>
@@ -45,4 +47,23 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
         <Tooltip label={reason}><span className="inline-flex"><button aria-label={'Send to terminal. ' + reason} disabled={readOnly || !printable || tab?.state !== 'connected'} className="disabled:text-fg-subtle enabled:text-accent" onClick={() => void stage()}>Send to terminal</button></span></Tooltip></>}
     </div>
   </div>
+}
+
+/**
+ * The block's lines, where each one that is a line of this session's terminal (lib/cite) links back
+ * to it, as inline code does in Markdown.tsx: models quote device output in fenced blocks more than
+ * anywhere else. Lines that match nothing stay plain text.
+ */
+function CitedLines({ text, tabId }: { text: string; tabId: string }) {
+  const lines = text.split('\n')
+  return <>{lines.map((l, i) => {
+    const end = i < lines.length - 1 ? '\n' : ''
+    if (citeRow(tabId, l) === null) return l + end
+    return <span key={i}><Tooltip label="Show in terminal"><button
+      type="button"
+      data-cite=""
+      onClick={() => { if (!revealCite(tabId, l)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
+      className="select-text whitespace-pre text-left font-mono underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent"
+    >{l}</button></Tooltip>{end}</span>
+  })}</>
 }

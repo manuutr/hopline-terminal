@@ -38,7 +38,7 @@
   - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
   - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.
 - **Liveness and inline AI follow-ups (1.4).** These were deferred from [LIVENESS-AI.md](design/LIVENESS-AI.md):
-  - Citations from answers back to terminal lines: done in 1.8.1 for the device chat (inline code that matches a terminal line). Not done: the workspace and fleet chats (several devices per answer), and fenced code blocks.
+  - Citations from answers back to terminal lines: done in 1.8.1 for the device chat (inline code that matches a terminal line), and in 1.8.2 for each line of a fenced code block. Not done: the workspace and fleet chats (several devices per answer).
   - The inline `@ai` command card, next-check ghost text, a countdown to verify after a change, and proposals that stream in.
   - Esc in the terminal and assistant runs. Decided in the UI consistency PR: Esc in the terminal stays the device's (Esc-prefixed word motion, leaving `?` help and pagers, editors on Linux hosts), even while the assistant drives the session, so it never stops a run. **Stop the assistant** (`Mod+.`, rebindable) works from the terminal and everywhere else, the same key as Summon's and the fleet view's Stop. Done in 1.8.1: while Aira thinks or works, the connection strip shows the user's Stop Aira key ("`Mod+.` to stop").
   - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
@@ -55,7 +55,6 @@
   - A File menu item, a Files panel entry, a default key and desktop notifications. Today it is in the palette and the status bar only.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
-  - **Workspace images:** when main refuses a workspace question, **Edit question** restores the text but not its images.
   - **VRP neighbors:** a port ID that is an alias such as `0` is shown as `0`, not as its description. Only MAC-shaped IDs fall back to the description.
   - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.
   - **Shell prompts:** NX-OS `bash-4.4#` and IOS `(tcl)#` need a `shell` mode across cli-model and the guard (see Shell prompts above).
