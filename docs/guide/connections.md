@@ -127,7 +127,7 @@ Uploads, new folders, renames and deletes are refused while [read-only mode](saf
 
 ## TFTP server
 
-Many devices load an image or a config only over TFTP. Netaira can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
+Many devices load an image or a config only over TFTP. Netaira can serve a folder over TFTP for a few minutes, so you don't need a separate server. Choose **File > TFTP server…**, or **Start TFTP server…** in the command palette. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
 
 1. **Address.** One of this computer's IPv4 addresses. When the active tab is a direct SSH, Telnet or raw TCP connection, the address your computer uses to reach that device is preselected.
 2. **Port.** 69 by default.

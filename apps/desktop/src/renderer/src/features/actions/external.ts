@@ -90,7 +90,7 @@ export function installExternalActions(): void {
     },
     {
       id: 'tftp.open',
-      // The built-in TFTP server (docs/design/TFTP.md): palette and status bar only, no default key.
+      // The built-in TFTP server (docs/design/TFTP.md): File menu, palette and status bar; no default key.
       title: () => (useTrust.getState().policy.locks.tftpDisabled ? 'TFTP server (turned off by your team policy)' : tftpRunning() ? 'TFTP server' : 'Start TFTP server…'),
       category: 'Sessions',
       icon: Server,

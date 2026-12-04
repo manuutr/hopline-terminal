@@ -251,3 +251,10 @@ test('double-click on empty title bar space maximises the window (Linux; Windows
   await page.getByRole('button', { name: 'Toggle assistant' }).dblclick()
   await expect.poll(calls).toEqual(['maximize'])
 })
+
+test('File > TFTP server… opens the TFTP dialog', async ({ hop }) => {
+  const { page } = hop
+  await openTop(page, 'File')
+  await cmd(page, 'tftp.open').click()
+  await expect(page.getByRole('dialog', { name: 'TFTP server' })).toBeVisible()
+})

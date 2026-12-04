@@ -52,7 +52,7 @@
   - Adjustable caps (fixed at 256 MB per file and 1 GB per run).
   - The RFC 2349 `timeout` option and RFC 7440 `windowsize` (both ignored), netascii, subfolders.
   - Fix snippets in the dialog for Linux port 69 (`sysctl`, nftables, ufw, firewalld). They are in the guide only.
-  - A File menu item, a Files panel entry, a default key and desktop notifications. Today it is in the palette and the status bar only.
+  - A Files panel entry, a default key and desktop notifications. The File menu item is done in 1.8.2; it is also in the palette and the status bar.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
   - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.

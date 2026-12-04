@@ -355,6 +355,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'import.netbox': t('&NetBox or Nautobot…'),
   'session.export': t('&Export sessions…'),
   'terminal.saveOutput': t('Save output &as…'),
+  'tftp.open': t('&TFTP server…'),
   'pane.close': t('Close &pane'),
   'tab.close': t('&Close tab'),
   'tab.reopen': t('Re&open closed tab'),
