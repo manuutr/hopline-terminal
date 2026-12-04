@@ -34,7 +34,7 @@ export default defineConfig({
   projects: [
     { name: 'parallel', testIgnore: SOLO },
     // Runs after the pool. A test that fails outright in the pool skips this pass (the run is red
-    // already); `npx playwright test --project=solo --no-deps` runs it alone.
+    // already). Naming a solo spec runs the pool first too: add --no-deps to run only it.
     { name: 'solo', testMatch: SOLO, workers: 1, dependencies: ['parallel'] }
   ]
 })
