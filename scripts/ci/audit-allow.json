@@ -1,0 +1,14 @@
+[
+  {
+    "id": "GHSA-qm7q-q8h9-jg8q",
+    "package": "dompurify",
+    "why": "SAFE_FOR_TEMPLATES bypass in DOMPurify 3.4.17, pinned and vendored by monaco-editor 0.58.0. Nothing in Monaco or the app sets SAFE_FOR_TEMPLATES, and the app never imports the npm dompurify package. Drop this entry when a Monaco release vendors DOMPurify 3.5.x.",
+    "reviewBy": "2027-01-31"
+  },
+  {
+    "id": "GHSA-hrxw-jjj6-2g2j",
+    "package": "dompurify",
+    "why": "Same SAFE_FOR_TEMPLATES bypass (nested <form>), same reasoning as GHSA-qm7q-q8h9-jg8q.",
+    "reviewBy": "2027-01-31"
+  }
+]
