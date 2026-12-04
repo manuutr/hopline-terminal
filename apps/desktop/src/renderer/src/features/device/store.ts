@@ -11,10 +11,6 @@ export interface WatchState {
   info: WatchInfo
   reads: WatchEvent[]
   ended?: string
-  /** Stop at the first read that differs from the one before ("wait until Gi1/0/5 comes up"). */
-  untilChange?: boolean
-  /** Why this window stopped it, shown instead of main's "stopped". */
-  stopping?: string
 }
 
 /** Reads kept per watch in the panel. */
@@ -185,16 +181,13 @@ export function listenWatches(): void {
   window.netaira.watch.onEvent((e) => {
     const w = useDevice.getState().watches[e.tabId]
     if (!w || w.info.id !== e.id) return
-    if (e.done) return setFor('watches', e.tabId, { ...w, ended: w.stopping ?? e.reason ?? 'stopped' })
+    if (e.done) return setFor('watches', e.tabId, { ...w, ended: e.reason ?? 'stopped' })
     const info = { ...w.info, runs: e.run ?? w.info.runs }
     setFor('watches', e.tabId, { ...w, info, reads: [...w.reads, e].slice(-MAX_READS) })
     if (e.changedCount) {
-      announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed${w.untilChange ? '. Watch stopped' : ''}`)
+      // With untilChange main ends the watch itself ("the output changed"), reload or not.
+      announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed${w.info.untilChange ? '. Watch stopped' : ''}`)
       onWatchChange?.(e.tabId)
-      if (w.untilChange && !w.stopping) {
-        setFor('watches', e.tabId, { ...useDevice.getState().watches[e.tabId]!, stopping: 'the output changed' })
-        void window.netaira.watch.stop(w.info.id).catch(() => undefined)
-      }
     }
   })
   void window.netaira.watch.list().then((list) => {
@@ -205,8 +198,8 @@ export function listenWatches(): void {
 export function startWatch(tabId: string, command: string, intervalSec: number, inTab = false, untilChange = false): Promise<void> {
   listenWatches()
   return task(tabId, 'Starting the watch…', async () => {
-    const info = await window.netaira.watch.start({ tabId, command, intervalSec, ...(inTab ? { inTab } : {}) })
-    setFor('watches', tabId, { info, reads: [], ...(untilChange ? { untilChange } : {}) })
+    const info = await window.netaira.watch.start({ tabId, command, intervalSec, ...(inTab ? { inTab } : {}), ...(untilChange ? { untilChange } : {}) })
+    setFor('watches', tabId, { info, reads: [] })
   }).then(() => undefined)
 }
 

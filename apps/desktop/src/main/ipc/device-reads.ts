@@ -29,7 +29,7 @@ export function deviceReadHandlers(reads: DeviceReads, owns: Owns): Record<strin
 }
 
 const WatchStartSchema = z
-  .object({ tabId, command: z.string().trim().min(1).max(512), intervalSec: z.number().int().min(WATCH_MIN_SEC).max(WATCH_MAX_SEC), inTab: z.boolean().optional() })
+  .object({ tabId, command: z.string().trim().min(1).max(512), intervalSec: z.number().int().min(WATCH_MIN_SEC).max(WATCH_MAX_SEC), inTab: z.boolean().optional(), untilChange: z.boolean().optional() })
   .strict()
 
 /** Watches of the asking window's own tabs; main classifies the command and refuses anything but a read. */
