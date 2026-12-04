@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-03T20:55:18.244Z",
+  "label": "",
+  "git": {
+    "sha": "cb2f370c",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 31,
+    "load1End": 1.83
+  },
+  "context": {},
+  "metrics": {
+    "latency.webgl.idle_p50_ms": {
+      "value": 26.399999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "load1": 2.16
+    },
+    "latency.webgl.idle_p95_ms": {
+      "value": 27.80000001192093,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "load1": 2.16
+    },
+    "latency.webgl.idle_max_ms": {
+      "value": 54.60000002384186,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "info": true,
+      "load1": 2.16
+    },
+    "latency.webgl.idle_recv_p50_ms": {
+      "value": 10,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 2.16
+    },
+    "latency.webgl.idle_parsed_p50_ms": {
+      "value": 10.400000035762787,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "load1": 2.16
+    },
+    "latency.webgl.flood_other_tab_p50_ms": {
+      "value": 41.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "load1": 2.06
+    },
+    "latency.webgl.flood_other_tab_p95_ms": {
+      "value": 64.19999998807907,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "load1": 2.06
+    },
+    "latency.webgl.flood_other_tab_max_ms": {
+      "value": 69.10000002384186,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "info": true,
+      "load1": 2.06
+    },
+    "latency.webgl.flood_other_tab_recv_p50_ms": {
+      "value": 24,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 2.06
+    },
+    "latency.dom.idle_p50_ms": {
+      "value": 26.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "load1": 1.9
+    },
+    "latency.dom.idle_p95_ms": {
+      "value": 27.69999998807907,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "load1": 1.9
+    },
+    "latency.dom.idle_max_ms": {
+      "value": 55.89999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "info": true,
+      "load1": 1.9
+    },
+    "latency.dom.idle_recv_p50_ms": {
+      "value": 11,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.9
+    },
+    "latency.dom.idle_parsed_p50_ms": {
+      "value": 11.300000011920929,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "load1": 1.9
+    },
+    "latency.dom.flood_other_tab_p50_ms": {
+      "value": 40.19999998807907,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "load1": 1.83
+    },
+    "latency.dom.flood_other_tab_p95_ms": {
+      "value": 61.09999996423721,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "load1": 1.83
+    },
+    "latency.dom.flood_other_tab_max_ms": {
+      "value": 67.59999996423721,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "info": true,
+      "load1": 1.83
+    },
+    "latency.dom.flood_other_tab_recv_p50_ms": {
+      "value": 25.69999998807907,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.83
+    }
+  }
+}
