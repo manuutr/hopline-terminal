@@ -59,6 +59,8 @@ export function makeNxosDevice(t = Date.now()): Device {
       { name: 'management', rd: '', interfaces: ['mgmt0'] },
       { name: 'TENANT-A', rd: 'auto', interfaces: ['Vlan100', 'Vlan200'] }
     ],
+    // eBGP to the directly connected spines, sourced from the link (no update-source): a loopback
+    // source without multihop would keep a real session down, and an eval model rightly blames it.
     bgp: [
       {
         ip: '10.0.2.0',
@@ -71,10 +73,9 @@ export function makeNxosDevice(t = Date.now()): Device {
         msgRcvd: 5531,
         msgSent: 5472,
         routeMapOut: 'RM-SPINE-OUT',
-        updateSource: 'loopback0',
         routes: [{ prefix: '10.100.0.0', mask: 16 }]
       },
-      { ip: '10.0.2.2', remoteAs: 65100, description: 'spine2', via: 'Ethernet1/50', prefixes: 0, shutdown: true, downSince: ago(19 * H + 21 * M + 26 * S), routerId: '10.255.0.102', updateSource: 'loopback0' }
+      { ip: '10.0.2.2', remoteAs: 65100, description: 'spine2', via: 'Ethernet1/50', prefixes: 0, shutdown: true, downSince: ago(19 * H + 21 * M + 26 * S), routerId: '10.255.0.102' }
     ],
     ospf: {
       process: 'UNDERLAY',
