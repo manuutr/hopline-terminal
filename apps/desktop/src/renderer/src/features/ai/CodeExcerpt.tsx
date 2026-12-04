@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { notifyError } from '../../lib/connect'
 import { writeClipboard } from '../../lib/clipboard'
 import { askConfirm } from '../../lib/confirm'
-import { citeLabel, citeTab, revealCite } from '../../lib/cite'
+import { citeLabel, citeTab, revealCite, selecting } from '../../lib/cite'
 import { toast } from '../../lib/notify'
 import { terminals } from '../../lib/terminals'
 import { activeTab, useUi } from '../../store'
@@ -58,12 +58,12 @@ function CitedLines({ text, citeIn }: { text: string; citeIn: readonly string[] 
   const lines = text.split('\n')
   return <>{lines.map((l, i) => {
     const end = i < lines.length - 1 ? '\n' : ''
-    const tabId = citeTab(citeIn, l)
+    const tabId = citeTab(citeIn, l, false, true)
     if (!tabId) return l + end
     return <span key={i}><Tooltip label={citeLabel(citeIn, tabId)}><button
       type="button"
       data-cite=""
-      onClick={() => { if (!revealCite(citeTab(citeIn, l, true) ?? tabId, l)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
+      onClick={(e) => { if (e.detail > 0 && selecting()) return; if (!revealCite(citeTab(citeIn, l, true, true) ?? tabId, l, true)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
       className="select-text whitespace-pre text-left font-mono underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent"
     >{l}</button></Tooltip>{end}</span>
   })}</>

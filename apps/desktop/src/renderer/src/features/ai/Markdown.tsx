@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, memo, type ReactNode } from 'react'
 import { Tooltip } from '../../design'
-import { citeLabel, citeTab, revealCite } from '../../lib/cite'
+import { citeLabel, citeTab, revealCite, selecting } from '../../lib/cite'
 import { toast } from '../../lib/notify'
 import { CodeExcerpt } from './CodeExcerpt'
 import { parseMarkdown, type Align, type Block, type Inline } from './markdown-parse'
@@ -26,7 +26,7 @@ function CodeSpan({ v, citeIn }: { v: string; citeIn: CiteIn }): React.JSX.Eleme
       <button
         type="button"
         data-cite=""
-        onClick={() => { if (!revealCite(citeTab(citeIn!, v, true) ?? tabId, v)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
+        onClick={(e) => { if (e.detail > 0 && selecting()) return; if (!revealCite(citeTab(citeIn!, v, true) ?? tabId, v)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
         className={codeClass + ' select-text underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent'}
       >
         {v}
@@ -146,7 +146,9 @@ function block(b: Block, k: string, citeIn: CiteIn, tabId?: string): ReactNode {
  * `tabId`: the device chat's tab (quotes link to its terminal, code can be sent to it). `citeIn`:
  * the tabs whose terminals quotes may link to, when there are several (the workspace chat).
  */
-export function Markdown({ text, tabId, citeIn }: { text: string; tabId?: string; citeIn?: readonly string[] }): React.JSX.Element {
+// Memoised: a parent re-renders on every keystroke in its composer, and each quote is looked up in
+// the terminals (lib/cite). A new answer, tab or terminal output re-renders it as usual.
+export const Markdown = memo(function Markdown({ text, tabId, citeIn }: { text: string; tabId?: string; citeIn?: readonly string[] }): React.JSX.Element {
   const scope = citeIn ?? (tabId ? [tabId] : undefined)
   return <div className="selectable text-sm leading-[1.6] text-fg-muted">{parseMarkdown(text).map((b, i) => block(b, String(i), scope, tabId))}</div>
-}
+})

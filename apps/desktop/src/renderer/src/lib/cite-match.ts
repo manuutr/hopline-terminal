@@ -7,6 +7,13 @@ import type { Terminal } from '@xterm/xterm'
  * MIN_CITE characters so `up` or `Gi0/1` alone never link.
  */
 export const MIN_CITE = 8
+/**
+ * A line of a code block must start a terminal line (after a prompt, for a command) and be at least
+ * this long: blocks also hold proposed config, where ` shutdown` alone would link to some other
+ * interface's line.
+ */
+export const MIN_CITE_LINE = 12
+const PROMPT = /^\S+[#>$] ?/
 /** How far back to look: a citation is about the investigation, not last week's scrollback. */
 const SCAN_ROWS = 5000
 
@@ -28,15 +35,19 @@ export function bufferLines(term: Pick<Terminal, 'buffer'>, rows = SCAN_ROWS): {
   return out
 }
 
-/** The newest row whose line contains `needle` (spacing and case aside), or null. */
-export function findCited(lines: readonly { row: number; text: string }[], needle: string): number | null {
+/**
+ * The newest row whose line contains `needle` (spacing and case aside), or null. `whole`: a line of
+ * a code block, which must start the row (or follow its prompt) and be MIN_CITE_LINE long.
+ */
+export function findCited(lines: readonly { row: number; text: string }[], needle: string, whole = false): number | null {
   const want = norm(needle)
-  if (want.length < MIN_CITE) return null
+  if (want.length < (whole ? MIN_CITE_LINE : MIN_CITE)) return null
   // A snapshot is searched once per quote, and the workspace chat searches every open terminal:
   // normalize its lines once.
   let normed = normCache.get(lines)
   if (!normed) normCache.set(lines, (normed = lines.map((l) => norm(l.text))))
-  for (let i = lines.length - 1; i >= 0; i--) if (normed[i]!.includes(want)) return lines[i]!.row
+  const hit = whole ? (l: string) => l.startsWith(want) || l.replace(PROMPT, '').startsWith(want) : (l: string) => l.includes(want)
+  for (let i = lines.length - 1; i >= 0; i--) if (hit(normed[i]!)) return lines[i]!.row
   return null
 }
 const normCache = new WeakMap<readonly unknown[], string[]>()

@@ -28,11 +28,11 @@ function snapshot(tabId: string, term: Terminal, fresh = false): { row: number; 
 }
 
 /** Where `text` is in the tab's terminal, or null (no terminal, too short, not there). */
-export function citeRow(tabId: string | undefined, text: string, fresh = false): number | null {
+export function citeRow(tabId: string | undefined, text: string, fresh = false, whole = false): number | null {
   if (!tabId || norm(text).length < MIN_CITE) return null
   const term = terminals.get(tabId)?.term
   if (!term) return null
-  return findCited(snapshot(tabId, term, fresh), text)
+  return findCited(snapshot(tabId, term, fresh), text, whole)
 }
 
 /**
@@ -40,11 +40,11 @@ export function citeRow(tabId: string | undefined, text: string, fresh = false):
  * several devices: each quote links to the terminal it came from. The active tab is tried first,
  * so a line two devices both printed goes to the one in front.
  */
-export function citeTab(tabIds: readonly string[], text: string, fresh = false): string | null {
+export function citeTab(tabIds: readonly string[], text: string, fresh = false, whole = false): string | null {
   if (norm(text).length < MIN_CITE) return null
   const active = useUi.getState().activeTabId
   const order = active && tabIds.includes(active) ? [active, ...tabIds.filter((t) => t !== active)] : tabIds
-  return order.find((t) => citeRow(t, text, fresh) !== null) ?? null
+  return order.find((t) => citeRow(t, text, fresh, whole) !== null) ?? null
 }
 
 /** "Show in terminal" for the device chat; with several terminals, the tab's name too. */
@@ -54,10 +54,16 @@ export function citeLabel(citeIn: readonly string[], tabId: string): string {
   return title ? 'Show in ' + title : 'Show in terminal'
 }
 
+/**
+ * Following a link that was a text selection is not a click: a drag across a quote to copy part of
+ * it ends with a click event too.
+ */
+export const selecting = (): boolean => !(window.getSelection()?.isCollapsed ?? true)
+
 /** Show the cited line: its tab comes forward, the row scrolls into view and is selected. */
-export function revealCite(tabId: string, text: string): boolean {
+export function revealCite(tabId: string, text: string, whole = false): boolean {
   // Read the buffer again at the click: rows may have moved since the answer was drawn.
-  const row = citeRow(tabId, text, true)
+  const row = citeRow(tabId, text, true, whole)
   const handle = terminals.get(tabId)
   if (row === null || !handle) return false
   const ui = useUi.getState()

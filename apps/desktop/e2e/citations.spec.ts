@@ -1,3 +1,4 @@
+import { axeCheck } from './support/axe'
 import { MOD, expect, test } from './fixtures'
 
 /**
@@ -53,7 +54,9 @@ test('a line of a fenced code block that is in the terminal links back to it', a
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(hop.termText).toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
 
-  hop.llm.ollama.script.push({ text: 'From the table:\n\n```\nGigabitEthernet1/0/2   10.0.0.1\ninterface Loopback99 shutdown\n```\n' })
+  // The second line is in the terminal only mid-row ("administratively down"): a block line links
+  // only from the start of a row. The third was never printed.
+  hop.llm.ollama.script.push({ text: 'From the table:\n\n```\nGigabitEthernet1/0/2   10.0.0.1\nadministratively down\ninterface Loopback99 shutdown\n```\n' })
   await page.keyboard.press(`${MOD}+I`)
   const setup = page.getByRole('form', { name: 'Connect a model' })
   await setup.getByRole('radio', { name: 'Ollama' }).click()
@@ -67,8 +70,21 @@ test('a line of a fenced code block that is in the terminal links back to it', a
   const block = page.locator('[data-entry="assistant"] pre')
   // The quoted row links; a line the device never printed stays text, and the block reads the same.
   await expect(block.locator('[data-cite]')).toHaveText('GigabitEthernet1/0/2   10.0.0.1')
-  await expect(block).toHaveText('GigabitEthernet1/0/2   10.0.0.1\ninterface Loopback99 shutdown')
-  await block.locator('[data-cite]').click()
+  await expect(block).toHaveText('GigabitEthernet1/0/2   10.0.0.1\nadministratively down\ninterface Loopback99 shutdown')
+  await axeCheck(page, 'assistant answer with a cited code block line')
+  // Dragging across the link to copy part of it selects text; it does not follow the link.
+  const link = block.locator('[data-cite]')
+  const box = (await link.boundingBox())!
+  await page.mouse.move(box.x + 4, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 5 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('10.0.0')
+  // The reveal would land a frame later: give it time before checking that it did not happen.
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => (window as unknown as { __netairaTest: { selection(): string } }).__netairaTest.selection())).toBe('')
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await link.click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { raw(): { getSelection(): string } | null } }).__netairaTest.raw()?.getSelection() ?? '')).toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
 })
 
