@@ -1,5 +1,9 @@
 # Technical follow-ups
 
+- **macOS CI flakes (main, 2026-12-04, run 47237873110).** Two tests passed on retry:
+  - `a11y-axe` "AI panel with a proposal": `aria-input-field-name` on a `div[aria-label=""]` for one frame.
+  - `tree.spec` favorites: a click timed out.
+  The dock-motion failure in the same run is fixed in 1.8.2: the test now waits on the dock animation's own clock.
 - **Owner test reports (2026-12-02).**
   - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
   - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.
