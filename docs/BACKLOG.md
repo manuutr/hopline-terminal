@@ -1,9 +1,9 @@
 # Technical follow-ups
 
-- **`npm audit` fails on main since 2026-12-03 21:33 (Repository security workflow).** DOMPurify advisories GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, which `monaco-editor` 0.58.0 (latest; `next` too) declares and vendors in `esm/vs/base/browser/dompurify`.
-  - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm `dompurify` package (Monaco uses its vendored copy).
-  - npm `overrides` (`"dompurify": "3.5.1"`, plain or scoped under `monaco-editor`) don't re-resolve the locked exact pin. Dropping the lock entry leaves dompurify out of the lock instead. Only a full lock regeneration would apply it.
-  - Options: regenerate the lock deliberately, run audit with an allow-list (for example `better-npm-audit`), or wait for a Monaco release that vendors DOMPurify 3.5.x and bump it.
+- **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
+  - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
+  - The security workflow now runs `scripts/ci/audit.mjs`: `npm audit` at moderate and above, with dated, reviewed exceptions in `scripts/ci/audit-allow.json` (these two, until 2027-01-31). An `overrides` pin does not re-resolve the locked exact version without regenerating the whole lock.
+  - Drop the entries and bump Monaco when a release vendors DOMPurify 3.5.x.
 - **macOS CI flakes (main, 2026-12-04, run 47237873110).** Two tests passed on retry:
   - `a11y-axe` "AI panel with a proposal": `aria-input-field-name` on a `div[aria-label=""]` for one frame.
   - `tree.spec` favorites: a click timed out.

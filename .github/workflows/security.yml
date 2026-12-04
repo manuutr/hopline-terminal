@@ -24,7 +24,8 @@ jobs:
           node-version: 24.11.1
           package-manager-cache: false
       - name: Audit application and build dependencies
-        run: npm audit --package-lock-only --audit-level=moderate
+        # npm audit at moderate and above, with reviewed, dated exceptions (scripts/ci/audit-allow.json).
+        run: node scripts/ci/audit.mjs
       - name: Scan commit history for credentials
         if: ${{ !cancelled() }}
         env:
