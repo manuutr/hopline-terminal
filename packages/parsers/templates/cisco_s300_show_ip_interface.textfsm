@@ -12,21 +12,21 @@ Start
   ^. -> Error
 
 Gateway
-  ^(\s*-*)*\s*$$
+  ^[\s-]*$$
   ^\s*IP\s+Address\s+I/F\s+Type\s+Status\s*$$ -> IpAddress4Column
   ^\s*\S+\s+\S+\s+\S+\s*$$ -> Record
   ^\s*$$
   ^. -> Error
 
 IpAddress4Column
-  ^(\s*-*)*\s*$$
+  ^[\s-]*$$
   ^\s*${IP}\s+${INTERFACE}\s+${TYPE}\s+${STATUS}\s*$$ -> Record
   ^\s*$$
   ^. -> Error
 
 IpAddress5Column
   ^\s*admin/oper\s*$$
-  ^(\s*-*)*\s*$$
+  ^[\s-]*$$
   ^\s*Gateway\s+IP\s+Address\s+Activity\s+status\s+Type\s*$$ -> Gateway
   ^\s*${IP}\s+${INTERFACE}\s+${INTERFACE_STATUS_ADMIN_OPER}\s+${TYPE}\s+${STATUS}\s*$$ -> Record
   ^\s*$$

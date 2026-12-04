@@ -4,4 +4,12 @@ The TextFSM templates and test fixtures in this package are from ntc-templates
 Copyright 2015 Jason Edelman <jason@networktocode.com>, Network to Code, LLC, and contributors.
 Licensed under the Apache License, Version 2.0 (see LICENSE in this directory).
 
-The templates are bundled unmodified. A curated subset is included; see scripts/fetch-templates.mjs.
+A curated subset is included; see scripts/fetch-templates.mjs.
+
+Modified by Netaira: regular expressions rewritten to match the same lines without
+exponential backtracking (PATCHES in scripts/fetch-templates.mjs):
+  cisco_ios_show_platform.textfsm: ^(-+\s*)+$$ -> ^-[-\s]*$$
+  cisco_s300_show_interfaces_description.textfsm: ^(\s*-*)*\s*$$ -> ^[\s-]*$$
+  cisco_s300_show_interfaces_switchport.textfsm: ^(\s*-*)*\s*$$ -> ^[\s-]*$$
+  cisco_s300_show_ip_interface.textfsm: ^(\s*-*)*\s*$$ -> ^[\s-]*$$
+  cisco_s300_show_vlan.textfsm: ^(\s*-*)*\s*$$ -> ^[\s-]*$$
