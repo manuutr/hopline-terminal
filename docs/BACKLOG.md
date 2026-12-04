@@ -11,6 +11,12 @@
   - `tree.spec` favorites: moving the pointer from Color to Purple crossed the parent menu and closed the submenu. The test now opens the submenu with the keyboard.
   - `aira-clips`: the greeting re-mounted while the panel slid in, so the IntersectionObserver's last report said "off screen". A window that draws no frames never corrects it. `useClipsOn` now also checks the element's position on every update. It was reproduced locally and now passes 20 of 20 runs.
   - The dock-motion failure (run 47237873110) is fixed in 1.8.2: the test waits on the dock animation's own clock.
+  - `a11y-axe` "AI panel with a proposal" came back once after #89. The real cause: Monaco's diff editor rebuilds each side's options from the update alone, so DiffView's `updateOptions` (layout, collapse) blanked both names. That happened every time in the backups dialog when switching Inline / Side by side. Fixed: the labels go with every update, and `backups.spec` checks the names after a layout change.
+- **Still open: one-off retries on main CI (run 47400662650, 2026-12-04).** Each passed on its retry; none reproduced locally. All three look like a test window that stops drawing frames on a busy runner (media-query and animation events wait for a frame):
+  - macOS `motion.spec` dock: no dock animation started within 10 s of Mod+I.
+  - Linux `menu.spec` "inline at 1440 px": after resizing back to 1440 px, File stayed hidden. `useWide` waits on a matchMedia change event.
+  - Windows `snippets.spec` variables: the ghost's `live.interfaces` stayed empty for 10 s after the device listed them.
+  If any repeats, try making test windows draw (paint offscreen) before changing the specs.
 - **Owner test reports (2026-12-02).**
   - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
   - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.

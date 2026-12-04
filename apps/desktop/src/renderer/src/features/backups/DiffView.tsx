@@ -53,8 +53,7 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
         const d = m.monaco.editor.createDiffEditor(host.current, {
           readOnly: true,
           originalEditable: false,
-          // Monaco writes these into each side's input node itself (and rewrites the node when its
-          // options change), so the name survives; the DOM pass below covers older nodes.
+          // Monaco writes these into each side's input node itself; every updateOptions below repeats them.
           originalAriaLabel: labels[0],
           modifiedAriaLabel: labels[1],
           automaticLayout: true,
@@ -119,8 +118,12 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
   }, [ready, original.text, original.platform, modified.text, modified.platform])
 
   useEffect(() => {
-    editor.current?.updateOptions({ renderSideBySide: sideBySide, hideUnchangedRegions: { enabled: collapseUnchanged } })
-  }, [ready, sideBySide, collapseUnchanged])
+    // The labels go with every update: Monaco rebuilds each side's options from the change alone, so
+    // an update without them blanks both sides' accessible names.
+    // (Typed as construction options: Monaco's update type omits the labels it does honour at runtime.)
+    const opts: Monaco.editor.IDiffEditorConstructionOptions = { renderSideBySide: sideBySide, hideUnchangedRegions: { enabled: collapseUnchanged }, originalAriaLabel: labels[0], modifiedAriaLabel: labels[1] }
+    editor.current?.updateOptions(opts)
+  }, [ready, sideBySide, collapseUnchanged, labels[0], labels[1]])
 
   return (
     <div className="relative h-full min-h-0 w-full">
