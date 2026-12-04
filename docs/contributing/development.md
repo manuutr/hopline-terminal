@@ -99,11 +99,14 @@ e2e launches an isolated test build through `launchNetaira` in `apps/desktop/e2e
 - `NETAIRA_SEED_PORTS`: the seeded lab sessions point at the test's own simulators.
 - `NETAIRA_POLICY=''`: no team policy from the machine leaks into a test.
 
+Spec files run side by side, one Electron instance per worker: half the cores locally (at most 6), 3 on CI (2 on the macOS runner); `E2E_WORKERS=n` overrides it. The whole suite takes about 5 minutes locally. Specs that time things (startup budget, paste pacing, motion, clip playback) or take the single-instance lock are listed in `SOLO` in `apps/desktop/playwright.config.ts`; they run one at a time after the rest. If the parallel pass has a hard failure, that pass is skipped; run it on its own with `npx playwright test --project=solo --no-deps`.
+
 Rules for e2e tests (reviewers check them):
 
 - Never show a window, never read or write the real clipboard (use the fixture helpers), never open a native dialog (stub it through the e2e hooks), never call a real model API, never touch the network beyond 127.0.0.1.
 - Use the `MOD` helper for shortcuts so the test runs on macOS too.
 - Wait for an element or a state rather than a fixed delay.
+- Keep a test independent of every other running test: its own profile and simulators (the `hop` fixture), port 0, no fixed paths. A spec that measures time goes in `SOLO`.
 - Locally there are no retries. CI retries once and reports the test as flaky; a flaky test is a bug.
 
 ### Documentation assets

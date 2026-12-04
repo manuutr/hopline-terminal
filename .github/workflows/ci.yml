@@ -56,6 +56,10 @@ jobs:
       - run: npm run build
       - name: E2E (Electron + simulator)
         shell: bash
+        # Spec files run side by side (apps/desktop/playwright.config.ts); the macOS runner has 3
+        # cores and 7 GB, so it runs two Electron instances at a time instead of three.
+        env:
+          E2E_WORKERS: ${{ matrix.os == 'macos-latest' && '2' || '3' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             bash scripts/ci/electron-e2e-linux.sh
