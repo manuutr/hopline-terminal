@@ -63,20 +63,28 @@ export const selecting = (): boolean => !(window.getSelection()?.isCollapsed ?? 
 /** Show the cited line: its tab comes forward, the row scrolls into view and is selected. */
 export function revealCite(tabId: string, text: string, whole = false): boolean {
   // Read the buffer again at the click: rows may have moved since the answer was drawn.
-  const row = citeRow(tabId, text, true, whole)
+  const first = citeRow(tabId, text, true, whole)
   const handle = terminals.get(tabId)
-  if (row === null || !handle) return false
+  if (first === null || !handle) return false
   const ui = useUi.getState()
   if (ui.activeTabId !== tabId) ui.activate(tabId)
   const { term } = handle
+  let row = first
   const centre = (): void => term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 2)))
   const shown = (): boolean => row >= term.buffer.active.viewportY && row < term.buffer.active.viewportY + term.rows
-  requestAnimationFrame(() => {
+  // Find the line again once the tab is in front: a tab coming forward is fitted to its pane, and
+  // the reflow can move every row (seen on Windows, where the row above was selected).
+  const select = (): void => {
+    const now = citeRow(tabId, text, true, whole)
+    if (now !== null) row = now
     centre()
     term.selectLines(row, row)
-    // A layout change right after (the tab coming forward, a panel settling, seen on Windows) can
-    // put the viewport back at the bottom: if the line went out of view, bring it back once.
-    setTimeout(() => { if (!shown()) centre() }, 150)
+  }
+  requestAnimationFrame(() => {
+    select()
+    // A layout change right after (a panel settling) can reflow again or put the viewport back at
+    // the bottom: select once more, from the buffer as it is then.
+    setTimeout(() => { if (citeRow(tabId, text, true, whole) !== row || !shown()) select() }, 150)
   })
   return true
 }

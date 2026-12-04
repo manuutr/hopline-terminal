@@ -361,9 +361,6 @@ jobs:
           merge-multiple: true
       - name: Merge the Windows arm64 feeds
         run: node scripts/release/cli.mjs merge dist
-      # Installs from 1.6 or older look for Hopline-Terminal-<version>-… files (the name before 1.7).
-      - name: Installers under their pre-rename names
-        run: node scripts/release/cli.mjs legacy dist
       - name: SHA-256 sums
         run: node scripts/release/cli.mjs sums dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -397,9 +394,6 @@ jobs:
         env:
           STAGING: ${{ inputs.staging_percentage || '100' }}
         run: node scripts/release/cli.mjs stage dist "$STAGING"
-      # Installs from 1.6 or older look for Hopline-Terminal-<version>-… files (the name before 1.7).
-      - name: Installers under their pre-rename names
-        run: node scripts/release/cli.mjs legacy dist
       - name: SHA-256 sums
         run: node scripts/release/cli.mjs sums dist
       - name: GPG signatures (when GPG_PRIVATE_KEY is set)

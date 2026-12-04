@@ -63,7 +63,7 @@ To exercise packaging (the arm64 jobs in particular) before tagging, run the `Re
 
 `SHA256SUMS.txt` lists every installer; the app's Update button looks up its own file there (`src/main/update/manual.ts`). Windows reads `latest.yml` whatever the arch, so the arm64 job uploads `latest.yml.arm64` and `beta.yml.arm64`, and `node scripts/release/cli.mjs merge <dir>` appends the arm64 installer to the x64 feed (x64 stays first and stays the top-level `path`). electron-updater then picks the `.exe` whose name contains the running app's arch. For a local release, run `merge` before `stage`, `refresh` and `sums`.
 
-Until every supported install is 1.7 or newer, `node scripts/release/cli.mjs legacy <dir>` (before `sums`) copies each installer under its name from before the rename, `Hopline-Terminal-<v>-…`: that is the file the Update button of 1.6 and older looks for. The workflow runs it.
+Since 1.8.2 the release no longer carries copies under the pre-rename names (`Hopline-Terminal-<v>-…`). The Update button of 1.6 and older looks for those, so it fails there, and those installs need a one-time manual download of Netaira. Data and settings carry over, because the app id and data folder are unchanged. `node scripts/release/cli.mjs legacy <dir>` still makes the copies if they are ever needed again.
 
 ## Channels
 
