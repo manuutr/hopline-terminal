@@ -1,3 +1,4 @@
+import { useLocks } from '../trust/store'
 import { DropdownMenu as DM } from 'radix-ui'
 import { ChevronDown } from 'lucide-react'
 import { menuContent, menuItem, menuLabel, menuSeparator, menuSurface, MenuCheck, Tooltip } from '../../design'
@@ -13,6 +14,7 @@ import { activatePersona, duplicatePersona, openPersonaGallery, usePersonaDialog
  */
 export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: AiraState; readOnly?: boolean }): React.JSX.Element {
   const { all, active } = usePersonas()
+  const builtinOnly = !!useLocks().builtinPersonasOnly
   const dialog = usePersonaDialog.getState()
   // G10: read-only shows here as Aira's pose and a lock on her avatar, not a second switch.
   const tip = readOnly ? READ_ONLY_BADGE : `${active.name}: ${AIRA_STATE_TEXT[state].toLowerCase()}`
@@ -47,15 +49,18 @@ export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: Aira
             ))}
           </DM.RadioGroup>
           <DM.Separator className={menuSeparator} />
-          <DM.Item className={menuItem} onSelect={() => dialog.set({ mode: 'edit', persona: active })}>
-            <span className="min-w-0 flex-1 truncate">Edit {active.name}…</span>
-          </DM.Item>
-          <DM.Item className={menuItem} onSelect={() => duplicatePersona(active)}>
-            Duplicate…
-          </DM.Item>
-          <DM.Item className={menuItem} onSelect={() => dialog.set({ mode: 'new' })}>
-            New persona…
-          </DM.Item>
+          {/* The team policy's `personas: "builtin"`: switching only, no persona of your own. */}
+          {!builtinOnly && <>
+            <DM.Item className={menuItem} onSelect={() => dialog.set({ mode: 'edit', persona: active })}>
+              <span className="min-w-0 flex-1 truncate">Edit {active.name}…</span>
+            </DM.Item>
+            <DM.Item className={menuItem} onSelect={() => duplicatePersona(active)}>
+              Duplicate…
+            </DM.Item>
+            <DM.Item className={menuItem} onSelect={() => dialog.set({ mode: 'new' })}>
+              New persona…
+            </DM.Item>
+          </>}
           <DM.Item className={menuItem} onSelect={openPersonaGallery}>
             Browse templates…
           </DM.Item>

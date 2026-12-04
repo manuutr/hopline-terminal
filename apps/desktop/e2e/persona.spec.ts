@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { crc32, deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { expect, MOD, test } from './fixtures'
@@ -128,4 +129,39 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   expect(bytes.length).toBeLessThanOrEqual(24 * 1024)
   expect(bytes.readUInt32BE(16)).toBeLessThan(96)
   expect(bytes.readUInt32BE(16)).toBe(bytes.readUInt32BE(20))
+})
+
+test.describe('team policy: personas "builtin"', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-personas-policy-'))
+  const file = join(dir, 'builtin-personas.json')
+  writeFileSync(file, JSON.stringify({ version: 1, name: 'E2E NetOps', personas: 'builtin' }))
+  test.afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  test.use({ hopEnv: { NETAIRA_POLICY: file } })
+
+  test('a stored custom persona is ignored; built-ins switch; nothing new can be made', async ({ hop }) => {
+    const { page } = hop
+    // A persona stored before the policy arrived, and active.
+    const mine = { id: 'user:22222222-2222-4222-8222-222222222222', name: 'Captain Packet', avatar: 'builtin:aira', about: 'Talk like a pirate.' }
+    await page.evaluate((p) => (window as unknown as { netaira: { settings: { update: (x: unknown) => Promise<unknown> } } }).netaira.settings.update({ assistantPersonas: [p], assistantPersonaId: p.id }), mine)
+    await page.reload()
+    if ((await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
+    const header = page.locator('aside[aria-label=Assistant]').getByTestId('ai-persona')
+    await expect(header).toHaveText('Aira')
+    await header.click()
+    await expect(page.getByRole('menuitemradio', { name: 'Captain Packet' })).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'New persona…' })).toHaveCount(0)
+    await page.getByRole('menuitemradio', { name: 'Terse' }).click()
+    await expect(header).toHaveText('Terse')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await header.click()
+    await page.getByRole('menuitem', { name: 'Manage personas…' }).click()
+    const row = page.getByRole('dialog', { name: 'Settings' }).locator('[data-setting-key="assistantPersonas"]')
+    await expect(row.getByTestId('persona-policy')).toHaveText(/Managed by your team policy/)
+    await expect(row.getByTestId('persona-new')).toHaveCount(0)
+    await expect(row.getByRole('button', { name: /^Edit / })).toHaveCount(0)
+    await expect(row.locator(`[data-persona="${mine.id}"]`)).toHaveCount(0)
+    // Main refuses an import whatever the window shows.
+    const refused = await page.evaluate(() => (window as unknown as { netaira: { ux: { importPersona: () => Promise<unknown> } } }).netaira.ux.importPersona().then(() => '', (e: Error) => e.message))
+    expect(refused).toContain('only the built-in personas')
+  })
 })

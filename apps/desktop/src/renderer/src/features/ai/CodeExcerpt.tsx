@@ -64,7 +64,7 @@ function CitedLines({ text, citeIn }: { text: string; citeIn: readonly string[] 
       type="button"
       data-cite=""
       onClick={(e) => { if (e.detail > 0 && selecting()) return; if (!revealCite(citeTab(citeIn, l, true, true) ?? tabId, l, true)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
-      className="select-text whitespace-pre text-left font-mono underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent"
+      className="select-text whitespace-pre text-left [font:inherit] underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent"
     >{l}</button></Tooltip>{end}</span>
   })}</>
 }

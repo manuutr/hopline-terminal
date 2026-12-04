@@ -1,3 +1,4 @@
+import { useLocks } from '../trust/store'
 import { isBuiltinPersona, isEdited } from '@shared/persona'
 import { LayoutGrid, Plus } from 'lucide-react'
 import { Badge, Button } from '../../design'
@@ -12,6 +13,7 @@ import { Row } from './parts'
  */
 export function PersonaRow(): React.JSX.Element {
   const { all, active } = usePersonas()
+  const builtinOnly = !!useLocks().builtinPersonasOnly
   const dialog = usePersonaDialog.getState()
   return (
     <Row k="assistantPersonas" label="Persona" hint="The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply.">
@@ -27,8 +29,10 @@ export function PersonaRow(): React.JSX.Element {
               {edited && <Badge>edited</Badge>}
               <span className="flex items-center gap-0.5">
                 {p.id !== active.id && <Button size="sm" variant="ghost" onClick={() => void activatePersona(p.id)}>Use</Button>}
-                <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => dialog.set({ mode: 'edit', persona: p })}>Edit</Button>
-                <Button size="sm" variant="ghost" aria-label={`Duplicate ${p.name}`} onClick={() => duplicatePersona(p)}>Duplicate</Button>
+                {!builtinOnly && <>
+                  <Button size="sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => dialog.set({ mode: 'edit', persona: p })}>Edit</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Duplicate ${p.name}`} onClick={() => duplicatePersona(p)}>Duplicate</Button>
+                </>}
                 {own && (
                   <Button size="sm" variant="ghost" aria-label={`Delete ${p.name}`} onClick={async () => {
                     if (await askConfirm(`Delete ${p.name}?`, 'This persona is removed from this machine.', 'Delete')) void deletePersona(p.id)
@@ -41,7 +45,9 @@ export function PersonaRow(): React.JSX.Element {
         })}
       </ul>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
-        <Button size="sm" data-testid="persona-new" onClick={() => dialog.set({ mode: 'new' })}><Plus /> New persona</Button>
+        {builtinOnly
+          ? <p data-testid="persona-policy" className="w-full text-xs text-fg-muted">Managed by your team policy: only the built-in personas, as shipped.</p>
+          : <Button size="sm" data-testid="persona-new" onClick={() => dialog.set({ mode: 'new' })}><Plus /> New persona</Button>}
         <Button size="sm" data-testid="persona-browse" onClick={openPersonaGallery}><LayoutGrid /> Browse templates</Button>
       </div>
     </Row>

@@ -44,6 +44,8 @@ export interface PolicyLocks {
   crashReportDsn: string | null
   /** Images can't be attached to assistant questions (the policy's `assistantImages: false`). */
   assistantImagesDisabled: boolean
+  /** Only the built-in personas, as shipped (the policy's `personas: "builtin"`): custom and edited ones are ignored. */
+  builtinPersonasOnly: boolean
 }
 
 export type UpdateChannel = 'stable' | 'beta'
@@ -71,7 +73,8 @@ export const NO_LOCKS: PolicyLocks = {
   updateChannel: null,
   crashReportsDisabled: false,
   crashReportDsn: null,
-  assistantImagesDisabled: false
+  assistantImagesDisabled: false,
+  builtinPersonasOnly: false
 }
 
 export const MANAGED_BY_POLICY = 'Managed by policy'

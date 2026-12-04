@@ -670,7 +670,7 @@ if (primary) void app.whenReady().then(async () => {
       const r = await dialog.showOpenDialog({ title: 'Import a persona', filters: [{ name: 'Persona', extensions: ['json'] }], properties: ['openFile'] })
       return r.canceled ? null : (r.filePaths[0] ?? null)
     }
-  }, { reopenLastLayout: () => settings.get().reopenLastLayout })
+  }, { reopenLastLayout: () => settings.get().reopenLastLayout, builtinPersonasOnly: () => policy.locks.builtinPersonasOnly })
   term.overridesFor = (s) => resolveOverrides(ux.overrides(), repo.listFolders(), { session: s }).values
   ux.onOverridesChange = () => term.refreshPace()
   const e2eNotes = !!process.env['NETAIRA_E2E'] && !app.isPackaged
@@ -789,7 +789,7 @@ if (primary) void app.whenReady().then(async () => {
     devices.inventory,
     () => ai.provider(),
     (e) => { if (!wc.isDestroyed()) wc.send('workspaceChat:progress', e) },
-    () => personaBlock(settings.get()),
+    () => personaBlock(settings.get(), policy.locks.builtinPersonasOnly),
     () => policy.locks
   )))
   // Phase 4: keymap, snippets and the button bar, send-to-many and multi-device runs.
@@ -811,7 +811,7 @@ if (primary) void app.whenReady().then(async () => {
       download: (id) => files.transfers.captureDownload(wc, id),
       destination: (tabId, path) => files.transfers.captureDestination(tabId, wc, path),
       receive: (tabId, path, signal, stage) => files.transfers.receiveCapture(tabId, wc, path, signal, stage),
-      provider: () => ai.provider(), sessions: devices.listSessions, persona: () => personaBlock(settings.get()),
+      provider: () => ai.provider(), sessions: devices.listSessions, persona: () => personaBlock(settings.get(), policy.locks.builtinPersonasOnly),
       locks: () => policy.locks
     })
     packetWindows.set(wc, workspace)

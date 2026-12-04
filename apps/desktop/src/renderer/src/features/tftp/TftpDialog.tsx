@@ -353,11 +353,11 @@ function LinuxLowPort({ port, useHighPort }: { port: number; useHighPort: () => 
   const command = lowPortCommand(port)
   return (
     <div data-testid="tftp-low-port" className="mt-2 flex flex-col items-start gap-2 text-fg-muted">
-      <span>Use a port above 1023 if the device accepts one (AOS-CX: <code className="font-mono">copy tftp://address:6969/file …</code>):</span>
+      <span>Use a port above 1023 if the device accepts one (AOS-CX: <code className={dataText}>copy tftp://address:6969/file …</code>):</span>
       <Button type="button" size="sm" onClick={useHighPort}>Use port 6969</Button>
       <span>Or allow low ports once, in a terminal on this computer (any program can then use ports {port}–1023; the guide lists a narrower redirect):</span>
       <div className="flex w-full items-center gap-1.5">
-        <code className="min-w-0 flex-1 select-text truncate rounded-sm bg-active px-1.5 py-1 font-mono text-fg" title={command}>{command}</code>
+        <code className={cn(dataText, 'min-w-0 flex-1 select-text truncate rounded-sm bg-active px-1.5 py-1 text-fg')} title={command}>{command}</code>
         <Button type="button" size="sm" aria-label="Copy the sysctl command" onClick={() => void writeClipboard(command).then(() => toast('Copied'), () => toast.error('Could not copy'))}><Copy /> Copy</Button>
       </div>
     </div>

@@ -11,8 +11,10 @@ import { PersonaSchema } from '../ipc/schemas'
  * Stored prefs are plain JSON, so each persona is re-validated here: an entry that fails the
  * schema is ignored (an unknown or invalid active persona falls back to Aira).
  */
-export function personaBlock(s: Partial<Pick<Settings, 'assistantPersonas' | 'assistantPersonaId'>>): string {
-  const stored = Array.isArray(s.assistantPersonas) ? s.assistantPersonas : []
+export function personaBlock(s: Partial<Pick<Settings, 'assistantPersonas' | 'assistantPersonaId'>>, builtinOnly = false): string {
+  // The team policy's `personas: "builtin"`: stored personas (custom, edited, imported) are ignored,
+  // so the active one is a built-in as shipped, or Aira.
+  const stored = builtinOnly ? [] : Array.isArray(s.assistantPersonas) ? s.assistantPersonas : []
   const valid = stored.flatMap((p) => {
     const r = PersonaSchema.safeParse(p)
     return r.success ? [r.data as Persona] : []
@@ -26,8 +28,8 @@ export function personaBlock(s: Partial<Pick<Settings, 'assistantPersonas' | 'as
 }
 
 /** The system prompt with the persona block last. */
-export function withPersona(system: string, s: Partial<Pick<Settings, 'assistantPersonas' | 'assistantPersonaId'>>): string {
-  return system + personaBlock(s)
+export function withPersona(system: string, s: Partial<Pick<Settings, 'assistantPersonas' | 'assistantPersonaId'>>, builtinOnly = false): string {
+  return system + personaBlock(s, builtinOnly)
 }
 
 /** A persona file is small: a name, a 1,500-character text and at most a 24 KB PNG in base64. */
