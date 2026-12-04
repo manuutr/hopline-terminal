@@ -44,7 +44,12 @@ test('the "+" menu starts things, shows shortcuts, and can be customised', async
   await plus.click()
   await expect(menu.getByRole('menuitem').first()).toHaveText(/Open layout/)
   await expect(menu.getByRole('menuitem', { name: 'Packet capture…' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  // Closed before the palette key: on the macOS runner an Escape right after the reload was lost,
+  // and Mod+K then went to the open menu.
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden({ timeout: 1000 })
+  }).toPass()
 
   // A hidden item is still in the palette.
   await page.keyboard.press(`${MOD}+K`)
