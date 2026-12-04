@@ -53,6 +53,10 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
         const d = m.monaco.editor.createDiffEditor(host.current, {
           readOnly: true,
           originalEditable: false,
+          // Monaco writes these into each side's input node itself (and rewrites the node when its
+          // options change), so the name survives; the DOM pass below covers older nodes.
+          originalAriaLabel: labels[0],
+          modifiedAriaLabel: labels[1],
           automaticLayout: true,
           theme: theme(),
           renderSideBySide: sideBySide,
