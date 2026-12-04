@@ -53,6 +53,11 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await page.keyboard.press('ArrowLeft')
   await expect(dialog.getByRole('radio', { name: 'Side by side' })).toHaveAttribute('aria-checked', 'true')
   await dialog.getByRole('radio', { name: 'Inline' }).click()
+  // A layout change (Monaco updateOptions) keeps each side's name: Monaco rebuilds a side's options
+  // from the change alone, so a call without the labels would blank them (axe aria-input-field-name).
+  await expect
+    .poll(() => dialog.locator('.monaco-diff-editor [role=textbox]').evaluateAll((ns) => ns.map((n) => n.getAttribute('aria-label') ?? '')))
+    .toEqual(['Before', 'After'])
 
   // The version list is one roving listbox: ↓ selects the older version (only one tab stop).
   const versions = dialog.getByRole('listbox', { name: 'Versions' })
