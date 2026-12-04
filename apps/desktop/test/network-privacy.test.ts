@@ -138,6 +138,21 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('ge-0/0/1 {')
   })
 
+  it('a multi-word VLAN name also masks its first word; the next command after a Junos table is not a row', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'user@sw1> show vlans',
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic Cameras        100          ge-0/0/1.0*',
+      'user@sw1> show vlans 100',
+      'user@sw1> ping 10.0.0.1 count 5',
+      'Clinic is on floor 2'
+    ].join('\n'))
+    expect(out).not.toMatch(/Clinic|Cameras/)
+    expect(out).toMatch(/> show vlans 100$/m)
+    expect(out).toMatch(/> ping 10\.0\.0\.1 count 5$/m)
+  })
+
   it('masks the Junos LLDP system name column and the IOS "uptime is" host line', () => {
     const p = new NetworkPrivacy()
     const sample = [

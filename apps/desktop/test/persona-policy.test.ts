@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { personaBlock } from '../src/main/agent/persona'
 import { FAIL_CLOSED, parsePolicy } from '../src/main/policy/policy'
 import { uxHandlers } from '../src/main/ipc/ux'
@@ -35,4 +35,17 @@ describe('team policy: personas "builtin"', () => {
     await expect(Promise.resolve().then(() => (h['ux:persona:import']!.fn as unknown as (a: undefined, e: never) => unknown)(undefined, {} as never))).rejects.toThrow(PERSONAS_POLICY_BUILTIN)
     expect(asked).toBe(false)
   })
+
+  it('the window stamps answers with the persona main used', async () => {
+    vi.stubGlobal('window', { netaira: {}, addEventListener: () => {}, removeEventListener: () => {} })
+    const { useUi } = await import('../src/renderer/src/store')
+    const { useTrust } = await import('../src/renderer/src/features/trust/store')
+    const { personaStamp } = await import('../src/renderer/src/features/ai/store')
+    useUi.setState({ settings: { ...(useUi.getState().settings ?? {}), assistantPersonas: [mine], assistantPersonaId: mine.id } as never })
+    expect(personaStamp().name).toBe('Captain Packet')
+    const t = useTrust.getState()
+    useTrust.setState({ policy: { ...t.policy, locks: { ...t.policy.locks, builtinPersonasOnly: true } } })
+    expect(personaStamp().name).toBe('Aira')
+  })
+  afterAll(() => vi.unstubAllGlobals())
 })
