@@ -16,7 +16,7 @@
   - macOS `motion.spec` dock: no dock animation started within 10 s of Mod+I.
   - Linux `menu.spec` "inline at 1440 px": after resizing back to 1440 px, File stayed hidden. `useWide` waits on a matchMedia change event.
   - Windows `snippets.spec` variables: the ghost's `live.interfaces` stayed empty for 10 s after the device listed them.
-  If any repeats, try making test windows draw (paint offscreen) before changing the specs.
+  Tried since: hidden test windows (dev builds only) now start with Chromium's occlusion handling off: `disable-backgrounding-occluded-windows`, `disable-renderer-backgrounding`, and `CalculateNativeWinOcclusion` disabled. An off-screen window can count as occluded and stop drawing. If one of these still retries, look at the spec itself.
 - **Owner test reports (2026-12-02).**
   - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
   - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.
