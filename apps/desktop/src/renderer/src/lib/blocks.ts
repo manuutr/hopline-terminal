@@ -17,7 +17,7 @@
  * is armed also checks the screen as it was before that key, so a fresh prompt is never missed, and
  * a line ending checks the line it enters, so a prompt that was never quiet still starts a block.
  */
-import { pagerPattern, promptState, type AnyPlatform } from '@shared/cli'
+import { enteredPrompt, pagerPattern, promptState, type AnyPlatform } from '@shared/cli'
 import type { PromptMode } from '@shared/host-protocol'
 
 export const QUIET_MS = 60
@@ -180,7 +180,8 @@ export class BlockTracker {
   private startRun(data: string): void {
     if (this.running) return
     const buf = this.term.buffer.active
-    const here = promptState(logicalLine(buf, groupStart(buf, buf.baseY + buf.cursorY)).text, this.opts.platform())
+    // enteredPrompt: a session still being identified times typed commands too.
+    const here = enteredPrompt(logicalLine(buf, groupStart(buf, buf.baseY + buf.cursorY)).text, this.opts.platform())
     if (here.mode === 'unknown') return
     const command = here.pending.trim() || (data.split(/[\r\n]/)[0] ?? '').trim()
     if (!command) return

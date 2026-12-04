@@ -29,12 +29,12 @@ class FakeTerm implements TermLike {
   }
 }
 
-function setup() {
+function setup(platform: 'iosxe' | 'auto' = 'iosxe') {
   const term = new FakeTerm()
   let t = 1000
   const pending: (() => void)[] = []
   const tracker = new BlockTracker(term, {
-    platform: () => 'iosxe',
+    platform: () => platform,
     onBlock: () => {},
     now: () => t,
     schedule: (fn) => (pending.push(fn), 0 as unknown as ReturnType<typeof setTimeout>),
@@ -60,6 +60,23 @@ function setup() {
 }
 
 describe('running command', () => {
+  it('on a session still being identified (auto), a typed command is timed too', () => {
+    const { tracker, out, enter } = setup('auto')
+    out('core-sw1#')
+    enter('show clock')
+    expect(tracker.running).toMatchObject({ command: 'show clock' })
+    out('\n*10:00:00.000 UTC Thu Dec 3 2026\ncore-sw1#')
+    expect(tracker.running).toBeNull()
+    expect(tracker.lastRun).toMatchObject({ command: 'show clock' })
+  })
+
+  it('a Unix shell on an unidentified session is not timed', () => {
+    const { tracker, out, enter } = setup('auto')
+    out('bash-4.4# ')
+    enter('ls -l')
+    expect(tracker.running).toBeNull()
+  })
+
   it('starts on Enter at a prompt and finishes when the next prompt appears', () => {
     const { tracker, out, enter, advance } = setup()
     out('core-sw1#')
