@@ -55,6 +55,5 @@
   - A File menu item, a Files panel entry, a default key and desktop notifications. Today it is in the palette and the status bar only.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
-  - **VRP neighbors:** a port ID that is an alias such as `0` is shown as `0`, not as its description. Only MAC-shaped IDs fall back to the description.
   - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.
   - **Shell prompts:** NX-OS `bash-4.4#` and IOS `(tcl)#` need a `shell` mode across cli-model and the guard (see Shell prompts above).

@@ -280,6 +280,10 @@ describe('LLDP detail on IOS XR, AOS-CX and VRP (ntc-templates samples in packag
     const six = links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor6.raw')
     expect(six[0]).toEqual(['XGigabitEthernet0/0/1', 'XXXX', 'Ten-GigabitEthernet1/0/23', undefined])
     expect(six.find((l) => l[3])).toEqual(['XGigabitEthernet0/0/6', 'XXXXXXXXXX', 'XGigabitEthernet0/0/1', '20.20.20.20'])
+    // A port ID that is only an index (`0`) shows the port description instead.
+    const five = links('vrp', 'huawei_vrp/display_lldp_neighbor/huawei_vrp_display_lldp_neighbor5.raw')
+    expect(five.filter((l) => l[2] === 'eth0').length).toBe(2)
+    expect(five.some((l) => l[2] === '0')).toBe(false)
   })
 
   it('the topology walk reads the same names and addresses (labels, including VRP `Management address value`)', () => {
