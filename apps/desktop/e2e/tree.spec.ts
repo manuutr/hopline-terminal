@@ -170,8 +170,11 @@ test('favorites pin to the top and survive a reload; color shows on the tab', as
   await expect(tree(page).getByRole('treeitem').nth(1)).toHaveAccessibleName(/^dist-eos1\b/)
   await expect(tree(page).getByRole('treeitem').nth(1)).toHaveAttribute('data-row-key', /^fav:/)
   await item(page, 'dist-eos1').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Color' }).hover()
-  await page.getByRole('menuitem', { name: 'Purple' }).click()
+  // Keyboard into the submenu: a pointer path from Color to Purple can cross the parent menu and
+  // close the submenu under it (macOS runner).
+  await page.getByRole('menuitem', { name: 'Color' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('menuitem', { name: 'Purple' }).press('Enter')
   await page.reload()
   await expect(tree(page).getByRole('treeitem', { name: 'Favorites' })).toBeVisible()
   expect(await byName(page, 'dist-eos1')).toMatchObject({ favorite: true, color: 'purple' })

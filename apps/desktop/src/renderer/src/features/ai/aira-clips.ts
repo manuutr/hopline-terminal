@@ -36,13 +36,20 @@ export function useClipsOn(ref: RefObject<HTMLElement | null>, want: boolean): b
   useEffect(() => {
     const el = ref.current
     if (!want || !el) return setOn(false)
+    // The observer's last report can be stale: it only reports on a drawn frame, so a report taken
+    // while the panel slid in ("off screen") may never be corrected in a window that is not drawing.
+    // Every update also reads where the element is now.
     let visible = false
+    const inView = (): boolean => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
+    }
     const root = document.documentElement
     const update = () => {
       // A spec that turns motion on also stands in for focus (a test window is never focused).
       const forced = root.hasAttribute('data-mascot-motion')
       const shown = forced || (!window.netaira?.testMode && !document.hidden && document.hasFocus())
-      setOn(visible && shown && !reducedMotion())
+      setOn((visible || inView()) && shown && !reducedMotion())
     }
     const io = new IntersectionObserver(([e]) => {
       visible = !!e?.isIntersecting

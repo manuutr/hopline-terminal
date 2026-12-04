@@ -1,5 +1,5 @@
 import { axeCheck } from './support/axe'
-import { expect, MOD, test, type Netaira } from './fixtures'
+import { expect, MOD, test, waitForWorkspace, type Netaira } from './fixtures'
 
 /**
  * Ask Netaira (docs/design/SUMMON.md): the summon bar over the focused pane, its context chips, the
@@ -13,6 +13,8 @@ async function useModel(hop: Netaira): Promise<void> {
     hop.llm.ollama.url
   )
   await hop.page.reload()
+  // Shortcuts are bound once the workspace is up; a key pressed before that is lost (macOS runner).
+  await waitForWorkspace(hop.page)
 }
 
 test('summon: shortcut, chips, answer in place, Insert without running, Esc, same thread', async ({ hop }) => {

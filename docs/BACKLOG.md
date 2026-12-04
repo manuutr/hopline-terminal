@@ -4,10 +4,13 @@
   - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
   - The security workflow now runs `scripts/ci/audit.mjs`: `npm audit` at moderate and above, with dated, reviewed exceptions in `scripts/ci/audit-allow.json` (these two, until 2027-01-31). An `overrides` pin does not re-resolve the locked exact version without regenerating the whole lock.
   - Drop the entries and bump Monaco when a release vendors DOMPurify 3.5.x.
-- **macOS CI flakes (main, 2026-12-04, run 47237873110).** Two tests passed on retry:
-  - `a11y-axe` "AI panel with a proposal": `aria-input-field-name` on a `div[aria-label=""]` for one frame.
-  - `tree.spec` favorites: a click timed out.
-  The dock-motion failure in the same run is fixed in 1.8.2: the test now waits on the dock animation's own clock.
+- **macOS CI flakes (2026-12-04): fixed.** All of these failed on the macOS runner, some only on the first try:
+  - `a11y-axe` "AI panel with a proposal": the diff's input had an empty `aria-label`. Monaco rewrites that label from its options; the labels now go in as `originalAriaLabel`/`modifiedAriaLabel` (PR #89, shipped in 1.8.2).
+  - `new-menu`: an Escape right after a reload was lost (PR #88).
+  - `summon` "without a tab": the shortcut was pressed before the workspace finished loading after a reload. `useModel` now calls `waitForWorkspace`.
+  - `tree.spec` favorites: moving the pointer from Color to Purple crossed the parent menu and closed the submenu. The test now opens the submenu with the keyboard.
+  - `aira-clips`: the greeting re-mounted while the panel slid in, so the IntersectionObserver's last report said "off screen". A window that draws no frames never corrects it. `useClipsOn` now also checks the element's position on every update. It was reproduced locally and now passes 20 of 20 runs.
+  - The dock-motion failure (run 47237873110) is fixed in 1.8.2: the test waits on the dock animation's own clock.
 - **Owner test reports (2026-12-02).**
   - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
   - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.
