@@ -128,43 +128,45 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
   const { page } = hop
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const dock = page.locator('.assistant-dock')
+  // The dock slides only in a visible window, and a toggle while another View Transition is
+  // capturing joins that one instead of starting its own: wait for both before each first press.
+  const settled = () => page.evaluate(() => document.visibilityState === 'visible' && !document.documentElement.dataset.vt)
+  await expect.poll(settled).toBe(true)
   if ((await dock.getAttribute('data-shown')) === 'true') {
     await page.keyboard.press(`${MOD}+I`)
     await expect(dock).toHaveAttribute('data-shown', 'false')
-    await page.waitForTimeout(700)
+    await expect.poll(settled).toBe(true)
   }
-  type Move = { target: string; first: Keyframe; duration: number }
+  type Move = { target: string; first: Keyframe; duration: number; progress: number }
   await page.evaluate(() => {
-    const w = window as unknown as { __dock: Move[]; __dockAnim?: Animation }
+    const w = window as unknown as { __dock: Move[] }
     w.__dock = []
+    // Hold the opening at 150 ms and the closing at 100 ms of their own clocks, so each toggle lands
+    // mid-way however slow the runner is. Rate 0 keeps them 'running', which is what the app reads.
+    const holdAt = [150, 100]
     const animate = Element.prototype.animate
     Element.prototype.animate = function (this: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
       const o = typeof options === 'object' ? options : {}
       const target = o.pseudoElement?.includes('hop-dock') ? o.pseudoElement : o.id === 'hop-panel-live' ? 'live' : null
       const a = animate.call(this, keyframes, options)
       if (target && Array.isArray(keyframes)) {
-        w.__dock.push({ target, first: keyframes[0]!, duration: Number(o.duration) })
-        w.__dockAnim = a
+        const at = holdAt.shift()
+        if (at !== undefined) {
+          a.currentTime = at
+          a.playbackRate = 0
+        }
+        w.__dock.push({ target, first: keyframes[0]!, duration: Number(o.duration), progress: Number(a.effect?.getComputedTiming().progress) })
       }
       return a
     }
   })
   const moves = () => page.evaluate(() => (window as unknown as { __dock: Move[] }).__dock)
   const hiddenAt = (m: Move) => Number(/inset\(0 0 0 ([\d.]+)%/.exec(String(m.first['clipPath']))?.[1])
-  // Open.
+  // Open, close while held at 150 ms, reopen while the close is held at 100 ms.
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(1)
-  // Close 150 ms in, then reopen 100 ms after that. Measured on the animation's own clock: a busy CI
-  // Mac can stall it, and a close before the reveal has moved has nothing to turn back.
-  const ranFor = (ms: number) =>
-    page.evaluate((ms) => new Promise<void>((done) => {
-      const tick = (): void => void (Number((window as unknown as { __dockAnim?: Animation }).__dockAnim?.currentTime ?? 0) >= ms ? done() : requestAnimationFrame(tick))
-      tick()
-    }), ms)
-  await ranFor(150)
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(2)
-  await ranFor(100)
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(3)
   const [opening, closing, reopening] = await moves()
@@ -172,13 +174,16 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
   expect(opening!.target).toBe('::view-transition-new(hop-dock)')
   expect(String(opening!.first['clipPath'])).toBe('inset(0 0 0 100% round 8px)')
   expect(opening!.duration).toBe(550)
-  // Closing mid-way: the old image starts part-open (the eased reveal, past half way at 150 ms of a
-  // 550 ms spring), not fully open.
+  // Closing mid-way: the old image starts exactly as open as the reveal was (the eased reveal, past
+  // half way at 150 ms of a 550 ms spring), not fully open.
   expect(closing!.target).toBe('::view-transition-old(hop-dock)')
+  const openAtClose = opening!.progress
+  expect(hiddenAt(closing!)).toBeCloseTo((1 - openAtClose) * 100, 3)
   expect(hiddenAt(closing!)).toBeGreaterThan(0)
   expect(hiddenAt(closing!)).toBeLessThan(60)
   // Reopening mid-close: the live panel slides back from where it was, with no new snapshot.
   expect(reopening!.target).toBe('live')
+  expect(hiddenAt(reopening!)).toBeCloseTo((1 - openAtClose * (1 - closing!.progress)) * 100, 3)
   expect(hiddenAt(reopening!)).toBeGreaterThan(hiddenAt(closing!))
   expect(hiddenAt(reopening!)).toBeLessThan(100)
   await expect(dock).toHaveAttribute('data-shown', 'true')
