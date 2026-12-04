@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.2 · Unreleased
+## 1.8.2 · 2026-12-04
 
 - **Quoted output in code blocks links too.** When an answer pastes device output in a code block, each line that is in the session's terminal links back to it, the same way an inline quote does. Lines the device never printed stay plain text.
 - **Workspace answers link to the device that said it.** A quote in a workspace answer links to whichever open terminal printed it: click it and that tab comes forward with the line selected. The hint names the tab ("Show in core-sw1").
