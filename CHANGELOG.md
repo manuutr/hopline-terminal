@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Cisco SG300 tables parse again when a dashed line ends in text.** Eleven separator rules in the bundled `cisco_s300` templates, and one in IOS `show platform`, backtracked exponentially on a run of dashes followed by anything else: 28 dashes took 3 to 16 seconds. The parse then hit its time limit, so that output got no table. The rules are rewritten to match exactly the same lines (listed in the templates' NOTICE). A test times every bundled rule against such lines.
+- **The diff keeps both sides' names for screen readers.** Switching the backups diff between Inline and Side by side left both sides unnamed. The assistant's proposal diff could lose them as well.
+- **Aira's animation starts when the panel opens mid-slide.** A visibility reading taken while the panel moved in could keep her still.
+
 ## 1.8.2 · 2026-12-04
 
 - **The release page lists only Netaira files.** The duplicate installers named `Hopline-Terminal-…` are gone. Hopline 1.6 and older: the Update button can no longer find its file. Download Netaira once from the release page; sessions and settings carry over.

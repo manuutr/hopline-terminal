@@ -8,14 +8,14 @@ Start
   ^. -> Error
 
 Column1
-  ^(\s*-*)*\s*$$
+  ^[\s-]*$$
   ^\s*Ch\s+Description\s*$$ -> Column2
   ^\s*${INTERFACE}(\s+${DESCRIPTION})?\s*$$ -> Record
   ^\s*$$
   ^. -> Error
 
 Column2
-  ^(\s*-*)*\s*$$
+  ^[\s-]*$$
   ^\s*${INTERFACE}(\s+${DESCRIPTION})?\s*$$ -> Record
   ^\s*$$
   ^. -> Error
