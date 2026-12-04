@@ -1,3 +1,4 @@
+import { CAPTURE_DRAFT, useDrafts } from '../ai/drafts'
 import { create } from 'zustand'
 import type { CaptureSource, PacketView } from '@shared/packets'
 import { errorText } from '../../lib/errors'
@@ -10,7 +11,8 @@ interface State {
   error: string
   view: PacketView | null
   chat: boolean
-  chatTurns: { id: string; question: string; answer: string }[]
+  /** `images`: small data: URL thumbnails of what the question carried. */
+  chatTurns: { id: string; question: string; answer: string; images?: string[] }[]
   canFinish?: boolean
   selectedFrame?: number
   answer: string
@@ -50,6 +52,7 @@ export function detachCapture() {
   return packetTask('Removing attachment…', async () => {
     await window.netaira.packets.close()
     usePackets.setState({ chat: false, view: null, acquire: true, chatTurns: [], answer: '', selectedFrame: undefined })
+    useDrafts.getState().clear(CAPTURE_DRAFT)
   })
 }
 

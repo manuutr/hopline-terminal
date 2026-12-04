@@ -9,6 +9,7 @@
 - **A shell is never taken for the device.** With a command typed after it, an NX-OS `bash-4.4#` prompt was read as the device's exec prompt, and IOS `R1(tcl)#` as configuration mode. Both are now treated as unknown, so command timing, blocks and the assistant don't act as if a device command were being typed there.
 - **TFTP server in the File menu.** **File > TFTP server…** opens it; before, it was only in the command palette and the status bar.
 - **Neighbors name the far port better.** When a neighbor sends only an index as its port ID (`0`, as Linux hosts and some access points do), the neighbor view shows its port description (`eth0`) instead, as it already did for a MAC address.
+- **Images in the capture chat.** Paste, drop or attach a screenshot (a Wireshark window, an error dialog) while asking about a packet capture, as in the device and workspace chats. Only models that can read images get them; the team policy's `assistantImages: false` turns it off here too.
 - **Edit question keeps the images.** When a workspace question is stopped or refused, Edit question now puts its images back in the composer along with the text.
 
 ## 1.8.1 · 2026-12-03

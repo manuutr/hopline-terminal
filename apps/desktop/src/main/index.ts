@@ -811,7 +811,8 @@ if (primary) void app.whenReady().then(async () => {
       download: (id) => files.transfers.captureDownload(wc, id),
       destination: (tabId, path) => files.transfers.captureDestination(tabId, wc, path),
       receive: (tabId, path, signal, stage) => files.transfers.receiveCapture(tabId, wc, path, signal, stage),
-      provider: () => ai.provider(), sessions: devices.listSessions, persona: () => personaBlock(settings.get())
+      provider: () => ai.provider(), sessions: devices.listSessions, persona: () => personaBlock(settings.get()),
+      locks: () => policy.locks
     })
     packetWindows.set(wc, workspace)
     const release = () => workspace.close()
