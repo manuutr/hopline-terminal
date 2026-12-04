@@ -100,6 +100,44 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('not-a-vlan-name')
   })
 
+  it('masks a VLAN name of several words whole, in tables, quoted set lines and the Junos vlans block', () => {
+    const p = new NetworkPrivacy()
+    const sample = [
+      'VLAN Name                             Status    Ports',
+      '---- -------------------------------- --------- -------------------------------',
+      '10   Guest WiFi Lobby                 active    Fa0/1',
+      '20   Voice                            active    Fa0/3',
+      '',
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic Cameras        100',
+      '',
+      'set vlans "Front Desk" vlan-id 60',
+      'vlans {',
+      '    Radiology-PACS {',
+      '        vlan-id 70;',
+      '        l3-interface irb.70;',
+      '    }',
+      '    default {',
+      '        vlan-id 1;',
+      '    }',
+      '}',
+      'interfaces {',
+      '    ge-0/0/1 {',
+      '        description uplink;',
+      '    }',
+      '}'
+    ].join('\n')
+    const out = p.protect(sample)
+    expect(out).not.toMatch(/Guest WiFi|WiFi Lobby|Clinic Cameras|Cameras|Front Desk|Radiology-PACS/)
+    expect(out).toMatch(/^10\s+label-[\w-]+\s+active\s+Fa0\/1$/m)
+    expect(out).toMatch(/^20\s+Voice\s+active/m)
+    expect(out).toContain('vlan-id 70;')
+    expect(out).toContain('irb.70')
+    // Stock names and non-VLAN blocks stay.
+    expect(out).toMatch(/^ {4}default \{$/m)
+    expect(out).toContain('ge-0/0/1 {')
+  })
+
   it('masks the Junos LLDP system name column and the IOS "uptime is" host line', () => {
     const p = new NetworkPrivacy()
     const sample = [
