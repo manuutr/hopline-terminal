@@ -341,10 +341,11 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
   const error = useDevice((s) => s.errors[tabId])
   const [command, setCommand] = useState('')
   const [interval, setIntervalSec] = useState<number>(10)
+  const [untilChange, setUntilChange] = useState(false)
   useEffect(listenWatches, [])
   if (w) return <WatchView w={w} tabId={tabId} session={session} />
   const canStart = !!command.trim() && !busy
-  const start = (inTab = false) => canStart && void startWatch(tabId, command.trim(), interval, inTab)
+  const start = (inTab = false) => canStart && void startWatch(tabId, command.trim(), interval, inTab, untilChange)
   return (
     <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), start())}>
       <p className="text-xs text-fg-muted">Repeats a show command and marks what changed. Stops after an hour.</p>
@@ -357,6 +358,10 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
         <Select value={interval} onChange={(e) => setIntervalSec(Number(e.target.value))} aria-label="Interval">
           {INTERVALS.map((s) => <option key={s} value={s}>{every(s)}</option>)}
         </Select>
+      </label>
+      <label className="flex items-center gap-2 text-xs text-fg-muted">
+        <input type="checkbox" className="accent-[var(--c-accent)]" checked={untilChange} onChange={(e) => setUntilChange(e.target.checked)} />
+        Stop when the output changes
       </label>
       <div className="flex flex-wrap gap-2">
         {/* Review F02: a disabled start says why; enabled, the tooltip says where it runs. */}
@@ -402,7 +407,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         <div role="status" className="min-w-0 flex-1">
           {/* Keyed by the read, so the settle plays once per read that lands. */}
           <span key={landed ? `r${last.run ?? last.at}` : 'opened'} className={cn(landed && 'watch-landed')}>
-            {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}. `}
+            {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}${w.untilChange ? ', until the output changes' : ''}. `}
             {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
           </span>
         </div>

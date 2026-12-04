@@ -4,6 +4,7 @@
 
 - **Quoted output in code blocks links too.** When an answer pastes device output in a code block, each line that is in the session's terminal links back to it, the same way an inline quote does. Lines the device never printed stay plain text.
 - **Workspace answers link to the device that said it.** A quote in a workspace answer links to whichever open terminal printed it: click it and that tab comes forward with the line selected. The hint names the tab ("Show in core-sw1").
+- **Watch until something happens.** A watch can now stop by itself at the first read that differs ("Stop when the output changes"), so you can wait for an interface to come up or a neighbor to reach Full without watching the panel.
 - **Neighbors name the far port better.** When a neighbor sends only an index as its port ID (`0`, as Linux hosts and some access points do), the neighbor view shows its port description (`eth0`) instead, as it already did for a MAC address.
 - **Edit question keeps the images.** When a workspace question is stopped or refused, Edit question now puts its images back in the composer along with the text.
 
