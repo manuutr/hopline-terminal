@@ -104,19 +104,19 @@ test('per-host overrides: a folder font size and a session theme apply to the op
 test('desktop notifications: an unexpected disconnect is notified (recorded, never shown in tests); the setting turns it off', async ({ hop }) => {
   const { page, app } = hop
   await hop.connect('core-sw1')
-  // A drop right after typing reads as the user's own logout: wait out that window.
-  await page.waitForTimeout(10_500)
-  await hop.sims.ios.close()
-  await expect.poll(async () => (await notes(app)).filter((n) => n.kind === 'disconnect').length, { timeout: 15_000 }).toBe(1)
+  // The link is lost (a bare TCP close): never a logout, whenever the user last typed. A clean
+  // remote close within 10 s of typing would read as `exit` (closeKind, tab.ts).
+  hop.sims.ios.faults.drop('close')
+  await expect.poll(async () => (await notes(app)).filter((n) => n.kind === 'disconnect').length).toBe(1)
   const n = (await notes(app)).find((x) => x.kind === 'disconnect')!
   expect(n.title).toBe('Disconnected · core-sw1')
 
   // Off in Settings: the next drop is not notified.
   await page.evaluate(() => window.netaira.settings.update({ notifyDisconnects: false }))
   await hop.connect('dist-eos1')
-  await page.waitForTimeout(10_500)
-  await hop.sims.eos.close()
-  await page.waitForTimeout(2_000)
+  hop.sims.eos.faults.drop('close')
+  // The drop has reached the app once the strip says so; still one notice.
+  await expect(page.locator('[data-connection-strip]:visible')).toContainText(/Reconnecting/)
   expect((await notes(app)).filter((x) => x.kind === 'disconnect')).toHaveLength(1)
 })
 
