@@ -162,6 +162,15 @@ if (process.platform === 'linux' && /microsoft/i.test(release())) {
   }
 }
 
+// Hidden test windows (dev builds only) sit off-screen. Chromium can treat an off-screen window as
+// occluded (Windows' native occlusion check, macOS occlusion state) and stop drawing it: then
+// media-query changes, animations and IntersectionObserver reports wait for a frame that never comes.
+if (process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged) {
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  app.commandLine.appendSwitch('disable-renderer-backgrounding')
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+}
+
 /** Multi-device runs, stopped when the window that started them reloads or closes. */
 let multi: MultiService | undefined
 let watch: WatchService | undefined
