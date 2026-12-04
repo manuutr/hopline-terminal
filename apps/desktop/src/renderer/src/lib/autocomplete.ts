@@ -143,12 +143,17 @@ export class LiveHarvest {
 
   constructor(private readonly platform: () => PlatformId | null) {}
 
-  /** The user pressed Enter on `line` in `mode`. */
-  ran(line: string, mode: ModeId | null): void {
+  /**
+   * The user pressed Enter on `line` in `mode`. `shown` is the line as the screen draws it (the
+   * device's echo), tried when the locally tracked copy names no listing: the two can disagree
+   * after a lost or reordered key, and the output parsed is the listing's own either way.
+   */
+  ran(line: string, mode: ModeId | null, shown?: string): void {
     const p = this.platform()
     this.capture = null
     if (!p || !mode) return
-    const sources = liveSourcesFor(p, mode, line)
+    let sources = liveSourcesFor(p, mode, line)
+    if (!sources.length && shown && shown !== line) sources = liveSourcesFor(p, mode, shown)
     if (sources.length) this.capture = { sources, text: '' }
   }
 

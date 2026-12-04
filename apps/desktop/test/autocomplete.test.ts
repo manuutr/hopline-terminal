@@ -52,6 +52,17 @@ describe('live values: passive harvest', () => {
     expect(liveSourcesFor('eos', 'exec', 'show interfaces status')).toEqual(['interfaces'])
   })
 
+  it('a listing is still harvested when the tracked line lost a key but the screen shows it', () => {
+    const h = new LiveHarvest(() => 'iosxe')
+    h.ran('how ip interface brief', 'exec', 'show ip interface brief')
+    h.output('\r\nInterface              IP-Address      OK? Method Status                Protocol\r\nGigabitEthernet1/0/1   10.0.0.5        YES NVRAM  up                    up\r\nVlan1                  unassigned      YES NVRAM  up                    up\r\ncore-sw1#')
+    expect(h.values.interfaces).toEqual(['GigabitEthernet1/0/1', 'Vlan1'])
+    // Neither names a listing: nothing is captured.
+    h.ran('how clock', 'exec', 'show clock')
+    h.output('\r\n12:00:00 UTC\r\ncore-sw1#')
+    expect(h.values.interfaces).toEqual(['GigabitEthernet1/0/1', 'Vlan1'])
+  })
+
   it('hostile device output never yields a value that would type anything but a name', () => {
     const evil = [
       'Gi1/0/1;reload           unassigned      YES unset  up                    up',

@@ -97,7 +97,7 @@ export class TermAutocomplete {
   /** The user sent `data` (after the caller's line tracking ran); `before` is the line before it. */
   sent(data: string, before: string | null): void {
     this.lastKey = performance.now()
-    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode)
+    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.shownLine())
     if (data.endsWith('\r') || data.includes('\x03')) {
       // A new line: the mode comes from the next prompt.
       this.mode = null
@@ -142,6 +142,17 @@ export class TermAutocomplete {
       if (next !== undefined || st.pending || this.host.blocked()) this.typed = false
     } else this.anchor = null
     this.render()
+  }
+
+  /** The typed text after the prompt as the screen shows it, or undefined off a prompt. */
+  private shownLine(): string | undefined {
+    const p = this.host.platform()
+    const b = this.term.buffer.active
+    if (!p || b.type === 'alternate') return undefined
+    const row = b.baseY + b.cursorY
+    const lines: string[] = []
+    for (let i = Math.max(0, row - 2); i <= row; i++) lines.push(b.getLine(i)?.translateToString(true) ?? '')
+    return screenMode(p, lines.join('\n'))?.pending
   }
 
   hide(): void {
