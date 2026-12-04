@@ -1,13 +1,21 @@
 # Technical follow-ups
 
+- **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
+  - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
+  - The security workflow now runs `scripts/ci/audit.mjs`: `npm audit` at moderate and above, with dated, reviewed exceptions in `scripts/ci/audit-allow.json` (these two, until 2027-01-31). An `overrides` pin does not re-resolve the locked exact version without regenerating the whole lock.
+  - Drop the entries and bump Monaco when a release vendors DOMPurify 3.5.x.
+- **macOS CI flakes (main, 2026-12-04, run 47237873110).** Two tests passed on retry:
+  - `a11y-axe` "AI panel with a proposal": `aria-input-field-name` on a `div[aria-label=""]` for one frame.
+  - `tree.spec` favorites: a click timed out.
+  The dock-motion failure in the same run is fixed in 1.8.2: the test now waits on the dock animation's own clock.
 - **Owner test reports (2026-12-02).**
   - The "N columns · Wrap" chip covered terminal output. Fixed in PR #65 (the control lives in the connection strip).
   - In the dev app, terminals went blank with "tab already open" after a branch switch made HMR remount the window. Dev only: a release reload runs `closeFor` first. Not covered by a test.
   - The assistant needs more personality: a persona with a name, avatar and description, like a "New bot" dialog. Done in the assistant persona PR (Aira by default, three built-in templates, user personas). The follow-up asked for a templates gallery of the same quality: done in the persona templates PR (16 templates with their own art, search, categories, example answers, "comes with", import from a file, starter questions).
   - Paste images into the assistant for analysis (screenshots of topology, error dialogs, graphs). Done for the device chat in PR #68 (paste, drop, Attach image; vision models only; `assistantImages` policy key).
-- **Images in the capture chat.** The device and workspace chats take images; the capture chat (`CaptureChat.tsx`) does not yet. The workspace chat shows the pattern: the `images` IPC field (`AgentImage`, ipc/schemas.ts), the policy lock and `checkImages` before anything else, the vision refusal (history included) and `capImages` before the turn, and the shared composer controls (`ImageAttachments.tsx`) under their own draft key. AiPanel sends images dropped while the capture chat is showing to the device chat, or to the workspace chat with no session open; that routing would change to the capture chat.
+- **Images in the capture chat.** Done in 1.8.2: paste, drop and Attach image, the policy lock and the vision refusal as in the workspace chat. Only the question carries them: the capture chat's history is text, so a follow-up does not resend earlier images.
 - **Assistant panel insets.** Done in the visual refresh PR: every assistant row (header, scope, trust bar, device and workspace logs, live status, notices, composer, capture composer) uses `AI_INSET` (`features/ai/look.ts`, 12 px). New rows in the panel should use it too.
-- **Persona policy lock.** A team policy cannot restrict personas today (personas never change what the assistant may do, and imports and sync cannot carry them). A `personas: "builtin"` lock that hides custom personas and ignores stored ones would suit regulated teams; it needs the policy schema, the settings overlay, Managed-by-policy in the Persona row and docs/POLICY.md.
+- **Persona policy lock.** Done in 1.8.2: `personas: "builtin"` (docs/POLICY.md). Stored personas stay stored and are ignored while the policy holds; removing the key brings them back.
 
 - **SecureCRT keyword highlighting import.** Highlight rule sets import Netaira JSON only. Reading SecureCRT keyword `.ini` files would convert their keywords (and regex keywords, through the same safe-subset validator) into a rule set; a sanitized sample file with its colours is needed.
 - **Session imports.** SecureCRT session imports read connection settings. A sanitized button-bar export and its expected snippet mapping would help extend the importer to saved buttons.
@@ -15,17 +23,17 @@
 - **Privacy fixtures.** A partial terminal selection can omit the header identifying a description column. Include the complete command output and the partial selection when reporting an example. Review exported session logs locally before sharing them.
 - **Electron tests.** The session-host timing checks are sensitive to CPU starvation. Run with an isolated profile and a quiet machine. Record the affected OS, test and trace when a retry changes the result.
 - **Template backtracking.** `cisco_ios_show_platform.textfsm` uses `^(-+\s*)+$$`, which backtracks exponentially on a long run of dashes followed by other text. The main-process vm timeout bounds it at about 200 ms. Upstream `^-[-\s]*$$` would match the same lines; patching locally would be lost on the next template refresh.
-- **Shell prompts.** An NX-OS `bash-4.4#` prompt is detected as an exec prompt named `bash-4.4`, and an IOS `R1(tcl)#` prompt falls back to config mode. Both need the user to have entered the shell already.
+- **Shell prompts.** Since 1.8.2, NX-OS `bash-4.4#` (with or without a command after it) and IOS `R1(tcl)#` are unknown, not device prompts (fail closed). A real `shell` mode that knows what runs there is not done.
 - **Pager erase on real IOS.** Prompt detection is verified against the simulator, which erases the whole ` --More-- `. If a device erases only nine columns, the prompt keeps a leading space and stays unrecognized until the next prompt (it fails closed). A sanitized raw capture of quitting the pager would settle it.
 - **Account sign-in on Windows.** During each ChatGPT or Copilot turn, a plaintext `auth.json` exists under the profile's `run-*` folder. File modes protect it on Linux and macOS, but not on Windows.
 - **Change check commands scroll.** The change check's commands (and the route summary it reads when the routing table is larger than 64 KB) scroll through the terminal. A quiet mode would need the session host to read without echoing. A routing table that grows past 64 KB only after the change shows "could not compare" until a new before snapshot is taken.
 - **Neighbor view.** It shows one hop, as a diagram or a list. FortiOS uses the LLDP summary, which has no management address. IOS XR, AOS-CX and VRP LLDP (since 1.8.1) are checked against the ntc-templates samples and the simulator, not yet a real device; the simulated IOS XR has no `show cdp neighbors detail`. The other platforms have been compared against the simulated IOS XE, EOS, NX-OS, Junos and PAN-OS devices only.
-- **Watch.** It runs only on a background connection with a stored credential, or in the tab (whose terminal then scrolls with every read). Ideas, not done: a watch that survives a window reload is listed again but its earlier reads are lost; per-column highlighting for tabular output; an optional "stop when this line changes" condition.
+- **Watch.** It runs only on a background connection with a stored credential, or in the tab (whose terminal then scrolls with every read). Ideas, not done: a watch that survives a window reload is listed again but its earlier reads are lost; per-column highlighting for tabular output. Done in 1.8.2: "Stop when the output changes" (the whole output, not one line).
 - **Session notes.** Notes never reach the assistant. An explicit, per-session "share notes with the assistant" switch could help (circuit IDs, known quirks), but it would need its own redaction and an entry in the privacy page first.
 - **Pane divider Home on Windows.** Home on a terminal pane divider could stop above 200 px on the Windows runner (`e2e/a11y-dividers.spec.ts`, `fixme` on Windows). The same failure reproduced on Linux about 1 run in 12: after an unzoom, the terminal took focus back a frame later. 1.8.1 fixes that (20/20 on Linux). Lift the Windows `fixme` once a Windows run confirms it.
 - **Code signing.** Updates install themselves only on signed builds (docs/SIGNING.md). macOS is signed and notarized since 1.4.0. Until a SignPath Foundation project or Azure Artifact Signing exists for Windows, Windows and Linux users update with the Update button, one click and their own run of the installer.
 - **Held dependencies.** Vite 8.4 with electron-vite fails the typecheck of `apps/desktop/electron.vite.config.ts` (TS2321, excessive stack depth), and react-resizable-panels 4.26 breaks divider resizing (e2e `splits.spec.ts:163`). Dependabot ignores both (`.github/dependabot.yml`); typing the config function explicitly and checking the panels changelog would lift the holds. The other six updates from PR #15 were taken.
-- **More aliasing.** VLAN names, the Junos LLDP system-name column and `<hostname> uptime is` lines are masked since 1.8.1. Still verbatim: a VLAN name inside the Junos hierarchical `vlans { NAME { … } }` form, and multi-word VLAN names in tables (only the first word is read).
+- **More aliasing.** VLAN names, the Junos LLDP system-name column and `<hostname> uptime is` lines are masked since 1.8.1. Since 1.8.2, multi-word VLAN names (tables, quoted `set vlans`) and the Junos `vlans { NAME { … } }` block are masked too. A multi-word name longer than its table column pushes the next column right; then only its first word is certain and masked.
 - **FortiOS.** The plan and status of the FortiOS work are in [research/fortios-gaps.md](research/fortios-gaps.md); items marked 🔬 need output from a real FortiGate.
 
 [Project direction](ROADMAP.md)
@@ -38,12 +46,11 @@
   - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
   - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.
 - **Liveness and inline AI follow-ups (1.4).** These were deferred from [LIVENESS-AI.md](design/LIVENESS-AI.md):
-  - Citations from answers back to terminal lines: done in 1.8.1 for the device chat (inline code that matches a terminal line). Not done: the workspace and fleet chats (several devices per answer), and fenced code blocks.
+  - Citations from answers back to terminal lines: done in 1.8.1 for the device chat (inline code that matches a terminal line), and in 1.8.2 for each line of a fenced code block and for the workspace chat (any open terminal; the active tab wins a tie). Not done: the fleet view, whose reads run on background connections with no terminal.
   - The inline `@ai` command card, next-check ghost text, a countdown to verify after a change, and proposals that stream in.
   - Esc in the terminal and assistant runs. Decided in the UI consistency PR: Esc in the terminal stays the device's (Esc-prefixed word motion, leaving `?` help and pagers, editors on Linux hosts), even while the assistant drives the session, so it never stops a run. **Stop the assistant** (`Mod+.`, rebindable) works from the terminal and everywhere else, the same key as Summon's and the fleet view's Stop. Done in 1.8.1: while Aira thinks or works, the connection strip shows the user's Stop Aira key ("`Mod+.` to stop").
   - The step timeline has icons for pending and waiting-for-approval steps, but no step is ever in either state; proposals stay cards.
-  - Commands sent by the assistant or by **Run on…** are not timed, and on a session whose platform is still being detected, typed commands are not timed either.
-  - `.thinking-dots` in `styles.css` is unused and can go.
+  - Commands sent by the assistant or by **Run on…** are not timed in the connection strip (the assistant's steps carry their own duration). Typed commands on a session still being identified are timed since 1.8.2.
 - **External secret stores (1.5).** 1Password (`op read`) is done for a password profile's password ([sessions guide](guide/sessions.md#password-from-1password)). Not done: a key passphrase from 1Password (no column marks it without a schema change), HashiCorp Vault, Delinea Secret Server, and OpenSSH certificates or FIDO (`sk-`) keys, which ssh2 1.17 cannot parse even through an agent.
 - **Ask Netaira voice input (1.4).** Deferred from [SUMMON.md](design/SUMMON.md): opt-in push-to-talk in the summon bar (hold a key, speak, release), transcribed on this machine with whisper.cpp. It stays local because the microphone hears more than the question: hostnames, customer names and people nearby, before any masking can apply, and a cloud speech service would be a new egress path outside the egress log. The model download (about 150 MB for `base.en`) should be opt-in too.
 - **TFTP server follow-ups (1.5).** Cut from v1 by the security review of [design/TFTP.md](design/TFTP.md):
@@ -51,11 +58,8 @@
   - Changing the allowlist or the receive setting while a run is going, and a one-click **Allow** on a dropped source. Today you stop and start again.
   - Adjustable caps (fixed at 256 MB per file and 1 GB per run).
   - The RFC 2349 `timeout` option and RFC 7440 `windowsize` (both ignored), netascii, subfolders.
-  - Fix snippets in the dialog for Linux port 69 (`sysctl`, nftables, ufw, firewalld). They are in the guide only.
-  - A File menu item, a Files panel entry, a default key and desktop notifications. Today it is in the palette and the status bar only.
+  - Linux port 69: since 1.8.2 the dialog offers Use port 6969 and the `sysctl` command. The nftables redirect and the ufw/firewalld rules are in the guide only.
+  - A Files panel entry, a default key and desktop notifications. The File menu item is done in 1.8.2; it is also in the palette and the status bar.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
-  - **Workspace images:** when main refuses a workspace question, **Edit question** restores the text but not its images.
-  - **VRP neighbors:** a port ID that is an alias such as `0` is shown as `0`, not as its description. Only MAC-shaped IDs fall back to the description.
   - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.
-  - **Shell prompts:** NX-OS `bash-4.4#` and IOS `(tcl)#` need a `shell` mode across cli-model and the guard (see Shell prompts above).

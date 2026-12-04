@@ -69,3 +69,24 @@ test('notes beside the terminal are saved with the session; the change check cop
   await expect.poll(() => clip(page)).toContain('# Change check')
   expect(await clip(page)).toContain('interface Gi1/0/3: status connected → disabled')
 })
+
+test('watch until the output changes: it stops itself at the first read that differs', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Watch' }).click()
+  await panel.getByRole('textbox', { name: 'Show command' }).fill('show interfaces status')
+  await panel.getByRole('combobox', { name: 'Interval' }).selectOption('5')
+  await panel.getByRole('checkbox', { name: 'Stop when the output changes' }).check()
+  await panel.getByRole('button', { name: 'Start watching' }).click()
+  const inTab = panel.getByRole('button', { name: 'Watch in this tab' })
+  await expect(panel.getByLabel('Latest output').or(inTab)).toBeVisible({ timeout: 15_000 })
+  if (await inTab.isVisible()) await inTab.click()
+  await expect(panel.getByLabel('Latest output')).toContainText('Gi1/0/3', { timeout: 15_000 })
+  await expect(panel.getByText(/until the output changes/)).toBeVisible()
+  hop.sims.ios.device.interfaces.find((i) => i.short === 'Gi1/0/3')!.adminUp = false
+  await expect(panel.getByRole('status').filter({ hasText: 'Stopped: the output changed' })).toBeVisible({ timeout: 15_000 })
+  await expect(panel.getByRole('region', { name: 'Changes between reads' })).toContainText(/Gi1\/0\/3.*disabled/)
+  await expect(panel.getByRole('button', { name: 'New watch' })).toBeVisible()
+})

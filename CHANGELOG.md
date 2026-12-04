@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.2 · Unreleased
+
+- **Quoted output in code blocks links too.** When an answer pastes device output in a code block, each line that is in the session's terminal links back to it, the same way an inline quote does. Lines the device never printed stay plain text.
+- **Workspace answers link to the device that said it.** A quote in a workspace answer links to whichever open terminal printed it: click it and that tab comes forward with the line selected. The hint names the tab ("Show in core-sw1").
+- **Watch until something happens.** A watch can now stop by itself at the first read that differs ("Stop when the output changes"), so you can wait for an interface to come up or a neighbor to reach Full without watching the panel.
+- **VLAN names of several words are masked whole.** A name like `Guest WiFi Lobby` in `show vlan`, Junos `show vlans`, a quoted `set vlans "Front Desk"` or the Junos `vlans { NAME { … } }` block is now replaced with an alias before anything reaches the model. Before, only its first word was read, and in the Junos forms none of it.
+- **A shell is never taken for the device.** With a command typed after it, an NX-OS `bash-4.4#` prompt was read as the device's exec prompt, and IOS `R1(tcl)#` as configuration mode. Both are now treated as unknown, so command timing, blocks and the assistant don't act as if a device command were being typed there.
+- **Port 69 refused on Linux: the fix is in the dialog.** When Linux refuses port 69 to the TFTP server, the dialog now offers **Use port 6969** and the one-time `sysctl` command with **Copy**, instead of pointing to the guide.
+- **A team policy can limit personas to the built-ins.** `"personas": "builtin"` in the team policy keeps only the built-in personas, as shipped: personas of your own, edited built-ins and imported files are ignored, and Settings says the list is managed by the policy. For teams that need every engineer's assistant to read the same.
+- **TFTP server in the File menu.** **File > TFTP server…** opens it; before, it was only in the command palette and the status bar.
+- **An investigation no longer stops with "This signed reasoning history contains a protected value".** With Claude's extended thinking, when the model's own reasoning mentioned something Netaira masks (for example "the neighbor password" while chasing an MD5 mismatch), the next step was refused and the chat had to start over. That reasoning came from the same provider, so it is now sent back as signed; from earlier turns it is dropped instead. Found by the live eval: 3 of 12 BGP cases stopped this way.
+- **Answers in read-only mode still lead with the finding and the evidence.** After a fix proposal was refused in read-only mode, answers tended to be only about the refusal and the manual fix. The refusal now reminds the model to state what is wrong and quote the device lines first. In the live eval: root cause right in 11 of 12 BGP cases (was 10) and evidence cited in 10 (was 9).
+- **Commands are timed before the device is identified.** On a session whose platform is still being detected, a command you type now gets the run timer too ("show tech · 41s"). Before, only identified sessions timed typed commands.
+- **Neighbors name the far port better.** When a neighbor sends only an index as its port ID (`0`, as Linux hosts and some access points do), the neighbor view shows its port description (`eth0`) instead, as it already did for a MAC address.
+- **Images in the capture chat.** Paste, drop or attach a screenshot (a Wireshark window, an error dialog) while asking about a packet capture, as in the device and workspace chats. Only models that can read images get them; the team policy's `assistantImages: false` turns it off here too.
+- **Edit question keeps the images.** When a workspace question is stopped or refused, Edit question now puts its images back in the composer along with the text.
+
 ## 1.8.1 · 2026-12-03
 
 - **Aira moves.** All eight of her poses (idle, read-only, listening, thinking, working, success, warning and error) now play short loops animated from her own art: she glances around at rest, puts a paw to her chin and looks up while thinking, and types while she works on a device. They play only while she is on screen in a focused window, at 28 px and up. Under Reduce motion she stays still.

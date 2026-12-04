@@ -68,6 +68,28 @@ describe('watch a show command', () => {
     host.close(tabId)
   }, 30_000)
 
+  it('untilChange: main ends the watch at the first changed read, with no window involved', async () => {
+    const { events, watch, owner, tabId, next, first } = await setup()
+    const info = await watch.start({ tabId, command: 'show interfaces status', intervalSec: 5, untilChange: true }, owner)
+    expect(info.untilChange).toBe(true)
+    await first()
+    await next()
+    expect(watch.list(owner)).toHaveLength(1)
+    const i = host.sims[0]!.device.interfaces.find((x) => x.short === 'Gi1/0/3')!
+    i.adminUp = false
+    try {
+      expect(events.some((e) => e.done)).toBe(false)
+      await next()
+      await expect.poll(() => events.at(-1)?.done, { timeout: 10_000 }).toBe(true)
+    } finally {
+      i.adminUp = true
+    }
+    expect(events.at(-2)!.changedCount).toBe(2)
+    expect(events.at(-1)).toMatchObject({ done: true, reason: 'the output changed' })
+    expect(watch.list(owner)).toEqual([])
+    host.close(tabId)
+  }, 30_000)
+
   it('refuses anything but a read before connecting, one watch per tab, and stops with its window', async () => {
     const { watch, owner, tabId, events } = await setup()
     const opened = host.opened.length

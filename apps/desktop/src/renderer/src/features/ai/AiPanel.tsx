@@ -29,7 +29,7 @@ import { usePersonas } from './personas'
 import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { attachImages, isImageFile } from './images'
-import { WORKSPACE_DRAFT } from './drafts'
+import { CAPTURE_DRAFT, WORKSPACE_DRAFT } from './drafts'
 import { AI_INSET } from './look'
 import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
@@ -85,9 +85,11 @@ export function AiPanel(): React.JSX.Element {
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
   const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
-  // Where dropped images go: the device question when the device chat is showing (or a capture is, over
-  // a device conversation), otherwise the workspace question. A drop never switches away from the workspace chat.
-  const imagesTo = conversation === 'device' || (conversation === 'capture' && tab && session) ? 'device' : 'workspace'
+  // Where dropped images go: the capture question while an attached capture's conversation is showing,
+  // the device question when the device chat is showing, otherwise the workspace question. A drop
+  // never switches away from the conversation on screen.
+  const captureView = usePackets((s) => !!s.view)
+  const imagesTo = conversation === 'capture' && captureView ? 'capture' : conversation === 'device' || (conversation === 'capture' && tab && session) ? 'device' : 'workspace'
   // Aira's state follows the conversation on screen (G2): the device thread, the workspace chat, or a capture being read.
   const deviceAira = useAiraState(tab?.tabId)
   const workspaceAira = useWorkspaceAiraState()
@@ -142,7 +144,8 @@ export function AiPanel(): React.JSX.Element {
       e.preventDefault()
       const all = [...e.dataTransfer.files]
       const images = all.filter(isImageFile)
-      if (images.length && imagesTo === 'device' && tab) {
+      if (images.length && imagesTo === 'capture') void attachImages(CAPTURE_DRAFT, images)
+      else if (images.length && imagesTo === 'device' && tab) {
         // Back to the device conversation (from a capture), where the composer shows the chips.
         usePackets.setState({ chat: false })
         selectDeviceChat()

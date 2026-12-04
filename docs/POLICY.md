@@ -36,7 +36,7 @@ If the file cannot be read, is not valid JSON or text, has an unknown key (a typ
 
 Fix the file and restart Netaira.
 
-**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later.
+**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later; `personas` needs 1.8.2 or later.
 
 ## Keys
 
@@ -52,6 +52,7 @@ All keys except `version` are optional. Anything not set stays the user's choice
 | `allowedProviders` | array of `"anthropic"`, `"openai"`, `"gemini"`, `"ollama"`, `"chatgpt"`, `"copilot"` | Only these providers can be connected, tested or used. `[]` allows none: the assistant panel says it is off by policy, and fleet investigations cannot start. Account clients also require a policy that permits client-side prompt logging in place of an exact wire log. |
 | `allowedOllamaEndpoints` | array of URLs (1–50) | Ollama may only be used at these servers (compared by scheme, host and port), e.g. your own GPU box. |
 | `assistantImages` | boolean | `false`: images (screenshots, diagrams, photos) can't be attached to assistant questions. The **Attach image** control is hidden, a pasted or dropped image is not attached and the composer says why, and main refuses a request that carries one. Text inside an image can't be masked, so a team that relies on masking should set this. `true` or absent: users may attach images. |
+| `personas` | `"builtin"` or `"any"` | `"builtin"`: only the built-in personas, as shipped. Personas of your own, edited built-ins and imported persona files are ignored (they stay stored, unused), the controls that make them are hidden, Settings says the persona list is managed by the policy, and main refuses a persona import. `"any"` or absent: users may make their own. Personas only change tone, name and focus, never what the assistant may do. |
 | `assistantLocalOnly` | boolean | `true`: the assistant may only use a model on the user's own machine, which means Ollama at a loopback address (`localhost`, `127.0.0.0/8`, `::1`). Main refuses every cloud provider, account client and remote Ollama server, including a GPU box on your network. The user's "Keep the assistant on this machine" setting is locked on, and the status bar shows **Local only**. See [Local only](#local-only). |
 | `fleet.maxConcurrency` | integer 1–8 | Upper limit for devices a fleet investigation works on at once. |
 | `fleet.maxTokenBudget` | integer 20,000–4,000,000 | Upper limit for a fleet run's token budget. |

@@ -74,6 +74,7 @@ Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes),
 
 - The command must be read-only; anything else is refused before Netaira connects.
 - The watch runs on a second connection to the same device, with the session's saved password or key, so your terminal stays quiet. If the session has no saved credential, choose **Watch in this tab**: the command then runs in your terminal and you see each read there.
+- **Stop when the output changes** ends the watch at the first read that differs from the one before, so you can wait for something to happen: an interface coming up, a neighbor reaching Full, a route appearing. The change stays on screen and in **Changes**.
 - One watch per tab. It stops after an hour, when you choose **Stop**, when the tab closes, or when the window closes. A refused command or a lost connection stops it too.
 
 ## Notes

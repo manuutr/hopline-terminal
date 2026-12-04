@@ -82,7 +82,7 @@ export class WatchService {
       }
     }
     const id = randomUUID()
-    const info: WatchInfo = { id, tabId: req.tabId, command: plan.analysis.commands[0] ?? req.command, intervalSec: req.intervalSec, background, startedAt: this.now(), runs: 0 }
+    const info: WatchInfo = { id, tabId: req.tabId, command: plan.analysis.commands[0] ?? req.command, intervalSec: req.intervalSec, background, startedAt: this.now(), runs: 0, ...(req.untilChange ? { untilChange: true } : {}) }
     const w: Watch = { info, owner, runTab, background, abort, startedAt: info.startedAt }
     this.watches.set(id, w)
     void this.tick(w)
@@ -160,6 +160,7 @@ export class WatchService {
         changedCount: ops.length,
         addedLines: addedLines.slice(0, MAX_CHANGED_LINES)
       })
+      if (w.info.untilChange && ops.length) return this.end(w, 'the output changed')
     }
     if (w.info.runs >= MAX_RUNS || at - w.startedAt >= WATCH_MAX_MS) return this.end(w, 'the watch reached its limit (one hour); start it again to continue')
     w.timer = (this.d.setTimer ?? setTimeout)(() => void this.tick(w), w.info.intervalSec * 1000)

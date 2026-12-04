@@ -127,7 +127,7 @@ Uploads, new folders, renames and deletes are refused while [read-only mode](saf
 
 ## TFTP server
 
-Many devices load an image or a config only over TFTP. Netaira can serve a folder over TFTP for a few minutes, so you don't need a separate server. Open the command palette and choose **Start TFTP server…**. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
+Many devices load an image or a config only over TFTP. Netaira can serve a folder over TFTP for a few minutes, so you don't need a separate server. Choose **File > TFTP server…**, or **Start TFTP server…** in the command palette. While it runs, the status bar shows `TFTP 10.20.0.5:69 · 12:41`; click it to see transfers, extend or stop.
 
 1. **Address.** One of this computer's IPv4 addresses. When the active tab is a direct SSH, Telnet or raw TCP connection, the address your computer uses to reach that device is preselected.
 2. **Port.** 69 by default.
@@ -146,7 +146,7 @@ Every start, stop, extension, transfer (with its SHA-256) and refused request is
 
 ### Port 69 on Linux, macOS and Windows
 
-- **Linux** lets only privileged programs listen on ports below 1024. Netaira never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once, in one of these ways:
+- **Linux** lets only privileged programs listen on ports below 1024. Netaira never asks for root. Use a port above 1023 for devices that accept one (AOS-CX: `copy tftp://10.20.0.5:6969/<file> …`), or make port 69 usable once. When Linux refuses the port, the dialog offers **Use port 6969** and the `sysctl` command below with **Copy**. The ways to make port 69 usable:
   - Let every program use low ports. This is simple, but any program can then listen on ports 69–1023: `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69`. Add `net.ipv4.ip_unprivileged_port_start=69` to a file in `/etc/sysctl.d/` to keep it.
   - Redirect port 69 to a high port, for example 6969, on the server's address only, and start Netaira's server on 6969: `sudo nft add table ip netaira; sudo nft add chain ip netaira pre '{ type nat hook prerouting priority -100; }'; sudo nft add rule ip netaira pre ip daddr 10.20.0.5 udp dport 69 redirect to :6969`.
   - If a firewall is on, allow the device in. With ufw: `sudo ufw allow from 10.20.0.9 to any port 69 proto udp`. With firewalld: `sudo firewall-cmd --add-rich-rule='rule family=ipv4 source address=10.20.0.9 port port=69 protocol=udp accept'`.

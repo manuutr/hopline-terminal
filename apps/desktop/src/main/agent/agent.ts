@@ -36,7 +36,7 @@ export interface AgentDeps {
   provider: () => Promise<LlmProvider>
   emit: (e: AgentEvent) => void
   /** The team policy's locks (docs/POLICY.md); none: no policy. `assistantImagesDisabled` refuses images. */
-  locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'>
+  locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'> & Partial<Pick<PolicyLocks, 'builtinPersonasOnly'>>
   /** G3: read each changed interface stanza's running config before a proposal card (a guarded, audited read). Off unless the app turns it on. */
   stanzaReads?: boolean
 }
@@ -260,7 +260,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get())
+        return withPersona(systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

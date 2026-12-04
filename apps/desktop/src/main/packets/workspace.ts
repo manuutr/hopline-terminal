@@ -11,6 +11,10 @@ import { writePrivateFile } from '../private-file'
 import type { GuardedRunner } from '../productivity/runner'
 import { pageOf, type Trace } from './analysis'
 import { askPackets } from './assistant'
+import { IMAGES_POLICY_OFF, noVisionMessage } from '@shared/images'
+import type { PolicyLocks } from '@shared/policy'
+import { checkImages } from '../llm/images'
+import { providerName } from '@shared/providers'
 import { collectDevice, prepareDevice, type Prepared } from './device'
 import { decode } from './decode'
 
@@ -28,6 +32,8 @@ interface Deps {
   sessions(): Session[]
   /** The active persona's prompt block (main/agent/persona.ts), appended after the fixed rules. */
   persona?(): string
+  /** The team policy (docs/POLICY.md): `assistantImagesDisabled` refuses images, as in the other chats. */
+  locks?(): Pick<PolicyLocks, 'assistantImagesDisabled'>
 }
 
 async function readTrace(path: string) {
@@ -155,12 +161,19 @@ export class PacketWorkspace {
     })
   }
 
-  ask({ id, question, page, frame }: Parameters<PacketsApi['ask']>[0]) {
+  ask({ id, question, page, frame, images: attached }: Parameters<PacketsApi['ask']>[0]) {
+    // Images are checked before anything else, as in the device and workspace chats: the team
+    // policy, then every image's bytes. Only this question carries them (history is text).
+    if (attached?.length && this.d.locks?.().assistantImagesDisabled) return Promise.reject(new Error(IMAGES_POLICY_OFF))
+    let images: ReturnType<typeof checkImages>
+    try { images = checkImages(attached) } catch (e) { return Promise.reject(e) }
     return this.task(async (signal) => {
       const trace = id ? this.current(id) : undefined
       const provider = await this.d.provider()
       signal.throwIfAborted()
-      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [], this.d.progress, this.d.persona?.() ?? '')
+      // A model that can't read images gets none: refused before anything is sent.
+      if (images.length && provider.capabilities?.vision !== true) throw new Error(noVisionMessage(provider.selection?.model || providerName(provider.id)))
+      const answer = await askPackets(provider, this.d.sessions(), question, trace, page ?? 0, frame, signal, trace ? this.history : [], this.d.progress, this.d.persona?.() ?? '', images)
       signal.throwIfAborted()
       if (trace) this.history = [...this.history, { question, answer: answer.slice(0, 4000) }].slice(-6)
       return answer

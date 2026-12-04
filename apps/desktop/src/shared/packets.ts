@@ -1,3 +1,4 @@
+import type { AgentImage } from './images'
 export const CAPTURE_BYTES = 64 * 1024 * 1024
 export const PAGE_SIZE = 100
 
@@ -74,7 +75,8 @@ export interface PacketsApi {
   open(source: CaptureSource): Promise<PacketView | null>
   view(req: { id: string; filter: string; page: number }): Promise<PacketView>
   details(req: { id: string; frame: number }): Promise<string>
-  ask(req: { id?: string; page?: number; frame?: number; question: string }): Promise<string>
+  /** `images`: pasted or attached screenshots (a Wireshark window, an error), as in the device chat. */
+  ask(req: { id?: string; page?: number; frame?: number; question: string; images?: AgentImage[] }): Promise<string>
   save(id: string): Promise<boolean>
   finish(): Promise<void>
   cancel(): Promise<void>

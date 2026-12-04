@@ -71,7 +71,9 @@ const CREDENTIAL_OR_MENU =
   /(?:^|[\s(])(?:user ?name|login|password|passwd|passphrase|passcode|pin|token|otp|response|verification code|code|secret|selection|select|choice|option|menu|continue|press any key|any key|enter|answer|y\/n|yes\/no)\s*[>#$%:?\]]\s*$/i
 
 /** A Unix shell rather than a device CLI (`bash-4.3#`, `sh-4.2$`, `[admin@sw1 ~]$`, `root@sw1:~#`). */
-const UNIX_SHELL = /^(?:(?:ba|z|k|c|tc|da|a)?sh(?:-\d[\d.]*)?[#$]|\[[^\]]*@[^\]]*\]\s?[#$]|\S+@\S+:[~/]\S*\s?[#$])\s*$/i
+const UNIX_SHELL = /^(?:(?:ba|z|k|c|tc|da|a)?sh(?:-\d[\d.]*)?[#$]|\[[^\]]*@[^\]]*\]\s?[#$]|\S+@\S+:[~/]\S*\s?[#$])(?:\s|$)/i
+/** IOS `tclsh`: the prompt reads like configuration mode, but what is typed there is Tcl. */
+const TCL_SHELL = /^\S+\(tcl\)#/i
 
 /**
  * Classify the last line of the terminal as a prompt. With `auto`, every platform's prompt grammar
@@ -82,7 +84,8 @@ export function promptState(tail: string, platform: AnyPlatform): PromptState {
   const text = cleanTerminalText(tail)
   const last = text.split('\n').at(-1) ?? ''
   const none: PromptState = { mode: 'unknown', prompt: '', pending: last, hostname: '', detected: null }
-  if (NOT_A_PROMPT.test(last) || CREDENTIAL_OR_MENU.test(last) || UNIX_SHELL.test(last.trim())) return none
+  // A shell is never a device prompt, with or without a command typed after it: fail closed.
+  if (NOT_A_PROMPT.test(last) || CREDENTIAL_OR_MENU.test(last) || UNIX_SHELL.test(last.trimStart()) || TCL_SHELL.test(last.trimStart())) return none
   const tryOne = (p: PlatformId): PromptState | null => {
     const d = detectMode(p, text)
     return d ? { mode: toMode(d), prompt: d.prompt, pending: d.pending, hostname: d.hostname, platform: p, detected: d } : null
@@ -94,6 +97,24 @@ export function promptState(tail: string, platform: AnyPlatform): PromptState {
     if (s && !s.pending.trim()) return s
   }
   return none
+}
+
+/**
+ * A prompt with a command typed after it, for the run timer only (lib/blocks.ts): with `auto`, the
+ * first platform whose grammar reads the line, pending text allowed. Nothing that acts on a device
+ * uses this; promptState stays strict for an unidentified session.
+ */
+export function enteredPrompt(tail: string, platform: AnyPlatform): PromptState {
+  const strict = promptState(tail, platform)
+  if (strict.mode !== 'unknown' || platform !== 'auto') return strict
+  const text = cleanTerminalText(tail)
+  const last = text.split('\n').at(-1) ?? ''
+  if (NOT_A_PROMPT.test(last) || CREDENTIAL_OR_MENU.test(last) || UNIX_SHELL.test(last.trimStart()) || TCL_SHELL.test(last.trimStart())) return strict
+  for (const p of PLATFORM_IDS) {
+    const d = detectMode(p, text)
+    if (d && d.pending.trim()) return { mode: toMode(d), prompt: d.prompt, pending: d.pending, hostname: d.hostname, platform: p, detected: d }
+  }
+  return strict
 }
 
 /** Every pager prompt the platform (or, for `auto`, any platform) prints. */

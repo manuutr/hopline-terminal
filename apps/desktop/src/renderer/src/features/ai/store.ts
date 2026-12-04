@@ -51,7 +51,9 @@ export interface PersonaStamp {
 }
 export function personaStamp(): PersonaStamp {
   const s = useUi.getState().settings
-  const p = activePersona({ assistantPersonas: s?.assistantPersonas, assistantPersonaId: s?.assistantPersonaId })
+  // Under the team policy's `personas: "builtin"` stored personas are ignored, as in main.
+  const only = useTrust.getState().policy.locks.builtinPersonasOnly
+  const p = activePersona({ assistantPersonas: only ? [] : s?.assistantPersonas, assistantPersonaId: s?.assistantPersonaId })
   return { name: p.name, avatar: p.avatar }
 }
 

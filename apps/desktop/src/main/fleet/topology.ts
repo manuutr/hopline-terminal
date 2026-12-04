@@ -196,6 +196,8 @@ const port = (s: string): string | undefined => {
 const firstCol = (headers: string[], names: string[]) => names.map((n) => headers.indexOf(n)).find((i) => i >= 0) ?? -1
 /** A port ID that is only a MAC address (access points and hosts often send one): `70:3a:0e:cd:41:fe`, `f55f-c2c5-e180`. */
 const MAC_ID = /^(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}$|^[0-9a-f]{4}([.-])[0-9a-f]{4}\1[0-9a-f]{4}$/i
+/** A port ID that is only a local index (`0`, `24`: Linux hosts and some APs send one). */
+const INDEX_ID = /^\d{1,4}$/
 
 /**
  * Links in one command's (redacted) output: the bundled template gives the ports and the platform;
@@ -210,7 +212,7 @@ export function parseLinks(platform: SessionPlatform, command: string, text: str
   const iIp = firstCol(p.headers, ['MGMT_ADDRESS', 'MANAGEMENT_IP'])
   const iLocal = firstCol(p.headers, ['LOCAL_INTERFACE'])
   const iRemote = firstCol(p.headers, ['NEIGHBOR_PORT_ID', 'NEIGHBOR_INTERFACE'])
-  // The port description, shown instead of a MAC port ID (`eth0` says more than the AP's MAC).
+  // The port description, shown instead of a MAC or index port ID (`eth0` says more than the AP's MAC or `0`).
   const iRemoteDesc = iRemote === p.headers.indexOf('NEIGHBOR_PORT_ID') ? p.headers.indexOf('NEIGHBOR_INTERFACE') : -1
   const iPlatform = firstCol(p.headers, ['PLATFORM'])
   const out: LinkEntry[] = []
@@ -220,7 +222,7 @@ export function parseLinks(platform: SessionPlatform, command: string, text: str
     const ip = iIp >= 0 ? validIp(cell(r[iIp])) : undefined
     const localPort = iLocal >= 0 ? port(cell(r[iLocal])) : undefined
     const id = iRemote >= 0 ? cell(r[iRemote]).trim() : ''
-    const desc = MAC_ID.test(id) && iRemoteDesc >= 0 ? port(cell(r[iRemoteDesc])) : undefined
+    const desc = (MAC_ID.test(id) || INDEX_ID.test(id)) && iRemoteDesc >= 0 ? port(cell(r[iRemoteDesc])) : undefined
     const remotePort = desc ?? (id ? port(id) : undefined)
     const plat = iPlatform >= 0 ? cleanShown(cell(r[iPlatform])).replace(/^cisco\s+/i, '').slice(0, 40) : ''
     out.push({ name: normaliseName(raw), shown: cleanShown(raw), ...(ip ? { ip } : {}), ...(localPort ? { localPort } : {}), ...(remotePort ? { remotePort } : {}), ...(plat ? { platform: plat } : {}) })

@@ -185,7 +185,8 @@ export function listenWatches(): void {
     const info = { ...w.info, runs: e.run ?? w.info.runs }
     setFor('watches', e.tabId, { ...w, info, reads: [...w.reads, e].slice(-MAX_READS) })
     if (e.changedCount) {
-      announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed`)
+      // With untilChange main ends the watch itself ("the output changed"), reload or not.
+      announce(`${w.info.command}: ${e.changedCount} line${e.changedCount === 1 ? '' : 's'} changed${w.info.untilChange ? '. Watch stopped' : ''}`)
       onWatchChange?.(e.tabId)
     }
   })
@@ -194,10 +195,10 @@ export function listenWatches(): void {
   }, () => undefined)
 }
 
-export function startWatch(tabId: string, command: string, intervalSec: number, inTab = false): Promise<void> {
+export function startWatch(tabId: string, command: string, intervalSec: number, inTab = false, untilChange = false): Promise<void> {
   listenWatches()
   return task(tabId, 'Starting the watch…', async () => {
-    const info = await window.netaira.watch.start({ tabId, command, intervalSec, ...(inTab ? { inTab } : {}) })
+    const info = await window.netaira.watch.start({ tabId, command, intervalSec, ...(inTab ? { inTab } : {}), ...(untilChange ? { untilChange } : {}) })
     setFor('watches', tabId, { info, reads: [] })
   }).then(() => undefined)
 }

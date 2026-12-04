@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { open, writeFile } from 'node:fs/promises'
 import { toRulesFile } from '@shared/highlight-rules'
 import { parseThemeFile, themeFileLimit } from '@shared/theme-file'
+import { PERSONAS_POLICY_BUILTIN } from '@shared/persona'
 import { parsePersonaFile, PERSONA_FILE_MAX_BYTES } from '../agent/persona'
 import type { SimulatorLab } from '../lab'
 import { CustomThemeSchema, CustomThemes, ExportRuleSets, HighlightRuleSets, LayoutStoreSchema, NewMenuSchema, Onboarding, OverrideStoreSchema, parseRulesFile, RULES_FILE_MAX_BYTES, type UxStore } from '../ux'
@@ -40,7 +41,7 @@ async function readCapped(path: string, limit: number, tooLarge: string): Promis
 }
 
 /** Onboarding, per-host overrides, custom themes, saved layouts and the bundled lab. Exported for the IPC contract test. */
-export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'info'> | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean } = {}): Record<string, Handler> {
+export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'info'> | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean; builtinPersonasOnly?: () => boolean } = {}): Record<string, Handler> {
   // "Reopen last layout on launch" is answered once per app run: the first window gets it, a
   // window opened later (or a reload) starts empty.
   let launchAnswered = false
@@ -91,6 +92,7 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
     }),
     /** Persona templates › From a file: main's picker, then the settings schema with a fresh id. Nothing is stored. */
     'ux:persona:import': h(none, async () => {
+      if (opts.builtinPersonasOnly?.()) throw new Error(PERSONAS_POLICY_BUILTIN)
       const path = await pickers.openPersona?.()
       if (!path) return null
       const bytes = await readCapped(path, PERSONA_FILE_MAX_BYTES, 'That file is too large for a persona')
@@ -103,6 +105,6 @@ export function uxHandlers(store: UxStore, lab: Pick<SimulatorLab, 'start' | 'in
   }
 }
 
-export function registerUxIpc(store: UxStore, lab: SimulatorLab | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean } = {}): void {
+export function registerUxIpc(store: UxStore, lab: SimulatorLab | undefined, pickers: UxPickers, opts: { reopenLastLayout?: () => boolean; builtinPersonasOnly?: () => boolean } = {}): void {
   registerAll(uxHandlers(store, lab, pickers, opts))
 }

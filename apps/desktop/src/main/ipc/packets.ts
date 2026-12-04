@@ -2,6 +2,8 @@ import { z } from 'zod'
 import type { WebContents } from 'electron'
 import { handler as h } from '.'
 import { droppedPath } from './files'
+import { AgentImage } from './schemas'
+import { IMAGE_LIMITS } from '@shared/images'
 import type { PacketWorkspace } from '../packets/workspace'
 
 const id = z.uuid()
@@ -30,7 +32,7 @@ export function packetsHandlers(workspace: (wc: WebContents) => PacketWorkspace)
     'packets:open': h(source, (req, e) => workspace(e.sender).open(req)),
     'packets:view': h(z.strictObject({ id, filter, page }), (req, e) => workspace(e.sender).view(req)),
     'packets:details': h(z.strictObject({ id, frame }), (req, e) => workspace(e.sender).details(req)),
-    'packets:ask': h(z.strictObject({ id: id.optional(), question: z.string().trim().min(1).max(2000), page: page.optional(), frame: frame.optional() }), (req, e) => workspace(e.sender).ask(req)),
+    'packets:ask': h(z.strictObject({ id: id.optional(), question: z.string().trim().min(1).max(2000), page: page.optional(), frame: frame.optional(), images: z.array(AgentImage).min(1).max(IMAGE_LIMITS.perMessage).optional() }), (req, e) => workspace(e.sender).ask(req)),
     'packets:save': h(id, (id, e) => workspace(e.sender).save(id)),
     'packets:finish': h(z.undefined(), (_, e) => workspace(e.sender).finish()),
     'packets:cancel': h(z.undefined(), (_, e) => workspace(e.sender).cancel()),

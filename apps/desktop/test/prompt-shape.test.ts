@@ -20,6 +20,16 @@ describe('auto-detect only probes at a device prompt (review M4)', () => {
     expect(idle(line)).toBe(false)
   })
 
+  // Nor with a command typed after it, on the session's own platform (NX-OS `run bash`, IOS `tclsh`).
+  it.each([['bash-4.4# ls -l', 'nxos'], ['bash-4.4#', 'nxos'], ['[admin@sw1 ~]$ show version', 'eos'], ['R1(tcl)#', 'ios'], ['R1(tcl)#puts hello', 'ios']] as const)('not a device prompt: %s on %s', (line, platform) => {
+    expect(promptState(line, platform).mode).toBe('unknown')
+  })
+  it('a device prompt with a command still is one', () => {
+    expect(promptState('switch# show version', 'nxos').mode).toBe('exec')
+    expect(promptState('R1(config-if)#shutdown', 'ios').mode).toBe('config')
+    expect(promptState('bash-sw1# show version', 'nxos').mode).toBe('exec')
+  })
+
   // Hostnames that merely contain one of the words are still prompts, on a known platform and on auto.
   it.each([
     ['spine1#', 'iosxe'],

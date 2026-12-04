@@ -219,12 +219,13 @@ export class Proposals implements ChangeProposer {
     const rawLines = Array.isArray(raw.commands) ? raw.commands.filter((c): c is string => typeof c === 'string').map((c) => c.trim()).filter(Boolean) : []
     const stepId = randomUUID()
 
-    const refuse = (decision: 'blocked' | 'refused', reason: string, kind = 'config', shown: string[] = rawLines) => {
+    // `next` is for the model only (the tool result), not the audit or the step the user sees.
+    const refuse = (decision: 'blocked' | 'refused', reason: string, kind = 'config', shown: string[] = rawLines, next = '') => {
       for (const c of shown.length ? shown : ['(empty proposal)'])
         this.d.audit.append({ ...base, command: c, kind, decision, reason, approver: null, durationMs: null, bytes: null, redactions: null })
       const label = shown.join(' ⏎ ').slice(0, 200)
       this.ev({ type: 'step', runId, stepId, command: label || '(empty proposal)', status: decision, kind: 'config', reason })
-      return { text: `${decision.toUpperCase()}: ${reason}`, isError: true }
+      return { text: `${decision.toUpperCase()}: ${reason}${next ? `. ${next}` : ''}`, isError: true }
     }
 
     const parsed = (opts.suggested ? SuggestedInput : ProposalInput).safeParse(input)
@@ -321,7 +322,9 @@ export class Proposals implements ChangeProposer {
     }
 
     if (this.d.settings.get().aiReadOnly) {
-      return refuse('refused', 'the assistant is in read-only mode. The user can allow change proposals from the status bar or command palette', checked.disruptive.length ? 'disruptive' : 'config')
+      return refuse('refused', 'the assistant is in read-only mode. The user can allow change proposals from the status bar or command palette', checked.disruptive.length ? 'disruptive' : 'config', rawLines,
+        // Live eval (docs/EVALS.md): after this refusal answers tended to be only about the refusal.
+        'Nothing was applied. Your answer still leads with the finding and the evidence: quote the lines that show it exactly as the device printed them, in inline backticks. Then give these lines, the rollback and the verify commands for the user to apply by hand')
     }
     // Disruptive lines: the user must type the device hostname to approve (checked here and again
     // by the session host against the prompt it sees).

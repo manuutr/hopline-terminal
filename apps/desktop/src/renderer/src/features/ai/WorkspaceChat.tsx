@@ -1,6 +1,7 @@
 import { WORKSPACE_QUESTION_MAX, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
 import { ArrowUp, ArrowUpRight, BookOpen, CircleStop, ListChecks, MessageSquare, Network, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { Button, cn } from '../../design'
 import { AI_INSET, composerField, suggestionChip } from './look'
 import { folderPath } from '../../lib/connect'
@@ -15,7 +16,7 @@ import { staggerIn } from './motion'
 import { AiraGreeting } from './AiraGreeting'
 import { WORKSPACE_DRAFT } from './drafts'
 import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from './ImageAttachments'
-import { askWorkspace, cancelHandoff, confirmHandoff, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
+import { askWorkspace, cancelHandoff, confirmHandoff, editWorkspaceQuestion, openRecommendedDevice, pendingCheck, stopWorkspaceQuestion, useWorkspaceChat, recommendedTab, type WorkspaceTurn } from './workspace-chat'
 
 function RecommendedDevice({ turn, device }: { turn: WorkspaceTurn; device: WorkspaceDeviceSuggestion }) {
   const session = useUi((s) => s.sessions.find((item) => item.id === device.sessionId))
@@ -71,6 +72,8 @@ export function WorkspaceChat() {
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   const settings = useUi((s) => s.settings)
   const sessions = useUi((s) => s.sessions)
+  // Quotes in an answer link to whichever open terminal printed them (lib/cite).
+  const tabIds = useUi(useShallow((s) => s.tabs.map((t) => t.tabId)))
   const aiOpen = useUi((s) => s.aiOpen)
   const persona = usePersonas().active
   const [modelSetup, setModelSetup] = useState(false)
@@ -119,10 +122,10 @@ export function WorkspaceChat() {
         {turn.reply && <div className="space-y-2 pt-1 animate-evidence-in">
           {/* The header names the persona; a reply names it only when another persona gave it. */}
           {turn.persona && turn.persona.name !== persona.name && <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{turn.persona.name}</div>}
-          <Markdown text={turn.reply.text} />
+          <Markdown text={turn.reply.text} citeIn={tabIds} />
           {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
-        {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => startWith(turn.question)}>Edit question</button></p>}
+        {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => { editWorkspaceQuestion(turn); focusInput() }}>Edit question</button></p>}
         {turn.id === pendingId && (waitingForModel
           ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
           : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}

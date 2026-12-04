@@ -382,6 +382,8 @@ export interface WatchStart {
   intervalSec: number
   /** Run in the open tab instead of a background connection (its output then shows in the terminal). */
   inTab?: boolean
+  /** Stop at the first read whose output differs from the one before (main ends it, not the window). */
+  untilChange?: boolean
 }
 
 export interface WatchInfo {
@@ -393,6 +395,7 @@ export interface WatchInfo {
   background: boolean
   startedAt: number
   runs: number
+  untilChange?: boolean
 }
 
 /** One read of a watch, or its end (`done`). */

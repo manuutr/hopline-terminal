@@ -29,7 +29,8 @@ import {
   type PersonaCapability,
   type PersonaCategory,
   type PersonaTemplate,
-  type TemplateUse
+  type TemplateUse,
+  PERSONAS_POLICY_BUILTIN
 } from '@shared/persona'
 import { Badge, Button, cn, Dialog, Kbd } from '../../design'
 import { isMac } from '../../lib/keys'
@@ -69,6 +70,7 @@ export function PersonaGallery(): React.JSX.Element {
   const open = usePersonaGallery((s) => s.open)
   const seq = usePersonaGallery((s) => s.seq)
   const picking = usePersonaGallery((s) => !!s.pick)
+  const builtinOnly = !!useLocks().builtinPersonasOnly
   const search = useRef<HTMLInputElement>(null)
   return (
     <Dialog
@@ -86,10 +88,11 @@ export function PersonaGallery(): React.JSX.Element {
       }}
       actions={
         <>
-          <Button size="sm" variant="ghost" data-testid="persona-gallery-file" onClick={() => void importPersonaFile()}>
+          {/* The team policy's `personas: "builtin"`: built-ins can be switched to; nothing new is made. */}
+          {!builtinOnly && <Button size="sm" variant="ghost" data-testid="persona-gallery-file" onClick={() => void importPersonaFile()}>
             <FileUp /> From a file
-          </Button>
-          {!picking && (
+          </Button>}
+          {!picking && !builtinOnly && (
             <Button size="sm" variant="ghost" data-testid="persona-gallery-blank" onClick={blankPersona}>
               <Plus /> Blank persona
             </Button>
@@ -361,6 +364,7 @@ function useCapabilityStatus(): (c: PersonaCapability) => { label: string; tone:
 
 function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; picking: boolean }): React.JSX.Element {
   const status = useCapabilityStatus()
+  const locks = useLocks()
   const deviceStatus = status('show')
   const label = picking ? 'Use this template' : use.kind === 'create' ? 'Use template…' : use.kind === 'switch' ? 'Switch to it' : 'Active now'
   return (
@@ -383,7 +387,7 @@ function Detail({ t, use, picking }: { t: PersonaTemplate; use: TemplateUse; pic
         )}
       </div>
       <div className="space-y-1.5">
-        <Button variant="primary" size="lg" className="w-full" data-testid="persona-gallery-use" disabled={!picking && use.kind === 'active'} onClick={() => applyTemplate(t)}>
+        <Button variant="primary" size="lg" className="w-full" data-testid="persona-gallery-use" disabled={(!picking && use.kind === 'active') || (locks.builtinPersonasOnly && use.kind === 'create')} disabledReason={locks.builtinPersonasOnly && use.kind === 'create' ? PERSONAS_POLICY_BUILTIN : undefined} onClick={() => applyTemplate(t)}>
           {label}
         </Button>
         {/* "Active now" on the button says it already: no line under it for the active persona. */}

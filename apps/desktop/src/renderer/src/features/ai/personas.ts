@@ -12,8 +12,11 @@ import {
   templatePersona,
   templateUse,
   type Persona,
-  type PersonaTemplate
+  type PersonaTemplate,
+  PERSONAS_POLICY_BUILTIN
 } from '@shared/persona'
+import { useLocks, useTrust } from '../trust/store'
+import { toast } from '../../lib/notify'
 
 export { newPersonaId }
 import type { Settings } from '@shared/types'
@@ -35,13 +38,24 @@ export const usePersonaDialog = create<{ open: PersonaDialogState; seq: number; 
   set: (open) => set((s) => ({ open, seq: open ? s.seq + 1 : s.seq }))
 }))
 
-export function usePersonas(): { all: Persona[]; active: Persona; stored: Persona[] } {
-  const settings = useUi((s) => s.settings)
-  return personasOf(settings)
+/** The team policy's `personas: "builtin"` (docs/POLICY.md): only the built-ins, as shipped. */
+export const builtinPersonasOnly = (): boolean => !!useTrust.getState().policy.locks.builtinPersonasOnly
+/** Refuse a custom persona under the policy, saying why. True when refused. */
+function lockedOut(): boolean {
+  if (!builtinPersonasOnly()) return false
+  toast(PERSONAS_POLICY_BUILTIN, { id: 'personas-policy' })
+  return true
 }
 
-export function personasOf(settings: Settings | null): { all: Persona[]; active: Persona; stored: Persona[] } {
-  const stored = settings?.assistantPersonas ?? []
+export function usePersonas(): { all: Persona[]; active: Persona; stored: Persona[] } {
+  const settings = useUi((s) => s.settings)
+  const only = !!useLocks().builtinPersonasOnly
+  return personasOf(settings, only)
+}
+
+/** Stored personas (custom, edited built-ins) are ignored under the policy, as main ignores them. */
+export function personasOf(settings: Settings | null, only = builtinPersonasOnly()): { all: Persona[]; active: Persona; stored: Persona[] } {
+  const stored = only ? [] : settings?.assistantPersonas ?? []
   return { all: resolvePersonas(stored), active: activePersona({ assistantPersonas: stored, assistantPersonaId: settings?.assistantPersonaId }), stored }
 }
 
@@ -59,6 +73,7 @@ const stored = (): Persona[] => useUi.getState().settings?.assistantPersonas ?? 
 
 /** Create or update a persona. A built-in saved back to its shipped text is no longer stored. */
 export async function savePersona(p: Persona, use = false): Promise<boolean> {
+  if (lockedOut()) return false
   const list = stored()
   const shipped = builtinPersona(p.id)
   const same = shipped && shipped.name === p.name && shipped.about === p.about && shipped.avatar === p.avatar
@@ -85,6 +100,7 @@ export const resetPersona = (id: string): Promise<boolean> => save({ assistantPe
 
 /** A copy under a new id, opened in the dialog so it can be renamed. A copy is not "from" the template. */
 export function duplicatePersona(p: Persona): void {
+  if (lockedOut()) return
   const name = `${p.name} copy`.slice(0, PERSONA_LIMITS.name)
   const { templateId: _from, ...rest } = p
   usePersonaDialog.getState().set({ mode: 'new', from: { ...rest, id: newPersonaId(), name } })
@@ -117,11 +133,12 @@ export function applyTemplate(t: PersonaTemplate): void {
   const { all, active } = personasOf(useUi.getState().settings)
   const use = templateUse(t, all, active.id)
   if (use.kind === 'switch') void activatePersona(use.persona.id)
-  else if (use.kind === 'create') usePersonaDialog.getState().set({ mode: 'new', from: personaOfTemplate(t) })
+  else if (use.kind === 'create' && !lockedOut()) usePersonaDialog.getState().set({ mode: 'new', from: personaOfTemplate(t) })
 }
 
 /** "From a file": main picks and checks the file; it opens in New persona (or fills the open form). Nothing is saved yet. */
 export async function importPersonaFile(): Promise<void> {
+  if (lockedOut()) return
   let p: Persona | null
   try {
     p = await window.netaira.ux.importPersona()
@@ -139,6 +156,7 @@ export async function importPersonaFile(): Promise<void> {
 
 /** "Blank persona": New persona, empty. */
 export function blankPersona(): void {
+  if (lockedOut()) return
   usePersonaGallery.getState().close()
   usePersonaDialog.getState().set({ mode: 'new' })
 }

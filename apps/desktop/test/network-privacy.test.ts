@@ -100,6 +100,59 @@ describe('network labels and device evidence', () => {
     expect(out).toContain('not-a-vlan-name')
   })
 
+  it('masks a VLAN name of several words whole, in tables, quoted set lines and the Junos vlans block', () => {
+    const p = new NetworkPrivacy()
+    const sample = [
+      'VLAN Name                             Status    Ports',
+      '---- -------------------------------- --------- -------------------------------',
+      '10   Guest WiFi Lobby                 active    Fa0/1',
+      '20   Voice                            active    Fa0/3',
+      '',
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic Cameras        100',
+      '',
+      'set vlans "Front Desk" vlan-id 60',
+      'vlans {',
+      '    Radiology-PACS {',
+      '        vlan-id 70;',
+      '        l3-interface irb.70;',
+      '    }',
+      '    default {',
+      '        vlan-id 1;',
+      '    }',
+      '}',
+      'interfaces {',
+      '    ge-0/0/1 {',
+      '        description uplink;',
+      '    }',
+      '}'
+    ].join('\n')
+    const out = p.protect(sample)
+    expect(out).not.toMatch(/Guest WiFi|WiFi Lobby|Clinic Cameras|Cameras|Front Desk|Radiology-PACS/)
+    expect(out).toMatch(/^10\s+label-[\w-]+\s+active\s+Fa0\/1$/m)
+    expect(out).toMatch(/^20\s+Voice\s+active/m)
+    expect(out).toContain('vlan-id 70;')
+    expect(out).toContain('irb.70')
+    // Stock names and non-VLAN blocks stay.
+    expect(out).toMatch(/^ {4}default \{$/m)
+    expect(out).toContain('ge-0/0/1 {')
+  })
+
+  it('a multi-word VLAN name also masks its first word; the next command after a Junos table is not a row', () => {
+    const p = new NetworkPrivacy()
+    const out = p.protect([
+      'user@sw1> show vlans',
+      'Routing instance        VLAN name             Tag          Interfaces',
+      'default-switch          Clinic Cameras        100          ge-0/0/1.0*',
+      'user@sw1> show vlans 100',
+      'user@sw1> ping 10.0.0.1 count 5',
+      'Clinic is on floor 2'
+    ].join('\n'))
+    expect(out).not.toMatch(/Clinic|Cameras/)
+    expect(out).toMatch(/> show vlans 100$/m)
+    expect(out).toMatch(/> ping 10\.0\.0\.1 count 5$/m)
+  })
+
   it('masks the Junos LLDP system name column and the IOS "uptime is" host line', () => {
     const p = new NetworkPrivacy()
     const sample = [

@@ -86,7 +86,7 @@ Netaira encrypts the CLI’s saved account files under the vault key. Each sign-
 - **Explain output:** select text in the terminal, right-click › **Explain this output**. Netaira sends whole lines (so a selection that starts after a secret's keyword is still redacted), with terminal escapes removed.
 - **Ask your own question about output.** Choose **Attach command output** below the message box. It captures the command selected with prompt navigation, or the most recent completed command. Review the command name, type your question and choose **Send**. You can remove or replace the attachment before sending.
 - **Ask about a block:** the command block toolbar's **Ask AI about this block**, or the terminal's right-click menu.
-- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. This works in the device and workspace conversations alike. See [Images](#images).
+- **Ask about an image.** Paste a screenshot into the message box, drop image files on the assistant panel, or choose **Attach image** (PNG, JPEG, WebP or GIF; up to 4 per question). Each one shows as a thumbnail you can remove before sending; the question shows the thumbnails in the transcript. This works in the device, workspace and capture conversations alike. See [Images](#images).
 
 ### Images
 
@@ -99,7 +99,7 @@ Use images for what the terminal can't show: a device's web GUI, a topology diag
 - **History.** Images stay in the conversation (the tab's, or the workspace's), so a follow-up can refer to them. The newest 8 are kept; an older one is replaced with "[image removed from history: WxH]". Starting a new conversation clears them.
 - **Budgets** count an image by its size in pixels (one token per 28×28 px patch, so at most 3,136 at the 1,568 px limit), never by its file size.
 - **What left this machine** stores a placeholder for each image (type, size, bytes, SHA-256), never the image.
-- A team policy can turn images off (`assistantImages: false`), in every conversation. Images aren't available in the capture chat yet.
+- A team policy can turn images off (`assistantImages: false`), in every conversation.
 
 With no model connected, `@ai` and Explain open the panel at setup and keep the question; it is sent once a model is connected.
 

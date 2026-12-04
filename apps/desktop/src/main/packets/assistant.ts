@@ -5,9 +5,10 @@ import { chatProgress } from '../llm/chat-progress'
 import { NetworkPrivacy } from '../llm/network-privacy'
 import { safeProvider } from '../llm/safe'
 import type { LlmProvider } from '../llm/types'
+type ImagePart = ReturnType<typeof import('../llm/images').checkImages>[number]
 import { pageOf, type Trace } from './analysis'
 
-export async function askPackets(provider: LlmProvider, sessions: Session[], question: string, trace: Trace | undefined, page: number, selected: number | undefined, signal: AbortSignal, history: { question: string; answer: string }[] = [], progress?: (e: ChatProgress) => void, persona = '') {
+export async function askPackets(provider: LlmProvider, sessions: Session[], question: string, trace: Trace | undefined, page: number, selected: number | undefined, signal: AbortSignal, history: { question: string; answer: string }[] = [], progress?: (e: ChatProgress) => void, persona = '', images: readonly ImagePart[] = []) {
   let prompt = question
   if (trace) {
     const view = pageOf(trace, page)
@@ -38,7 +39,7 @@ export async function askPackets(provider: LlmProvider, sessions: Session[], que
     messages: [...history.flatMap(({ question, answer }) => [
       { role: 'user' as const, parts: [{ type: 'text' as const, text: question }] },
       { role: 'assistant' as const, parts: [{ type: 'text' as const, text: answer }] }
-    ]), { role: 'user', parts: [{ type: 'text', text: prompt }] }], tools: [], signal,
+    ]), { role: 'user', parts: [...images, { type: 'text', text: prompt }] }], tools: [], signal,
     meta: { source: 'packets' }, ...chatProgress(progress)
   })
   const text = result.message.parts.flatMap((p) => p.type === 'text' ? [p.text] : []).join('\n')

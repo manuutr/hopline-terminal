@@ -92,6 +92,8 @@ export const PolicySchema = z
     assistantLocalOnly: z.boolean().optional(),
     /** `false`: images can't be attached to assistant questions (their text can't be masked). */
     assistantImages: z.boolean().optional(),
+    /** `"builtin"`: only the built-in personas, as shipped; custom, edited and imported ones are ignored. */
+    personas: z.enum(['builtin', 'any']).optional(),
     fleet: z
       .object({
         maxConcurrency: z.number().int().min(1).max(8).optional(),
@@ -148,7 +150,8 @@ export function locksOf(p: Policy): PolicyLocks {
     updateChannel: p.updateChannel ?? null,
     crashReportsDisabled: !!p.disableCrashReports,
     crashReportDsn: p.crashReportDsn ?? null,
-    assistantImagesDisabled: p.assistantImages === false
+    assistantImagesDisabled: p.assistantImages === false,
+    builtinPersonasOnly: p.personas === 'builtin'
   }
 }
 
@@ -171,7 +174,8 @@ export const FAIL_CLOSED: PolicyLocks = {
   tftpDisabled: true,
   tftpReceiveDisabled: true,
   // AI is off anyway; set explicitly so no image is accepted if that ever changes.
-  assistantImagesDisabled: true
+  assistantImagesDisabled: true,
+  builtinPersonasOnly: true
 }
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])

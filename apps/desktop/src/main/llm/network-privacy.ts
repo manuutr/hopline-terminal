@@ -26,11 +26,14 @@ const uptimeHost = /^\s*(?!(?:kernel|system|switch|router|controller|chassis)\s)
 // masking "default" would rewrite that word everywhere.
 const vlanHeader = /^\s*(?:VLAN\s+(Name)\s+Status|Routing instance\s+(VLAN name)\s+Tag)\b/i
 // A row: Cisco-style `10  NAME  active …` (a VLAN ID first), Junos `instance  NAME  100` (a tag third).
-const vlanRow = { cisco: /^\s*\d{1,4}\s+(\S+)\s+\S/, junos: /^\s*\S+\s+(\S+)\s+\d{1,4}(?:\s|$)/ }
+const vlanRow = { cisco: /^\s*\d{1,4}\s+(\S+)\s+\S/, junos: /^\s*\S+\s+(\S+)(?:\s+\S+){0,5}?\s+\d{1,4}(?:\s|$)/ }
 // A Junos LLDP row starts with the local interface (ge-0/0/1, xe-0/1/1, et-0/0/24, em0, fxp0).
 const junosLldpRow = /^\s*(?:[a-z]{2,4}-\d+\/\d+\/\d+|[a-z]{2,4}\d+)(?:\.\d+)?\s/
+// A prompt with a command after it (`user@sw1> show vlans 100`, `sw1#ping 10.0.0.1`): the next
+// command, never a table row, though a Junos row's shape would read it as one.
+const promptLine = /^\s*[\w.@:/()-]+[>#$%]/
 const vlanStanza = /^vlan\s+\d[\d,-]*\s*$/i
-const junosVlan = /^\s*set\s+vlans\s+(\S+)/i
+const junosVlan = /^\s*set\s+vlans\s+("[^"]+"|\S+)/i
 const stockVlan = /^(?:default|vlan\d+|(?:fddi|token-ring|fddinet|trnet|trcrf|trbrf)-default|default-switch)$/i
 // A VLAN named after its role in one plain word ("Management", "Voice") says nothing about the
 // customer, and aliasing it would rewrite that word in every line ("Management address").
@@ -135,10 +138,19 @@ export class NetworkPrivacy {
     let neighborLocalColumn: number | undefined
     // Where the name column starts in a VLAN table, or the system name in a Junos LLDP table.
     let vlanColumn: number | undefined
+    // Where the name column ends (the Status or Tag header): a name of several words fills it.
+    let vlanEnd: number | undefined
     let vlanStyle: 'cisco' | 'junos' = 'cisco'
+    // Depth inside a Junos `vlans { NAME { … } }` block (0: not in one); names sit at depth 1.
+    let junosVlansDepth = 0
     let lldpSystemColumn: number | undefined
     let inVlanStanza = false
     for (const line of text.split(/\r?\n/)) {
+      if (junosVlansDepth > 0) {
+        const named = junosVlansDepth === 1 ? /^\s+([^\s{};]+)\s*\{\s*$/.exec(line) : null
+        if (named) this.rememberVlan(named[1]!)
+        junosVlansDepth += (line.match(/\{/g)?.length ?? 0) - (line.match(/\}/g)?.length ?? 0)
+      } else if (/^\s*vlans\s*\{\s*$/.test(line)) junosVlansDepth = 1
       for (const field of line.matchAll(/<(description|port-description|host-name|hostname|system-name)>([^<>]+)<\/\1>/gi)) {
         this.discoverField(field[1]!.replace(/-/g, '_'), field[2]!)
       }
@@ -164,6 +176,8 @@ export class NetworkPrivacy {
       if (vlans) {
         vlanColumn = line.indexOf((vlans[1] ?? vlans[2])!)
         vlanStyle = vlans[1] ? 'cisco' : 'junos'
+        const end = line.slice(vlanColumn).search(vlans[1] ? /\bStatus\b/i : /\bTag\b/i)
+        vlanEnd = end > 0 ? vlanColumn + end : undefined
         fixed = undefined
         continue
       }
@@ -171,8 +185,13 @@ export class NetworkPrivacy {
         if (/^\s*[-=\s]+$/.test(line)) continue
         // A wrapped ports (or Junos interfaces) row starts right of the name column.
         if (line.search(/\S/) > vlanColumn) continue
-        const row = vlanRow[vlanStyle].exec(line)
+        const row = promptLine.test(line) ? null : vlanRow[vlanStyle].exec(line)
         if (row) {
+          // The whole column when the name fits in it ("Guest WiFi"); a longer name pushes the
+          // next column right, and then only its first word is certain.
+          const cell = vlanEnd !== undefined && /\s/.test(line[vlanEnd - 1] ?? '') ? line.slice(vlanColumn, vlanEnd).trim() : ''
+          // The whole name, and its first word on its own (a customer or site name in free text).
+          if (cell && cell.startsWith(row[1]!) && cell !== row[1]) this.rememberVlan(cell)
           this.rememberVlan(row[1]!)
           continue
         }

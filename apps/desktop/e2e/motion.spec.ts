@@ -135,14 +135,18 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
   }
   type Move = { target: string; first: Keyframe; duration: number }
   await page.evaluate(() => {
-    const w = window as unknown as { __dock: Move[] }
+    const w = window as unknown as { __dock: Move[]; __dockAnim?: Animation }
     w.__dock = []
     const animate = Element.prototype.animate
     Element.prototype.animate = function (this: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
       const o = typeof options === 'object' ? options : {}
       const target = o.pseudoElement?.includes('hop-dock') ? o.pseudoElement : o.id === 'hop-panel-live' ? 'live' : null
-      if (target && Array.isArray(keyframes)) w.__dock.push({ target, first: keyframes[0]!, duration: Number(o.duration) })
-      return animate.call(this, keyframes, options)
+      const a = animate.call(this, keyframes, options)
+      if (target && Array.isArray(keyframes)) {
+        w.__dock.push({ target, first: keyframes[0]!, duration: Number(o.duration) })
+        w.__dockAnim = a
+      }
+      return a
     }
   })
   const moves = () => page.evaluate(() => (window as unknown as { __dock: Move[] }).__dock)
@@ -150,11 +154,17 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
   // Open.
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(1)
-  // Close 150 ms in, then reopen 100 ms after that.
-  await page.waitForTimeout(150)
+  // Close 150 ms in, then reopen 100 ms after that. Measured on the animation's own clock: a busy CI
+  // Mac can stall it, and a close before the reveal has moved has nothing to turn back.
+  const ranFor = (ms: number) =>
+    page.evaluate((ms) => new Promise<void>((done) => {
+      const tick = (): void => void (Number((window as unknown as { __dockAnim?: Animation }).__dockAnim?.currentTime ?? 0) >= ms ? done() : requestAnimationFrame(tick))
+      tick()
+    }), ms)
+  await ranFor(150)
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(2)
-  await page.waitForTimeout(100)
+  await ranFor(100)
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(3)
   const [opening, closing, reopening] = await moves()

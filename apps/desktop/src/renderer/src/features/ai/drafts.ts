@@ -12,6 +12,8 @@ interface Draft {
 
 /** The workspace chat's images live here too, under this key (its text is in workspace-chat.ts). Never a tab id. */
 export const WORKSPACE_DRAFT = '@workspace'
+/** The capture chat's images (features/packets/CaptureChat.tsx). Never a tab id. */
+export const CAPTURE_DRAFT = '@capture'
 
 interface DraftState {
   byTab: Record<string, Draft>

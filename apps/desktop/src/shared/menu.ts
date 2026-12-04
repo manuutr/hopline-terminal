@@ -78,6 +78,7 @@ export const MENU: readonly MenuTop[] = [
       cmd('session.export'),
       sep(),
       cmd('terminal.saveOutput'),
+      cmd('tftp.open'),
       sep(),
       cmd('pane.close'),
       cmd('tab.close'),

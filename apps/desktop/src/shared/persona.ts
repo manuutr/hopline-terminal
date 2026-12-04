@@ -391,3 +391,6 @@ export function isEdited(p: Persona): boolean {
   const b = builtinPersona(p.id)
   return !!b && (b.name !== p.name || b.about !== p.about || b.avatar !== p.avatar)
 }
+
+/** Why a custom persona can't be made, imported or used: the team policy's `personas: "builtin"`. */
+export const PERSONAS_POLICY_BUILTIN = 'Your team policy allows only the built-in personas.'

@@ -236,3 +236,42 @@ test('attach and drop appliance captures into chat without a terminal session', 
   await chat.getByRole('button', { name: 'Remove attachment' }).click()
   await expect(chat).toHaveCount(0)
 })
+
+test('capture chat: an image dropped on it goes with the capture question, before the text', async ({ hop }) => {
+  const { page, app, llm } = hop
+  await hop.connect('core-sw1')
+  // A vision model: the fake Anthropic server.
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByLabel('API key').fill('sk-ant-e2e-good-images-key-0000')
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByPlaceholder(/Ask about core-sw1/)).toBeVisible()
+  const file = join(hop.dir, 'dns.pcap')
+  writeFileSync(file, dnsCapture())
+  await stubDialogs(app, { open: file })
+  await page.getByRole('button', { name: 'Attach packet capture' }).click()
+  const chat = page.getByRole('region', { name: 'Capture conversation' })
+  await expect(chat).toContainText('dns.pcap')
+  const question = chat.getByLabel('Question about attached capture')
+  // A drop while the capture conversation is showing stays there.
+  await question.evaluate((el) => {
+    const c = document.createElement('canvas')
+    c.width = 90; c.height = 60
+    const g = c.getContext('2d')!
+    for (let i = 0; i < 400; i++) { g.fillStyle = `hsl(${i * 37 % 360} 70% 50%)`; g.fillRect((i * 13) % 90, (i * 7) % 60, 5, 5) }
+    const b64 = c.toDataURL('image/png').split(',')[1]!
+    const dt = new DataTransfer()
+    dt.items.add(new File([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], 'wireshark.png', { type: 'image/png' }))
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  })
+  await expect(chat.getByTestId('image-chip')).toHaveCount(1)
+  await expect(chat).toBeVisible()
+  await question.fill('what does this Wireshark window show?')
+  await question.press('Enter')
+  await expect(chat.getByTestId('user-images').locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+  await expect(chat.getByTestId('image-chip')).toHaveCount(0)
+  const sent = llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages') && (r.body as { stream?: boolean }).stream)
+  const content = (sent.at(-1)!.body as { messages: { content: { type: string; text?: string }[] }[] }).messages.at(-1)!.content
+  expect(content.map((b) => b.type)).toEqual(['image', 'text'])
+  expect(content[1]!.text).toContain('what does this Wireshark window show?')
+})
