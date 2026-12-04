@@ -107,6 +107,8 @@ function StartForm(): React.JSX.Element {
   const [minutes, setMinutes] = useState<`${TftpMinutes}`>('15')
   const [error, setError] = useState<string | null>(null)
   const [token, setToken] = useState<string | null>(null)
+  // Port below 1024 refused on Linux: the dialog offers the one-time fixes (docs/guide/connections.md).
+  const [lowPortRefused, setLowPortRefused] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     const api = window.netaira.tftp
@@ -132,6 +134,7 @@ function StartForm(): React.JSX.Element {
     if (!chosen) return
     setBusy(true)
     setError(null)
+    setLowPortRefused(false)
     try {
       const r = await window.netaira.tftp.start({ iface: chosen.iface, address: chosen.address, port: portN, allow: allowList, receive: wildcardToken ? false : receive, minutes: Number(minutes) as TftpMinutes, ...(wildcardToken ? { wildcardToken } : {}) })
       if (r.ok) {
@@ -141,6 +144,7 @@ function StartForm(): React.JSX.Element {
       if (r.code === 'cancelled') return
       setError(r.error)
       setToken(r.wildcardToken ?? null)
+      setLowPortRefused(r.code === 'EACCES' && document.documentElement.dataset.os === 'linux' && portN < 1024)
     } catch (e) {
       setError(cleanError(e))
     } finally {
@@ -232,6 +236,7 @@ function StartForm(): React.JSX.Element {
       {error && (
         <div role="alert" className="text-xs text-danger">
           {error}
+          {lowPortRefused && <LinuxLowPort port={portN} useHighPort={() => { setPort('6969'); setError(null); setLowPortRefused(false) }} />}
           {token && (
             <div className="mt-2 flex flex-col items-start gap-2 text-fg-muted">
               <span>macOS only allows port {port} on all network interfaces. Only the allowed addresses are answered. Receiving is turned off.</span>
@@ -338,5 +343,23 @@ export function TftpDialog(): React.JSX.Element {
     <Dialog open={open} onOpenChange={(o) => !o && useTftp.setState({ open: false })} title="TFTP server" description={status.state === 'idle' ? 'Serve a folder to your devices for a few minutes. Only the devices you allow get an answer.' : undefined} className="w-[min(560px,94vw)]">
       {status.state === 'idle' ? <StartForm /> : <RunningView status={status} />}
     </Dialog>
+  )
+}
+
+/** The commands an administrator runs once so Netaira (never root) can use a port below 1024. */
+const lowPortCommand = (port: number) => `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=${port}`
+
+function LinuxLowPort({ port, useHighPort }: { port: number; useHighPort: () => void }) {
+  const command = lowPortCommand(port)
+  return (
+    <div data-testid="tftp-low-port" className="mt-2 flex flex-col items-start gap-2 text-fg-muted">
+      <span>Use a port above 1023 if the device accepts one (AOS-CX: <code className="font-mono">copy tftp://address:6969/file …</code>):</span>
+      <Button type="button" size="sm" onClick={useHighPort}>Use port 6969</Button>
+      <span>Or allow low ports once, in a terminal on this computer (any program can then use ports {port}–1023; the guide lists a narrower redirect):</span>
+      <div className="flex w-full items-center gap-1.5">
+        <code className="min-w-0 flex-1 select-text truncate rounded-sm bg-active px-1.5 py-1 font-mono text-fg" title={command}>{command}</code>
+        <Button type="button" size="sm" aria-label="Copy the sysctl command" onClick={() => void writeClipboard(command).then(() => toast('Copied'), () => toast.error('Could not copy'))}><Copy /> Copy</Button>
+      </div>
+    </div>
   )
 }

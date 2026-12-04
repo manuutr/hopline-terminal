@@ -51,7 +51,7 @@
   - Changing the allowlist or the receive setting while a run is going, and a one-click **Allow** on a dropped source. Today you stop and start again.
   - Adjustable caps (fixed at 256 MB per file and 1 GB per run).
   - The RFC 2349 `timeout` option and RFC 7440 `windowsize` (both ignored), netascii, subfolders.
-  - Fix snippets in the dialog for Linux port 69 (`sysctl`, nftables, ufw, firewalld). They are in the guide only.
+  - Linux port 69: since 1.8.2 the dialog offers Use port 6969 and the `sysctl` command. The nftables redirect and the ufw/firewalld rules are in the guide only.
   - A Files panel entry, a default key and desktop notifications. The File menu item is done in 1.8.2; it is also in the palette and the status bar.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:

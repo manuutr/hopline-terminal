@@ -704,7 +704,7 @@ export class TftpService<W = unknown> {
 
 export function bindMessage(code: string, port: number, platform: NodeJS.Platform): string {
   if (code === 'EACCES') {
-    if (platform === 'linux') return `Linux only lets privileged programs use port ${port}. Use a port above 1023 for devices that accept one (AOS-CX), or see the user guide (Connections › TFTP server) for the one-time fix.`
+    if (platform === 'linux') return `Linux only lets privileged programs use port ${port}.`
     if (platform === 'darwin') return `macOS refused port ${port} on this address.`
     return `Port ${port} was refused on this address.`
   }

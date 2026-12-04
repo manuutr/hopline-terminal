@@ -97,3 +97,34 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('TFTP on Linux: port 69 refused shows the one-time fix and a high-port switch', async ({ hop }) => {
+  const low = process.platform === 'linux' ? Number(readFileSync('/proc/sys/net/ipv4/ip_unprivileged_port_start', 'utf8')) : 0
+  test.skip(process.platform !== 'linux' || low <= 69, 'only where Linux refuses port 69 to an unprivileged program')
+  const { app, page } = hop
+  const folder = mkdtempSync(join(tmpdir(), 'netaira-e2e-tftp-low-'))
+  writeFileSync(join(folder, 'image.bin'), Buffer.alloc(100, 1))
+  try {
+    await hop.connect('core-sw1')
+    await page.keyboard.press(`${MOD}+K`)
+    await page.getByRole('combobox', { name: 'Command palette' }).fill('>tftp')
+    await page.getByRole('option', { name: /Start TFTP server…/ }).click()
+    const dlg = page.getByRole('dialog', { name: 'TFTP server' })
+    await stubDialogs(app, { dir: folder })
+    await dlg.getByRole('button', { name: 'Choose…' }).click()
+    await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin')
+    await expect(dlg.getByLabel('Port')).toHaveValue('69')
+    await dlg.getByRole('button', { name: 'Start', exact: true }).click()
+    const fix = dlg.getByTestId('tftp-low-port')
+    await expect(fix).toContainText('sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69')
+    await expect(dlg.getByRole('alert')).toContainText('Linux only lets privileged programs use port 69.')
+    await dlg.getByRole('button', { name: 'Copy the sysctl command' }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())).toBe('sudo sysctl -w net.ipv4.ip_unprivileged_port_start=69')
+    await dlg.getByRole('button', { name: 'Use port 6969' }).click()
+    await expect(dlg.getByLabel('Port')).toHaveValue('6969')
+    await expect(fix).toHaveCount(0)
+    expect(await page.evaluate(() => window.netaira.tftp.status())).toEqual({ state: 'idle' })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
