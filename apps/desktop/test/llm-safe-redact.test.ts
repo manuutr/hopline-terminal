@@ -64,20 +64,27 @@ describe('network privacy at the model boundary', () => {
     expect(JSON.stringify(turn)).toContain(raw)
   })
 
-  it('stops before replaying signed reasoning that now contains a protected network value', async () => {
-    let called = false
-    const p = safeProvider({ id: 'anthropic', turn: async () => {
-      called = true
+  it('signed reasoning that would now be masked: dropped from earlier turns, kept as signed in the latest, never a refusal', async () => {
+    const seen: TurnRequest[] = []
+    const p = safeProvider({ id: 'anthropic', turn: async (r) => {
+      seen.push(r)
       return { message: { role: 'assistant', parts: [] }, stop: 'end' }
     } })
-    await expect(p.turn({
+    const thinking = (t: string) => ({ provider: 'anthropic' as const, content: [{ type: 'thinking' as const, thinking: t, signature: 'sig' }, { type: 'tool_use' as const, id: 'c', name: 'run_show_command', input: { command: 'show run' } }] })
+    await p.turn({
       system: 'Device evidence', tools: [], signal: new AbortController().signal, onText: noop, onThinking: noop,
       messages: [
-        { role: 'assistant', parts: [], native: { provider: 'anthropic', content: [{ type: 'thinking', thinking: 'Check the orchard switch', signature: 'fixture' }] } },
-        { role: 'user', parts: [{ type: 'text', text: ' description orchard switch' }] }
+        { role: 'assistant', parts: [], native: thinking('Check the orchard switch') },
+        { role: 'user', parts: [{ type: 'text', text: ' description orchard switch' }] },
+        // The model's own words about an MD5 mismatch match a secret pattern.
+        { role: 'assistant', parts: [], native: thinking('The neighbor password secret123 differs from the peer') },
+        { role: 'user', parts: [{ type: 'tool_result', id: 'c', content: 'ok' }] }
       ]
-    })).rejects.toThrow(/signed reasoning/)
-    expect(called).toBe(false)
+    })
+    const blocks = (i: number) => seen[0]!.messages[i]!.native!.content as { type: string }[]
+    expect(blocks(0).map((b) => b.type)).toEqual(['tool_use'])
+    expect(blocks(2)[0]).toEqual({ type: 'thinking', thinking: 'The neighbor password secret123 differs from the peer', signature: 'sig' })
+    expect(JSON.stringify(seen[0]!.messages[1])).not.toMatch(/orchard/)
   })
 
 })

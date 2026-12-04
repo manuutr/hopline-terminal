@@ -34,19 +34,26 @@ function mapPart(p: Part, transform: Transform): Part {
   return { ...p, input: mapStrings(p.input, transform) }
 }
 
-/** Keep signed provider reasoning intact. If newly recognized private data occurs there, stop
- * before sending. Plain text and tool arguments can use the same transform as ordinary history. */
-function protectNative(native: ChatMessage['native'], protect: (s: string) => string): ChatMessage['native'] {
+/**
+ * Signed provider reasoning cannot be edited (the signature would fail). It is the provider's own
+ * output, written from what it was sent, so it holds nothing that provider does not already have.
+ * When it would now be masked (a name learned as private after the model wrote it, or the model's
+ * own words matching a secret pattern, such as "the neighbor password"):
+ * - in an earlier assistant turn it is dropped, so the old wording is not repeated next to its alias;
+ * - in the latest assistant turn it is sent unchanged: during tool use the API needs that turn's
+ *   reasoning as signed, and refusing would end the investigation for no privacy gain.
+ * Plain text and tool arguments use the same transform as ordinary history.
+ */
+function protectNative(native: ChatMessage['native'], protect: (s: string) => string, latest: boolean): ChatMessage['native'] {
   if (native?.provider !== 'anthropic' || !Array.isArray(native.content)) return undefined
-  return { ...native, content: native.content.map((b) => {
-    if (b.type === 'image') return b
-    if (b.type === 'text') return { ...b, text: protect(b.text) }
-    if (b.type === 'tool_use') return { ...b, input: mapStrings(b.input, protect) }
-    if (b.type === 'thinking' && protect(b.thinking) !== b.thinking) {
-      throw new Error('This signed reasoning history contains a protected value. Start a new chat to continue.')
-    }
-    return b
-  }) }
+  const content = native.content.flatMap((b) => {
+    if (b.type === 'image') return [b]
+    if (b.type === 'text') return [{ ...b, text: protect(b.text) }]
+    if (b.type === 'tool_use') return [{ ...b, input: mapStrings(b.input, protect) }]
+    if (b.type === 'thinking' && !latest && protect(b.thinking) !== b.thinking) return []
+    return [b]
+  })
+  return { ...native, content }
 }
 
 /**
@@ -77,7 +84,7 @@ export function safeProvider(inner: LlmProvider, opts: { privacy?: NetworkPrivac
       const system = prepare(req.system)
       const prepared = req.messages.map((m) => ({ ...m, parts: m.parts.map((p) => mapPart(p, prepare)) }))
       // Native reasoning has no equivalent in neutral parts. Discover its fields before masking
-      // earlier mentions, then let protectNative refuse replay if the signature would be invalid.
+      // earlier mentions; protectNative then keeps or drops the signed blocks (see there).
       for (const { native } of req.messages) {
         if (native?.provider !== 'anthropic' || !Array.isArray(native.content)) continue
         for (const block of native.content) {
@@ -85,9 +92,10 @@ export function safeProvider(inner: LlmProvider, opts: { privacy?: NetworkPrivac
         }
       }
       const protect = (s: string) => privacy.mask(redact(s).text)
-      const messages = prepared.map((m) => ({
+      const latest = prepared.map((m) => m.role).lastIndexOf('assistant')
+      const messages = prepared.map((m, i) => ({
         ...m, parts: m.parts.map((p) => mapPart(p, (s) => privacy.mask(s))),
-        native: protectNative(m.native, protect)
+        native: protectNative(m.native, protect, i === latest)
       }))
       if (count) opts.onRedacted?.(count)
       const timer = new AbortController()
