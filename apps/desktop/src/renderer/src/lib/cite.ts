@@ -35,6 +35,25 @@ export function citeRow(tabId: string | undefined, text: string, fresh = false):
   return findCited(snapshot(tabId, term, fresh), text)
 }
 
+/**
+ * The first of `tabIds` whose terminal holds `text`, or null. The workspace chat's answers cover
+ * several devices: each quote links to the terminal it came from. The active tab is tried first,
+ * so a line two devices both printed goes to the one in front.
+ */
+export function citeTab(tabIds: readonly string[], text: string, fresh = false): string | null {
+  if (norm(text).length < MIN_CITE) return null
+  const active = useUi.getState().activeTabId
+  const order = active && tabIds.includes(active) ? [active, ...tabIds.filter((t) => t !== active)] : tabIds
+  return order.find((t) => citeRow(t, text, fresh) !== null) ?? null
+}
+
+/** "Show in terminal" for the device chat; with several terminals, the tab's name too. */
+export function citeLabel(citeIn: readonly string[], tabId: string): string {
+  if (citeIn.length < 2) return 'Show in terminal'
+  const title = useUi.getState().tabs.find((t) => t.tabId === tabId)?.title
+  return title ? 'Show in ' + title : 'Show in terminal'
+}
+
 /** Show the cited line: its tab comes forward, the row scrolls into view and is selected. */
 export function revealCite(tabId: string, text: string): boolean {
   // Read the buffer again at the click: rows may have moved since the answer was drawn.

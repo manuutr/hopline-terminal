@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react'
 import { notifyError } from '../../lib/connect'
 import { writeClipboard } from '../../lib/clipboard'
 import { askConfirm } from '../../lib/confirm'
-import { citeRow, revealCite } from '../../lib/cite'
+import { citeLabel, citeTab, revealCite } from '../../lib/cite'
 import { toast } from '../../lib/notify'
 import { terminals } from '../../lib/terminals'
 import { activeTab, useUi } from '../../store'
 
-export function CodeExcerpt({ text, language, tabId }: { text: string; language: string; tabId?: string }) {
+export function CodeExcerpt({ text, language, tabId, citeIn }: { text: string; language: string; tabId?: string; citeIn?: readonly string[] }) {
   const [copied, setCopied] = useState(false)
   const [index, choose] = useState(0)
   const readOnly = useUi((s) => s.settings?.aiReadOnly !== false)
@@ -38,7 +38,7 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
     device.focus()
   }
   return <div className="my-2 rounded-md border border-line bg-term">
-    <pre tabIndex={0} className="selectable overflow-x-auto p-2.5 font-mono text-xs text-fg">{tabId ? <CitedLines text={text} tabId={tabId} /> : text}</pre>
+    <pre tabIndex={0} className="selectable overflow-x-auto p-2.5 font-mono text-xs text-fg">{citeIn?.length ? <CitedLines text={text} citeIn={citeIn} /> : text}</pre>
     <div className="flex flex-wrap items-center gap-2 border-t border-line p-1.5 text-2xs">
       <span className="mr-auto text-fg-subtle">{language || 'Code'}</span>
       <button aria-label={copied ? 'Copied' : 'Copy code'} className="inline-flex items-center gap-1" onClick={() => void copy()}>{copied ? <Check /> : <Copy />} Copy</button>
@@ -54,15 +54,16 @@ export function CodeExcerpt({ text, language, tabId }: { text: string; language:
  * to it, as inline code does in Markdown.tsx: models quote device output in fenced blocks more than
  * anywhere else. Lines that match nothing stay plain text.
  */
-function CitedLines({ text, tabId }: { text: string; tabId: string }) {
+function CitedLines({ text, citeIn }: { text: string; citeIn: readonly string[] }) {
   const lines = text.split('\n')
   return <>{lines.map((l, i) => {
     const end = i < lines.length - 1 ? '\n' : ''
-    if (citeRow(tabId, l) === null) return l + end
-    return <span key={i}><Tooltip label="Show in terminal"><button
+    const tabId = citeTab(citeIn, l)
+    if (!tabId) return l + end
+    return <span key={i}><Tooltip label={citeLabel(citeIn, tabId)}><button
       type="button"
       data-cite=""
-      onClick={() => { if (!revealCite(tabId, l)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
+      onClick={() => { if (!revealCite(citeTab(citeIn, l, true) ?? tabId, l)) toast('That line is no longer in the terminal', { id: 'cite-gone' }) }}
       className="select-text whitespace-pre text-left font-mono underline decoration-fg-subtle decoration-dotted underline-offset-2 hover:decoration-accent focus-visible:decoration-accent"
     >{l}</button></Tooltip>{end}</span>
   })}</>

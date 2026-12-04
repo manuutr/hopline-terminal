@@ -32,6 +32,11 @@ export function bufferLines(term: Pick<Terminal, 'buffer'>, rows = SCAN_ROWS): {
 export function findCited(lines: readonly { row: number; text: string }[], needle: string): number | null {
   const want = norm(needle)
   if (want.length < MIN_CITE) return null
-  for (let i = lines.length - 1; i >= 0; i--) if (norm(lines[i]!.text).includes(want)) return lines[i]!.row
+  // A snapshot is searched once per quote, and the workspace chat searches every open terminal:
+  // normalize its lines once.
+  let normed = normCache.get(lines)
+  if (!normed) normCache.set(lines, (normed = lines.map((l) => norm(l.text))))
+  for (let i = lines.length - 1; i >= 0; i--) if (normed[i]!.includes(want)) return lines[i]!.row
   return null
 }
+const normCache = new WeakMap<readonly unknown[], string[]>()

@@ -71,3 +71,32 @@ test('a line of a fenced code block that is in the terminal links back to it', a
   await block.locator('[data-cite]').click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { raw(): { getSelection(): string } | null } }).__netairaTest.raw()?.getSelection() ?? '')).toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
 })
+
+test('a quote in a workspace answer links to the terminal that printed it, in another tab', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ip interface brief\r')
+  await expect.poll(hop.termText).toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
+  await hop.connect('dist-eos1')
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/dist-eos1/)
+
+  hop.llm.ollama.script.push({ text: 'core-sw1 has it: `GigabitEthernet1/0/2   10.0.0.1`.' })
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByPlaceholder(/Ask about dist-eos1/)).toBeVisible()
+  await page.getByRole('radiogroup', { name: 'Assistant conversation scope' }).getByRole('radio', { name: 'Workspace' }).click()
+  const field = page.getByRole('textbox', { name: 'Workspace question' })
+  await field.fill('where is 10.0.0.1?')
+  await field.press('Enter')
+
+  const cite = page.getByRole('log', { name: 'Workspace messages' }).locator('[data-cite]')
+  await expect(cite).toHaveText('GigabitEthernet1/0/2   10.0.0.1')
+  await cite.click()
+  // core-sw1's tab comes forward with the line selected.
+  await expect(page.getByRole('tab', { selected: true })).toHaveAccessibleName(/core-sw1/)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __netairaTest: { selection(): string } }).__netairaTest.selection())).toMatch(/GigabitEthernet1\/0\/2\s+10\.0\.0\.1/)
+})
