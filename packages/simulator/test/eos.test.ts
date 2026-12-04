@@ -117,6 +117,16 @@ describe('EOS modes, keys and errors', () => {
 })
 
 describe('EOS stateful config', () => {
+  it('show logging last <N> <unit> keeps the messages of that time window', async () => {
+    const r = rig()
+    r.d.log.push({ t: T0 - 3 * 3_600_000, msg: '%OLD-6-X: three hours ago' }, { t: T0 - 4 * 60_000, msg: '%NEW-6-X: four minutes ago' })
+    const recent = await r.run('show logging last 15 minutes')
+    expect(recent).toContain('four minutes ago')
+    expect(recent).not.toContain('three hours ago')
+    expect(await r.run('show logging last 6 hours')).toContain('three hours ago')
+    expect(await r.run('show logging last 1')).not.toMatch(/Invalid/)
+  })
+
   it('shutdown / no shutdown shows in show output and logs', async () => {
     const r = rig()
     await r.run('configure')

@@ -640,7 +640,14 @@ export function lldpJson(d: Device): string {
 
 const FACILITIES = ['aaa', 'accounting', 'acl', 'agent', 'bfd', 'bgp', 'eth', 'extension', 'fhrp', 'fru', 'intf', 'ip', 'lacp', 'lag', 'lldp', 'mlag', 'ospf', 'process', 'routing', 'spantree', 'sys', 'vlan', 'vxlan']
 
-export function showLogging(d: Device, last?: number): string {
+/** `show logging last <N> <unit>`: the messages of the last N seconds, minutes, hours or days. */
+export const LOG_UNITS = { seconds: 1_000, minutes: 60_000, hours: 3_600_000, days: 86_400_000 } as const
+
+export function showLogging(d: Device, last?: number, unit?: keyof typeof LOG_UNITS): string {
+  if (last !== undefined && unit) {
+    const since = now(d) - last * LOG_UNITS[unit]
+    return d.log.filter((e) => e.t >= since).map((e) => `${logStamp(e.t)} ${d.hostname} ${e.msg}`).join('\n')
+  }
   const lines = d.log.map((e) => `${logStamp(e.t)} ${d.hostname} ${e.msg}`)
   if (last !== undefined) return lines.slice(-last).join('\n')
   return [

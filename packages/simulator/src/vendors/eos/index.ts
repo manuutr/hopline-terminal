@@ -410,7 +410,8 @@ export class EosPersonality extends CiscoBase {
     })
     S('lldp neighbors', 'LLDP neighbor information', () => R.showLldp(d, false), { children: [kw('detail', 'Detailed neighbor information', { run: () => R.showLldp(d, true) })] })
     S('logging', 'Logging status and buffer', () => R.showLogging(d), {
-      children: [kw('last', 'Show messages in the last <N> time units', { children: [prm(int(1, 9999), 'Number of messages', { name: 'n', run: (c) => R.showLogging(d, Number(c.args['n'])) })] }), prm(int(1, 9999), 'Number of most recent messages', { name: 'n', run: (c) => R.showLogging(d, Number(c.args['n'])) })]
+      children: [kw('last', 'Show messages in the last <N> time units', { children: [prm(int(1, 9999), 'Number of time units', { name: 'n', run: (c) => R.showLogging(d, Number(c.args['n'])),
+        children: (Object.keys(R.LOG_UNITS) as (keyof typeof R.LOG_UNITS)[]).map((u) => kw(u, `Show messages in the last <N> ${u}`, { run: (c) => R.showLogging(d, Number(c.args['n']), u) })) })] }), prm(int(1, 9999), 'Number of most recent messages', { name: 'n', run: (c) => R.showLogging(d, Number(c.args['n'])) })]
     })
     S('processes', 'Process information', () => R.showProcessesTop(d))
     S('processes top', 'Top processes', () => R.showProcessesTop(d), { children: [kw('once', 'Run top once', { run: () => R.showProcessesTop(d) })] })
