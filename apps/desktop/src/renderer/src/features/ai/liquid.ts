@@ -94,13 +94,13 @@ export function lensMap(w: number, h: number, r: number, bezel = BEZEL): Uint8Cl
   return px
 }
 
-function mapUrl(w: number, h: number, r: number): string {
+function mapUrl(w: number, h: number, r: number, bezel: number): string {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const g = c.getContext('2d')
   if (!g) return ''
-  g.putImageData(new ImageData(lensMap(w, h, r), w, h), 0, 0)
+  g.putImageData(new ImageData(lensMap(w, h, r, bezel), w, h), 0, 0)
   return c.toDataURL('image/png')
 }
 
@@ -110,17 +110,21 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
   return e
 }
 
-/** One channel of the backdrop, displaced by `scale`, as `result`. */
-function channel(f: SVGFilterElement, scale: number, keep: 0 | 1 | 2, result: string): void {
-  f.appendChild(el('feDisplacementMap', { in: 'soft', in2: 'map', scale, xChannelSelector: 'R', yChannelSelector: 'G', result: `${result}-d` }))
+/** One channel of the backdrop, displaced by the map, as `result`; returns the displacement step. */
+function channel(f: SVGFilterElement, keep: 0 | 1 | 2, result: string): SVGFEDisplacementMapElement {
+  const d = el('feDisplacementMap', { in: 'soft', in2: 'map', scale: 0, xChannelSelector: 'R', yChannelSelector: 'G', result: `${result}-d` })
+  f.appendChild(d)
   const rows = [0, 1, 2].map((c) => (c === keep ? (c === 0 ? '1 0 0 0 0' : c === 1 ? '0 1 0 0 0' : '0 0 1 0 0') : '0 0 0 0 0'))
   f.appendChild(el('feColorMatrix', { in: `${result}-d`, type: 'matrix', values: `${rows.join(' ')} 0 0 0 1 0`, result }))
+  return d
 }
 
 interface Lens {
   id: string
   filter: SVGFilterElement
   image: SVGFEImageElement
+  /** The red, green and blue displacement steps. */
+  bends: SVGFEDisplacementMapElement[]
 }
 
 function makeLens(): Lens {
@@ -131,14 +135,12 @@ function makeLens(): Lens {
   filter.appendChild(image)
   // A light frost first, so the bent rim reads as glass and the middle stays calm over live text.
   filter.appendChild(el('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 5, edgeMode: 'duplicate', result: 'soft' }))
-  channel(filter, SHIFT * 2 * (1 + DISPERSION[0]), 0, 'r')
-  channel(filter, SHIFT * 2 * (1 + DISPERSION[1]), 1, 'g')
-  channel(filter, SHIFT * 2 * (1 + DISPERSION[2]), 2, 'b')
+  const bends = [channel(filter, 0, 'r'), channel(filter, 1, 'g'), channel(filter, 2, 'b')]
   filter.appendChild(el('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'rg' }))
   filter.appendChild(el('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'rgb' }))
   filter.appendChild(el('feColorMatrix', { in: 'rgb', type: 'saturate', values: 1.7 }))
   host().appendChild(filter)
-  return { id, filter, image }
+  return { id, filter, image, bends }
 }
 
 /**
@@ -159,11 +161,16 @@ export function useLiquidGlass(ref: RefObject<HTMLElement | null>, on: boolean, 
       if (w < 2 || h < 2 || `${w}x${h}` === size) return
       size = `${w}x${h}`
       const r = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0
+      // A short surface (the 32 px collapsed bar) gets a narrower, gentler rim, so it keeps a flat
+      // middle instead of bending all the way across.
+      const bezel = Math.min(BEZEL, Math.floor(Math.min(w, h) / 4))
+      const shift = (SHIFT * bezel) / BEZEL
+      lens.bends.forEach((b, i) => b.setAttribute('scale', String(shift * 2 * (1 + DISPERSION[i as 0 | 1 | 2]))))
       lens.filter.setAttribute('width', String(w))
       lens.filter.setAttribute('height', String(h))
       lens.image.setAttribute('width', String(w))
       lens.image.setAttribute('height', String(h))
-      lens.image.setAttribute('href', mapUrl(w, h, r))
+      lens.image.setAttribute('href', mapUrl(w, h, r, bezel))
     }
     // While it springs open the old map stretches with the box; the exact one follows when it rests.
     const ro = new ResizeObserver(() => {
