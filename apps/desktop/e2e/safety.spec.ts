@@ -26,6 +26,8 @@ test('an idle session closes at once with Reopen; configuration mode asks first 
   // In configuration mode, Mod+W asks. Cancel has focus, so Enter keeps the session; Esc too.
   await page.keyboard.type('configure terminal\r')
   await expect.poll(hop.termText).toMatch(/\(config\)#\s*$/)
+  // The tab learns the mode a frame after the prompt is drawn: wait for what the user sees.
+  await expect(page.getByRole('tab', { selected: true }).locator('[data-glyph=config]')).toBeVisible()
   await page.keyboard.press(`${MOD}+W`)
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText('configuration mode')

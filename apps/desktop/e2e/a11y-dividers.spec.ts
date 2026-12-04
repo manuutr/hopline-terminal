@@ -92,8 +92,9 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
   await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => width(ai)).toBeGreaterThan(aiKept - 2)
 
-  // Remembered: a reload brings back both widths.
-  await page.waitForTimeout(300)
+  // Remembered: a reload brings back both widths (once both are stored; lib/panel-sizes.ts).
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('hopline.panelSizes') ?? '{}') as Record<string, number>)
+  await expect.poll(async () => { const s = await stored(); return Math.abs((s['sidebar'] ?? 0) - kept) < 3 && Math.abs((s['ai'] ?? 0) - aiKept) < 3 }).toBe(true)
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await expect.poll(() => width(sidebar)).toBeGreaterThan(kept - 3)

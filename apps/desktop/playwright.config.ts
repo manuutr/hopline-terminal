@@ -4,12 +4,12 @@ import { availableParallelism } from 'node:os'
 const ci = !!process.env['CI']
 
 /**
- * Specs that measure wall-clock time or animation frames (a startup budget, paste pacing, spring
- * motion, clip playback) or take a process-wide resource (the single-instance lock). They run in a
- * pass of their own, one at a time, after the parallel pool has finished, so no other Electron
- * instance competes with them for CPU.
+ * Specs that measure wall-clock time or animation frames (a startup budget, paste pacing, a flood
+ * kept responsive, spring motion, clip playback) or take a process-wide resource (the
+ * single-instance lock). They run in a pass of their own, one at a time, after the parallel pool
+ * has finished, so no other Electron instance competes with them for CPU.
  */
-const SOLO = /(^|[\\/])(perf|paste-pacing|motion|workspace-motion|aira-clips|deep-link|summon)\.spec\.ts$/
+const SOLO = /(^|[\\/])(perf|paste-pacing|motion|workspace-motion|aira-clips|deep-link|summon|session-host)\.spec\.ts$/
 
 /**
  * Every test launches its own Electron instance with a fresh profile and simulators on port 0, so
