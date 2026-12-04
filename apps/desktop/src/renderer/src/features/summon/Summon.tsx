@@ -13,6 +13,7 @@ import { useLive } from '../liveness/store'
 import { useTabPlatform } from '../sessions/PlatformDetect'
 import { useLocks } from '../trust/store'
 import { glassClass } from '../ai/glass'
+import { useLiquidGlass } from '../ai/liquid'
 import { LiveStatus, RunSummary } from '../ai/LiveStatus'
 import { Markdown } from '../ai/Markdown'
 import { StepRow } from '../ai/StepRow'
@@ -276,8 +277,11 @@ function SummonBar(): React.JSX.Element | null {
     }
   }
 
-  if (!rect) return null
   const glass = glassClass(tabId ? terminals.get(tabId)?.term : undefined)
+  // The bar and the card bend their backdrop at the rim (features/ai/liquid.ts); solid glass does not.
+  useLiquidGlass(root, !!rect && !glass.includes('ai-glass-solid'), `${collapsed}:${!!rect}`)
+
+  if (!rect) return null
   const top = Math.round(rect.top + rect.height * 0.18)
   const cardMax = Math.max(120, Math.min(window.innerHeight * 0.5, window.innerHeight - top - 140))
   const place = { left: rect.left, width: rect.width, top }
