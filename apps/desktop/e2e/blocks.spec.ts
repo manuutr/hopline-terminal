@@ -27,9 +27,14 @@ test('a pointer-opened command toolbar stays available while reading its tooltip
   await page.mouse.move(point.x, point.y)
   const bar = page.getByRole('toolbar', { name: 'Command block: show clock' })
   const copy = bar.getByRole('button', { name: 'Copy command', exact: true })
-  await copy.hover()
   const tip = page.getByRole('tooltip').filter({ hasText: 'Copy command' })
-  await expect(tip).toBeVisible()
+  // A tooltip opens on a pointer move over its trigger. On a slow runner (Windows CI) the toolbar
+  // can re-render under a pointer that has stopped, and that one synthetic move is lost; a real
+  // mouse keeps moving. Hover again until it opens; what is tested is that it then stays open.
+  await expect(async () => {
+    await copy.hover({ position: { x: 4 + Math.random() * 4, y: 6 } })
+    await expect(tip).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 15_000 })
   const bounds = (await tip.boundingBox())!
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 12 })
   await page.waitForTimeout(500)
