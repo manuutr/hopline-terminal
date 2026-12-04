@@ -6,6 +6,9 @@ import pkg from '../package.json'
 /** Fixtures own a separate Electron app. Packaging only ever consumes out/. */
 export default function buildFixture(): () => void {
   const desktop = join(__dirname, '..')
+  // npm ci runs no install scripts (.npmrc), so Electron fetches its binary on first use. Fetch it
+  // once here: parallel workers would each fetch it, and one spawning it mid-write fails (ETXTBSY).
+  execFileSync(process.execPath, ['-e', "require('electron')"], { cwd: desktop, stdio: 'inherit' })
   const builds = join(desktop, 'out-test')
   mkdirSync(builds, { recursive: true })
   const out = mkdtempSync(join(builds, 'run-'))
