@@ -15,7 +15,7 @@
 - **Privacy fixtures.** A partial terminal selection can omit the header identifying a description column. Include the complete command output and the partial selection when reporting an example. Review exported session logs locally before sharing them.
 - **Electron tests.** The session-host timing checks are sensitive to CPU starvation. Run with an isolated profile and a quiet machine. Record the affected OS, test and trace when a retry changes the result.
 - **Template backtracking.** `cisco_ios_show_platform.textfsm` uses `^(-+\s*)+$$`, which backtracks exponentially on a long run of dashes followed by other text. The main-process vm timeout bounds it at about 200 ms. Upstream `^-[-\s]*$$` would match the same lines; patching locally would be lost on the next template refresh.
-- **Shell prompts.** An NX-OS `bash-4.4#` prompt is detected as an exec prompt named `bash-4.4`, and an IOS `R1(tcl)#` prompt falls back to config mode. Both need the user to have entered the shell already.
+- **Shell prompts.** Since 1.8.2, NX-OS `bash-4.4#` (with or without a command after it) and IOS `R1(tcl)#` are unknown, not device prompts (fail closed). A real `shell` mode that knows what runs there is not done.
 - **Pager erase on real IOS.** Prompt detection is verified against the simulator, which erases the whole ` --More-- `. If a device erases only nine columns, the prompt keeps a leading space and stays unrecognized until the next prompt (it fails closed). A sanitized raw capture of quitting the pager would settle it.
 - **Account sign-in on Windows.** During each ChatGPT or Copilot turn, a plaintext `auth.json` exists under the profile's `run-*` folder. File modes protect it on Linux and macOS, but not on Windows.
 - **Change check commands scroll.** The change check's commands (and the route summary it reads when the routing table is larger than 64 KB) scroll through the terminal. A quiet mode would need the session host to read without echoing. A routing table that grows past 64 KB only after the change shows "could not compare" until a new before snapshot is taken.
@@ -56,4 +56,3 @@
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
   - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.
-  - **Shell prompts:** NX-OS `bash-4.4#` and IOS `(tcl)#` need a `shell` mode across cli-model and the guard (see Shell prompts above).

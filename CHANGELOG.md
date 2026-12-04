@@ -6,6 +6,7 @@
 - **Workspace answers link to the device that said it.** A quote in a workspace answer links to whichever open terminal printed it: click it and that tab comes forward with the line selected. The hint names the tab ("Show in core-sw1").
 - **Watch until something happens.** A watch can now stop by itself at the first read that differs ("Stop when the output changes"), so you can wait for an interface to come up or a neighbor to reach Full without watching the panel.
 - **VLAN names of several words are masked whole.** A name like `Guest WiFi Lobby` in `show vlan`, Junos `show vlans`, a quoted `set vlans "Front Desk"` or the Junos `vlans { NAME { … } }` block is now replaced with an alias before anything reaches the model. Before, only its first word was read, and in the Junos forms none of it.
+- **A shell is never taken for the device.** With a command typed after it, an NX-OS `bash-4.4#` prompt was read as the device's exec prompt, and IOS `R1(tcl)#` as configuration mode. Both are now treated as unknown, so command timing, blocks and the assistant don't act as if a device command were being typed there.
 - **Neighbors name the far port better.** When a neighbor sends only an index as its port ID (`0`, as Linux hosts and some access points do), the neighbor view shows its port description (`eth0`) instead, as it already did for a MAC address.
 - **Edit question keeps the images.** When a workspace question is stopped or refused, Edit question now puts its images back in the composer along with the text.
 
