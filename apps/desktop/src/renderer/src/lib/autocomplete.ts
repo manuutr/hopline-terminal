@@ -194,12 +194,15 @@ export function screenMode(platform: PlatformId, screenTail: string): { mode: Mo
  * What the typed line becomes after the screen (current: device output after our last key) shows
  * `pending` after the prompt, or undefined to keep `local`. The screen wins, except while the echo
  * of keys already sent is still on its way (the screen then shows a prefix of the local line). A
- * fresh, bare prompt always resets it: a line adopted from someone else's echo (the assistant's
- * command) must not survive the next prompt, or "@ai" typed there would go to the device.
+ * fresh, bare prompt resets it: a line adopted from someone else's echo (the assistant's command)
+ * must not survive the next prompt, or "@ai" typed there would go to the device. The exception is
+ * a line the user started from an empty prompt (`typed`), whose first key is still in flight.
  */
-export function reconcileLine(local: string | null, pending: string, blocked: boolean): string | undefined {
+export function reconcileLine(local: string | null, pending: string, blocked: boolean, typed = false): string | undefined {
   if (blocked || local === pending) return undefined
-  if (pending === '') return ''
+  // A bare prompt under a line the user is typing is the echo still on its way (other output, such
+  // as the end of a login banner, can land between a first key and its echo): keep it.
+  if (pending === '') return typed ? undefined : ''
   if (local === null || !local.startsWith(pending) || local.slice(pending.length).includes('?')) return pending
   return undefined
 }

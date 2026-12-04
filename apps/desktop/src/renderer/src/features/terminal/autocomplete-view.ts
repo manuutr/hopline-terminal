@@ -45,6 +45,8 @@ export class TermAutocomplete {
   private keyAt = 0
   private lastKey = 0
   private lastOutput = 0
+  /** The user started this line from an empty prompt (a line adopted from the screen never counts). */
+  private typed = false
   readonly harvest: LiveHarvest
   /** keydown → ghost in the DOM, in ms: includes the echo round trip and any wait for the CPU. */
   readonly latencies: number[] = []
@@ -100,7 +102,8 @@ export class TermAutocomplete {
       // A new line: the mode comes from the next prompt.
       this.mode = null
       this.anchor = null
-    }
+      this.typed = false
+    } else if (before === '') this.typed = true
     this.render()
   }
 
@@ -132,8 +135,11 @@ export class TermAutocomplete {
       // The screen wins, except while the echo of keys already sent is still on its way (what the
       // screen shows is then a prefix of the local line). A `?` never stays on the line: the device
       // printed help and redrew the line without it.
-      const next = reconcileLine(this.host.line(), st.pending, this.host.blocked())
-      if (next !== undefined) this.host.setLine(next)
+      const next = reconcileLine(this.host.line(), st.pending, this.host.blocked(), this.typed)
+      if (next !== undefined) {
+        this.host.setLine(next)
+        this.typed = false
+      }
     } else this.anchor = null
     this.render()
   }
