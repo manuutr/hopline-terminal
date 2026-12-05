@@ -49,7 +49,7 @@
 [Project direction](ROADMAP.md)
 - **Premium polish follow-ups (1.4).** These were deferred from [PREMIUM-POLISH.md](design/PREMIUM-POLISH.md):
   - **Palette exit.** The command palette unmounts at once when a command runs, so a dialog the command opens keeps Escape. Fading it out needs a CommandSurface close that drops its focus trap and Escape layer during the exit.
-  - **Deferred spinner.** LoadState needs a deferred-spinner helper at 200 ms; callers use `.delayed-skeleton` for now.
+  - **Deferred spinner.** Settled (2026-12-05): `.delayed-skeleton` (styles.css) holds a spinner back 150 ms, which covers the short reads (egress log, import plan, fleet resolve). The spinners shown at once are for long work (connecting, identifying the device, verifying the audit chain), where an immediate sign is right. No separate LoadState helper.
   - **Composer chip.** `.question-chip` survives only on the composer mention pill and could become a ghost style.
   - **Close button colour.** There is no on-danger foreground token; the window Close button uses `text-canvas`.
   - **Double hint.** Done in the UI consistency PR: `SessionSignal` lost its native `title` (the row around it has the themed tooltip), and hints on chrome are `Tooltip`s. Native `title` stays only as the overflow reveal on truncated names, paths and commands.
