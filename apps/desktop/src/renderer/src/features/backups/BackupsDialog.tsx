@@ -121,9 +121,10 @@ function HistoryView(): React.JSX.Element {
     setBase(null)
   }, [sid])
 
-  // The base defaults to the version before the selected one.
+  // The base defaults to the version before the selected one; the oldest is compared with the one
+  // after it (two versions are never "only one version").
   const idx = versions.findIndex((v) => v.id === selected)
-  const baseId = base ?? versions[idx + 1]?.id ?? null
+  const baseId = base ?? versions[idx + 1]?.id ?? (idx > 0 ? versions[idx - 1]?.id : undefined) ?? null
   useEffect(() => {
     for (const id of [selected, baseId === LIVE ? null : baseId])
       if (id && !texts[id] && !textErr[id])
@@ -176,8 +177,11 @@ function HistoryView(): React.JSX.Element {
 
   const sel = selected ? texts[selected] : undefined
   const baseText = baseId === LIVE ? live : baseId ? texts[baseId] : undefined
-  // Live is "newer" than any stored version: it goes on the right.
-  const [left, right] = baseId === LIVE ? [sel, baseText] : [baseText, sel]
+  // Older on the left, newer on the right. Live is newer than any stored version; so is a base picked
+  // from after the selected one (versions are newest first).
+  const baseIdx = baseId && baseId !== LIVE ? versions.findIndex((v) => v.id === baseId) : -1
+  const newerBase = baseId === LIVE || (baseIdx >= 0 && baseIdx < idx)
+  const [left, right] = newerBase ? [sel, baseText] : [baseText, sel]
   const prep = (t: string) => (hideNoise ? stripNoise(t) : t)
   const leftText = left ? prep(left.text) : ''
   const rightText = right ? prep(right.text) : ''
@@ -191,7 +195,9 @@ function HistoryView(): React.JSX.Element {
   const [leftLabel, rightLabel] =
     baseId === LIVE
       ? [{ role: 'Selected', text: selLabel }, { role: 'Live', text: live ? `read ${fmtWhen(live.ts, { seconds: true })}` : '' }]
-      : [{ role: 'Base', text: baseText ? stamp(baseText.ts) : '' }, { role: 'Selected', text: selLabel }]
+      : newerBase
+        ? [{ role: 'Selected', text: selLabel }, { role: 'Base', text: baseText ? `${stamp(baseText.ts)}${baseIdx === 0 ? ' (latest)' : ''}` : '' }]
+        : [{ role: 'Base', text: baseText ? stamp(baseText.ts) : '' }, { role: 'Selected', text: selLabel }]
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'F7' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {

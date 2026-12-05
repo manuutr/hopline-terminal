@@ -66,6 +66,12 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await expect(versions.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
   await expect(versions.getByRole('option').nth(1)).toBeFocused()
   await expect(versions.locator('[tabindex="0"]')).toHaveCount(1)
+  // The oldest version has nothing before it: it is compared with the one after it, older on the left.
+  await page.keyboard.press('End')
+  await expect(versions.getByRole('option').last()).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByText('Only one version.')).toHaveCount(0)
+  await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()
+  await expect(dialog.getByTestId('diff-sides')).toContainText(/Selected.*Base/)
   await page.keyboard.press('Home')
   await expect(versions.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
 

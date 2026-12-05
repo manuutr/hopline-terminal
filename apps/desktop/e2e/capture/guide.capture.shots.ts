@@ -157,7 +157,7 @@ test('guide: first run and the privacy step', async () => {
     }, false)
     await step(page, 'onboarding-steps', async () => {
       await page.getByTestId('privacy-continue').click()
-      await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+      await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
       await shot(page, 'onboarding-steps')
     }, false)
   } finally {
