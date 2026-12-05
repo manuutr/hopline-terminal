@@ -321,7 +321,6 @@
 /* The recessed edge dims an unfocused pane without compositing over its terminal glyphs. */
 .pane-shade { box-shadow: inset 0 0 0 2px var(--c-fg); opacity: .08; }
 .contrast .pane-shade { display: none; }
-.contrast .question-chip { border-color: var(--c-line-strong); }
 .contrast :focus-visible { outline: var(--ring-width) solid var(--c-ring); outline-offset: 2px; }
 
 .terminal-caret {
@@ -455,8 +454,6 @@
 /* Theme swap: no staged colour transitions while the theme class changes (design/theme.ts). */
 .theme-swap, .theme-swap *, .theme-swap *::before, .theme-swap *::after { transition: none !important; }
 
-.question-chip { border: 1px solid var(--c-line); border-radius: var(--radius-md); padding: 4px 8px; background: var(--c-raised); color: var(--c-fg-muted); text-align: left; font-size: var(--text-xs); }
-.question-chip:hover { color: var(--c-fg); border-color: var(--c-line-strong); }
 .assistant-signal { animation: signal-in var(--dur-slow) var(--ease-out) both; }
 @keyframes signal-in { from { transform: translateY(3px); opacity: .35; } }
 .assistant-dock[data-open=false], .side-dock[data-open=false] { pointer-events: none; visibility: hidden; }

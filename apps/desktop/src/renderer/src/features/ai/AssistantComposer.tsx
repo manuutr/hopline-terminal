@@ -107,9 +107,9 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       {parseMentions(draft).map((m) => {
         const session = m.kind === 'session' && sessions.find((s) => s.name.toLowerCase() === m.ref.toLowerCase())
         if (!session || (mOpen && active?.start === m.start)) return null
-        return <button key={m.start} className="question-chip mb-1 mr-1" aria-label={'Remove mention ' + session.name} onClick={() => { setDraft(draft.slice(0, m.start) + draft.slice(m.end)); input.current?.focus() }}>
-          <PlatformChip>{PLATFORM_SHORT[session.platform]}</PlatformChip> {session.name} <X className="inline size-3" />
-        </button>
+        return <Button key={m.start} variant="ghost" size="sm" className="hop-drop-in mb-1 mr-1 bg-hover/60 font-normal" aria-label={'Remove mention ' + session.name} onClick={() => { setDraft(draft.slice(0, m.start) + draft.slice(m.end)); input.current?.focus() }}>
+          <PlatformChip>{PLATFORM_SHORT[session.platform]}</PlatformChip> {session.name} <X aria-hidden />
+        </Button>
       })}
       {attachment && (
         <div className="mb-1.5 flex min-w-0 items-center gap-1.5 rounded border border-line bg-raised pl-2 text-xs animate-evidence-in">

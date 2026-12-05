@@ -106,6 +106,13 @@ test('composer: "@" autocomplete picks a device by keyboard; an unknown mention 
   await page.keyboard.press('Enter')
   await expect(composer).toHaveValue('compare with @dist-eos1 ')
   await expect(list).toBeHidden()
+  // The mention shows as a pill; clicking it removes the mention and gives the box back the keys.
+  const pill = page.getByRole('button', { name: 'Remove mention dist-eos1' })
+  await expect(pill).toBeVisible()
+  await pill.click()
+  await expect(composer).toHaveValue('compare with  ')
+  await expect(composer).toBeFocused()
+  await composer.fill('compare with @dist-eos1 ')
   // Esc closes the list and leaves the text (and the focus) alone.
   await composer.pressSequentially('and @edge-r9')
   await expect(list).toBeVisible()
