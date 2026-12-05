@@ -48,7 +48,7 @@
 
 [Project direction](ROADMAP.md)
 - **Premium polish follow-ups (1.4).** These were deferred from [PREMIUM-POLISH.md](design/PREMIUM-POLISH.md):
-  - **Palette exit.** The command palette unmounts at once when a command runs, so a dialog the command opens keeps Escape. Fading it out needs a CommandSurface close that drops its focus trap and Escape layer during the exit.
+  - **Palette exit.** Done (2026-12-05): running a command unmounts the palette at once (its focus trap and Escape go with it) and fades a still, inert copy for 120 ms (`fadeOutCopy`, design/CommandSurface.tsx). The copy drops its dialog role, so shortcuts don't wait on it.
   - **Deferred spinner.** Settled (2026-12-05): `.delayed-skeleton` (styles.css) holds a spinner back 150 ms, which covers the short reads (egress log, import plan, fleet resolve). The spinners shown at once are for long work (connecting, identifying the device, verifying the audit chain), where an immediate sign is right. No separate LoadState helper.
   - **Composer chip.** `.question-chip` survives only on the composer mention pill and could become a ghost style.
   - **Close button colour.** There is no on-danger foreground token; the window Close button uses `text-canvas`.
