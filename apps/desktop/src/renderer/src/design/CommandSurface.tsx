@@ -58,11 +58,13 @@ export function CommandSurface({
   )
 }
 
-/** The 44 px input row: a 16 px icon, then the input (cmdk's Command.Input or a plain input). */
+/**
+ * The 48 px input row, Spotlight-style: a 16 px icon, then the query in a larger face. The caret is
+ * the focus mark (the field is the only thing that can take the keyboard here), so no underline.
+ */
 export function CommandInputRow({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }): React.JSX.Element {
   return (
-    // The field's focus mark: an accent underline while the input has the keyboard.
-    <div className={cn('flex h-10 shrink-0 items-center gap-2.5 border-b border-line px-3.5 focus-within:shadow-[inset_0_-1px_0_var(--c-accent)] [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-fg-subtle', className)}>
+    <div className={cn('flex h-12 shrink-0 items-center gap-3 border-b border-line px-4 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-fg-subtle', className)}>
       {icon}
       {children}
     </div>
@@ -70,7 +72,7 @@ export function CommandInputRow({ icon, children, className }: { icon: ReactNode
 }
 
 /** Classes for the input inside CommandInputRow. */
-export const commandInput = 'h-full w-full min-w-0 bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none'
+export const commandInput = 'h-full w-full min-w-0 bg-transparent text-[15px] tracking-[-0.01em] text-fg placeholder:text-fg-subtle focus:outline-none'
 
 /** cmdk group with an in-list section label. */
 export const commandGroup =
