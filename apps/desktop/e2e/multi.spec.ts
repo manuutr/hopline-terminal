@@ -178,7 +178,9 @@ test('send to many: open tabs as targets, disruptive refused with the reason, co
   // at once as refused (Phase 4 review Low 3), once per device.
   expect(rows.filter((r) => r.command === 'clear ip bgp *').map((r) => `${r.sessionName}:${r.decision}`).sort()).toEqual(['core-sw1:refused', 'dist-eos1:refused'])
   expect(rows.filter((r) => r.command === 'ntp server 10.9.9.9' && r.decision === 'executed').map((r) => r.sessionName).sort()).toEqual(['core-sw1', 'dist-eos1'])
-  // The open tabs were used, and still work.
+  // The open tabs were used, and still work. Click into the terminal first: where focus lands after
+  // the dialog closes is the window manager's call (Windows CI typed into nothing).
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show running-config | include ntp\r')
   await expect.poll(hop.termText).toMatch(/ntp server 10\.9\.9\.9[\s\S]*dist-eos1#\s*$/)
 })
