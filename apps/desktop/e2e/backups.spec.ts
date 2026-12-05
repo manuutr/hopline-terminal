@@ -21,7 +21,7 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
 
   // Change the device, then back up again. (Not the hostname: a tab whose prompt shows another
   // hostname than earlier versions is refused as a possible hop to another device, Phase 4 M3.)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('configure terminal\r')
   await page.keyboard.type('interface GigabitEthernet1/0/2\r')
   await page.keyboard.type('description e2e-uplink-9\r')
@@ -136,7 +136,7 @@ test('F20: a backup from a connected tab never prints the running config into it
   // folded into one line. The config (with its community string and tacacs key) never shows.
   await treeRow(page, 'core-sw1 (telnet)').first().dblclick()
   await expect.poll(hop.termText).toMatch(/Username:\s*$/)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('admin\r')
   await expect.poll(hop.termText).toMatch(/Password:\s*$/)
   await page.keyboard.type('admin\r')
@@ -147,7 +147,7 @@ test('F20: a backup from a connected tab never prints the running config into it
   await expect.poll(hop.termText).toMatch(/show running-config\s+\[netaira\] Running config captured for backup \(\d+ lines\)\s+core-sw1#\s*$/)
   expect(await hop.termText()).not.toMatch(/snmp-server community|key 7 104D000A0618|Building configuration/)
   // The tab still works as usual afterwards.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show clock\r')
   await expect.poll(hop.termText).toMatch(/show clock[\s\S]*core-sw1#\s*$/)
 })

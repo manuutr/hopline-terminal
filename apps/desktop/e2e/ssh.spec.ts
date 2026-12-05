@@ -38,7 +38,7 @@ test('SSH through a jump host, with a prompt per hop', async ({ hop }) => {
   expect(seen[0]).toContain('Sign in to bastion')
   expect(seen[1]).toContain('Sign in to behind-bastion')
   expect(await hop.termText()).toMatch(/via bastion/)
-  await hop.page.locator('.xterm').first().click()
+  await hop.page.locator('.xterm:visible').first().click()
   await hop.page.keyboard.type('show version\r')
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
 })

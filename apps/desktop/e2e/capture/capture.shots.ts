@@ -169,7 +169,7 @@ test('capture: workspace, terminal, palette, splits, tabs, AI, prompts', async (
   })
 
   await step(page, 'find-in-tab', async () => {
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press('Control+Shift+F')
     await page.waitForTimeout(200)
     await page.keyboard.type('Ethernet')
@@ -652,7 +652,7 @@ test('capture: keyboard, palette help, snippets, button bar, multi-device', asyn
 
   await step(page, 'multi', async () => {
     // The step helper's extra Esc reached the device; a fresh prompt line for the reused tab.
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press('Enter')
     await page.keyboard.press('Control+Shift+K')
     await page.getByRole('combobox', { name: 'Command palette' }).fill('#Lab')
@@ -806,7 +806,7 @@ test('capture: command blocks and the TextFSM table view', async ({ hop }) => {
     await snap(page, '51-block-table')
   })
   await step(page, 'block-table-changes', async () => {
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     // The previous step's cleanup Esc reached the device (ESC is a meta prefix on IOS): flush it.
     await page.keyboard.type('\r')
     await page.waitForTimeout(200)
@@ -839,7 +839,7 @@ test('capture: config backups (history, diff, schedules)', async ({ hop }) => {
   await step(page, 'backups-diff', async () => {
     await hop.connect('core-sw1')
     await backUp()
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     // The previous step's cleanup Esc reached the device (ESC is a meta prefix on IOS): flush it.
     await page.keyboard.type('\r')
     await page.waitForTimeout(200)

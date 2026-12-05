@@ -70,7 +70,7 @@ test('L8: quitting saves the scrollback of a tab that has not hit its 30 s perio
     await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await termText())).toBe(true)
     if (await pw.isVisible()) (await pw.fill('admin'), await pw.press('Enter'))
     await expect.poll(termText).toMatch(/core-sw1#\s*$/)
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.type('show version\r')
     await expect.poll(termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
     const sb = join(dir, 'scrollback')

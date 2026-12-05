@@ -65,7 +65,7 @@ test('quick connect from the palette reaches the simulator, then "Save as sessio
   expect(saved).toMatchObject({ host: '127.0.0.1', port: hop.sims.ios.port, username: 'admin', protocol: 'ssh' })
   expect(saved.id.startsWith('quick-')).toBe(true)
   // The tab kept its connection and now points at the saved session (it shows up in Recent once connected).
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show clock\r')
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
 })

@@ -80,7 +80,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await expect(dlg).toBeHidden()
 
   // The terminal: built-in blue on "Gigabit", the rule's black on yellow from "Ethernet" on.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(hop.termText).toMatch(/GigabitEthernet1\/0\/1[\s\S]*core-sw1#\s*$/)
   await expect.poll(async () => (await cellsOf(page, 'GigabitEthernet1/0/1'))?.map((c) => `${c.fg}/${c.bg}`).join(' ')).toBe(
@@ -100,7 +100,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await row.getByRole('button', { name: 'My rules' }).click()
   await expect(row.getByRole('button', { name: 'My rules' })).toHaveAttribute('aria-pressed', 'false')
   await od.getByRole('button', { name: 'Save' }).click()
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show ip interface brief\r')
   await expect.poll(async () => (await cellsOf(page, 'GigabitEthernet1/0/1'))?.every((c) => c.fg === 4 && c.bg === -1)).toBe(true)
 

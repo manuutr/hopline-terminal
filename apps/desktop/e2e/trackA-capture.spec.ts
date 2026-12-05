@@ -74,7 +74,7 @@ test('track A capture: open connections, Mod+P, quick connect, neighbors, tree',
 
     // Neighbors diagram.
     await page.getByRole('tab').first().click()
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.getByRole('button', { name: 'Show the device panel' }).click()
     const panel = page.getByRole('region', { name: 'Device' })
     await expect(panel.getByRole('group', { name: /Diagram of the links of/ })).toBeVisible({ timeout: 30_000 })

@@ -39,7 +39,7 @@ test('ask netaira surfaces', async ({ hop }) => {
   await setup.getByRole('button', { name: 'Connect' }).click()
   await expect(page.getByPlaceholder(/Ask about core-sw1/)).toBeVisible()
   await page.keyboard.press(`${MOD}+I`)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   // Busy output under the bar: the glass has to stay readable over it.
   await page.keyboard.type('show interfaces status\r')
   await expect.poll(hop.termText).toContain('Gi1/0/2')
