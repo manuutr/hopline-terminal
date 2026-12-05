@@ -281,7 +281,9 @@ test('duplicate opens an inline rename; delete asks first', async ({ hop }) => {
   const rename = page.getByRole('textbox', { name: 'Rename dist-eos1 copy' })
   await expect(rename).toBeFocused()
   await rename.fill('dist-eos2')
-  await rename.press('Enter')
+  // Enter commits; so does leaving the field (a busy macOS runner once moved focus first, BACKLOG).
+  await page.keyboard.press('Enter')
+  await expect(rename).toHaveCount(0)
   await expect(item(page, 'dist-eos2')).toBeVisible()
   expect(await byName(page, 'dist-eos2')).toMatchObject({ host: '127.0.0.1', port: hop.sims.eos.port, platform: 'eos' })
 
