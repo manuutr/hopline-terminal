@@ -182,7 +182,11 @@ describe('FleetRun', () => {
     const running = () => host.sent.filter((s) => s.command === 'ping 10.0.0.2 repeat 10').length
     const start = running()
     for (let i = 0; i < 400 && running() < start + 2; i++) await new Promise((x) => setTimeout(x, 5))
-    await new Promise((x) => setTimeout(x, 120))
+    // Recorded is not running: wait until both devices have actually been sent the ping (a fixed
+    // pause here was too short on a busy macOS runner), then a moment for the executors to wait on it.
+    const typed = (n: string) => (host.keys.get(n) ?? []).join('').includes('ping 10.0.0.2 repeat 10')
+    for (let i = 0; i < 800 && !(typed('core-sw1') && typed('edge-r1')); i++) await new Promise((x) => setTimeout(x, 5))
+    await new Promise((x) => setTimeout(x, 30))
     r.run.cancel()
     await done
     for (const n of ['core-sw1', 'edge-r1']) {
