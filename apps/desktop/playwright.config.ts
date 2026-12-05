@@ -13,7 +13,7 @@ const SOLO = /(^|[\\/])(perf|paste-pacing|motion|workspace-motion|aira-clips|dee
 
 /**
  * Every test launches its own Electron instance with a fresh profile and simulators on port 0, so
- * spec files run side by side. Hosted runners have 3–4 cores: CI uses 3 workers, local runs half
+ * spec files run side by side: CI uses 3 workers (the workflows set 1 on macOS), local runs half
  * the cores (at most 6); E2E_WORKERS overrides both. Tests inside one file stay in order.
  */
 const workers = Number(process.env['E2E_WORKERS']) || (ci ? 3 : Math.min(6, Math.max(1, Math.floor(availableParallelism() / 2))))
