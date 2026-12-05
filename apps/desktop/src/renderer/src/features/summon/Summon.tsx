@@ -22,6 +22,9 @@ import { UserText } from '../ai/UserText'
 import { foldedSteps } from '../ai/fold'
 import { liveVerb, runSummary } from '../ai/status'
 import { useAi, type Entry } from '../ai/store'
+import { useDrafts, WORKSPACE_DRAFT } from '../ai/drafts'
+import { ImageChips, ImageStatus, pasteImages, useDraftImages } from '../ai/ImageAttachments'
+import { attachImages, isImageFile } from '../ai/images'
 import { useStickToBottom } from '../ai/useStickToBottom'
 import { askWorkspace, selectDeviceChat, showWorkspaceChat, stopWorkspaceQuestion, useWorkspaceChat } from '../ai/workspace-chat'
 import { deriveChips, removeLastChip, type Chip } from './chips'
@@ -182,7 +185,13 @@ function SummonBar(): React.JSX.Element | null {
   const applying = entries.some((e) => e.kind === 'proposal' && e.change?.phase === 'applying')
   const pendingCard = entries.some((e) => e.kind === 'proposal' && e.state === 'pending')
   const busy = (from !== null && running) || wsBusy
-  const canSend = configured && !!draft.trim() && (deviceScope ? !running : !wsPending)
+  // Pasted or dropped images join the question's draft: the device conversation's (shared with the
+  // panel's composer, same thread) or the workspace question's.
+  const imgKey = deviceScope && tabId ? tabId : WORKSPACE_DRAFT
+  const { images, blind } = useDraftImages(imgKey)
+  const imagesOff = locks.assistantImagesDisabled
+  const [dropping, setDropping] = useState(false)
+  const canSend = configured && !!draft.trim() && !blind && (deviceScope ? !running : !wsPending)
 
   // Focus the input when the bar opens or comes back from its status line.
   // At once, so an Esc pressed right after the shortcut reaches the bar, not the device; and again a
@@ -251,7 +260,8 @@ function SummonBar(): React.JSX.Element | null {
       markAsked('device')
       // The attachments go once: a follow-up does not send them again.
       useSummon.setState({ draft: '', removed: [...removed, 'selection', 'last'] })
-      void useAi.getState().ask(tabId, text + note, parts.join('\n\n') || undefined, text, { summon: true })
+      void useAi.getState().ask(tabId, text + note, parts.join('\n\n') || undefined, text, { summon: true, ...(images.length ? { images } : {}) })
+      if (images.length) useDrafts.getState().edit(tabId, { images: [], imageNote: undefined })
     } else {
       markAsked('workspace')
       useSummon.setState({ draft: '' })
@@ -322,7 +332,26 @@ function SummonBar(): React.JSX.Element | null {
         aria-label="Ask Aira"
         data-summon="open"
         data-ai-busy={busy || undefined}
+        data-dropping={dropping || undefined}
         onKeyDown={onKeyDown}
+        onDragOver={(e) => {
+          if (!configured || imagesOff || !e.dataTransfer.types.includes('Files')) return
+          if (![...e.dataTransfer.items].some((it) => it.kind === 'file' && isImageFile(it))) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'copy'
+          setDropping(true)
+        }}
+        onDragLeave={(e) => {
+          if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDropping(false)
+        }}
+        onDrop={(e) => {
+          setDropping(false)
+          const files = [...e.dataTransfer.files].filter(isImageFile)
+          if (!configured || imagesOff || !files.length) return
+          e.preventDefault()
+          void attachImages(imgKey, files)
+          input.current?.focus()
+        }}
         className={cn(glass, configured && 'ai-rim', 'hop-pop pointer-events-auto relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-xl')}
       >
         {!configured ? (
@@ -372,6 +401,7 @@ function SummonBar(): React.JSX.Element | null {
                 ))}
               </ul>
             )}
+            {images.length > 0 && <div className="px-3 pt-2"><ImageChips draftKey={imgKey} focus={() => input.current?.focus()} /></div>}
             <div className="flex items-start gap-2 px-3 py-2">
               <textarea
                 ref={input}
@@ -380,6 +410,7 @@ function SummonBar(): React.JSX.Element | null {
                 aria-label="Ask Aira"
                 placeholder={placeholder}
                 onChange={(e) => useSummon.setState({ draft: e.target.value })}
+                onPaste={(e) => !imagesOff && pasteImages(e, imgKey)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
@@ -392,6 +423,7 @@ function SummonBar(): React.JSX.Element | null {
                 className="summon-input min-h-6 min-w-0 flex-1 resize-none bg-transparent py-0.5 text-base leading-6 text-fg [field-sizing:content] placeholder:text-fg-subtle focus:outline-none"
               />
             </div>
+            <div className="px-2 empty:hidden [&>p]:mb-1"><ImageStatus draftKey={imgKey} /></div>
             <div aria-hidden className="flex h-6 items-center gap-1.5 border-t border-line px-3 text-2xs text-fg-subtle">
               {busy ? (
                 <>
@@ -626,7 +658,7 @@ function SummonCard({
               <PanelRight /> Continue in panel
             </Button>
             <Button size="sm" variant="ghost" aria-label={copied ? 'Copied' : 'Copy answer'} onClick={() => void copy((scope === 'workspace' ? wsAnswer : answer?.text) ?? '')}>
-              {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy'}
+              <span key={copied ? 'done' : 'copy'} className="hop-swap inline-flex">{copied ? <Check /> : <Copy />}</span> {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
         )}

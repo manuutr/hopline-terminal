@@ -7,6 +7,7 @@ import { useLocks, useTrust } from '../trust/store'
 import { attachButton } from './look'
 import { useDrafts } from './drafts'
 import { attachImages, isImageFile, visionBlock, type DraftImage } from './images'
+import { imageWins } from './paste'
 
 /**
  * The image controls both composers share (the device chat's and the workspace chat's): chips with
@@ -27,10 +28,13 @@ export function useDraftImages(draftKey: string): { images: DraftImage[]; imageN
   return { images, imageNote, blind }
 }
 
-/** Image files pasted into a composer go to its draft. Text with an image beside it stays text. */
+/**
+ * Image files pasted into a composer go to its draft. Prose with an image beside it (cells from a
+ * spreadsheet, a word processor) stays text; an image whose only text is its own address or file
+ * name (copied from a browser or a file manager) is the image.
+ */
 export function pasteImages(e: React.ClipboardEvent, draftKey: string): void {
-  // Text with an image beside it (cells from a spreadsheet, a word processor): the text is what was meant.
-  if (e.clipboardData.types.includes('text/plain')) return
+  if (!imageWins(e.clipboardData.getData('text/plain'))) return
   const files = [...e.clipboardData.items].flatMap((it) => (it.kind === 'file' && isImageFile(it) ? [it.getAsFile()].filter((f): f is File => !!f) : []))
   if (!files.length) return
   e.preventDefault()
@@ -48,7 +52,7 @@ export function ImageChips({ draftKey, focus }: { draftKey: string; focus?: () =
     <div data-testid="image-chips" className="mb-1.5 animate-evidence-in">
       <ul className="flex flex-wrap gap-1.5" aria-label="Attached images">
         {images.map((img, i) => (
-          <li key={img.id} data-testid="image-chip" className="group relative size-14 overflow-hidden rounded-sm border border-line bg-raised">
+          <li key={img.id} data-testid="image-chip" className="hop-drop-in group relative size-14 overflow-hidden rounded-sm border border-line bg-raised">
             <img src={img.thumb} alt={`Attached image ${i + 1}, ${img.width}×${img.height}`} title={`${img.width}×${img.height}`} className="size-full object-cover" />
             <Button variant="secondary" size="icon-sm" aria-label={`Remove image ${i + 1}`} className="absolute right-0.5 top-0.5 size-5" onClick={() => remove(img.id)}><X /></Button>
           </li>
