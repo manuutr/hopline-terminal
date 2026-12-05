@@ -49,6 +49,38 @@
     0 4px 12px rgb(0 0 0 / 0.25),
     0 24px 60px -16px rgb(0 0 0 / 0.6);
 }
+/*
+ * Specular edge (1.8): light from the upper left catches the rim there and, fainter, the opposite
+ * corner, the way a thick pane shows two highlights. A masked 1 px ring under the AI rim, so the
+ * colour still reads on top. It is light, not colour: the fallbacks below drop it with the glass.
+ */
+.ai-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.15) 28%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 0.12) 76%, rgb(255 255 255 / 0.55));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.dark .ai-glass::after {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.08) 28%, rgb(255 255 255 / 0) 50%, rgb(255 255 255 / 0.05) 76%, rgb(255 255 255 / 0.3));
+}
+
+/*
+ * Liquid lens (1.8, features/ai/liquid.ts): the Ask Aira bar and card refract their backdrop in a
+ * thin bezel along the edge, with a faint spectral fringe; the middle is only softened, so live
+ * terminal text under it never warps. A clearer fill lets the bend show. Until the lens has its
+ * map (the first frame) the frosted blur stands in.
+ */
+.ai-glass.ai-liquid {
+  --glass-alpha: 0.48;
+  backdrop-filter: var(--ai-lens, blur(24px)) saturate(140%);
+}
+.dark .ai-glass.ai-liquid { --glass-alpha: 0.5; }
+
 /* Chips sit right on terminal text: a denser fill so their 12 px labels stay crisp. */
 .ai-glass.ai-glass-chip { --glass-alpha: 0.78; --glass-solid-shadow: var(--shadow-e3); }
 
@@ -59,15 +91,18 @@
  */
 @supports not (backdrop-filter: blur(1px)) {
   .ai-glass { background: var(--c-overlay); box-shadow: var(--glass-solid-shadow); }
+  .ai-glass::after { content: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .ai-glass, .dark .ai-glass { background: var(--c-overlay); backdrop-filter: none; box-shadow: var(--glass-solid-shadow); }
+  .ai-glass, .dark .ai-glass, .ai-glass.ai-liquid { background: var(--c-overlay); backdrop-filter: none; box-shadow: var(--glass-solid-shadow); }
+  .ai-glass::after { content: none; }
 }
-.ai-glass.ai-glass-solid, .dark .ai-glass.ai-glass-solid, .contrast .ai-glass {
+.ai-glass.ai-glass-solid, .dark .ai-glass.ai-glass-solid, .contrast .ai-glass, .contrast .ai-glass.ai-liquid {
   background: var(--c-overlay);
   backdrop-filter: none;
   box-shadow: var(--glass-solid-shadow);
 }
+.ai-glass.ai-glass-solid::after, .contrast .ai-glass::after { content: none; }
 
 /* ---------- Gradient rim ---------- */
 
