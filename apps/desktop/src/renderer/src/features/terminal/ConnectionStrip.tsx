@@ -128,13 +128,16 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
       </>}
     </> : <>
-      {/* Protocol and session name: two quiet pills; the name gives way first in a narrow pane and
-          is cut at its end, the full name in the tooltip. */}
-      {/* A narrow pane keeps what matters (second pass): the protocol pill goes first, the name keeps
-          a readable stub (never "c…"), and the status slot gives way before either. */}
-      {session && <span className="flex h-5 shrink-0 items-center rounded-sm bg-hover px-1.5 text-fg-muted @max-[420px]/strip:hidden">{session.protocol}</span>}
-      {/* A quick connect shows the name its tab took (the device's hostname, G6); the address stays in the tooltip. */}
-      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}><span data-strip-session className="flex h-5 min-w-14 max-w-[40%] shrink-0 items-center rounded-md bg-active px-1.5 font-medium text-fg"><span className="truncate">{session.ephemeral ? tab.title : session.name}</span></span></Tooltip>}
+      {/* The session as a tab (design C, docs/design/juice-2026-12-05): its name, the protocol in small
+          mono capitals after it, and an accent underline while this pane has focus. A quick connect
+          shows the name its tab took (the device's hostname, G6); the address stays in the tooltip.
+          In a narrow pane the protocol goes first and the name keeps a readable stub. */}
+      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}>
+        <span data-strip-session data-focused={focused || undefined} className="strip-tab relative flex h-full min-w-14 max-w-[40%] shrink-0 items-center gap-1.5 font-medium text-fg">
+          <span data-strip-name className="truncate">{session.ephemeral ? tab.title : session.name}</span>
+          <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
+        </span>
+      </Tooltip>}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>

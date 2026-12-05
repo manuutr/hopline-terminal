@@ -20,6 +20,22 @@ export function Pips({ done, total, className }: { done: number; total: number; 
   )
 }
 
+/** Progress as a small ring (design C): the arc grows on the smooth spring as items are done. */
+export function ProgressRing({ done, total, className }: { done: number; total: number; className?: string }): React.JSX.Element {
+  const r = 6
+  const c = 2 * Math.PI * r
+  return (
+    <svg aria-hidden data-progress-ring width="16" height="16" viewBox="0 0 16 16" className={cn('shrink-0 -rotate-90', className)}>
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-line-strong" />
+      <circle
+        cx="8" cy="8" r={r} fill="none" strokeWidth="2" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - done / Math.max(1, total))}
+        className="stroke-accent transition-[stroke-dashoffset] duration-[var(--spring-smooth-duration)] ease-[var(--spring-smooth)] motion-reduce:transition-none"
+      />
+    </svg>
+  )
+}
+
 const ITEMS: { id: ChecklistItem; label: string; how: (sc: (id: string) => string | undefined) => React.ReactNode }[] = [
   { id: 'connect', label: 'Connect to a device', how: () => 'Double-click a saved session to connect' },
   { id: 'palette', label: 'Try the command palette', how: (sc) => <Kbd keys={sc('palette.open') ?? 'Mod+K'} /> },
@@ -63,11 +79,10 @@ export function Checklist(): React.JSX.Element | null {
           onClick={() => useOnboarding.setState({ expanded: !expanded })}
           className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-sm text-fg transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active"
         >
-          {/* Fits whole at the narrowest sidebar (180 px; review P2: "Getting start…"). */}
-          <span className="truncate text-xs @min-[200px]/checklist:text-sm">Getting started</span>
-          {/* Pips where there is room, a compact count at the narrowest sidebar (the label stays whole). */}
-          <Pips done={done} total={total} className="hidden @min-[175px]/checklist:flex" />
-          <span aria-hidden className="shrink-0 text-xs tabular-nums text-fg-subtle @min-[175px]/checklist:hidden">
+          {/* A ring, the label, the count (design C). Fits whole at the narrowest sidebar (180 px). */}
+          <ProgressRing done={done} total={total} />
+          <span className="truncate text-xs font-medium text-fg-muted @min-[200px]/checklist:text-sm">Getting started</span>
+          <span aria-hidden className="shrink-0 text-xs tabular-nums text-fg-subtle">
             {done}/{total}
           </span>
           <span className="sr-only">{done} of {total}</span>

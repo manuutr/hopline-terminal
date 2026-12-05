@@ -630,3 +630,47 @@
 [data-setting-tips] [data-settings-control] > button:only-child {
   align-self: flex-end;
 }
+
+/* The connection strip's session tab (design C): an accent underline under the focused pane's
+   session, drawn from its centre on the snappy spring when focus arrives; gone at once when it
+   leaves. Under Reduce motion it simply appears. */
+.strip-tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: -2px;
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--radius-full) var(--radius-full) 0 0;
+  background: var(--c-accent);
+  scale: 0 1;
+  opacity: 0;
+}
+.strip-tab[data-focused]::after {
+  scale: 1 1;
+  opacity: 1;
+  transition: scale var(--spring-snappy-duration) var(--spring-snappy), opacity var(--dur-fast) ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-tab[data-focused]::after { transition: none; }
+}
+
+/* A terminal row Aira's answer names (features/ai/cited-rows): a soft wash in her accent with a
+   2 px rail at the left edge, faded in once. A decoration over the canvas, never in the buffer. */
+.cited-row {
+  pointer-events: none;
+  background: color-mix(in srgb, var(--c-accent) 11%, transparent);
+  animation: cited-in var(--dur-base) var(--ease-out) both;
+}
+/* The rail sits just left of the first column, clear of its glyph. */
+.cited-row::before {
+  content: '';
+  position: absolute;
+  inset-block: 1px;
+  left: -5px;
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--c-accent) 75%, transparent);
+}
+@keyframes cited-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cited-row { animation: none; } }
+[data-reduce-motion] .cited-row { animation: none; }
