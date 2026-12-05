@@ -1,4 +1,4 @@
-import { expect, MOD, test } from './fixtures'
+import { expect, MOD, test, waitForWorkspace } from './fixtures'
 
 /**
  * The palette as the hub (Track C): with nothing typed, Suggested, Open connections, then Devices;
@@ -99,7 +99,9 @@ test('the palette loosens read-only only through the status bar confirm (G10)', 
 test('running a command fades a still copy of the palette; the dialog it opens keeps Escape', async ({ hop }) => {
   const { page } = hop
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.keyboard.press(`${MOD}+Shift+K`)
+  // Shortcuts are bound once the workspace is up (a key pressed before that is lost on macOS).
+  await waitForWorkspace(page)
+  await page.keyboard.press(`${MOD}+K`)
   await expect(page.locator('[data-command-surface]')).toBeVisible()
   await page.keyboard.type('Backup schedules')
   await page.keyboard.press('Enter')
