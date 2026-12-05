@@ -15,9 +15,9 @@ export const KeymapSchema = z.record(z.string().min(1).max(64).regex(/^[\w.-]+$/
 
 const sid = z.string().min(1).max(64)
 export const SnippetScopeSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('global') }).strict(),
-  z.object({ kind: z.literal('folder'), id: sid }).strict(),
-  z.object({ kind: z.literal('session'), id: sid }).strict()
+  z.strictObject({ kind: z.literal('global') }),
+  z.strictObject({ kind: z.literal('folder'), id: sid }),
+  z.strictObject({ kind: z.literal('session'), id: sid })
 ])
 
 export class ProductivityStore {

@@ -43,49 +43,39 @@ const host = z
 export const FilesSchemas = {
   open: tabId,
   preview: z.strictObject({ tabId, path: remotePath }),
-  op: z
-    .object({
-      tabId,
-      op: z.discriminatedUnion('op', [
-        z.object({ op: z.literal('list'), path: remotePath }).strict(),
-        z.object({ op: z.literal('stat'), path: remotePath }).strict(),
-        z.object({ op: z.literal('mkdir'), path: remotePath }).strict(),
-        z.object({ op: z.literal('rename'), from: remotePath, to: remotePath }).strict(),
-        z.object({ op: z.literal('remove'), path: remotePath, dir: z.boolean() }).strict()
-      ])
-    })
-    .strict(),
-  removeMany: z.object({ tabId, items: z.array(z.object({ path: remotePath, dir: z.boolean() }).strict()).min(1).max(500) }).strict(),
-  pickUpload: z.object({ tabId, remoteDir: remotePath.optional(), remotePath: remotePath.optional(), policy }).strict(),
-  uploadDropped: z
-    .object({ tabId, remoteDir: remotePath, policy, paths: z.array(droppedPath).min(1).max(200) })
-    .strict(),
-  download: z
-    .object({ tabId, items: z.array(z.object({ path: remotePath, size: z.number().int().min(0).optional() }).strict()).min(1).max(500), policy })
-    .strict(),
-  resolve: z.object({ token: z.string().uuid(), choice: z.enum(['overwrite', 'rename', 'skip', 'resume']) }).strict(),
-  modemSend: z.object({ tabId, protocol: z.enum(['xmodem', 'xmodem-1k', 'ymodem']) }).strict(),
-  modemReceive: z.object({ tabId, protocol: z.enum(['xmodem', 'ymodem']) }).strict(),
+  op: z.strictObject({
+    tabId,
+    op: z.discriminatedUnion('op', [
+      z.strictObject({ op: z.literal('list'), path: remotePath }),
+      z.strictObject({ op: z.literal('stat'), path: remotePath }),
+      z.strictObject({ op: z.literal('mkdir'), path: remotePath }),
+      z.strictObject({ op: z.literal('rename'), from: remotePath, to: remotePath }),
+      z.strictObject({ op: z.literal('remove'), path: remotePath, dir: z.boolean() })
+    ])
+  }),
+  removeMany: z.strictObject({ tabId, items: z.array(z.strictObject({ path: remotePath, dir: z.boolean() })).min(1).max(500) }),
+  pickUpload: z.strictObject({ tabId, remoteDir: remotePath.optional(), remotePath: remotePath.optional(), policy }),
+  uploadDropped: z.strictObject({ tabId, remoteDir: remotePath, policy, paths: z.array(droppedPath).min(1).max(200) }),
+  download: z.strictObject({ tabId, items: z.array(z.strictObject({ path: remotePath, size: z.number().int().min(0).optional() })).min(1).max(500), policy }),
+  resolve: z.strictObject({ token: z.string().uuid(), choice: z.enum(['overwrite', 'rename', 'skip', 'resume']) }),
+  modemSend: z.strictObject({ tabId, protocol: z.enum(['xmodem', 'xmodem-1k', 'ymodem']) }),
+  modemReceive: z.strictObject({ tabId, protocol: z.enum(['xmodem', 'ymodem']) }),
   id: z.string().uuid(),
   forwardList: tabId,
-  forwardAdd: z
-    .object({
-      tabId,
-      spec: z
-        .object({
-          kind: z.enum(['L', 'R', 'D']),
-          bindHost: host,
-          bindPort: z.number().int().min(0).max(65535),
-          destHost: host.optional(),
-          destPort: z.number().int().min(1).max(65535).optional(),
-          label: z.string().max(80).optional(),
-          autoStart: z.boolean().optional()
-        })
-        .strict()
-        .refine((s) => s.kind === 'D' || (!!s.destHost && !!s.destPort), 'L and R forwards need a destination')
-    })
-    .strict(),
-  forwardId: z.object({ tabId, id: z.string().min(1).max(80) }).strict()
+  forwardAdd: z.strictObject({
+    tabId,
+    spec: z.strictObject({
+        kind: z.enum(['L', 'R', 'D']),
+        bindHost: host,
+        bindPort: z.number().int().min(0).max(65535),
+        destHost: host.optional(),
+        destPort: z.number().int().min(1).max(65535).optional(),
+        label: z.string().max(80).optional(),
+        autoStart: z.boolean().optional()
+      })
+      .refine((s) => s.kind === 'D' || (!!s.destHost && !!s.destPort), 'L and R forwards need a destination')
+  }),
+  forwardId: z.strictObject({ tabId, id: z.string().min(1).max(80) })
 }
 
 /** A small document glyph for drag-out (macOS needs a non-empty drag image). */

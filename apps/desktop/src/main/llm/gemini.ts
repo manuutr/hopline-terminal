@@ -74,12 +74,12 @@ function contents(messages: ChatMessage[]): Record<string, unknown>[] {
   return out
 }
 
-const partSchema = z.object({
+const partSchema = z.looseObject({
   text: z.string().optional(),
   thought: z.boolean().optional(),
   thoughtSignature: z.string().max(64 * 1024).optional(),
   functionCall: z.object({ name: z.string().regex(/^[a-zA-Z0-9_.-]{1,64}$/), args: z.record(z.string(), z.unknown()).nullish(), id: z.string().max(256).optional() }).optional()
-}).passthrough()
+})
 const chunkSchema = z.object({
   candidates: z.array(z.object({ content: z.object({ parts: z.array(partSchema).max(256).optional() }).nullish(), finishReason: z.string().optional() })).max(8).optional(),
   promptFeedback: z.object({ blockReason: z.string().optional() }).nullish(),

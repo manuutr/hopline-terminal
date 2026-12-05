@@ -76,50 +76,46 @@ const Endpoint = z
   .max(300)
   .refine((s) => !!parseEndpoint(s), 'must be an http:// or https:// URL without credentials')
 
-export const PolicySchema = z
-  .object({
-    /** Format version; only 1 exists. */
-    version: z.literal(1),
-    /** Shown in the banner and the "Managed by" labels. */
-    name: z.string().trim().min(1).max(80).optional(),
-    /** One line for users: who to contact, why. */
-    message: z.string().trim().min(1).max(300).optional(),
-    readOnly: z.boolean().optional(),
-    blockedCommands: z.partialRecord(z.enum(PLATFORM_KEYS), z.array(PATTERN).max(200)).optional(),
-    allowedProviders: z.array(z.enum(PROVIDERS)).max(PROVIDERS.length).optional(),
-    allowedOllamaEndpoints: z.array(Endpoint).min(1).max(50).optional(),
-    /** `true`: the assistant may only use on-device models (Ollama at localhost); everything else is refused in main. */
-    assistantLocalOnly: z.boolean().optional(),
-    /** `false`: images can't be attached to assistant questions (their text can't be masked). */
-    assistantImages: z.boolean().optional(),
-    /** `"builtin"`: only the built-in personas, as shipped; custom, edited and imported ones are ignored. */
-    personas: z.enum(['builtin', 'any']).optional(),
-    fleet: z
-      .object({
-        maxConcurrency: z.number().int().min(1).max(8).optional(),
-        maxTokenBudget: z.number().int().min(20_000).max(4_000_000).optional()
-      })
-      .strict()
-      .optional(),
-    maxRunTokenBudget: z.number().int().min(5_000).max(4_000_000).optional(),
-    requireEgressLog: z.boolean().optional(),
-    /** `true`: Netaira never checks for updates (Settings shows "Managed by policy"). */
-    disableUpdates: z.boolean().optional(),
-    updateChannel: z.enum(['stable', 'beta']).optional(),
-    /** `true`: crash reports cannot be turned on. A policy can never turn them on for a user. */
-    disableCrashReports: z.boolean().optional(),
-    /** Where opted-in crash reports go (a self-hosted Sentry or GlitchTip DSN). */
-    crashReportDsn: z
-      .string()
-      .max(300)
-      .refine((s) => !!parseDsn(s), 'must be a Sentry DSN: https://<public key>@<host>/<project id>')
-      .optional(),
-    /** `true`: the built-in TFTP server cannot be started. */
-    disableTftpServer: z.boolean().optional(),
-    /** `true`: the TFTP server may serve files but never receive them. */
-    disableTftpReceive: z.boolean().optional()
-  })
-  .strict()
+export const PolicySchema = z.strictObject({
+  /** Format version; only 1 exists. */
+  version: z.literal(1),
+  /** Shown in the banner and the "Managed by" labels. */
+  name: z.string().trim().min(1).max(80).optional(),
+  /** One line for users: who to contact, why. */
+  message: z.string().trim().min(1).max(300).optional(),
+  readOnly: z.boolean().optional(),
+  blockedCommands: z.partialRecord(z.enum(PLATFORM_KEYS), z.array(PATTERN).max(200)).optional(),
+  allowedProviders: z.array(z.enum(PROVIDERS)).max(PROVIDERS.length).optional(),
+  allowedOllamaEndpoints: z.array(Endpoint).min(1).max(50).optional(),
+  /** `true`: the assistant may only use on-device models (Ollama at localhost); everything else is refused in main. */
+  assistantLocalOnly: z.boolean().optional(),
+  /** `false`: images can't be attached to assistant questions (their text can't be masked). */
+  assistantImages: z.boolean().optional(),
+  /** `"builtin"`: only the built-in personas, as shipped; custom, edited and imported ones are ignored. */
+  personas: z.enum(['builtin', 'any']).optional(),
+  fleet: z.strictObject({
+      maxConcurrency: z.number().int().min(1).max(8).optional(),
+      maxTokenBudget: z.number().int().min(20_000).max(4_000_000).optional()
+    })
+    .optional(),
+  maxRunTokenBudget: z.number().int().min(5_000).max(4_000_000).optional(),
+  requireEgressLog: z.boolean().optional(),
+  /** `true`: Netaira never checks for updates (Settings shows "Managed by policy"). */
+  disableUpdates: z.boolean().optional(),
+  updateChannel: z.enum(['stable', 'beta']).optional(),
+  /** `true`: crash reports cannot be turned on. A policy can never turn them on for a user. */
+  disableCrashReports: z.boolean().optional(),
+  /** Where opted-in crash reports go (a self-hosted Sentry or GlitchTip DSN). */
+  crashReportDsn: z
+    .string()
+    .max(300)
+    .refine((s) => !!parseDsn(s), 'must be a Sentry DSN: https://<public key>@<host>/<project id>')
+    .optional(),
+  /** `true`: the built-in TFTP server cannot be started. */
+  disableTftpServer: z.boolean().optional(),
+  /** `true`: the TFTP server may serve files but never receive them. */
+  disableTftpReceive: z.boolean().optional()
+})
 
 export type Policy = z.infer<typeof PolicySchema>
 

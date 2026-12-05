@@ -33,18 +33,16 @@ const fwdHost = z
   .trim()
   .max(255)
   .refine((v) => !/[\s/\\]/.test(v), 'invalid address')
-const forwardSpec = z
-  .object({
-    id: z.string().min(1).max(80),
-    kind: z.enum(['L', 'R', 'D']),
-    bindHost: fwdHost,
-    bindPort: z.number().int().min(0).max(65535),
-    destHost: fwdHost.optional(),
-    destPort: z.number().int().min(1).max(65535).optional(),
-    autoStart: z.boolean().optional(),
-    label: z.string().max(80).optional()
-  })
-  .strict()
+const forwardSpec = z.strictObject({
+  id: z.string().min(1).max(80),
+  kind: z.enum(['L', 'R', 'D']),
+  bindHost: fwdHost,
+  bindPort: z.number().int().min(0).max(65535),
+  destHost: fwdHost.optional(),
+  destPort: z.number().int().min(1).max(65535).optional(),
+  autoStart: z.boolean().optional(),
+  label: z.string().max(80).optional()
+})
   .refine((f) => f.kind === 'D' || (!!f.destHost && !!f.destPort), 'L and R forwards need a destination')
 
 /**
@@ -104,35 +102,31 @@ export const SessionPatch = z
   })
   .partial()
   .strict()
-export const BulkUpdate = z.object({ ids, patch: SessionPatch }).strict()
+export const BulkUpdate = z.strictObject({ ids, patch: SessionPatch })
 export type SessionPatchValue = z.output<typeof SessionPatch>
-export const MoveMany = z
-  .object({
-    items: z.object({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) }).strict(),
-    folderId: id.nullable()
-  })
-  .strict()
+export const MoveMany = z.strictObject({
+  items: z.strictObject({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) }),
+  folderId: id.nullable()
+})
 /**
  * Quick connect: only what the quick-connect box can express. No credential, jump host, logging,
  * notes or SSH options: a renderer can't use an unsaved session to reach a stored secret or a file.
  */
-export const QuickConnectInput = z
-  .object({
-    name,
-    host: z.string().trim().min(1).max(255),
-    port: z.number().int().min(0).max(65535),
-    protocol: z.enum(['ssh', 'telnet', 'raw', 'serial']),
-    platform: z.enum(SESSION_PLATFORMS),
-    username: z.string().max(120),
-    options: z.object({ serial: serialSettings.strict().optional() }).strict().default({})
-  })
-  .strict()
-export const RemoveMany = z.object({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) }).strict()
-export const SetNotes = z.object({ id: z.string().min(1).max(80), notes: z.string().max(4000) }).strict()
-export const SetPlatform = z.object({ id: z.string().min(1).max(80), platform: z.enum(SESSION_PLATFORMS) }).strict()
-export const SaveEphemeral = z.object({ id, patch: z.object({ name, folderId: id.nullable() }).strict() }).strict()
+export const QuickConnectInput = z.strictObject({
+  name,
+  host: z.string().trim().min(1).max(255),
+  port: z.number().int().min(0).max(65535),
+  protocol: z.enum(['ssh', 'telnet', 'raw', 'serial']),
+  platform: z.enum(SESSION_PLATFORMS),
+  username: z.string().max(120),
+  options: z.strictObject({ serial: serialSettings.strict().optional() }).default({})
+})
+export const RemoveMany = z.strictObject({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) })
+export const SetNotes = z.strictObject({ id: z.string().min(1).max(80), notes: z.string().max(4000) })
+export const SetPlatform = z.strictObject({ id: z.string().min(1).max(80), platform: z.enum(SESSION_PLATFORMS) })
+export const SaveEphemeral = z.strictObject({ id, patch: z.strictObject({ name, folderId: id.nullable() }) })
 
-export const FolderInput = z.object({ id: id.optional(), name, parentId: id.nullable() }).strict()
+export const FolderInput = z.strictObject({ id: id.optional(), name, parentId: id.nullable() })
 
 const credentialKind = z.enum(['password', 'key', 'agent', 'prompt'])
 
@@ -147,7 +141,7 @@ export const ReplacePasswords = z.strictObject({
   password: z.string().min(1).max(65_536).refine((s) => !s.includes('\u0000'), 'A password cannot contain a NUL character')
 })
 
-export const CredentialInput = z.object({
+export const CredentialInput = z.strictObject({
   id: id.optional(),
   name,
   username: z.string().max(120),
@@ -157,7 +151,6 @@ export const CredentialInput = z.object({
   keyToken: z.string().uuid().optional(),
   secretRef: OpReference.optional()
 })
-  .strict()
   .refine((c) => c.secretRef === undefined || (c.kind === 'password' && c.secret === undefined), 'A 1Password reference replaces the password of a password profile')
 
 export const AccountRequest = z.strictObject({ provider: z.enum(ACCOUNT_PROVIDERS), action: z.enum(['start', 'status', 'cancel', 'disconnect']) })
@@ -172,19 +165,17 @@ export const Endpoint = z
 /** A model id that becomes a CLI argument or a request field: never a flag (no leading '-'), safe characters only. */
 export const ModelId = z.string().regex(MODEL_ID_RE, 'letters, digits and . _ : / @ + - only, not starting with -')
 export const EffortChoice = z.enum(['default', ...EFFORTS])
-export const ModelListRequest = z.object({ provider: z.enum(PROVIDERS) }).strict()
+export const ModelListRequest = z.strictObject({ provider: z.enum(PROVIDERS) })
 
 export const OllamaModelName = z.string().trim().min(1).max(200).regex(/^[\w.:/@-]+$/, 'letters, digits and . : / @ - _ only')
-export const AiTestRequest = z
-  .object({
-    provider: AiProvider,
-    // A model id only (it reaches URLs, request bodies and client arguments); '' is an account's default.
-    model: z.string().trim().pipe(ModelId.or(z.literal(''))),
-    key: z.string().trim().min(1).max(512).optional(),
-    endpoint: Endpoint.optional(),
-    insecureAck: z.boolean().optional()
-  })
-  .strict()
+export const AiTestRequest = z.strictObject({
+  provider: AiProvider,
+  // A model id only (it reaches URLs, request bodies and client arguments); '' is an account's default.
+  model: z.string().trim().pipe(ModelId.or(z.literal(''))),
+  key: z.string().trim().min(1).max(512).optional(),
+  endpoint: Endpoint.optional(),
+  insecureAck: z.boolean().optional()
+})
   .refine((r) => r.model !== '' || (ACCOUNT_PROVIDERS as readonly string[]).includes(r.provider), { path: ['model'], message: 'Enter a model id.' })
 
 /**
@@ -192,15 +183,13 @@ export const AiTestRequest = z
  * rules), so it is bounded and free of control characters; the avatar is a built-in id or a small
  * PNG checked by signature and size. Main also re-checks stored personas when it reads them.
  */
-export const PersonaSchema = z
-  .object({
-    id: z.string().max(48).regex(/^(?:builtin:[a-z]{1,20}|user:[0-9a-f-]{36})$/),
-    name: z.string().trim().min(1).max(PERSONA_LIMITS.name),
-    avatar: z.string().max(64 + Math.ceil((PERSONA_LIMITS.avatarBytes * 4) / 3)).refine(validAvatar, 'must be a built-in avatar or a PNG of at most 96×96 px and 24 KB'),
-    about: z.string().max(PERSONA_LIMITS.about),
-    templateId: z.string().max(28).regex(/^builtin:[a-z]{1,20}$/).optional()
-  })
-  .strict()
+export const PersonaSchema = z.strictObject({
+  id: z.string().max(48).regex(/^(?:builtin:[a-z]{1,20}|user:[0-9a-f-]{36})$/),
+  name: z.string().trim().min(1).max(PERSONA_LIMITS.name),
+  avatar: z.string().max(64 + Math.ceil((PERSONA_LIMITS.avatarBytes * 4) / 3)).refine(validAvatar, 'must be a built-in avatar or a PNG of at most 96×96 px and 24 KB'),
+  about: z.string().max(PERSONA_LIMITS.about),
+  templateId: z.string().max(28).regex(/^builtin:[a-z]{1,20}$/).optional()
+})
   .superRefine((p, ctx) => {
     const problem = personaProblem(p)
     if (problem) ctx.addIssue({ code: 'custom', message: problem })
@@ -277,81 +266,81 @@ export const SettingsPatch = z
 export const Dims = z.object({ cols: z.number().int().min(10).max(1000), rows: z.number().int().min(2).max(500) })
 export const Id = id
 /** One attached image: main checks the bytes again (llm/images.ts: magic bytes, size, dimensions). */
-export const AgentImage = z.object({
+export const AgentImage = z.strictObject({
   mediaType: z.enum(IMAGE_MEDIA_TYPES),
   data: z.string().min(4).max(MAX_IMAGE_BASE64).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64 without a data: prefix')
-}).strict()
-export const AgentRequest = z.object({
+})
+export const AgentRequest = z.strictObject({
   tabId: id,
   prompt: z.string().trim().min(1).max(8000),
   selection: z.string().max(200_000).optional(),
   summon: z.boolean().optional(),
   images: z.array(AgentImage).min(1).max(IMAGE_LIMITS.perMessage).optional()
-}).strict()
-export const Move = z.object({ sessionId: id, folderId: id.nullable() }).strict()
+})
+export const Move = z.strictObject({ sessionId: id, folderId: id.nullable() })
 const KeyValue = z.string().trim().min(1).max(512).nullable()
 export const ApiKey = z.union([KeyValue, z.strictObject({ provider: z.enum(CLOUD_PROVIDERS), key: KeyValue })])
 export const Limit = z.number().int().min(1).max(5000).optional()
-export const TermOpen = z.object({
+export const TermOpen = z.strictObject({
   tabId: z.string().uuid(),
   sessionId: id,
   cols: z.number().int().min(10).max(1000),
   rows: z.number().int().min(2).max(500),
   password: z.string().max(1024).optional()
-}).strict()
-export const PromptAnswer = z.object({
+})
+export const PromptAnswer = z.strictObject({
   id,
   value: z.union([z.boolean(), z.string().max(4096), z.array(z.string().max(4096)).max(20), z.null()])
-}).strict()
-export const ScrollbackSave = z.object({ sessionId: id, data: z.string().max(16 * 1024 * 1024) }).strict()
+})
+export const ScrollbackSave = z.strictObject({ sessionId: id, data: z.string().max(16 * 1024 * 1024) })
 export const OptionalId = id.optional()
-export const HostPort = z.object({ host: z.string().min(1).max(255), port: z.number().int().min(0).max(65535) }).strict()
-export const TermReconnect = z.object({ tabId: id, password: z.string().max(1024).optional() }).strict()
-export const Decide = z.object({ proposalId: id, approve: z.boolean(), ack: z.string().max(255).optional(), lines: z.array(z.number().int().min(0).max(49)).max(50).optional() }).strict()
+export const HostPort = z.strictObject({ host: z.string().min(1).max(255), port: z.number().int().min(0).max(65535) })
+export const TermReconnect = z.strictObject({ tabId: id, password: z.string().max(1024).optional() })
+export const Decide = z.strictObject({ proposalId: id, approve: z.boolean(), ack: z.string().max(255).optional(), lines: z.array(z.number().int().min(0).max(49)).max(50).optional() })
 /** Confirm or roll back an applied change (Proposals v2). */
-export const ChangeAction = z.object({ proposalId: id, action: z.enum(['confirm', 'rollback']) }).strict()
+export const ChangeAction = z.strictObject({ proposalId: id, action: z.enum(['confirm', 'rollback']) })
 
 // ------------------------------------------------------------------ vault
 const masterPassword = z.string().min(1).max(1024)
 export const Password = masterPassword
-export const VaultSetMode = z.object({ mode: z.enum(['keychain', 'master', 'session']), password: masterPassword.optional(), current: masterPassword.optional() }).strict()
-export const ChangePassword = z.object({ current: masterPassword, next: masterPassword }).strict()
+export const VaultSetMode = z.strictObject({ mode: z.enum(['keychain', 'master', 'session']), password: masterPassword.optional(), current: masterPassword.optional() })
+export const ChangePassword = z.strictObject({ current: masterPassword, next: masterPassword })
 export const Minutes = z.number().int().min(0).max(24 * 60)
-export const AutoLock = z.object({ minutes: Minutes, current: masterPassword.optional() }).strict()
+export const AutoLock = z.strictObject({ minutes: Minutes, current: masterPassword.optional() })
 
 // ------------------------------------------------------------------ export / import / sync
-export const ExportRequest = z.object({ passphrase: z.string().min(8).max(1024), includeSecrets: z.boolean() }).strict()
-export const ImportPreviewRequest = z.object({ token: z.string().uuid(), passphrase: z.string().min(1).max(1024) }).strict()
-export const ImportApply = z.object({ token: z.string().uuid(), mode: z.enum(['merge', 'replace']) }).strict()
+export const ExportRequest = z.strictObject({ passphrase: z.string().min(8).max(1024), includeSecrets: z.boolean() })
+export const ImportPreviewRequest = z.strictObject({ token: z.string().uuid(), passphrase: z.string().min(1).max(1024) })
+export const ImportApply = z.strictObject({ token: z.string().uuid(), mode: z.enum(['merge', 'replace']) })
 export const Token = z.string().uuid()
-export const SyncEnable = z.object({ dirToken: z.string().uuid(), passphrase: z.string().min(8).max(1024), includeSecrets: z.boolean() }).strict()
+export const SyncEnable = z.strictObject({ dirToken: z.string().uuid(), passphrase: z.string().min(8).max(1024), includeSecrets: z.boolean() })
 
 // ------------------------------------------------------------------ session import
-export const ImportPick = z.object({
+export const ImportPick = z.strictObject({
   source: z.enum(['securecrt', 'mobaxterm', 'putty', 'ssh-config', 'csv']),
   mode: z.enum(['file', 'dir', 'default']).default('file')
-}).strict()
+})
 const csvField = z.enum(['name', 'host', 'port', 'protocol', 'username', 'folder', 'platform', 'tags', 'notes', 'baud'])
-export const ImportPlanRequest = z.object({
+export const ImportPlanRequest = z.strictObject({
   token: z.string().uuid(),
   targetFolderId: id.nullable(),
   keepFolders: z.boolean(),
-  csv: z.object({ mapping: z.partialRecord(csvField, z.number().int().min(0).max(500)), hasHeader: z.boolean() }).strict().optional()
-}).strict()
-export const ImportApplyRequest = z.object({
+  csv: z.strictObject({ mapping: z.partialRecord(csvField, z.number().int().min(0).max(500)), hasHeader: z.boolean() }).optional()
+})
+export const ImportApplyRequest = z.strictObject({
   token: z.string().uuid(),
   targetFolderId: id.nullable(),
   keepFolders: z.boolean(),
   rows: z.array(z.number().int().min(0)).max(100_000),
   remove: z.array(id).max(100_000),
   platforms: z.record(z.string().regex(/^[0-9]+$/), z.enum(SESSION_PLATFORMS))
-}).strict()
-export const NetBoxFetch = z.object({
+})
+export const NetBoxFetch = z.strictObject({
   url: z.string().trim().min(1).max(2048),
   flavor: z.enum(['netbox', 'nautobot']),
   filter: z.string().max(2000),
   token: z.string().trim().max(512).optional()
-}).strict()
+})
 
 const stamp = z.number().int().min(0).optional()
 

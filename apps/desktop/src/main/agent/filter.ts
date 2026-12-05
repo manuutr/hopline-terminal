@@ -17,18 +17,16 @@ export const GREP_TIMEOUT_MS = 250
 const lineCount = z.number().int().min(1).max(10_000)
 const context = z.number().int().min(0).max(50)
 
-export const OutputFilter = z
-  .object({
-    tail: lineCount.optional(),
-    head: lineCount.optional(),
-    grep: z.string().min(1).max(MAX_PATTERN_LENGTH).optional(),
-    ignoreCase: z.boolean().optional(),
-    invert: z.boolean().optional(),
-    before: context.optional(),
-    after: context.optional(),
-    count: z.boolean().optional()
-  })
-  .strict()
+export const OutputFilter = z.strictObject({
+  tail: lineCount.optional(),
+  head: lineCount.optional(),
+  grep: z.string().min(1).max(MAX_PATTERN_LENGTH).optional(),
+  ignoreCase: z.boolean().optional(),
+  invert: z.boolean().optional(),
+  before: context.optional(),
+  after: context.optional(),
+  count: z.boolean().optional()
+})
 export type OutputFilter = z.infer<typeof OutputFilter>
 
 /** JSON Schema for the tool input. No numeric bounds here: strict tool schemas reject them; zod checks them. */

@@ -109,12 +109,10 @@ interface OpenChange {
   waiters: ((o: Outcome) => void)[]
 }
 
-export const VerificationInput = z
-  .object({
-    verified: z.boolean(),
-    summary: z.string().trim().min(1).max(2000)
-  })
-  .strict()
+export const VerificationInput = z.strictObject({
+  verified: z.boolean(),
+  summary: z.string().trim().min(1).max(2000)
+})
 
 /** `act` sent nothing because the change's state could not be read; the change is already in `unknown`. */
 class StateUnknown extends Error {}
