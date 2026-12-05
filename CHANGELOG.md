@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.5 · 2026-12-05
+
+- **The connection strip shows the session as a tab.** The device name leads, its protocol follows in small capitals, and an accent underline marks the focused pane. The underline grows in on a short spring; under Reduce motion it simply appears.
+- **The rows an answer is about light up.** When Aira answers about a device, the terminal rows that start with an address or interface she named (the first column of `show ip interface brief`, `show ip bgp summary` and the like) get a soft tint and a thin rail, at most six of them, from recent output only. Workspace chat answers do the same in each open terminal. It is drawn over the terminal, never written into it, and goes away when you type there or the next answer arrives.
+- **Getting started shows a progress ring** with a `2/4` count, and the first-run header shows its progress once ("Step 2 of 3") instead of three ways.
+- **Comparing the oldest backup works.** With the oldest of two or more versions selected, the backups view said "Only one version." It now compares it with the next version, and the diff always reads older on the left, newer on the right.
+- **The import summary follows your choices.** After **Set all to…** (or picking a row's platform), the line above the table kept counting sessions "without a platform" and "guessed from the name". It now counts only what is still undecided, and says when every row has a platform.
+- **Credentials are a proper menu.** In the session dialog each profile shows its name with "user · kind" beside it, so long names are no longer cut off.
+- **Fleet lanes fill the window** instead of leaving an empty band on the right.
+- **Calmer motion and surfaces.** Dialogs and the command palette materialize instead of popping in, and running a command from the palette fades it out. The current session in the overview is a tinted row. The getting-started setting is a switch, and Aira's safety note reads as a tip.
+- **Files sort headers say what is sorted.** The column headers in the Files panel tell screen readers which column is sorted, and in which direction.
+- **Toasts keep clear of a popover that has just opened.** Their position is measured again once the popover's entrance ends.
+
 ## 1.8.4 · 2026-12-05
 
 - **Liquid glass.** The Ask Aira bar and its answer card now bend what is behind them along their rounded edge, like a thick slab of glass, with a faint rainbow fringe at the rim and a thin highlight lit from the upper left. The middle stays flat, so terminal text under the bar is softened, never warped. High contrast and Reduce transparency keep the solid surface.
