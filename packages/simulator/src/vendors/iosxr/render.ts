@@ -395,6 +395,34 @@ export function showCdp(d: Device): string {
   ].join('\n')
 }
 
+/** `show cdp neighbors detail`, in the layout of the ntc-templates cisco_xr sample. */
+export function showCdpDetail(d: Device): string {
+  if (d.services['cdp'] === false) return '% CDP is not enabled'
+  const ns = d.lldp.filter((n) => n.cdp && nbrUp(d, n.local))
+  return ns
+    .map((n) =>
+      [
+        '-------------------------',
+        `Device ID: ${n.device}`,
+        `SysName : ${n.device}`,
+        'Entry address(es): ',
+        ...(n.ip ? [`  IPv4 address: ${n.ip}`] : []),
+        `Platform: cisco ${(n.platform ?? '').replace(/^cisco /, '')},  Capabilities: ${n.caps === 'S' || n.caps === 'R S' ? 'Router Switch IGMP' : 'Router'}`,
+        `Interface: ${d.interfaces.find((i) => i.short === n.local || i.name === n.local)?.name ?? n.local}`,
+        `Port ID (outgoing port): ${n.port}`,
+        `Holdtime : ${n.holdtime ?? 120} sec`,
+        '',
+        'Version :',
+        n.sysDescr ?? 'Cisco IOS XR Software',
+        '',
+        'advertisement version: 2',
+        'Duplex: full',
+        ''
+      ].join('\n')
+    )
+    .join('\n')
+}
+
 export function showArp(d: Device, vrf?: string): string {
   const rows: string[] = []
   const ifs = d.interfaces.filter((i) => (vrf ? i.vrf === vrf : !i.vrf) && isUp(i))

@@ -436,6 +436,7 @@ export class IosxrPersonality extends CiscoBase {
     S('lldp neighbors', 'LLDP neighbor entries', () => R.showLldp(d))
     S('lldp neighbors detail', 'Detailed information', () => R.showLldpDetail(d))
     S('cdp neighbors', 'CDP neighbor entries', () => R.showCdp(d))
+    S('cdp neighbors detail', 'Detailed information', () => R.showCdpDetail(d))
     S('vrf all', 'All VRFs', () => R.showVrfAll(d))
     S('vrf', 'VRF information', undefined, { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showVrfAll({ ...d, vrfs: d.vrfs.filter((v) => v.name === c.args['vrf']) }) })] })
     const rplName = (kind: 'route-policy' | 'prefix-set'): Param => ({ kind: 'word', label: 'WORD', values: () => (kind === 'route-policy' ? d.routeMaps : d.prefixLists).map((x) => x.name) })

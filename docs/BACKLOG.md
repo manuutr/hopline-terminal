@@ -71,4 +71,4 @@
   - A Files panel entry, a default key and desktop notifications. The File menu item is done in 1.8.2; it is also in the palette and the status bar.
   - Unverified on real systems: macOS refusing a specific address below 1024 and the firewall prompt, the Windows Defender Firewall prompt for a UDP bind, the Linux fixes in the guide, and whether IOS-XE ignores a port in a `tftp://` URL.
 - **1.8.1 follow-ups.** These came out of the 1.8.x usefulness pass:
-  - **Simulator:** the simulated IOS XR has no `show cdp neighbors detail`, so its CDP step is a reported failure.
+  - **Simulator:** Done (2026-12-05): the simulated IOS XR answers `show cdp neighbors detail` in the cisco_xr layout (full interface names, `IPv4 address:`), and the app's topology parser reads it (test/xr-cdp-sim.test.ts).
