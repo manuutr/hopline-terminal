@@ -25,7 +25,7 @@
     "@netaira/importers": "*",
     "@netaira/parsers": "*",
     "@netaira/transports": "*",
-    "@sentry/core": "^11.18.0",
+    "@sentry/core": "^11.22.0",
     "@serialport/stream": "^13.0.0",
     "better-sqlite3": "^13.2.0",
     "electron-updater": "^6.8.11",
@@ -65,7 +65,7 @@
     "react-dom": "^19.3.1",
     "react-resizable-panels": "^4.27.1",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.2",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.1",
     "zustand": "^5.1.0"
