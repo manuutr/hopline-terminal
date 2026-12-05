@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FleetEvent } from '@shared/fleet'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
@@ -181,12 +181,14 @@ describe('FleetRun', () => {
     const done = r.run.run()
     const running = () => host.sent.filter((s) => s.command === 'ping 10.0.0.2 repeat 10').length
     const start = running()
-    for (let i = 0; i < 400 && running() < start + 2; i++) await new Promise((x) => setTimeout(x, 5))
-    // Recorded is not running: wait until both devices have actually been sent the ping (a fixed
-    // pause here was too short on a busy macOS runner), then a moment for the executors to wait on it.
-    const typed = (n: string) => (host.keys.get(n) ?? []).join('').includes('ping 10.0.0.2 repeat 10')
-    for (let i = 0; i < 800 && !(typed('core-sw1') && typed('edge-r1')); i++) await new Promise((x) => setTimeout(x, 5))
-    await new Promise((x) => setTimeout(x, 30))
+    // Cancel once both devices are running the ping: the device echoed it. Before the echo the
+    // executor abandons the line instead of breaking (executor.ts interrupt); a fixed 120 ms pause
+    // after the queue was a guess a slow runner lost (macOS CI).
+    const echoed = (n: string) => host.tailOf(n).includes('ping 10.0.0.2 repeat 10')
+    await vi.waitFor(() => {
+      expect(running()).toBeGreaterThanOrEqual(start + 2)
+      expect(echoed('core-sw1') && echoed('edge-r1')).toBe(true)
+    }, { timeout: 10_000, interval: 5 })
     r.run.cancel()
     await done
     for (const n of ['core-sw1', 'edge-r1']) {

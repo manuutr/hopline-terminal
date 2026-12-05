@@ -231,3 +231,19 @@ describe('IOS XR scenarios and keys', () => {
     await s.send('q')
   })
 })
+
+describe('IOS XR CDP detail', () => {
+  it('show cdp neighbors detail lists each CDP neighbour with its address, in the cisco_xr layout', async () => {
+    const s = session()
+    s.take()
+    const brief = await s.run('show cdp neighbors')
+    const detail = await s.run('show cdp neighbors detail')
+    const ids = [...detail.matchAll(/^Device ID: (.+)$/gm)].map((m) => m[1])
+    expect(ids.length).toBeGreaterThan(0)
+    // The same neighbours as the summary, which trims names to 15 characters.
+    for (const id of ids) expect(brief).toContain(id!.slice(0, 15))
+    expect(detail).toMatch(/^Interface: GigabitEthernet\S+$/m)
+    expect(detail).toMatch(/^Port ID \(outgoing port\): \S+/m)
+    expect(detail).not.toMatch(/% Invalid/)
+  })
+})

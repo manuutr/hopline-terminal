@@ -55,6 +55,8 @@ export interface SimHost extends BackgroundHost, TabControl {
   sent: { device: string; command: string; kind: string }[]
   /** Raw keystrokes written to each device (Ctrl-C shows up here). */
   keys: Map<string, string[]>
+  /** What the device's open background tab has shown lately ('' when none is open). */
+  tailOf: (name: string) => string
   /** Commands the session-host re-check refused (they never reached the device). */
   hostRefused: { device: string; command: string; reason: string }[]
   opened: string[]
@@ -80,6 +82,7 @@ export async function simHost(devices: SimDevice[], opts: { connectDelayMs?: num
     sims,
     sent: [],
     keys: new Map(),
+    tailOf: (name) => [...tabs.values()].filter((t) => t.name === name).map((t) => t.tail()).join('\n'),
     hostRefused: [],
     opened: [],
     closed: [],
