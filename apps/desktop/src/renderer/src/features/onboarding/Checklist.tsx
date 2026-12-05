@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ChevronRight, Compass, X } from 'lucide-react'
 import type { ChecklistItem } from '@shared/ux'
-import { Button, cn, Kbd, Tooltip, CheckMark } from '../../design'
+import { cn, Kbd, Tooltip, CheckMark, Toggle } from '../../design'
 import { useShortcutMap } from '../../lib/actions'
 import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
@@ -113,17 +113,13 @@ export function Checklist(): React.JSX.Element | null {
   )
 }
 
-/** Settings → Appearance: bring the checklist back. */
+/** Settings → Getting started: the sidebar checklist, on or off (a switch, as every on/off setting). */
 export function GettingStartedRow(): React.JSX.Element {
   const { state } = useOnboarding()
+  const shown = !state.checklistDismissed && state.stepsDone
   return (
-    <Row k="gettingStarted" label="Sidebar checklist" hint="Review the getting started checklist in the session sidebar.">
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={() => useOnboarding.getState().reopen()} disabled={!state.checklistDismissed && state.stepsDone}>
-          Show checklist
-        </Button>
-        {!state.checklistDismissed && state.stepsDone && <span className="text-2xs text-fg-subtle">Shown</span>}
-      </div>
+    <Row k="gettingStarted" label="Sidebar checklist" hint="The getting started checklist at the foot of the session sidebar.">
+      <Toggle label="Show the getting started checklist" checked={shown} onChange={(v) => (v ? useOnboarding.getState().reopen() : useOnboarding.getState().dismiss())} />
     </Row>
   )
 }

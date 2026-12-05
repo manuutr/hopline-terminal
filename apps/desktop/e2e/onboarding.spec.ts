@@ -76,6 +76,18 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-checklist]')).toContainText('2 of 4')
   await expect(page.locator('[data-checklist] [data-item=palette][data-done]')).toHaveCount(1)
+  // Settings: the same checklist as a switch (on while it shows); off hides it, on brings it back.
+  await page.keyboard.press(`${MOD}+Comma`)
+  const settingsDlg = page.getByRole('dialog', { name: 'Settings' })
+  const sw = settingsDlg.getByRole('switch', { name: 'Show the getting started checklist' })
+  await expect(sw).toBeChecked()
+  await sw.click()
+  await expect(sw).not.toBeChecked()
+  await expect(page.locator('[data-checklist]')).toHaveCount(0)
+  await sw.click()
+  await expect(sw).toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-checklist]')).toContainText('2 of 4')
 })
 
 test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip setup hides the steps for good', async () => {
