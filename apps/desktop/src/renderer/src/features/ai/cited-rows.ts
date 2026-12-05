@@ -1,6 +1,7 @@
 import type { IDisposable, Terminal } from '@xterm/xterm'
 import { terminals } from '../../lib/terminals'
 import { useAi } from './store'
+import { useWorkspaceChat } from './workspace-chat'
 import { citedNames, citedRows } from './cited-names'
 
 /**
@@ -56,7 +57,7 @@ export function markCited(tabId: string, term: Terminal, answer: string): number
 
 let started = false
 
-/** Watch Aira's device threads; each new answer marks its rows. Called once at startup. */
+/** Watch Aira's device threads and the workspace chat; each new answer marks its rows. Called once at startup. */
 export function startCitedRows(): void {
   if (started) return
   started = true
@@ -73,5 +74,16 @@ export function startCitedRows(): void {
       const term = terminals.get(tabId)?.term
       if (term && answer.trim()) requestAnimationFrame(() => markCited(tabId, term, answer))
     }
+  })
+  // The workspace chat answers from every open terminal: each one marks the rows that are its own.
+  let lastTurn: string | undefined
+  useWorkspaceChat.subscribe((s) => {
+    const turn = s.turns.at(-1)
+    if (!turn?.reply?.text || turn.id === lastTurn) return
+    lastTurn = turn.id
+    const answer = turn.reply.text
+    requestAnimationFrame(() => {
+      for (const [tabId, handle] of terminals) markCited(tabId, handle.term, answer)
+    })
   })
 }

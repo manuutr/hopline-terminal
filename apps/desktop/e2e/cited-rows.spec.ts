@@ -40,3 +40,20 @@ test('the rows an answer names are tinted in the terminal; typing clears them', 
   await page.keyboard.type('s')
   await expect(tinted).toHaveCount(0)
 })
+
+test('a workspace answer tints the rows it names in the open terminal', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' } as never), hop.llm.ollama.url)
+  await page.reload()
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ip interface brief\r')
+  await expect.poll(hop.termText).toMatch(/Loopback0[\s\S]*core-sw1#\s*$/)
+  await page.keyboard.press(`${MOD}+I`)
+  await page.getByRole('radio', { name: 'Workspace' }).click()
+  const input = page.getByRole('textbox', { name: 'Workspace question' })
+  hop.llm.ollama.script.push({ text: 'On core-sw1, GigabitEthernet1/0/2 is administratively down.' })
+  await input.fill('anything down?')
+  await input.press('Enter')
+  await expect(page.getByText(/is administratively down\./)).toBeVisible()
+  await expect(page.locator('.xterm:visible .cited-row')).toHaveCount(1)
+})
