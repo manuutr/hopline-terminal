@@ -50,7 +50,7 @@
   - **Palette exit.** The command palette unmounts at once when a command runs, so a dialog the command opens keeps Escape. Fading it out needs a CommandSurface close that drops its focus trap and Escape layer during the exit.
   - **Deferred spinner.** LoadState needs a deferred-spinner helper at 200 ms; callers use `.delayed-skeleton` for now.
   - **Composer chip.** `.question-chip` survives only on the composer mention pill and could become a ghost style.
-  - **Close button colour.** There is no on-danger foreground token; the window Close button uses `text-canvas`.
+  - **Close button colour.** Done (2026-12-05): `--c-danger-fg` (white on light, near-black on dark; 6.2:1, 7.1:1 and 10.3:1 in high contrast) is the text on a solid danger fill: the destructive button and the window Close hover.
   - **Double hint.** Done in the UI consistency PR: `SessionSignal` lost its native `title` (the row around it has the themed tooltip), and hints on chrome are `Tooltip`s. Native `title` stays only as the overflow reveal on truncated names, paths and commands.
   - **Motion capture.** Record overlay motion (flipped dropdown, submenu, menu-bar scrub, highlight jumps, dialog, palette, toast, tooltip skip) in both motion settings. Only the tab indicator has frame evidence today.
   - **Guide images and benchmark.** Regenerate the `docs/guide/img` screenshots and run `npm run bench` against the new palette timing.

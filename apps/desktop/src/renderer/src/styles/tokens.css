@@ -117,6 +117,8 @@
   --c-ok: #17733f;
   --c-warn: #875700;
   --c-danger: #b42d33;
+  /* Text on a solid danger fill (a destructive button, the window Close hover). */
+  --c-danger-fg: #ffffff;
   --c-ok-soft: rgb(23 115 63 / 0.09);
   --c-warn-soft: rgb(135 87 0 / 0.09);
   --c-danger-soft: rgb(180 45 51 / 0.08);
@@ -202,6 +204,7 @@
   --c-ok: #62cb8c;
   --c-warn: #e3ad57;
   --c-danger: #f17a78;
+  --c-danger-fg: #1c0a0b;
   --c-ok-soft: rgb(98 203 140 / 0.11);
   --c-warn-soft: rgb(227 173 87 / 0.11);
   --c-danger-soft: rgb(241 122 120 / 0.11);
@@ -362,6 +365,7 @@
   --color-ok: var(--c-ok);
   --color-warn: var(--c-warn);
   --color-danger: var(--c-danger);
+  --color-danger-fg: var(--c-danger-fg);
   --color-ok-soft: var(--c-ok-soft);
   --color-warn-soft: var(--c-warn-soft);
   --color-danger-soft: var(--c-danger-soft);

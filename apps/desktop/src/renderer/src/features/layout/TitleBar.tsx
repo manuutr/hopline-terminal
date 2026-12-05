@@ -140,7 +140,7 @@ function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Elemen
         type="button"
         tabIndex={-1}
         aria-label="Close window"
-        className={cn(btn, 'hover:bg-danger hover:text-canvas active:bg-danger/85 active:text-canvas')}
+        className={cn(btn, 'hover:bg-danger hover:text-danger-fg active:bg-danger/85 active:text-danger-fg')}
         onClick={() => void window.netaira.frame.close()}
       >
         <X />
