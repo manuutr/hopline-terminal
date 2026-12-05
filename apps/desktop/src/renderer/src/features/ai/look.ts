@@ -19,6 +19,10 @@ export const composerField =
 export const suggestionChip =
   'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:border-line-strong hover:bg-hover hover:text-fg active:bg-active'
 
+/** A ghost chip: a removable token (a composer mention), outlined with no fill until hovered. */
+export const ghostChip =
+  'inline-flex max-w-full items-center gap-1 rounded-md border border-line px-2 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:border-line-strong hover:bg-hover hover:text-fg active:bg-active'
+
 /** An attach control under the composer: icon and label, icon only when the panel is narrow. */
 export const attachButton =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none disabled:text-fg-subtle'
