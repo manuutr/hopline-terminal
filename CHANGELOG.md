@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.4 · 2026-12-05
+
+- **Liquid glass.** The Ask Aira bar and its answer card now bend what is behind them along their rounded edge, like a thick slab of glass, with a faint rainbow fringe at the rim and a thin highlight lit from the upper left. The middle stays flat, so terminal text under the bar is softened, never warped. High contrast and Reduce transparency keep the solid surface.
+- **Paste or drop photos into the Ask Aira bar.** A screenshot pasted or dragged onto the bar over the terminal is attached to the question, with the same masking notice as the panel. The bar lights its edge while an image is dragged over it.
+- **Images copied from a browser paste as images.** A browser copies an image together with its address as text, and the text used to win, so nothing was attached. When the only text is one word (an address or a file path), the image is attached now; prose or spreadsheet cells next to an image still paste as text.
+- **Small interactions that answer you.** Icon buttons press in visibly, Copy turns into a check that pops in, attached images drop into place, and a focus ring settles onto its field. All on one spring, none of them loop, and Reduce motion turns them off.
+- **A calmer sidebar.** Section titles are small and quiet, as in a macOS sidebar, so the sessions lead. The open connection's highlight is a rounded fill that slides between rows instead of a coloured bar, and finished getting-started steps are greyed out instead of struck through.
+- **The command palette shows its first result.** After typing, the list kept its old scroll position, so the highlighted first result could sit hidden under the search field. The search line is also larger, in the style of Spotlight.
+- **Autocomplete keeps up with a fast first key.** When the device had not yet echoed the first key of a new line, the next prompt redraw could reset the tracked line, so suggestions read the wrong command until the next line.
+- **Faster, steadier tests.** The end-to-end suite runs in parallel (about 11 minutes on Linux and Windows in CI, down from 22 to 31), and the tests that sometimes failed on a slow runner now wait for what they check.
+
 ## 1.8.3 · 2026-12-04
 
 - **Cisco SG300 tables parse again when a dashed line ends in text.** Eleven separator rules in the bundled `cisco_s300` templates, and one in IOS `show platform`, backtracked exponentially on a run of dashes followed by anything else: 28 dashes took 3 to 16 seconds. The parse then hit its time limit, so that output got no table. The rules are rewritten to match exactly the same lines (listed in the templates' NOTICE). A test times every bundled rule against such lines.
