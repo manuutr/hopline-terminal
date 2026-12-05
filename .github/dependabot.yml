@@ -10,12 +10,6 @@ updates:
       # comes with a deliberate runtime upgrade, not from Dependabot.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # Vite 8.4 makes electron-vite's config type overflow tsc (TS2321 in electron.vite.config.ts).
-      - dependency-name: "vite"
-        versions: [">=8.4.0"]
-      # react-resizable-panels 4.26 breaks divider resizing (e2e splits.spec.ts:163, PR #15).
-      - dependency-name: "react-resizable-panels"
-        versions: [">=4.26.0"]
     groups:
       compatible-updates:
         update-types: [minor, patch]
