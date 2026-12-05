@@ -436,11 +436,12 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     <button
       type="button"
       onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}
-      aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+      // The list is a listbox, not a table, so aria-sort (a column header's) would be ignored: the order is in the name.
+      aria-label={sort.key === key ? `${label}, sorted ${sort.dir === 1 ? 'ascending' : 'descending'}` : undefined}
       className={cn('flex items-center gap-1 whitespace-nowrap hover:text-fg', className, sort.key === key && 'text-fg')}
     >
       {label}
-      {sort.key === key && (sort.dir === 1 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+      {sort.key === key && (sort.dir === 1 ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" />)}
     </button>
   )
   const up = remoteParent(cwd)

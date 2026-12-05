@@ -173,6 +173,17 @@ test('Files keyboard: Mod+J opens on the list, Esc gives the terminal back, a se
   const list = panel.getByRole('listbox', { name: /Files in/ })
   await expect(list.getByRole('option', { name: /startup-config/ })).toBeVisible()
   await expect(list).toBeFocused()
+  // The sorted column says so in its name (the list is a listbox: aria-sort would be ignored).
+  // The header row shows once the panel is wider than its compact width.
+  const view = page.viewportSize()!
+  await page.setViewportSize({ width: 1800, height: view.height })
+  const byName = panel.getByRole('button', { name: 'Name, sorted ascending' })
+  await expect(byName).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Size', exact: true })).toBeVisible()
+  await byName.click()
+  await expect(panel.getByRole('button', { name: 'Name, sorted descending' })).toBeVisible()
+  await page.setViewportSize(view)
+  await list.focus()
 
   // First Esc: focus goes back to the terminal, the panel stays.
   await page.keyboard.press('Escape')
