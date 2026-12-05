@@ -199,7 +199,12 @@ export const test = base.extend<{ hop: Netaira; hopEnv: Record<string, string> }
         await pw.press('Enter')
       }
       await expect.poll(termText).toMatch(ready)
-      await page.locator('.xterm').first().click()
+      // An Auto-detect session identifies its platform at the first prompt (it sends `show version`).
+      // Keys typed while that runs are not the user's line: wait for it to settle and the prompt to
+      // return. Then focus the terminal in view (a hidden tab's terminal comes first in the DOM).
+      await expect(page.getByText('detecting platform')).toHaveCount(0, { timeout: 30_000 })
+      await expect.poll(termText).toMatch(ready)
+      await page.locator('.xterm:visible').first().click()
     }
     await use({ app, page, sims: { ios, eos }, llm: { anthropic, ollama }, dir, termText, connect: (name: string) => connect(name), connectAnother: (name: string) => connect(name, true) })
     const csp = cspViolations.get(page) ?? []
