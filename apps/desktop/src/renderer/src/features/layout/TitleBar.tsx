@@ -135,12 +135,12 @@ function WindowControls({ maximized }: { maximized: boolean }): React.JSX.Elemen
       <button type="button" tabIndex={-1} aria-label={maximized ? 'Restore' : 'Maximize'} className={btn} onClick={() => void window.netaira.frame.toggleMaximize()}>
         {maximized ? <Copy className="-scale-x-100" /> : <Square className="size-3!" />}
       </button>
-      {/* The canvas colour on the danger fill: light on dark red in light themes, dark on light red in dark ones. */}
+      {/* on-danger on the danger fill: white on dark red in light themes, near-black on light red in dark ones. */}
       <button
         type="button"
         tabIndex={-1}
         aria-label="Close window"
-        className={cn(btn, 'hover:bg-danger hover:text-canvas active:bg-danger/85 active:text-canvas')}
+        className={cn(btn, 'hover:bg-danger hover:text-on-danger active:bg-danger/85 active:text-on-danger')}
         onClick={() => void window.netaira.frame.close()}
       >
         <X />
