@@ -24,7 +24,7 @@ const button = cva(
         ghost: 'text-fg-muted hover:text-fg hover:bg-hover active:bg-active disabled:bg-transparent disabled:text-fg-subtle',
         danger: 'hop-press-flat bg-danger-soft text-danger border border-danger/25 hover:bg-danger/12 active:bg-danger/14 focus-visible:outline-danger/50 disabled:border-transparent disabled:bg-danger-soft disabled:text-fg-subtle',
         // The one solid red: confirming a disruptive change, after the typed hostname matched.
-        'danger-solid': 'hop-press-flat bg-danger text-white hover:brightness-110 active:brightness-95 focus-visible:outline-danger/60 dark:text-canvas [&_kbd]:bg-black/15 [&_kbd]:text-current disabled:bg-danger/25 disabled:text-fg-muted',
+        'danger-solid': 'hop-press-flat bg-danger text-on-danger hover:brightness-110 active:brightness-95 focus-visible:outline-danger/60 [&_kbd]:bg-black/15 [&_kbd]:text-current disabled:bg-danger/25 disabled:text-fg-muted',
         ok: 'bg-ok-soft text-ok border border-ok/25 hover:bg-ok/11 active:bg-ok/12 disabled:border-transparent disabled:bg-ok-soft disabled:text-fg-subtle'
       },
       size: {

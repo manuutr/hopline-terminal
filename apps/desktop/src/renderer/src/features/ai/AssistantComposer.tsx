@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
 import { Button, cn, Tooltip, PlatformChip } from '../../design'
-import { attachButton, composerField } from './look'
+import { attachButton, composerField, ghostChip } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
@@ -107,7 +107,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       {parseMentions(draft).map((m) => {
         const session = m.kind === 'session' && sessions.find((s) => s.name.toLowerCase() === m.ref.toLowerCase())
         if (!session || (mOpen && active?.start === m.start)) return null
-        return <button key={m.start} className="question-chip mb-1 mr-1" aria-label={'Remove mention ' + session.name} onClick={() => { setDraft(draft.slice(0, m.start) + draft.slice(m.end)); input.current?.focus() }}>
+        return <button key={m.start} className={cn(ghostChip, 'mb-1 mr-1')} aria-label={'Remove mention ' + session.name} onClick={() => { setDraft(draft.slice(0, m.start) + draft.slice(m.end)); input.current?.focus() }}>
           <PlatformChip>{PLATFORM_SHORT[session.platform]}</PlatformChip> {session.name} <X className="inline size-3" />
         </button>
       })}
