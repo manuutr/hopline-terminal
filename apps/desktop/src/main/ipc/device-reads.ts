@@ -5,9 +5,9 @@ import { handler as h, type Handler } from '.'
 import type { Owns } from './productivity'
 
 const tabId = z.string().min(1).max(64)
-const Tab = z.object({ tabId }).strict()
+const Tab = z.strictObject({ tabId })
 /** Which checks to take (ids, not commands): main maps them to the platform's commands. */
-const Before = z.object({ tabId, checks: z.array(z.enum(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn', 'sdwan'])).min(1).max(7).optional() }).strict()
+const Before = z.strictObject({ tabId, checks: z.array(z.enum(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn', 'sdwan'])).min(1).max(7).optional() })
 
 /**
  * Neighbours and change checks of the asking window's own tabs. The renderer names a tab, never a
@@ -28,9 +28,7 @@ export function deviceReadHandlers(reads: DeviceReads, owns: Owns): Record<strin
   }
 }
 
-const WatchStartSchema = z
-  .object({ tabId, command: z.string().trim().min(1).max(512), intervalSec: z.number().int().min(WATCH_MIN_SEC).max(WATCH_MAX_SEC), inTab: z.boolean().optional(), untilChange: z.boolean().optional() })
-  .strict()
+const WatchStartSchema = z.strictObject({ tabId, command: z.string().trim().min(1).max(512), intervalSec: z.number().int().min(WATCH_MIN_SEC).max(WATCH_MAX_SEC), inTab: z.boolean().optional(), untilChange: z.boolean().optional() })
 
 /** Watches of the asking window's own tabs; main classifies the command and refuses anything but a read. */
 export function watchHandlers(watch: WatchService, owns: Owns): Record<string, Handler> {

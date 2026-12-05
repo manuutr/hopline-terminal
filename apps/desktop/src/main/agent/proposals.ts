@@ -101,19 +101,17 @@ const lines = (max: number) =>
     .pipe(z.array(z.string()).max(max))
 
 /** `propose_config_change` input, validated in main (a local model enforces no schema). */
-export const ProposalInput = z
-  .object({
-    commands: lines(MAX_PROPOSAL_LINES).pipe(z.array(z.string()).min(1, 'proposal has no commands')),
-    rationale: z.string().max(4000).transform(stripInvisible).default(''),
-    rollback: lines(MAX_PROPOSAL_LINES).pipe(z.array(z.string()).min(1, 'a rollback plan (the exact lines that undo the change) is required')),
-    verify: z
-      .array(z.object({ command: z.string().trim().min(1).max(MAX_COMMAND_LENGTH), expect: z.string().trim().max(500).transform(stripInvisible).pipe(z.string().trim().min(1)) }).strict())
-      .min(1, 'at least one verify command (with what you expect to see) is required')
-      .max(MAX_VERIFY_COMMANDS),
-    safety_net: z.enum(['auto', 'rollback_lines']).optional(),
-    confirm_minutes: z.number().int().min(NET_MINUTES.min).max(NET_MINUTES.max).optional()
-  })
-  .strict()
+export const ProposalInput = z.strictObject({
+  commands: lines(MAX_PROPOSAL_LINES).pipe(z.array(z.string()).min(1, 'proposal has no commands')),
+  rationale: z.string().max(4000).transform(stripInvisible).default(''),
+  rollback: lines(MAX_PROPOSAL_LINES).pipe(z.array(z.string()).min(1, 'a rollback plan (the exact lines that undo the change) is required')),
+  verify: z
+    .array(z.strictObject({ command: z.string().trim().min(1).max(MAX_COMMAND_LENGTH), expect: z.string().trim().max(500).transform(stripInvisible).pipe(z.string().trim().min(1)) }))
+    .min(1, 'at least one verify command (with what you expect to see) is required')
+    .max(MAX_VERIFY_COMMANDS),
+  safety_net: z.enum(['auto', 'rollback_lines']).optional(),
+  confirm_minutes: z.number().int().min(NET_MINUTES.min).max(NET_MINUTES.max).optional()
+})
 export type ProposalInput = z.infer<typeof ProposalInput>
 
 /**

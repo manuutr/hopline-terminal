@@ -21,9 +21,9 @@ export interface WindowState {
   zoom: number
 }
 
-const RectSchema = z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(1), height: z.number().int().min(1) }).strict()
-const StateSchema = z.object({ bounds: RectSchema, maximized: z.boolean(), zoom: z.number().min(-8).max(9) }).strict()
-const FileSchema = z.object({ v: z.literal(1), setups: z.record(z.string().max(512), StateSchema) }).strict()
+const RectSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(1), height: z.number().int().min(1) })
+const StateSchema = z.strictObject({ bounds: RectSchema, maximized: z.boolean(), zoom: z.number().min(-8).max(9) })
+const FileSchema = z.strictObject({ v: z.literal(1), setups: z.record(z.string().max(512), StateSchema) })
 type StateFile = z.infer<typeof FileSchema>
 
 /** At most this many display setups are kept (the most recently used win). */

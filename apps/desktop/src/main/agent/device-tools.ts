@@ -110,13 +110,11 @@ export const DEVICE_TOOL_SPECS: ToolSpec[] = [
  * enforces no schema (Anthropic's strict tools do). A call that does not match is refused with the
  * reason, audited, and nothing runs.
  */
-export const RunShowInput = z
-  .object({
-    command: z.string().trim().min(1, 'is empty').max(512),
-    reason: z.string().max(1000).optional(),
-    filter: z.unknown().optional()
-  })
-  .strict()
+export const RunShowInput = z.strictObject({
+  command: z.string().trim().min(1, 'is empty').max(512),
+  reason: z.string().max(1000).optional(),
+  filter: z.unknown().optional()
+})
 /** propose_config_change arguments: Proposals v2's input (rollback plan, verify commands, safety net). */
 export const ProposeConfigInput = ProposalInput
 

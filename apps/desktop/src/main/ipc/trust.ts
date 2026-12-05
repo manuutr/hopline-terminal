@@ -14,7 +14,7 @@ import { handler as h, registerAll, type Handler } from '.'
 
 const none = { parse: (): undefined => undefined }
 const RowId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
-export const EgressQuerySchema = z.object({ search: z.string().max(200).optional(), limit: z.number().int().min(1).max(2000).optional() }).strict()
+export const EgressQuerySchema = z.strictObject({ search: z.string().max(200).optional(), limit: z.number().int().min(1).max(2000).optional() })
 const Ids = z.array(RowId).max(5000)
 export const AuditExportFormatSchema = z.enum(['jsonl', 'md'])
 

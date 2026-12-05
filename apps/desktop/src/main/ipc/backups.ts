@@ -11,17 +11,15 @@ import { handler as h, registerAll, type Handler } from '.'
 const id = z.string().min(1).max(64)
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'HH:MM')
 
-const Schedule = z
-  .object({
-    id: id.optional(),
-    kind: z.enum(['folder', 'tag']),
-    target: z.string().trim().min(1).max(120),
-    cadence: z.enum(['daily', 'weekly']),
-    weekday: z.number().int().min(0).max(6),
-    time,
-    enabled: z.boolean()
-  })
-  .strict()
+const Schedule = z.strictObject({
+  id: id.optional(),
+  kind: z.enum(['folder', 'tag']),
+  target: z.string().trim().min(1).max(120),
+  cadence: z.enum(['daily', 'weekly']),
+  weekday: z.number().int().min(0).max(6),
+  time,
+  enabled: z.boolean()
+})
 
 export interface BackupIpcDeps {
   service: BackupService
@@ -47,13 +45,13 @@ const fileName = (name: string, ts: number): string => {
  */
 export function backupHandlers(d: BackupIpcDeps): Record<string, Handler> {
   return {
-    'backups:list': h(z.object({ sessionId: id.optional() }).strict(), ({ sessionId }) => d.store.list(sessionId)),
+    'backups:list': h(z.strictObject({ sessionId: id.optional() }), ({ sessionId }) => d.store.list(sessionId)),
     'backups:get': h(id, (v) => d.service.view(v)),
     // Only the asking window's tabs are used; without one, the background connection (as today).
-    'backups:take': h(z.object({ sessionIds: z.array(id).min(1).max(500) }).strict(), ({ sessionIds }, e) => d.service.take(sessionIds, 'manual', e.sender)),
+    'backups:take': h(z.strictObject({ sessionIds: z.array(id).min(1).max(500) }), ({ sessionIds }, e) => d.service.take(sessionIds, 'manual', e.sender)),
     'backups:live': h(id, (sessionId, e) => d.service.live(sessionId, e.sender)),
     // The user says the device was renamed: one more backup that accepts exactly this new name (audited).
-    'backups:acceptRename': h(z.object({ sessionId: id, hostname: z.string().trim().min(1).max(253) }).strict(), ({ sessionId, hostname }, e) => d.service.acceptRename(sessionId, hostname, e.sender)),
+    'backups:acceptRename': h(z.strictObject({ sessionId: id, hostname: z.string().trim().min(1).max(253) }), ({ sessionId, hostname }, e) => d.service.acceptRename(sessionId, hostname, e.sender)),
     'backups:remove': h(id, (v) => {
       const m = d.store.meta(v)
       d.store.remove(v)
@@ -74,7 +72,7 @@ export function backupHandlers(d: BackupIpcDeps): Record<string, Handler> {
           redactions: null
         })
     }),
-    'backups:export': h(z.object({ id, includeSecrets: z.boolean() }).strict(), async ({ id: vid, includeSecrets }) => {
+    'backups:export': h(z.strictObject({ id, includeSecrets: z.boolean() }), async ({ id: vid, includeSecrets }) => {
       const m = d.store.meta(vid)
       if (!m) throw new Error('No such backup version')
       if (includeSecrets && !(await d.confirm('Export this configuration with its secrets?', 'Passwords, keys and SNMP communities are written to the file in clear text.', 'Export with secrets'))) return { file: null }

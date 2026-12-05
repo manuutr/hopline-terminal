@@ -11,13 +11,11 @@ import type { Repo } from './db/repo'
 const Hex = z.string().regex(/^#[0-9a-f]{6}$/i)
 const Id = z.string().min(1).max(64)
 
-export const Onboarding = z
-  .object({
-    stepsDone: z.boolean(),
-    done: z.partialRecord(z.enum(CHECKLIST_ITEMS), z.number().int().nonnegative()),
-    checklistDismissed: z.boolean()
-  })
-  .strict()
+export const Onboarding = z.strictObject({
+  stepsDone: z.boolean(),
+  done: z.partialRecord(z.enum(CHECKLIST_ITEMS), z.number().int().nonnegative()),
+  checklistDismissed: z.boolean()
+})
 
 export const HostOverridesSchema = z
   .object({
@@ -39,23 +37,19 @@ export const HostOverridesSchema = z
   .partial()
   .strict()
 
-export const OverrideStoreSchema = z
-  .object({
-    folders: z.record(Id, HostOverridesSchema),
-    sessions: z.record(Id, HostOverridesSchema)
-  })
-  .strict()
+export const OverrideStoreSchema = z.strictObject({
+  folders: z.record(Id, HostOverridesSchema),
+  sessions: z.record(Id, HostOverridesSchema)
+})
 
-export const CustomThemeSchema = z
-  .object({
-    id: z.string().regex(new RegExp(`^${CUSTOM_PREFIX}[a-z0-9-]{1,32}$`)),
-    label: z.string().trim().min(1).max(60),
-    mode: z.enum(['dark', 'light']),
-    source: z.object({ base: Hex, accent: Hex, chroma: z.number().min(0).max(0.4).optional() }).strict().optional(),
-    term: z.object(Object.fromEntries(TERM_COLOR_KEYS.map((k) => [k, Hex])) as Record<(typeof TERM_COLOR_KEYS)[number], typeof Hex>).strict(),
-    ui: z.partialRecord(z.enum(UI_TOKEN_KEYS), Hex).optional()
-  })
-  .strict()
+export const CustomThemeSchema = z.strictObject({
+  id: z.string().regex(new RegExp(`^${CUSTOM_PREFIX}[a-z0-9-]{1,32}$`)),
+  label: z.string().trim().min(1).max(60),
+  mode: z.enum(['dark', 'light']),
+  source: z.strictObject({ base: Hex, accent: Hex, chroma: z.number().min(0).max(0.4).optional() }).optional(),
+  term: z.strictObject(Object.fromEntries(TERM_COLOR_KEYS.map((k) => [k, Hex])) as Record<(typeof TERM_COLOR_KEYS)[number], typeof Hex>),
+  ui: z.partialRecord(z.enum(UI_TOKEN_KEYS), Hex).optional()
+})
 
 export const CustomThemes = z.array(CustomThemeSchema).max(64)
 
@@ -132,58 +126,48 @@ const PaneSession = Id.refine((v) => !isQuickSessionId(v), 'quick connect sessio
 
 export const LayoutTreeSchema: z.ZodType<LayoutTree> = z.lazy(() =>
   z.union([
-    z.object({ pane: PaneSession.nullable() }).strict(),
-    z
-      .object({
-        split: z.enum(['row', 'column']),
-        sizes: z.array(z.number().finite().min(0).max(100)).min(2).max(LAYOUT_LIMITS.children),
-        children: z.array(LayoutTreeSchema).min(2).max(LAYOUT_LIMITS.children)
-      })
-      .strict()
+    z.strictObject({ pane: PaneSession.nullable() }),
+    z.strictObject({
+      split: z.enum(['row', 'column']),
+      sizes: z.array(z.number().finite().min(0).max(100)).min(2).max(LAYOUT_LIMITS.children),
+      children: z.array(LayoutTreeSchema).min(2).max(LAYOUT_LIMITS.children)
+    })
       .refine((n) => n.sizes.length === n.children.length, 'one size per child')
   ])
 )
 
-export const SavedLayoutSchema = z
-  .object({
-    id: Id,
-    name: z.string().trim().min(1).max(LAYOUT_LIMITS.name),
-    savedAt: z.number().int().nonnegative(),
-    tabs: z
-      .array(
-        z
-          .object({
-            tree: LayoutTreeSchema.refine((t) => treeDepth(t) <= LAYOUT_LIMITS.depth, 'splits nested too deep').refine((t) => treePanes(t).length <= LAYOUT_LIMITS.panes, 'too many panes'),
-            focus: z.number().int().nonnegative().max(LAYOUT_LIMITS.panes)
-          })
-          .strict()
-      )
-      .min(1)
-      .max(LAYOUT_LIMITS.tabs),
-    active: z.number().int().nonnegative().max(LAYOUT_LIMITS.tabs),
-    names: z.record(PaneSession, z.string().max(120))
-  })
-  .strict()
+export const SavedLayoutSchema = z.strictObject({
+  id: Id,
+  name: z.string().trim().min(1).max(LAYOUT_LIMITS.name),
+  savedAt: z.number().int().nonnegative(),
+  tabs: z
+    .array(
+      z.strictObject({
+          tree: LayoutTreeSchema.refine((t) => treeDepth(t) <= LAYOUT_LIMITS.depth, 'splits nested too deep').refine((t) => treePanes(t).length <= LAYOUT_LIMITS.panes, 'too many panes'),
+          focus: z.number().int().nonnegative().max(LAYOUT_LIMITS.panes)
+        })
+    )
+    .min(1)
+    .max(LAYOUT_LIMITS.tabs),
+  active: z.number().int().nonnegative().max(LAYOUT_LIMITS.tabs),
+  names: z.record(PaneSession, z.string().max(120))
+})
   .refine((l) => Object.keys(l.names).length <= LAYOUT_LIMITS.tabs * LAYOUT_LIMITS.panes, 'too many names')
 
-export const LayoutStoreSchema = z
-  .object({
-    lastId: Id.nullable(),
-    items: z.array(SavedLayoutSchema).max(LAYOUT_LIMITS.layouts)
-  })
-  .strict()
+export const LayoutStoreSchema = z.strictObject({
+  lastId: Id.nullable(),
+  items: z.array(SavedLayoutSchema).max(LAYOUT_LIMITS.layouts)
+})
 
 
 /**
  * The "+" menu as the renderer sends it: known ids only, each at most once. Main stores it
  * normalised (every known item in `order`), so a missing item comes back shown at the end.
  */
-export const NewMenuSchema = z
-  .object({
-    order: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length),
-    hidden: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length)
-  })
-  .strict()
+export const NewMenuSchema = z.strictObject({
+  order: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length),
+  hidden: z.array(z.enum(NEW_MENU_ITEMS)).max(NEW_MENU_ITEMS.length)
+})
   .refine((m) => new Set(m.order).size === m.order.length && new Set(m.hidden).size === m.hidden.length, 'an item is listed twice')
 
 /** Stored values are read leniently: an id a newer or older build wrote is dropped, not fatal. */

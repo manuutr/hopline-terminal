@@ -10,7 +10,7 @@ import { isLocked, type DataKey } from '../vault/datakey'
 const DAY = 24 * 60 * 60 * 1000
 const RETENTION_KEY = 'backup_retention'
 
-export const Retention = z.object({ keepLast: z.number().int().min(1).max(10_000), maxAgeDays: z.number().int().min(0).max(36_500) }).strict()
+export const Retention = z.strictObject({ keepLast: z.number().int().min(1).max(10_000), maxAgeDays: z.number().int().min(0).max(36_500) })
 
 type Row = {
   id: string

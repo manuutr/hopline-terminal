@@ -18,22 +18,20 @@ export function keymapHandlers(store: ProductivityStore): Record<string, Handler
   }
 }
 
-export const SnippetInputSchema = z
-  .object({
-    id: id.optional(),
-    name: z.string().trim().min(1).max(80),
-    body: z.string().min(1).max(4000),
-    mode: z.enum(['insert', 'run']),
-    scope: SnippetScopeSchema,
-    platforms: z.array(z.enum(SESSION_PLATFORMS)).max(40),
-    onBar: z.boolean()
-  })
-  .strict()
+export const SnippetInputSchema = z.strictObject({
+  id: id.optional(),
+  name: z.string().trim().min(1).max(80),
+  body: z.string().min(1).max(4000),
+  mode: z.enum(['insert', 'run']),
+  scope: SnippetScopeSchema,
+  platforms: z.array(z.enum(SESSION_PLATFORMS)).max(40),
+  onBar: z.boolean()
+})
 
 /** Variable values: short, single-line (fillSnippet checks them again before anything is classified). */
 const Vars = z.record(z.string().min(1).max(32).regex(/^[A-Za-z_][\w-]*$/), z.string().max(128)).refine((v) => Object.keys(v).length <= 20, 'too many variables')
-const Prepare = z.object({ snippetId: id, tabId: id, vars: Vars }).strict()
-const Run = z.object({ planId: id, approve: z.boolean(), ack: z.string().max(255).optional() }).strict()
+const Prepare = z.strictObject({ snippetId: id, tabId: id, vars: Vars })
+const Run = z.strictObject({ planId: id, approve: z.boolean(), ack: z.string().max(255).optional() })
 
 /** A tab is shown in the asking window (background connections have none, so they never are). */
 export type Owns = (tabId: string, sender: object) => boolean
@@ -56,9 +54,9 @@ export function snippetHandlers(store: ProductivityStore, snippets: SnippetServi
 }
 
 const ids = z.array(z.string().min(1).max(128)).max(500)
-const Targets = z.object({ tabs: ids.optional(), sessions: ids.optional(), folders: ids.optional(), tags: ids.optional() }).strict()
-const Preview = z.object({ mode: z.enum(['send', 'run']), targets: Targets, command: z.string().min(1).max(4000), perPlatform: z.boolean().optional() }).strict()
-const Start = z.object({ previewId: id, confirmConfig: z.boolean(), concurrency: z.number().int().min(1).max(MAX_CONCURRENCY) }).strict()
+const Targets = z.strictObject({ tabs: ids.optional(), sessions: ids.optional(), folders: ids.optional(), tags: ids.optional() })
+const Preview = z.strictObject({ mode: z.enum(['send', 'run']), targets: Targets, command: z.string().min(1).max(4000), perPlatform: z.boolean().optional() })
+const Start = z.strictObject({ previewId: id, confirmConfig: z.boolean(), concurrency: z.number().int().min(1).max(MAX_CONCURRENCY) })
 
 /** Send-to-many and multi-device runs; the asking window owns its previews and runs. */
 export function multiHandlers(multi: MultiService): Record<string, Handler> {

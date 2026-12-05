@@ -20,23 +20,19 @@ const id = z.string().min(1).max(64).regex(/^[\w.-]+$/)
 /** A key as the keymap stores it ("Mod+Shift+K", "Ctrl+PageDown", "F6", "Mod+,"). */
 const keys = z.string().min(1).max(40).regex(/^[\w+,./;'[\]\\`=-]+$/)
 
-const ItemState = z
-  .object({
-    label,
-    enabled: z.boolean(),
-    checked: z.boolean().optional(),
-    kind: z.enum(['checkbox', 'radio']).optional(),
-    keys: keys.optional()
-  })
-  .strict()
+const ItemState = z.strictObject({
+  label,
+  enabled: z.boolean(),
+  checked: z.boolean().optional(),
+  kind: z.enum(['checkbox', 'radio']).optional(),
+  keys: keys.optional()
+})
 
-export const MenuSnapshotSchema = z
-  .object({
-    items: z.partialRecord(z.enum([...MENU_COMMANDS] as [string, ...string[]]), ItemState),
-    recent: z.array(z.object({ id, label }).strict()).max(MAX_RECENT),
-    tabs: z.array(z.object({ id, label, active: z.boolean() }).strict()).max(MAX_TABS)
-  })
-  .strict()
+export const MenuSnapshotSchema = z.strictObject({
+  items: z.partialRecord(z.enum([...MENU_COMMANDS] as [string, ...string[]]), ItemState),
+  recent: z.array(z.strictObject({ id, label })).max(MAX_RECENT),
+  tabs: z.array(z.strictObject({ id, label, active: z.boolean() })).max(MAX_TABS)
+})
 
 export const MainCommandSchema = z.enum(MAIN_COMMANDS)
 

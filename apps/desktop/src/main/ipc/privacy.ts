@@ -7,14 +7,12 @@ import { handler as h, registerAll, type Handler } from '.'
 
 const none = { parse: (): undefined => undefined }
 const DumpId = z.string().regex(/^[\w-]{1,80}$/)
-export const RendererErrorSchema = z
-  .object({
-    name: z.string().max(200),
-    message: z.string().max(4000),
-    stack: z.string().max(16_000),
-    kind: z.enum(['exception', 'rejection', 'render'])
-  })
-  .strict()
+export const RendererErrorSchema = z.strictObject({
+  name: z.string().max(200),
+  message: z.string().max(4000),
+  stack: z.string().max(16_000),
+  kind: z.enum(['exception', 'rejection', 'render'])
+})
 
 export interface PrivacyDeps {
   updates: UpdateService
