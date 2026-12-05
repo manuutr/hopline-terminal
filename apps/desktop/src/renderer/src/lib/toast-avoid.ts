@@ -93,14 +93,25 @@ function register(el: HTMLElement): void {
   if (typeof ResizeObserver !== 'undefined') (sizes ??= new ResizeObserver(schedule)).observe(el)
   watch(true)
   schedule()
-  // Once more after the surface's entrance has settled (it grows in from its trigger).
+  // Once more when the surface's entrance has settled (it grows in from its trigger, so its first
+  // box is smaller than its last). The end event is exact on a slow frame clock; the timer covers
+  // Reduce motion, where no animation runs.
+  el.addEventListener('animationend', settled)
+  el.addEventListener('transitionend', settled)
   clearTimeout(settle)
   settle = setTimeout(schedule, 260)
+}
+
+/** The entrance may run on the surface or a child; a check is one frame at most, so either will do. */
+function settled(): void {
+  schedule()
 }
 
 function unregister(el: HTMLElement): void {
   obstacles.delete(el)
   sizes?.unobserve(el)
+  el.removeEventListener('animationend', settled)
+  el.removeEventListener('transitionend', settled)
   if (!obstacles.size) watch(false)
   schedule()
 }
