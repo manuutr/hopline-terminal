@@ -402,8 +402,9 @@
   to { opacity: 0; transform: scale(0.98); }
 }
 /* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day). */
+/* Entering surfaces materialize: they arrive 2 px soft and sharpen as they land (Apple's material arrival). */
 @keyframes dialog-in {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: scale(0.97); filter: blur(2px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes dialog-out {
@@ -411,7 +412,7 @@
   to { opacity: 0; transform: scale(0.98); }
 }
 @keyframes palette-in {
-  from { opacity: 0; transform: scale(0.98); }
+  from { opacity: 0; transform: scale(0.98); filter: blur(2px); }
   to { opacity: 1; transform: none; }
 }
 /* Radix Collapsible: height + opacity (put .hop-collapsible on Collapsible.Content). */
