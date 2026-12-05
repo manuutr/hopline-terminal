@@ -106,7 +106,6 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
 
 test('pane dividers resize from the keyboard and the size survives a zoom (it is kept in the layout)', async ({ hop }) => {
   // Known issue on Windows (docs/BACKLOG.md, "Divider toggle desync"): Home can stop above 200 px there.
-  test.fixme(process.platform === 'win32', 'pane divider Home stops above 200 px on the Windows runner; see docs/BACKLOG.md')
   const { page } = hop
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+D`)
