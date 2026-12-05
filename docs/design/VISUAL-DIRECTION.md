@@ -291,6 +291,10 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
   - A dragged image over the Ask Aira bar lights the bar's edge in the accent.
 - **Source list (1.8).** Sidebar section titles are 11 px semibold in the secondary colour with plain counts; the open connection's selection is a rounded fill that slides between rows, not a rail. A finished checklist step is quieter text, never struck through.
 - **Images anywhere Aira is asked (1.8).** Paste or drop works in the panel, the workspace chat and the Ask Aira bar. A paste whose only text is one word (the image's URL or path) attaches the image; prose or cells beside an image stay text.
+- **Selection is a fill (1.8).** Lists show the current item as a fill (sidebar, session overview), never a leading rail. A leading bar means something else: a session's colour tag, or a block quote.
+- **On/off settings are switches (1.8).** A setting that is on or off is a switch, never a button that disables itself beside a state word.
+- **Tips (1.8).** A one-time note reads as a tip: an icon, the point as a title, one line of detail, a close button, on a tinted inset.
+- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land. Popovers don't (glass popovers keep their backdrop untouched).
 
 ## Mascots (persona avatars)
 
