@@ -116,7 +116,7 @@ test('the tab indicator slides on the smooth spring and settles on the selected 
       const duration = Number(animation?.effect?.getTiming().duration ?? 0)
       const easing = String(animation?.effect?.getTiming().easing ?? '')
       await animation?.finished
-      return { duration, easing, offset: Math.abs(face.getBoundingClientRect().top - button.getBoundingClientRect().top - 6) }
+      return { duration, easing, offset: Math.abs(face.getBoundingClientRect().top - button.getBoundingClientRect().top) }
     })
     expect(measurement.duration).toBe(reduce ? 0 : spring)
     if (!reduce) expect(measurement.easing).toMatch(/^linear\(/)

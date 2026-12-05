@@ -478,7 +478,8 @@
   border-radius: var(--radius-sm); background: var(--c-active);
   box-shadow: inset 0 1px color-mix(in srgb, var(--c-fg) 12%, transparent);
 }
-[data-selection-face=tab] { background: var(--c-accent); border-radius: var(--radius-full); z-index: 2; }
+/* The source-list selection: a rounded fill behind the row (rows sit above it), not a rail. */
+[data-selection-face=tab] { background: var(--c-active); border-radius: var(--radius-md); z-index: 0; }
 .switch-thumb { transition: translate var(--spring-snappy-duration) var(--spring-snappy), scale var(--dur-fast) var(--ease-out); }
 [role=switch][aria-checked=false] .switch-thumb { transform-origin: left; }
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
