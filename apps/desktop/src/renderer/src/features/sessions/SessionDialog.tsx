@@ -250,26 +250,29 @@ export function SessionDialog(): React.JSX.Element {
 
         {!isSerial && (
         <Field label="Credentials" className="col-span-3">
-          <Select
+          {/* The design select: the field shows the profile's name (cut with an ellipsis); the user and
+              kind are the hint in the menu. A native <select> clipped the long label mid-word. */}
+          <SelectMenu
+            aria-label="Credentials"
             value={newCred ? '__new' : (form.credentialId ?? '')}
-            onChange={(e) => {
-              if (e.target.value === '__new') setNewCred({ name: '', username: form.username, password: '' })
+            onValueChange={(v) => {
+              if (v === '__new') setNewCred({ name: '', username: form.username, password: '' })
               else {
                 setNewCred(null)
-                up('credentialId', e.target.value || null)
+                up('credentialId', v || null)
               }
             }}
-          >
-            <option value="">Ask for password on connect</option>
-            {credentials.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.username || 'no user'} · {c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()})
-              </option>
-            ))}
-            <option value="__new" disabled={!!vault?.locked}>
-              + New credential profile…
-            </option>
-          </Select>
+            options={[
+              { value: '', label: 'Ask for password on connect' },
+              ...credentials.map((c) => ({
+                value: c.id,
+                label: c.name,
+                text: `${c.name} (${c.username || 'no user'} · ${c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()})`,
+                hint: `${c.username || 'no user'} · ${c.from1Password ? '1Password' : KIND_LABEL[c.kind].toLowerCase()}`
+              })),
+              { value: '__new', label: '+ New credential profile…', disabled: !!vault?.locked }
+            ]}
+          />
         </Field>
         )}
         {!isSerial && !form.credentialId && !newCred && (
