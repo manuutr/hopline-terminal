@@ -59,12 +59,12 @@ export function CommandSurface({
 }
 
 /**
- * The 48 px input row, Spotlight-style: a 16 px icon, then the query in a larger face. The caret is
- * the focus mark (the field is the only thing that can take the keyboard here), so no underline.
+ * The 48 px input row, Spotlight-style: a 16 px icon, then the query in a larger face. Focus is
+ * marked quietly: the row's hairline steps up to the strong line (no accent underline).
  */
 export function CommandInputRow({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }): React.JSX.Element {
   return (
-    <div className={cn('flex h-12 shrink-0 items-center gap-3 border-b border-line px-4 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-fg-subtle', className)}>
+    <div className={cn('flex h-12 shrink-0 items-center gap-3 border-b border-line px-4 transition-colors duration-[var(--dur-fast)] focus-within:border-fg-subtle/60 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-fg-subtle', className)}>
       {icon}
       {children}
     </div>
