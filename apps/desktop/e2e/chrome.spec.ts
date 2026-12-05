@@ -106,9 +106,10 @@ test('the active connection sits on a rounded selection fill behind its row', as
   const face = page.locator('[data-selection-face=tab]')
   await expect.poll(async () => Math.round((await face.boundingBox())?.y ?? -1)).toBe(Math.round(row.y))
   const fill = (await face.boundingBox())!
-  expect(fill.x).toBeCloseTo(row.x)
-  expect(fill.width).toBeCloseTo(row.width)
-  expect(fill.height).toBeCloseTo(row.height)
+  // Within a pixel: the fill is placed from offset* (whole pixels), the row can be fractional (Windows scaling).
+  expect(Math.abs(fill.x - row.x)).toBeLessThan(1)
+  expect(Math.abs(fill.width - row.width)).toBeLessThan(1)
+  expect(Math.abs(fill.height - row.height)).toBeLessThan(1)
   // Behind the row: the row's text is drawn over it.
   expect(await page.getByRole('tab', { selected: true }).evaluate((el) => getComputedStyle(el).zIndex)).toBe('1')
 })
