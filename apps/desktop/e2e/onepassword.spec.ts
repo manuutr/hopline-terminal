@@ -105,7 +105,9 @@ test('a profile reads its password from 1Password at connect time; the value nev
   await s.getByRole('button', { name: 'Add session' }).click()
   await expect(s).toBeHidden()
   await page.getByText('op-sw', { exact: true }).first().dblclick()
-  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  // This connect spawns the 1Password CLI (the fixture's script) before SSH: slower than a plain
+  // connect on a busy macOS runner, so it gets more than the default 10 s.
+  await expect.poll(hop.termText, { timeout: 30_000 }).toMatch(/core-sw1#\s*$/)
   expect(await hop.termText()).toContain('authenticated with password')
   await expect(page.locator('[role=dialog] input[type=password]')).toHaveCount(0)
 

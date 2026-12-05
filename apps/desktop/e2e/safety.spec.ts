@@ -26,6 +26,8 @@ test('an idle session closes at once with Reopen; configuration mode asks first 
   // In configuration mode, Mod+W asks. Cancel has focus, so Enter keeps the session; Esc too.
   await page.keyboard.type('configure terminal\r')
   await expect.poll(hop.termText).toMatch(/\(config\)#\s*$/)
+  // The tab learns the mode a frame after the prompt is drawn: wait for what the user sees.
+  await expect(page.getByRole('tab', { selected: true }).locator('[data-glyph=config]')).toBeVisible()
   await page.keyboard.press(`${MOD}+W`)
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText('configuration mode')
@@ -203,6 +205,8 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     await page.keyboard.press('Enter')
     await expect(page.getByText('which port is aabb.cc00.0110 on?')).toBeVisible()
     await expect.poll(() => received).toBe('show version\r')
+    // The link echoes slowly: let the pasted command come back and the prompt return before typing.
+    await expect.poll(hop.termText).toMatch(/show version[\s\S]*wan-dev>\s*$/)
 
     // 3. Not "@ai": the held "@a" goes to the device after all, shown once (not "@a@as").
     received = ''

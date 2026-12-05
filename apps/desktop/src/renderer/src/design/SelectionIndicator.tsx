@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import { layoutMotionOptions, reducedMotion } from './theme'
 
 /**
- * The shared-layout "indicator slide": one face follows the selected control (the tab rail on the
- * smooth spring, a segmented thumb on the snappy one). It starts from where the face is on screen,
+ * The shared-layout "indicator slide": one face follows the selected control (the source list's
+ * rounded selection fill on the smooth spring, as a Finder sidebar highlight moves; a segmented
+ * thumb on the snappy one). It starts from where the face is on screen,
  * so a second change mid-slide re-targets instead of jumping. Reduced motion: it moves at once.
  * CSS keeps the actual input and focus ring in place.
  */
@@ -24,9 +25,8 @@ export function SelectionIndicator({ kind, value, items }: { kind: 'tab' | 'segm
     }
 
     const place = (animate: boolean) => {
-      const vertical = kind === 'tab'
-      const left = choice.offsetLeft, top = choice.offsetTop + (vertical ? 6 : 0)
-      const width = vertical ? 3 : choice.offsetWidth, height = choice.offsetHeight - (vertical ? 12 : 0)
+      const left = choice.offsetLeft, top = choice.offsetTop
+      const width = choice.offsetWidth, height = choice.offsetHeight
       if (!choice.offsetWidth || height <= 0) { face.hidden = true; initialized.current = false; return }
       if (!face.hidden && face.offsetLeft === left && face.offsetTop === top && face.offsetWidth === width && face.offsetHeight === height) return
       const previous = initialized.current && animate && !reducedMotion() ? face.getBoundingClientRect() : null

@@ -27,6 +27,8 @@ async function closeDialog(page: Page): Promise<void> {
 }
 
 test('axe: empty state, palette, settings, session dialog, known hosts, audit log', async ({ hop }) => {
+  // Six full-page scans: about 25 s alone, more on a loaded runner.
+  test.setTimeout(120_000)
   const { page } = hop
   await axeCheck(page, 'empty state')
 

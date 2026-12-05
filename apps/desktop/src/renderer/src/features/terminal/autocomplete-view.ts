@@ -45,6 +45,8 @@ export class TermAutocomplete {
   private keyAt = 0
   private lastKey = 0
   private lastOutput = 0
+  /** The user started this line from an empty prompt and no echo of it has shown yet. */
+  private typed = false
   readonly harvest: LiveHarvest
   /** keydown → ghost in the DOM, in ms: includes the echo round trip and any wait for the CPU. */
   readonly latencies: number[] = []
@@ -95,12 +97,13 @@ export class TermAutocomplete {
   /** The user sent `data` (after the caller's line tracking ran); `before` is the line before it. */
   sent(data: string, before: string | null): void {
     this.lastKey = performance.now()
-    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode)
+    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.shownLine())
     if (data.endsWith('\r') || data.includes('\x03')) {
       // A new line: the mode comes from the next prompt.
       this.mode = null
       this.anchor = null
-    }
+      this.typed = false
+    } else if (before === '') this.typed = true
     this.render()
   }
 
@@ -132,10 +135,24 @@ export class TermAutocomplete {
       // The screen wins, except while the echo of keys already sent is still on its way (what the
       // screen shows is then a prefix of the local line). A `?` never stays on the line: the device
       // printed help and redrew the line without it.
-      const next = reconcileLine(this.host.line(), st.pending, this.host.blocked())
+      const next = reconcileLine(this.host.line(), st.pending, this.host.blocked(), this.typed)
       if (next !== undefined) this.host.setLine(next)
+      // `typed` only covers the first key's echo in flight: once any echo shows, an assistant run
+      // holds the line or the line was adopted, a later bare prompt is a real reset again.
+      if (next !== undefined || st.pending || this.host.blocked()) this.typed = false
     } else this.anchor = null
     this.render()
+  }
+
+  /** The typed text after the prompt as the screen shows it, or undefined off a prompt. */
+  private shownLine(): string | undefined {
+    const p = this.host.platform()
+    const b = this.term.buffer.active
+    if (!p || b.type === 'alternate') return undefined
+    const row = b.baseY + b.cursorY
+    const lines: string[] = []
+    for (let i = Math.max(0, row - 2); i <= row; i++) lines.push(b.getLine(i)?.translateToString(true) ?? '')
+    return screenMode(p, lines.join('\n'))?.pending
   }
 
   hide(): void {

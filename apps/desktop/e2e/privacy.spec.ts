@@ -270,6 +270,9 @@ test.describe('crash reports against a local fake Sentry', () => {
       // F15: the field applies on Enter (or blur); there is no Save button.
       await dlg.getByRole('textbox', { name: 'Crash report DSN' }).press('Enter')
       await dlg.getByRole('switch', { name: 'Send crash reports' }).click()
+      // Both settings are saved in main asynchronously: send once the dialog shows them applied.
+      await expect(dlg.getByRole('switch', { name: 'Send crash reports' })).toBeChecked()
+      await expect(dlg.getByRole('button', { name: 'Send a test crash' })).toBeEnabled()
       await dlg.getByRole('button', { name: 'Send a test crash' }).click()
       await expect(page.getByText('Test crash report sent')).toBeVisible()
       await expect.poll(() => got.join('\n')).toContain('NetairaTestCrash')

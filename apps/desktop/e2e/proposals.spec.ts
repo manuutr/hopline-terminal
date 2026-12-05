@@ -52,6 +52,10 @@ test('proposal: approve, verify passes, the user confirms (IOS-XE archive net)',
 
   const card = page.locator('[data-proposal="config"]')
   await expect(card).toBeVisible()
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  // Armed after a short delay (ARM_MS from when the card appears), so a click meant for something
+  // else cannot approve it. Checked as the card arrives: the reads below can outlast the delay.
+  await expect(approve).toBeDisabled()
   // The card shows the plan, the rollback plan, the verify commands and the safety net.
   await expect(card.getByTestId('rollback-plan')).toContainText('no description')
   await expect(card.getByTestId('verify-plan')).toContainText('show running-config interface Gi1/0/2')
@@ -64,9 +68,6 @@ test('proposal: approve, verify passes, the user confirms (IOS-XE archive net)',
   await expect(diff.getByTestId('backup-diff')).toContainText('interface GigabitEthernet1/0/2')
   expect((await audit(page)).find((r) => r.command === 'show running-config interface Gi1/0/2')).toMatchObject({ kind: 'read', decision: 'executed', source: 'agent' })
   await shot(page, 'proposal-v2-diff')
-  const approve = card.getByRole('button', { name: /^Approve/ })
-  // Armed after a short delay, so a click meant for something else cannot approve it.
-  await expect(approve).toBeDisabled()
   await expect(approve).toBeEnabled({ timeout: 5000 })
   await shot(page, 'proposal-v2-card')
   expect(await hop.termText()).not.toMatch(/E2E-CONFIRM/)

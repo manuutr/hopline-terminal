@@ -92,8 +92,9 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
   await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => width(ai)).toBeGreaterThan(aiKept - 2)
 
-  // Remembered: a reload brings back both widths.
-  await page.waitForTimeout(300)
+  // Remembered: a reload brings back both widths (once both are stored; lib/panel-sizes.ts).
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('hopline.panelSizes') ?? '{}') as Record<string, number>)
+  await expect.poll(async () => { const s = await stored(); return Math.abs((s['sidebar'] ?? 0) - kept) < 3 && Math.abs((s['ai'] ?? 0) - aiKept) < 3 }).toBe(true)
   await page.reload()
   await page.waitForSelector('text=Lab (simulator)')
   await expect.poll(() => width(sidebar)).toBeGreaterThan(kept - 3)
@@ -104,8 +105,6 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
 })
 
 test('pane dividers resize from the keyboard and the size survives a zoom (it is kept in the layout)', async ({ hop }) => {
-  // Known issue on Windows (docs/BACKLOG.md, "Divider toggle desync"): Home can stop above 200 px there.
-  test.fixme(process.platform === 'win32', 'pane divider Home stops above 200 px on the Windows runner; see docs/BACKLOG.md')
   const { page } = hop
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+D`)

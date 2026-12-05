@@ -101,6 +101,9 @@ describe('R2-M1: agentBusy follows the agent, and a fresh prompt resets the type
     expect(reconcileLine('', '', false)).toBeUndefined()
     expect(reconcileLine(null, 'show version', false)).toBe('show version')
     expect(reconcileLine('', 'sh', false)).toBe('sh')
+    // Typed here: a bare prompt is the first key's echo in flight, not a reset (snippets.spec flake).
+    expect(reconcileLine('s', '', false, true)).toBeUndefined()
+    expect(reconcileLine('sh', 'h', false, true)).toBe('h')
   })
 
   it('"@ai" typed after a run (stale line reset by the prompt) goes to the assistant, not the device', () => {

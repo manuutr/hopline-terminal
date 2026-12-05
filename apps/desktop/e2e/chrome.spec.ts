@@ -99,16 +99,19 @@ test('sidebar geometry: the tag chips take their own row above the tree, even wi
   expect(await page.locator('[data-tree-scroller]').evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe('rgba(0, 0, 0, 0)')
 })
 
-test('the active connection has a selection marker on the leading edge of its row', async ({ hop }) => {
+test('the active connection sits on a rounded selection fill behind its row', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   const row = (await page.getByRole('tab', { selected: true }).boundingBox())!
-  const marker = (await page.locator('[data-selection-face=tab]').boundingBox())!
-  expect(marker.x).toBeCloseTo(row.x)
-  expect(marker.width).toBe(3)
-  expect(marker.height).toBeGreaterThan(12)
-  expect(marker.y).toBeGreaterThan(row.y)
-  expect(marker.y + marker.height).toBeLessThan(row.y + row.height)
+  const face = page.locator('[data-selection-face=tab]')
+  await expect.poll(async () => Math.round((await face.boundingBox())?.y ?? -1)).toBe(Math.round(row.y))
+  const fill = (await face.boundingBox())!
+  // Within a pixel: the fill is placed from offset* (whole pixels), the row can be fractional (Windows scaling).
+  expect(Math.abs(fill.x - row.x)).toBeLessThan(1)
+  expect(Math.abs(fill.width - row.width)).toBeLessThan(1)
+  expect(Math.abs(fill.height - row.height)).toBeLessThan(1)
+  // Behind the row: the row's text is drawn over it.
+  expect(await page.getByRole('tab', { selected: true }).evaluate((el) => getComputedStyle(el).zIndex)).toBe('1')
 })
 
 test('a short window keeps saved sessions reachable while the open list scrolls', async ({ hop }) => {

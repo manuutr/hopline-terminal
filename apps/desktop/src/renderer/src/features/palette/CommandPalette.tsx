@@ -4,7 +4,7 @@ import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
 import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
@@ -100,6 +100,15 @@ export function CommandPalette(): React.JSX.Element | null {
   useActionsVersion()
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState<PaletteGroup | null>(null)
+  // A new query highlights its first result: show it. The list kept the last scroll offset, which
+  // left the highlighted row hidden under the input.
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el) return
+    const id = requestAnimationFrame(() => { el.scrollTop = 0 })
+    return () => cancelAnimationFrame(id)
+  }, [search, picked])
   const [commandChosen, setCommandChosen] = useState(false)
   /** The rows are arriving (the first 300 ms after the palette opens). */
   const [entering, setEntering] = useState(false)
@@ -235,7 +244,7 @@ export function CommandPalette(): React.JSX.Element | null {
             className={commandInput}
           />
         </CommandInputRow>
-        <Command.List className="max-h-[min(440px,56vh)] overflow-auto p-1">
+        <Command.List ref={list} className="max-h-[min(440px,56vh)] overflow-auto p-1.5">
           <Command.Empty><EmptyState title="Nothing matches." action={<Button size="sm" onClick={() => setSearch(mode === 'all' ? '' : search.slice(0, 1))}>Clear search</Button>} /></Command.Empty>
           {picked ? (
             <>

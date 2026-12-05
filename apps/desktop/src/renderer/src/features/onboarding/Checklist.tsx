@@ -89,7 +89,7 @@ export function Checklist(): React.JSX.Element | null {
                   {ok && <CheckMark />}
                 </span>
                 <div className="min-w-0">
-                  <div className={cn('text-xs', ok ? 'text-fg-subtle line-through decoration-fg-subtle/50' : 'text-fg')}>
+                  <div className={cn('text-xs', ok ? 'text-fg-subtle' : 'text-fg')}>
                     {it.label}
                     <span className="sr-only">{ok ? ' (done)' : ''}</span>
                   </div>

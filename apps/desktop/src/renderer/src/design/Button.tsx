@@ -32,8 +32,8 @@ const button = cva(
         md: 'h-7 px-2.5 text-sm',
         lg: 'h-8 px-3 text-sm',
         // A 28 px chrome square (title bar, toolbars): the 16 px chrome icon. Smaller buttons keep 14 px.
-        icon: 'size-7 [&_svg]:size-4!',
-        'icon-sm': 'size-6'
+        icon: 'hop-press-icon size-7 [&_svg]:size-4!',
+        'icon-sm': 'hop-press-icon size-6'
       }
     },
     defaultVariants: { variant: 'secondary', size: 'md' }

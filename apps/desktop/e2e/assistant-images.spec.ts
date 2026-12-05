@@ -142,3 +142,31 @@ test.describe('team policy: no images', () => {
     await expect(page.getByTestId('image-chip')).toHaveCount(0)
   })
 })
+
+test('Ask Aira bar: an image pasted with only its address as text is attached and sent with the question', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await connectAnthropic(page)
+  await page.locator('.xterm').first().click()
+  await page.keyboard.press(`${MOD}+L`)
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
+  const input = bar.getByRole('textbox', { name: 'Ask Aira' })
+  await expect(input).toBeFocused()
+  // Copied from a browser: the image plus its URL as text. The URL names the image; the image is meant.
+  await input.evaluate((el, b64) => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', 'https://wiki.example/diagrams/core.png')
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'core.png', { type: 'image/png' }))
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  }, noisePng(200, 120).toString('base64'))
+  await expect(bar.getByTestId('image-chip')).toHaveCount(1)
+  await expect(input).toHaveValue('')
+  await input.fill('what does this diagram show?')
+  await input.press('Enter')
+  await expect(bar.getByTestId('image-chip')).toHaveCount(0)
+  await expect.poll(() => hop.llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages') && (r.body as { stream?: boolean }).stream).length).toBeGreaterThan(0)
+  const sent = hop.llm.anthropic.requests.filter((r) => r.method === 'POST' && r.path.startsWith('/v1/messages') && (r.body as { stream?: boolean }).stream)
+  const content = (sent.at(-1)!.body as { messages: { content: { type: string; text?: string }[] }[] }).messages.at(-1)!.content
+  expect(content[0]!.type).toBe('image')
+  expect(content.some((b) => b.type === 'text' && b.text?.includes('what does this diagram show?'))).toBe(true)
+})
