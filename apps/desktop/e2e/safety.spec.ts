@@ -205,6 +205,8 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     await page.keyboard.press('Enter')
     await expect(page.getByText('which port is aabb.cc00.0110 on?')).toBeVisible()
     await expect.poll(() => received).toBe('show version\r')
+    // The link echoes slowly: let the pasted command come back and the prompt return before typing.
+    await expect.poll(hop.termText).toMatch(/show version[\s\S]*wan-dev>\s*$/)
 
     // 3. Not "@ai": the held "@a" goes to the device after all, shown once (not "@a@as").
     received = ''
