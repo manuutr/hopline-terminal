@@ -33,7 +33,7 @@ Every token lives in one file, `apps/desktop/src/renderer/src/styles/tokens.css`
 | `panel-edge` | white 6 % | black 7 % | The inset ring of a panel card (high contrast: the `line` grey) |
 | `accent` | `#5ec9b6` | `#0a6c60` | Focus, selection, active tab line, primary button |
 | `ok` / `warn` / `danger` | `#62cb8c` / `#e3ad57` / `#f17a78` | `#17733f` / `#875700` / `#b42d33` | State only |
-| `on-danger` | `#1a0606` | `#ffffff` | Text and icons on a solid danger fill (`danger-solid`, the window Close button) |
+| `danger-fg` | `#1a0606` | `#ffffff` | Text and icons on a solid danger fill (`danger-solid`, the window Close button) |
 
 Dark neutrals are near-neutral greys with a faint cool cast (blue 2 to 4 steps above red), not blue-tinted slate. High contrast (`.dark.contrast`) uses the same greys, darker: `#08090b` / `#101113` / `#18191c` / `#212226` / `#2a2b2f`. There is no light high-contrast theme.
 

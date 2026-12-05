@@ -61,7 +61,7 @@ describe('design tokens meet WCAG AA', () => {
         expect(ratio(parse(t[`c-${k}`]!, tint), tint), `${k} on ${k}-soft`).toBeGreaterThanOrEqual(4.5)
       }
       expect(ratio(parse(t['c-accent-fg']!, [0, 0, 0]), parse(t['c-accent']!, [0, 0, 0]))).toBeGreaterThanOrEqual(4.5)
-      expect(ratio(parse(t['c-on-danger']!, [0, 0, 0]), parse(t['c-danger']!, [0, 0, 0])), 'on-danger on danger').toBeGreaterThanOrEqual(4.5)
+      expect(ratio(parse(t['c-danger-fg']!, [0, 0, 0]), parse(t['c-danger']!, [0, 0, 0])), 'danger-fg on danger').toBeGreaterThanOrEqual(4.5)
       // The status bar's "N needs you" pill: accent on its soft tint over the app base.
       const pill = parse(t['c-accent-soft']!, parse(t['c-app']!, [0, 0, 0]))
       expect(ratio(parse(t['c-accent']!, pill), pill), 'accent on accent-soft over base').toBeGreaterThanOrEqual(4.5)
