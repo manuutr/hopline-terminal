@@ -77,8 +77,13 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   await expect(page.locator('[data-checklist]')).toContainText('2 of 4')
   await expect(page.locator('[data-checklist] [data-item=palette][data-done]')).toHaveCount(1)
   // Settings: the same checklist as a switch (on while it shows); off hides it, on brings it back.
-  await page.keyboard.press(`${MOD}+Comma`)
+  // The palette has to be gone first: a key pressed while it closes can land in it (Windows CI).
+  await expect(page.getByRole('combobox', { name: 'Command palette' })).toHaveCount(0)
   const settingsDlg = page.getByRole('dialog', { name: 'Settings' })
+  await expect(async () => {
+    if (!(await settingsDlg.isVisible())) await page.keyboard.press(`${MOD}+Comma`)
+    await expect(settingsDlg).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
   const sw = settingsDlg.getByRole('switch', { name: 'Show the getting started checklist' })
   await expect(sw).toBeChecked()
   await sw.click()
