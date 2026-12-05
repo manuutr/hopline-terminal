@@ -23,7 +23,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Theme** | Dark or light app theme. The terminal follows it unless you pick a terminal theme. | Dark | `theme`<br>`netaira://settings/appearance/theme` |
 | **Button bar** | Show saved snippets above the terminal. This takes effect immediately. | Hidden | `buttonBar`<br>`netaira://settings/appearance/buttonBar` |
 | **Workspace tour** | Take a four-stop tour of saved sessions, the terminal, workspace chat and packet captures. | — | `workspaceTour`<br>`netaira://settings/appearance/workspaceTour` |
-| **Getting started** | Review the getting started checklist in the session sidebar. | Shown until closed | `gettingStarted`<br>`netaira://settings/appearance/gettingStarted` |
+| **Getting started** | The getting started checklist at the foot of the session sidebar. | Shown until closed | `gettingStarted`<br>`netaira://settings/appearance/gettingStarted` |
 | **Panel sizes** | Restore the default sidebar, assistant and file panel sizes. | — | `panelSizes`<br>`netaira://settings/appearance/panelSizes` |
 
 ### Workspace › Notifications
