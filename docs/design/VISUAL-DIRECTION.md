@@ -33,6 +33,7 @@ Every token lives in one file, `apps/desktop/src/renderer/src/styles/tokens.css`
 | `panel-edge` | white 6 % | black 7 % | The inset ring of a panel card (high contrast: the `line` grey) |
 | `accent` | `#5ec9b6` | `#0a6c60` | Focus, selection, active tab line, primary button |
 | `ok` / `warn` / `danger` | `#62cb8c` / `#e3ad57` / `#f17a78` | `#17733f` / `#875700` / `#b42d33` | State only |
+| `danger-fg` | `#1a0606` | `#ffffff` | Text and icons on a solid danger fill (`danger-solid`, the window Close button) |
 
 Dark neutrals are near-neutral greys with a faint cool cast (blue 2 to 4 steps above red), not blue-tinted slate. High contrast (`.dark.contrast`) uses the same greys, darker: `#08090b` / `#101113` / `#18191c` / `#212226` / `#2a2b2f`. There is no light high-contrast theme.
 
@@ -291,6 +292,10 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
   - A dragged image over the Ask Aira bar lights the bar's edge in the accent.
 - **Source list (1.8).** Sidebar section titles are 11 px semibold in the secondary colour with plain counts; the open connection's selection is a rounded fill that slides between rows, not a rail. A finished checklist step is quieter text, never struck through.
 - **Images anywhere Aira is asked (1.8).** Paste or drop works in the panel, the workspace chat and the Ask Aira bar. A paste whose only text is one word (the image's URL or path) attaches the image; prose or cells beside an image stay text.
+- **Selection is a fill (1.8).** Lists show the current item as a fill (sidebar, session overview), never a leading rail. A leading bar means something else: a session's colour tag, or a block quote.
+- **On/off settings are switches (1.8).** A setting that is on or off is a switch, never a button that disables itself beside a state word.
+- **Tips (1.8).** A one-time note reads as a tip: an icon, the point as a title, one line of detail, a close button, on a tinted inset.
+- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land. Popovers don't (glass popovers keep their backdrop untouched).
 
 ## Mascots (persona avatars)
 
@@ -334,3 +339,11 @@ New mascots must match this set: the same soft illustrated style, line weight an
   - **macOS:** native traffic lights (`titleBarStyle: 'hiddenInset'`, at {14, 11}), with the tab strip padded to clear them (76 px kept free for dragging). The window follows its active state (`visualEffectState: 'followWindow'`) and the sidebar uses the native material (see "Materials").
   - **Windows and Linux:** `frame: false` with Netaira's own minimise, maximise and close buttons at the right end of the title bar. Close calls `win.close()`, so the "Close N sessions?" confirmation still runs.
 - Only empty title-bar space is a drag region. Tabs and buttons are `no-drag`.
+
+## Design C details (Juice, 2026-12-05)
+
+Three directions were generated with Juice from the 1.8 workspace (`docs/design/juice-2026-12-05/`), and C was chosen. The shell keeps its inset cards from 1.8. From C we take:
+
+- **Session tab.** The connection strip shows the session name with its protocol after it in small capitals, and a 2 px accent underline on the focused pane. The underline grows from the centre on the snappy spring. Under Reduce motion it simply appears.
+- **Progress ring.** "Getting started" shows a 16 px ring and a `2/4` count in place of pips.
+- **Cited rows.** When Aira answers about a device (or in the workspace chat, in each open terminal), the terminal rows that *start with* an address or full interface name from her answer get an accent wash and a 2 px rail just left of the text (at most 6 rows, from recent output only). It is a decoration over the canvas, never written to the buffer. Typing in the terminal or the next answer clears it. See `features/ai/cited-rows.ts`.

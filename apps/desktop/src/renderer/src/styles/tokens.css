@@ -120,6 +120,8 @@
   --c-ok-soft: rgb(23 115 63 / 0.09);
   --c-warn-soft: rgb(135 87 0 / 0.09);
   --c-danger-soft: rgb(180 45 51 / 0.08);
+  /* text and icons on a solid danger fill (danger-solid, the window Close button): >= 4.5:1 */
+  --c-danger-fg: #ffffff;
 
   --c-ring: rgb(10 108 96 / 0.55);
   /* modal scrim: a light veil in light (a heavy one turned the light theme grey), deeper in dark */
@@ -205,6 +207,7 @@
   --c-ok-soft: rgb(98 203 140 / 0.11);
   --c-warn-soft: rgb(227 173 87 / 0.11);
   --c-danger-soft: rgb(241 122 120 / 0.11);
+  --c-danger-fg: #1a0606;
 
   --c-ring: rgb(94 201 182 / 0.6);
   --c-scrim: rgb(0 0 0 / 0.5);
@@ -365,6 +368,7 @@
   --color-ok-soft: var(--c-ok-soft);
   --color-warn-soft: var(--c-warn-soft);
   --color-danger-soft: var(--c-danger-soft);
+  --color-danger-fg: var(--c-danger-fg);
   --color-ring: var(--c-ring);
   --color-scrim: var(--c-scrim);
   /* --term-paint: the background the active terminal theme actually paints (set by TerminalView). */

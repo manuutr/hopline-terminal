@@ -56,7 +56,7 @@ test('master password: set, lock, unlock on connect (wrong password refused), an
     // Locking keeps the open session running.
     await page.getByRole('button', { name: 'Lock vault' }).click()
     await expect(page.getByRole('button', { name: 'Unlock vault' })).toBeVisible()
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.type('show clock\r')
     await expect.poll(text).toMatch(/show clock[\s\S]*core-sw1#\s*$/)
   } finally {

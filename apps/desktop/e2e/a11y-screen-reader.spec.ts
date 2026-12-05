@@ -55,7 +55,7 @@ test.describe('with a screen reader running', () => {
     await page.getByRole('combobox', { name: 'Command palette' }).fill('>Turn off screen reader')
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await page.evaluate(() => window.netaira.settings.get())).termScreenReader).toBe(false)
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     const n = (await said(page)).length
     await page.keyboard.type('show clock\r')
     await expect.poll(hop.termText).toMatch(/UTC[\s\S]*UTC[\s\S]*core-sw1#\s*$/)

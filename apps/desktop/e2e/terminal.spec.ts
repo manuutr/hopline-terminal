@@ -50,7 +50,7 @@ test('audit log and settings open from the palette', async ({ hop }) => {
 test('telnet session: in-band login and a command', async ({ hop }) => {
   await hop.page.getByText('core-sw1 (telnet)', { exact: true }).first().dblclick()
   await expect.poll(hop.termText).toMatch(/Username:\s*$/)
-  await hop.page.locator('.xterm').first().click()
+  await hop.page.locator('.xterm:visible').first().click()
   await hop.page.keyboard.type('admin\r')
   await expect.poll(hop.termText).toMatch(/Password:\s*$/)
   await hop.page.keyboard.type('admin\r')

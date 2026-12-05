@@ -375,8 +375,10 @@ export function ReviewBody({ review }: { review: Review }): React.JSX.Element {
     [folders]
   )
   const prompts = review.picked.filter((r) => r.platformPrompt)
-  const missingAll = review.picked.filter((r) => r.platformPrompt === 'missing').length
-  const guessed = prompts.length - missingAll
+  // The line counts what is still undecided: a platform chosen here (one row or "Set all to…") is settled.
+  const open = prompts.filter((r) => !review.platforms[r.index])
+  const missingAll = open.filter((r) => r.platformPrompt === 'missing').length
+  const guessed = open.length - missingAll
   const allRows = plan.rows.filter(writes)
   const allOn = allRows.filter(review.ticked).length
   const empty = !plan.rows.length && !plan.gone.length
@@ -430,6 +432,7 @@ export function ReviewBody({ review }: { review: Review }): React.JSX.Element {
             {missingAll > 0 && <span>{plural(missingAll, 'session')} without a platform (auto-detected on first connect)</span>}
             {missingAll > 0 && guessed > 0 && ', '}
             {guessed > 0 && <span>{guessed} guessed from the name</span>}
+            {open.length === 0 && <span data-platforms-set>Platform chosen for {plural(prompts.length, 'session')}</span>}
             <span className="text-fg-subtle"> · the AI guard reads commands by platform</span>
           </span>
           <Select

@@ -45,7 +45,7 @@ test('status bar, Session popover, read-only, palette, cheat sheet', async ({ ho
   await page.keyboard.press('Escape')
 
   // Configuration mode: CFG stays in the bar.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('configure terminal\r', { delay: 15 })
   await expect.poll(hop.termText).toMatch(/\(config\)#\s*$/)
   await expect(page.locator('[data-cfg-badge]')).toBeVisible()

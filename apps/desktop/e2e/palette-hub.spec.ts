@@ -1,4 +1,4 @@
-import { expect, MOD, test } from './fixtures'
+import { expect, MOD, test, waitForWorkspace } from './fixtures'
 
 /**
  * The palette as the hub (Track C): with nothing typed, Suggested, Open connections, then Devices;
@@ -94,4 +94,26 @@ test('the palette loosens read-only only through the status bar confirm (G10)', 
   await page.getByRole('option', { name: /Turn read-only mode on/ }).click()
   await expect.poll(readOnly).toBe(true)
   await expect(ask).toHaveCount(0)
+})
+
+test('running a command fades a still copy of the palette; the dialog it opens keeps Escape', async ({ hop }) => {
+  const { page } = hop
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // Shortcuts are bound once the workspace is up (a key pressed before that is lost on macOS).
+  await waitForWorkspace(page)
+  await page.keyboard.press(`${MOD}+K`)
+  await expect(page.locator('[data-command-surface]')).toBeVisible()
+  await page.keyboard.type('Backup schedules')
+  await page.keyboard.press('Enter')
+  // The palette itself is gone at once; a copy fades: inert, hidden from assistive tech, no ids.
+  await expect(page.locator('[data-command-surface]')).toHaveCount(0)
+  const copy = page.locator('[data-command-exit]')
+  const seen = await copy.evaluate((el) => ({ inert: (el as HTMLElement).inert, hidden: el.getAttribute('aria-hidden'), ids: el.querySelectorAll('[id]').length + (el.id ? 1 : 0) })).catch(() => null)
+  if (seen) expect(seen).toEqual({ inert: true, hidden: 'true', ids: 0 })
+  await expect(copy).toHaveCount(0)
+  // The command's dialog has the keyboard: Escape closes it, not a palette that is already gone.
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
 })

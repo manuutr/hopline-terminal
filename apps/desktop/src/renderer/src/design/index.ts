@@ -22,7 +22,7 @@ export {
 export { EmptyState } from './EmptyState'
 export { CountBadge, PanelHeader, Separator } from './Panel'
 export { Dialog } from './Dialog'
-export { CommandSurface, CommandInputRow, CommandFooter, commandGroup, commandInput, commandRow } from './CommandSurface'
+export { CommandSurface, fadeOutCopy, CommandInputRow, CommandFooter, commandGroup, commandInput, commandRow } from './CommandSurface'
 export { SelectMenu, PlatformMark, type SelectOption, type SelectGroup } from './SelectMenu'
 export { Toggle } from './Toggle'
 export { Segmented, type SegmentedItem } from './Segmented'

@@ -1,6 +1,7 @@
 import { Dialog as D } from 'radix-ui'
 import { useRef, type ReactNode } from 'react'
 import { restoreFocus } from './Dialog'
+import { reducedMotion } from './theme'
 import { cn } from './cn'
 import { Kbd } from './Kbd'
 
@@ -37,6 +38,7 @@ export function CommandSurface({
         {/* No blur: it muddies rows over busy terminal output. 120 ms, with the palette. */}
         <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
         <D.Content
+          data-command-surface=""
           onOpenAutoFocus={() => {
             opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
           }}
@@ -94,4 +96,39 @@ export function CommandFooter({ hints }: { hints: [keys: string, label: string][
       ))}
     </div>
   )
+}
+
+/**
+ * The palette's exit when a command runs. The surface itself unmounts at once, so its focus trap
+ * and Escape layer never sit on top of what the command opens (a dialog keeps Escape). What fades
+ * is a still copy: inert, hidden from assistive tech, no ids, no pointer, gone after 120 ms.
+ */
+export function fadeOutCopy(surface: Element | null): void {
+  if (!(surface instanceof HTMLElement) || !surface.isConnected) return
+  const box = surface.getBoundingClientRect()
+  if (!box.width || !box.height) return
+  const copy = surface.cloneNode(true) as HTMLElement
+  copy.inert = true
+  copy.setAttribute('aria-hidden', 'true')
+  // Not a dialog any more: shortcuts check for an open modal (lib/keys modalOpen), and this is none.
+  for (const a of ['data-command-surface', 'role', 'aria-modal', 'aria-labelledby', 'aria-describedby', 'data-state', 'tabindex']) copy.removeAttribute(a)
+  for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id')
+  // Typed text is a property, not an attribute: carry it over so the copy reads as the palette.
+  const inputs = surface.querySelectorAll('input')
+  copy.querySelectorAll('input').forEach((input, i) => { input.value = inputs[i]?.value ?? '' })
+  Object.assign(copy.style, {
+    position: 'fixed', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px',
+    margin: '0', translate: 'none', transform: 'none', animation: 'none', pointerEvents: 'none'
+  })
+  copy.dataset['commandExit'] = ''
+  document.body.append(copy)
+  // Reduce motion: a fade only.
+  const still = reducedMotion()
+  const exit = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: still ? 'none' : 'scale(0.98)' }], {
+    duration: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-exit')) || 120,
+    easing: 'cubic-bezier(0.4, 0, 1, 1)'
+  })
+  const done = () => copy.remove()
+  exit.onfinish = done
+  exit.oncancel = done
 }

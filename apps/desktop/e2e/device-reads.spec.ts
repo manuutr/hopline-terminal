@@ -48,7 +48,7 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
   await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
 
   // Comparing in configuration mode is refused with a plain reason; nothing is sent.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('configure terminal\r')
   await page.keyboard.type('interface GigabitEthernet1/0/3\r')
   await page.keyboard.type('shutdown\r')
@@ -56,7 +56,7 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
   await panel.getByRole('button', { name: 'Compare now' }).click()
   await expect(panel.getByRole('alert')).toContainText('configuration mode')
 
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('end\r')
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await panel.getByRole('button', { name: 'Compare now' }).click()

@@ -460,7 +460,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
   const runLive = useFleet((s) => isRunning(s))
   const runEnded = useFleet((s) => s.endedAt)
   return (
-    <section tabIndex={-1} data-lane={lane.name} data-status={lane.status} aria-label={`${lane.name}: ${STATUS_TEXT[lane.status]}`} style={{ width: LANE_W }} className="flex min-h-0 shrink-0 flex-col border-r border-line outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring">
+    <section tabIndex={-1} data-lane={lane.name} data-status={lane.status} aria-label={`${lane.name}: ${STATUS_TEXT[lane.status]}`} style={{ flex: `1 0 ${LANE_W}px`, maxWidth: LANE_W * 1.75 }} className="flex min-h-0 flex-col border-r border-line outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring">
       <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-2.5">
         <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[lane.status])} />
         <span className="min-w-0 truncate text-sm text-fg">{lane.name}</span>

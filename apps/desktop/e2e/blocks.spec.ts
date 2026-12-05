@@ -151,7 +151,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   await expect(page.getByTestId('block-table')).toBeHidden()
 
   // A config command is never re-run: it is only typed at the prompt, without Enter.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('configure terminal\r')
   await expect.poll(hop.termText).toMatch(/core-sw1\(config\)#\s*$/)
   // Sync point: the tracker has seen the (config)# prompt (it closes the configure block there).

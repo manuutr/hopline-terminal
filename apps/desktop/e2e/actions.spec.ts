@@ -37,7 +37,7 @@ test('keymap editor: reserved keys and conflicts are refused, a new key works an
   await expect(dlg).toBeHidden()
 
   // The old key no longer splits; the new one does.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await expect(panes(page)).toHaveCount(1)
   await page.keyboard.press(`${MOD}+D`)
   await expect(panes(page)).toHaveCount(1)

@@ -122,14 +122,23 @@ describe('every text/background pair meets WCAG AA (4.5:1)', () => {
             check(`${k} button at ${a * 100}% on ${s}`, over(col, bg), bg)
           }
         }
-        // danger-solid: white text in light, near-black in dark
+        // danger-solid: danger-fg text at rest, hover brightness(1.1) and pressed brightness(0.95)
         const solid = over(c('c-danger'), base)
-        check(`danger-solid on ${s}`, name === 'light' ? [255, 255, 255] : [0x1a, 0x06, 0x06], solid)
+        const onDanger = over(c('c-danger-fg'), solid)
+        check(`danger-solid on ${s}`, onDanger, solid)
+        check(`danger-solid hover on ${s}`, onDanger, brightness(solid, 1.1))
+        check(`danger-solid pressed on ${s}`, onDanger, brightness(solid, 0.95))
         // secondary: fg on raised, hover/pressed on active
         check(`secondary hover on ${s}`, over(c('c-fg'), over(c('c-active'), base)), over(c('c-active'), base))
         // disabled (any variant): fg-subtle on the hover fill, no opacity
         const dis = over(c('c-hover'), base)
         check(`disabled on ${s}`, over(c('c-fg-subtle'), dis), dis)
+      }
+      // the window Close button (TitleBar): danger-fg on the danger fill and on danger/85, over the app base
+      const app = surf('c-app')
+      for (const a of [1, 0.85]) {
+        const bg = over(c('c-danger'), app, a)
+        check(`window close at ${a * 100}% danger`, over(c('c-danger-fg'), bg), bg)
       }
       expect(fails).toEqual([])
     })

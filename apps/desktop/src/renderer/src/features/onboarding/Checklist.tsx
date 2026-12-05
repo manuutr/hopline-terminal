@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ChevronRight, Compass, X } from 'lucide-react'
 import type { ChecklistItem } from '@shared/ux'
-import { Button, cn, Kbd, Tooltip, CheckMark } from '../../design'
+import { cn, Kbd, Tooltip, CheckMark, Toggle } from '../../design'
 import { useShortcutMap } from '../../lib/actions'
 import { Row } from '../settings/parts'
 import { checklistProgress, useOnboarding } from './store'
@@ -17,6 +17,22 @@ export function Pips({ done, total, className }: { done: number; total: number; 
         <span key={i} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-[var(--dur-base)] ease-[var(--ease-out-quint)]', i < done ? 'w-3 bg-accent' : 'w-1.5 bg-line-strong')} />
       ))}
     </span>
+  )
+}
+
+/** Progress as a small ring (design C): the arc grows on the smooth spring as items are done. */
+export function ProgressRing({ done, total, className }: { done: number; total: number; className?: string }): React.JSX.Element {
+  const r = 6
+  const c = 2 * Math.PI * r
+  return (
+    <svg aria-hidden data-progress-ring width="16" height="16" viewBox="0 0 16 16" className={cn('shrink-0 -rotate-90', className)}>
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-line-strong" />
+      <circle
+        cx="8" cy="8" r={r} fill="none" strokeWidth="2" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - done / Math.max(1, total))}
+        className="stroke-accent transition-[stroke-dashoffset] duration-[var(--spring-smooth-duration)] ease-[var(--spring-smooth)] motion-reduce:transition-none"
+      />
+    </svg>
   )
 }
 
@@ -63,11 +79,10 @@ export function Checklist(): React.JSX.Element | null {
           onClick={() => useOnboarding.setState({ expanded: !expanded })}
           className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-sm text-fg transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active"
         >
-          {/* Fits whole at the narrowest sidebar (180 px; review P2: "Getting start…"). */}
-          <span className="truncate text-xs @min-[200px]/checklist:text-sm">Getting started</span>
-          {/* Pips where there is room, a compact count at the narrowest sidebar (the label stays whole). */}
-          <Pips done={done} total={total} className="hidden @min-[175px]/checklist:flex" />
-          <span aria-hidden className="shrink-0 text-xs tabular-nums text-fg-subtle @min-[175px]/checklist:hidden">
+          {/* A ring, the label, the count (design C). Fits whole at the narrowest sidebar (180 px). */}
+          <ProgressRing done={done} total={total} />
+          <span className="truncate text-xs font-medium text-fg-muted @min-[200px]/checklist:text-sm">Getting started</span>
+          <span aria-hidden className="shrink-0 text-xs tabular-nums text-fg-subtle">
             {done}/{total}
           </span>
           <span className="sr-only">{done} of {total}</span>
@@ -113,17 +128,13 @@ export function Checklist(): React.JSX.Element | null {
   )
 }
 
-/** Settings → Appearance: bring the checklist back. */
+/** Settings → Getting started: the sidebar checklist, on or off (a switch, as every on/off setting). */
 export function GettingStartedRow(): React.JSX.Element {
   const { state } = useOnboarding()
+  const shown = !state.checklistDismissed && state.stepsDone
   return (
-    <Row k="gettingStarted" label="Sidebar checklist" hint="Review the getting started checklist in the session sidebar.">
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={() => useOnboarding.getState().reopen()} disabled={!state.checklistDismissed && state.stepsDone}>
-          Show checklist
-        </Button>
-        {!state.checklistDismissed && state.stepsDone && <span className="text-2xs text-fg-subtle">Shown</span>}
-      </div>
+    <Row k="gettingStarted" label="Sidebar checklist" hint="The getting started checklist at the foot of the session sidebar.">
+      <Toggle label="Show the getting started checklist" checked={shown} onChange={(v) => (v ? useOnboarding.getState().reopen() : useOnboarding.getState().dismiss())} />
     </Row>
   )
 }

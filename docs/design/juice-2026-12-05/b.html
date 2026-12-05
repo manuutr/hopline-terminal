@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Netaira — core-sw1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    /* Grounds */
+    --bg-app: #08090b;
+    --bg-terminal: #000000;
+    --bg-sidebar: #1b1c20;
+    --bg-surface: #121316;
+    --bg-elevated: #25262c;
+    --bg-btn: #303136;
+
+    /* Borders */
+    --border-outer: #242529;
+    --border-inner: #232428;
+    --border-row: #202124;
+    --border-btn: #424348;
+
+    /* Ink */
+    --ink-primary: #e8eaee;
+    --ink-white: #ffffff;
+    --ink-secondary: #93979e;
+    --ink-muted: #686d76;
+    --ink-status: #6a707a;
+    --ink-tab: #b6bac2;
+    --ink-glyph: #656870;
+
+    /* Accents */
+    --violet-muted: #a48bd2;
+    --violet-bright: #b59ce4;
+    --violet-glow: #7764a6;
+    --green-dot: #62a777;
+    --amber: #d88c38;
+
+    /* Terminal */
+    --term-cmd: #c5c9d0;
+    --term-out: #8f959e;
+    --term-prompt: #8b919a;
+    --term-head: #c7cbd2;
+    --term-rule: #7b8089;
+    --term-up: #9aa0aa;
+    --term-down: #c98181;
+    --term-cursor: #5d636c;
+
+    /* AI Panel (Aira) */
+    --ai-bg: #211e28;
+    --ai-border: #2a2731;
+    --ai-rule: #302c38;
+    --ai-pill-bg: #2b2830;
+    --ai-pill-border: #4a4550;
+    --ai-token-bg: #34303a;
+    --ai-question: #d6cbea;
+    --ai-answer: #a79bc4;
+    --ai-bold: #ded5f2;
+    --ai-code: #c3b7e8;
+    --ai-cmd: #a39bc6;
+    --ai-time: #928ba8;
+    --ai-footer: #878097;
+    --ai-readonly: #b8a4d9;
+    --ai-composer-bg: #2a2731;
+    --ai-composer-border: #4c4652;
+
+    /* Device tree */
+    --tree-row: #9298a1;
+    --tree-selected: #d1d5dc;
+    --tree-caret: #7d838d;
+    --tree-ring: #6d737d;
+    --tree-folder: #8f959e;
+
+    /* Motion */
+    --ease-apple: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --t-fast: 140ms;
+    --t-med: 200ms;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: var(--bg-app);
+    color: var(--ink-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* App Shell */
+  .app-window {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    background: var(--bg-terminal);
+    overflow: hidden;
+  }
+
+  /* Title Bar */
+  .titlebar {
+    height: 40px;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 248px 1fr 330px;
+    align-items: center;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-inner);
+    padding: 0 14px;
+    -webkit-app-region: drag;
+  }
+
+  .titlebar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    -webkit-app-region: no-drag;
+  }
+
+  .traffic-lights {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .traffic-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    transition: transform var(--t-fast) var(--ease-apple), filter var(--t-fast) ease;
+  }
+  .traffic-dot:hover { filter: brightness(1.15); transform: scale(1.06); }
+  .traffic-dot:active { transform: scale(0.92); }
+  .dot-close { background: #ff5f57; }
+  .dot-min { background: #febc2e; }
+  .dot-max { background: #28c840; }
+
+  .brand-mini {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink-primary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    opacity: 0.9;
+  }
+
+  .titlebar-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    letter-spacing: 0.01em;
+    min-width: 0;
+  }
+
+  .session-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--ink-tab);
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-app-region: no-drag;
+    transition: background var(--t-fast) ease, border-color var(--t-fast) ease;
+  }
+  .session-pill:hover {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  .session-pill .sep { color: #464952; }
+  .session-pill .auth { color: var(--ink-muted); }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green-dot);
+    box-shadow: 0 0 8px rgba(98, 167, 119, 0.45);
+    flex-shrink: 0;
+  }
+
+  .titlebar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    -webkit-app-region: no-drag;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-glyph);
+    cursor: pointer;
+    transition: background var(--t-fast) var(--ease-apple),
+                color var(--t-fast) var(--ease-apple),
+                border-color var(--t-fast) var(--ease-apple),
+                transform var(--t-fast) var(--ease-apple);
+  }
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink-primary);
+  }
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+  .icon-btn.active {
+    background: var(--ai-pill-bg);
+    border-color: var(--ai-pill-border);
+    color: var(--violet-bright);
+  }
+
+  .aira-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--ai-pill-border);
+    background: var(--ai-pill-bg);
+    color: var(--ai-question);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-apple);
+  }
+  .aira-toggle-btn:hover {
+    background: #342f3d;
+    border-color: #625870;
+    color: var(--ink-white);
+  }
+  .aira-toggle-btn:active { transform: scale(0.96); }
+
+  /* Workspace 3-Column Body */
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 248px 1fr 330px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Left Sidebar */
+  .sidebar {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-inner);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 10px 10px;
+    gap: 14px;
+  }
+
+  .sidebar-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 4px;
+  }
+
+  .section-title {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .section-count {
+    font-size: 10.5px;
+    color: var(--ink-glyph);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .section-actions .icon-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+  }
+
+  /* Search Input */
+  .search-wrap {
+    position: relative;
+    margin: 0 2px 6px;
+  }
+
+  .search-wrap svg {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-glyph);
+    pointer-events: none;
+    transition: color var(--t-fast) ease;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px 0 29px;
+    border-radius: 7px;
+    border: 1px solid var(--border-outer);
+    background: var(--bg-surface);
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    transition: border-color var(--t-fast) var(--ease-apple),
+                background var(--t-fast) var(--ease-apple),
+                box-shadow var(--t-fast) var(--ease-apple);
+  }
+  .search-input::placeholder { color: var(--ink-glyph); }
+  .search-input:hover { border-color: #32343b; }
+  .search-input:focus {
+    border-color: var(--violet-muted);
+    background: #141519;
+    box-shadow: 0 0 0 3px rgba(164, 139, 210, 0.14);
+  }
+  .search-input:focus + svg,
+  .search-wrap:focus-within svg {
+    color: var(--violet-muted);
+  }
+
+  /* Tree Rows */
+  .tree-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .tree-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--tree-row);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 400;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    transition: background var(--t-fast) var(--ease-apple),
+                color var(--t-fast) var(--ease-apple),
+                border-color var(--t-fast) var(--ease-apple),
+                transform var(--t-fast) var(--ease-apple);
+  }
+  .tree-row:hover {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--ink-primary);
+  }
+  .tree-row:active {
+    transform: scale(0.985);
+  }
+  .tree-row.selected {
+    background: var(--bg-elevated);
+    color: var(--tree-selected);
+    border-color: rgba(255, 255, 255, 0.05);
+    font-weight: 500;
+  }
+
+  .tree-row-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .tree-row-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tree-row-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .row-dot-ring {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--tree-ring);
+    flex-shrink: 0;
+  }
+
+  .row-dot-idle {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #525660;
+    flex-shrink: 0;
+  }
+
+  .os-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink-secondary);
+    letter-spacing: 0.03em;
+  }
+  .os-badge.eos {
+    color: var(--green-dot);
+    background: rgba(98, 167, 119, 0.1);
+  }
+
+  .row-close {
+    opacity: 0;
+    color: var(--ink-glyph);
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 4px;
+    transition: opacity var(--t-fast) ease, color var(--t-fast) ease, background var(--t-fast) ease;
+  }
+  .tree-row:hover .row-close,
+  .tree-row.selected .row-close {
+    opacity: 1;
+  }
+  .row-close:hover {
+    color: var(--ink-primary);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .folder-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    width: 100%;
+    transition: background var(--t-fast) ease, color var(--t-fast) ease;
+  }
+  .folder-btn:hover {
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink-primary);
+  }
+
+  .folder-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .folder-caret {
+    color: var(--tree-caret);
+    transition: transform var(--t-med) var(--ease-apple);
+  }
+  .folder-btn[aria-expanded="false"] .folder-caret {
+    transform: rotate(-90deg);
+  }
+
+  .folder-children {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 14px;
+    margin-top: 2px;
+    overflow: hidden;
+    transition: opacity var(--t-med) ease;
+  }
+  .folder-children.collapsed {
+    display: none;
+  }
+
+  .sidebar-spacer {
+    flex: 1;
+  }
+
+  /* Getting Started Pill */
+  .getting-started {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-outer);
+    cursor: pointer;
+    transition: border-color var(--t-fast) var(--ease-apple),
+                background var(--t-fast) var(--ease-apple),
+                transform var(--t-fast) var(--ease-apple);
+  }
+  .getting-started:hover {
+    border-color: #363840;
+    background: #16171b;
+  }
+  .getting-started:active {
+    transform: scale(0.985);
+  }
+
+  .gs-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .gs-ring {
+    width: 16px;
+    height: 16px;
+    transform: rotate(-90deg);
+  }
+
+  .gs-label {
+    font-size: 12px;
+    color: var(--ink-primary);
+    font-weight: 400;
+  }
+  .gs-step {
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    margin-left: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Center Terminal */
+  .terminal-pane {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-terminal);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .terminal-tabs {
+    height: 34px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #0c0d10;
+    border-bottom: 1px solid var(--border-inner);
+  }
+
+  .tab-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .term-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-outer);
+    color: var(--ink-primary);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--t-fast) ease, border-color var(--t-fast) ease;
+  }
+  .term-tab:hover {
+    border-color: #35373f;
+  }
+
+  .tab-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+  }
+
+  .terminal-body {
+    flex: 1;
+    padding: 16px 20px 24px;
+    overflow-y: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.62;
+    color: var(--term-out);
+    user-select: text;
+    cursor: text;
+  }
+
+  .term-line {
+    white-space: pre;
+    opacity: 0;
+    transform: translateY(2px);
+    animation: termReveal 220ms var(--ease-apple) forwards;
+  }
+
+  @keyframes termReveal {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .t-meta { color: #676d77; }
+  .t-prompt { color: var(--term-prompt); font-weight: 600; }
+  .t-cmd { color: var(--term-cmd); font-weight: 600; }
+  .t-head { color: var(--term-head); font-weight: 600; }
+  .t-ip { color: #b5bac4; }
+  .t-up { color: var(--term-up); }
+  .t-down { color: var(--term-down); font-weight: 600; }
+  .t-spacer { height: 10px; }
+
+  .cursor-block {
+    display: inline-block;
+    width: 7.5px;
+    height: 14px;
+    background: var(--term-cursor);
+    vertical-align: -2px;
+    margin-left: 2px;
+    border-radius: 1px;
+    animation: cursorBlink 1.1s steps(2, start) infinite;
+  }
+
+  @keyframes cursorBlink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0.15; }
+  }
+
+  /* Right AI Panel (Aira) */
+  .aira-pane {
+    background: var(--ai-bg);
+    border-left: 1px solid var(--ai-border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .aira-header {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--ai-rule);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .aira-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .aira-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .aira-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ai-bold);
+    letter-spacing: -0.01em;
+  }
+
+  .aira-provider {
+    font-size: 11px;
+    color: var(--ai-time);
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .readonly-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ai-readonly);
+    background: rgba(184, 164, 217, 0.08);
+    border: 1px solid rgba(184, 164, 217, 0.22);
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background var(--t-fast) ease, border-color var(--t-fast) ease, transform var(--t-fast) ease;
+  }
+  .readonly-pill:hover {
+    background: rgba(184, 164, 217, 0.14);
+    border-color: rgba(184, 164, 217, 0.36);
+  }
+  .readonly-pill:active { transform: scale(0.96); }
+
+  .aira-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .scope-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 999px;
+    background: #191620;
+    border: 1px solid var(--ai-rule);
+  }
+
+  .scope-btn {
+    border: none;
+    background: transparent;
+    color: var(--ai-time);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-apple);
+  }
+  .scope-btn:hover { color: var(--ai-question); }
+  .scope-btn.active {
+    background: var(--ai-pill-bg);
+    color: var(--ai-bold);
+    box-shadow: inset 0 0 0 1px var(--ai-pill-border);
+  }
+
+  .token-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ai-time);
+    background: var(--ai-token-bg);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  .token-bar {
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+  .token-bar-fill {
+    width: 14%;
+    height: 100%;
+    background: var(--violet-bright);
+    border-radius: 2px;
+  }
+
+  /* Aira Thread */
+  .aira-thread {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .msg-user {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .msg-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ai-time);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .msg-question {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ai-question);
+    line-height: 1.45;
+  }
+
+  .cmd-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cmd-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.028);
+    border: 1px solid var(--ai-rule);
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ai-cmd);
+    transition: background var(--t-fast) var(--ease-apple),
+                border-color var(--t-fast) var(--ease-apple),
+                transform var(--t-fast) var(--ease-apple);
+  }
+  .cmd-chip:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--ai-pill-border);
+  }
+  .cmd-chip:active { transform: scale(0.99); }
+
+  .cmd-chip-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .cmd-chip-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cmd-check {
+    color: var(--green-dot);
+    flex-shrink: 0;
+  }
+
+  .cmd-chip-meta {
+    font-family: 'Inter', sans-serif;
+    font-size: 10.5px;
+    color: var(--ai-time);
+    flex-shrink: 0;
+  }
+
+  .cmd-preview {
+    display: none;
+    margin-top: -2px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #17141e;
+    border: 1px solid var(--ai-rule);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ai-time);
+    line-height: 1.5;
+  }
+  .cmd-preview.open { display: block; }
+
+  .msg-answer {
+    font-size: 12.5px;
+    line-height: 1.62;
+    color: var(--ai-answer);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .msg-answer strong {
+    color: var(--ai-bold);
+    font-weight: 600;
+  }
+
+  .msg-answer code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ai-code);
+    background: rgba(195, 183, 232, 0.1);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .answer-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 2px;
+  }
+  .answer-list li {
+    position: relative;
+    padding-left: 12px;
+  }
+  .answer-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--violet-muted);
+  }
+
+  .answer-meta {
+    font-size: 11px;
+    color: var(--ai-footer);
+  }
+
+  /* Aira Composer */
+  .aira-composer-wrap {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--ai-rule);
+  }
+
+  .composer-box {
+    background: var(--ai-composer-bg);
+    border: 1px solid var(--ai-composer-border);
+    border-radius: 10px;
+    padding: 9px 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color var(--t-fast) var(--ease-apple),
+                box-shadow var(--t-fast) var(--ease-apple);
+  }
+  .composer-box:focus-within {
+    border-color: var(--violet-muted);
+    box-shadow: 0 0 0 3px rgba(164, 139, 210, 0.16);
+  }
+
+  .composer-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.45;
+    resize: none;
+    outline: none;
+    min-height: 22px;
+    max-height: 80px;
+  }
+  .composer-input::placeholder {
+    color: var(--ai-footer);
+  }
+
+  .composer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .composer-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .composer-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--ai-time);
+    cursor: pointer;
+    transition: background var(--t-fast) ease, color var(--t-fast) ease, transform var(--t-fast) ease;
+  }
+  .composer-tool-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ai-bold);
+  }
+  .composer-tool-btn:active { transform: scale(0.92); }
+
+  .composer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .model-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ai-time);
+  }
+
+  .send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid rgba(181, 156, 228, 0.35);
+    background: rgba(164, 139, 210, 0.22);
+    color: var(--ink-white);
+    cursor: pointer;
+    transition: background var(--t-fast) var(--ease-apple),
+                transform var(--t-fast) var(--ease-apple),
+                box-shadow var(--t-fast) var(--ease-apple);
+  }
+  .send-btn:hover {
+    background: rgba(164, 139, 210, 0.36);
+    box-shadow: 0 0 14px rgba(119, 100, 166, 0.45);
+  }
+  .send-btn:active { transform: scale(0.92); }
+
+  /* Status Bar */
+  .statusbar {
+    height: 30px;
+    flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-top: 1px solid var(--border-inner);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink-status);
+  }
+
+  .status-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-device {
+    color: var(--ink-tab);
+    font-weight: 500;
+  }
+
+  .status-sep {
+    color: #3d4048;
+  }
+
+  .status-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .status-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--ink-status);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background var(--t-fast) ease, color var(--t-fast) ease;
+  }
+  .status-tab:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink-primary);
+  }
+  .status-tab.active {
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--ink-primary);
+    font-weight: 500;
+  }
+
+  .status-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    margin-left: 4px;
+    border-radius: 5px;
+    border: 1px solid rgba(184, 164, 217, 0.22);
+    background: rgba(184, 164, 217, 0.08);
+    color: var(--ai-readonly);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--t-fast) ease, border-color var(--t-fast) ease;
+  }
+  .status-lock:hover {
+    background: rgba(184, 164, 217, 0.15);
+    border-color: rgba(184, 164, 217, 0.36);
+  }
+
+  /* Custom Scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.18); }
+
+  /* Responsive */
+  @media (max-width: 1080px) {
+    .titlebar, .workspace {
+      grid-template-columns: 220px 1fr 296px;
+    }
+  }
+  @media (max-width: 860px) {
+    .titlebar { grid-template-columns: auto 1fr auto; }
+    .workspace { grid-template-columns: 1fr; }
+    .sidebar, .aira-pane { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+    .term-line { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-window">
+  <!-- Title Bar -->
+  <header class="titlebar">
+    <div class="titlebar-left">
+      <div class="traffic-lights" aria-label="Window controls">
+        <button class="traffic-dot dot-close" aria-label="Close"></button>
+        <button class="traffic-dot dot-min" aria-label="Minimize"></button>
+        <button class="traffic-dot dot-max" aria-label="Maximize"></button>
+      </div>
+      <div class="brand-mini">
+        <svg width="16" height="14" viewBox="0 0 20 18" fill="none" aria-hidden="true">
+          <path d="M4 2L17 2L14 5.5L1 5.5L4 2Z" fill="#b59ce4" />
+          <path d="M5.5 7.25L18.5 7.25L15.5 10.75L2.5 10.75L5.5 7.25Z" fill="#a48bd2" />
+          <path d="M7 12.5L20 12.5L17 16L4 16L7 12.5Z" fill="#7764a6" />
+        </svg>
+        <span>netaira</span>
+      </div>
+    </div>
+
+    <div class="titlebar-center">
+      <div class="session-pill">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>ssh</span>
+        <span class="sep">·</span>
+        <span>core-sw1</span>
+        <span class="sep">·</span>
+        <span class="auth">Authenticated as admin</span>
+      </div>
+    </div>
+
+    <div class="titlebar-right">
+      <button class="icon-btn" title="Split pane" aria-label="Split pane">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <line x1="12" y1="4" x2="12" y2="20"></line>
+        </svg>
+      </button>
+      <button class="icon-btn" title="New connection" aria-label="New connection">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button class="aira-toggle-btn" id="airaToggle" aria-pressed="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"></path>
+        </svg>
+        <span>Aira</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" aria-label="Connections and sessions">
+      <div class="sidebar-section">
+        <div class="section-head">
+          <span class="section-title">Open connections</span>
+          <span class="section-count">1</span>
+        </div>
+        <button class="tree-row selected" data-device="core-sw1">
+          <span class="tree-row-left">
+            <span class="status-dot"></span>
+            <span class="tree-row-name">core-sw1</span>
+          </span>
+          <span class="row-close" title="Disconnect">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="sidebar-section" style="flex: 1; min-height: 0;">
+        <div class="section-head">
+          <span class="section-title">Sessions</span>
+          <div class="section-actions">
+            <button class="icon-btn" title="New folder" aria-label="New folder">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+              </svg>
+            </button>
+            <button class="icon-btn" title="Add session" aria-label="Add session">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <input type="text" class="search-input" id="sessionSearch" placeholder="Search sessions…" aria-label="Search sessions" />
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
+
+        <div class="tree-list" id="sessionTree">
+          <button class="folder-btn" id="labFolderBtn" aria-expanded="true">
+            <span class="folder-left">
+              <svg class="folder-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+              <span>Lab (simulator)</span>
+            </span>
+            <span class="section-count">3</span>
+          </button>
+
+          <div class="folder-children" id="labFolderList">
+            <button class="tree-row selected" data-session="core-sw1">
+              <span class="tree-row-left">
+                <span class="status-dot"></span>
+                <span class="tree-row-name">core-sw1</span>
+              </span>
+              <span class="tree-row-right">
+                <span class="os-badge">XE</span>
+              </span>
+            </button>
+
+            <button class="tree-row" data-session="core-sw1 (telnet)">
+              <span class="tree-row-left">
+                <span class="row-dot-idle"></span>
+                <span class="tree-row-name">core-sw1 (telnet)</span>
+              </span>
+              <span class="tree-row-right">
+                <span class="os-badge">XE</span>
+              </span>
+            </button>
+
+            <button class="tree-row" data-session="dist-eos1">
+              <span class="tree-row-left">
+                <span class="row-dot-ring"></span>
+                <span class="tree-row-name">dist-eos1</span>
+              </span>
+              <span class="tree-row-right">
+                <span class="os-badge eos">EOS</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="getting-started" role="button" tabindex="0" aria-label="Getting started 2 of 4">
+        <div class="gs-left">
+          <svg class="gs-ring" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.5" fill="none" stroke="#2c2e36" stroke-width="2" />
+            <circle cx="10" cy="10" r="7.5" fill="none" stroke="#62a777" stroke-width="2" stroke-dasharray="47.1" stroke-dashoffset="23.5" stroke-linecap="round" />
+          </svg>
+          <div>
+            <span class="gs-label">Getting started</span>
+            <span class="gs-step">2/4</span>
+          </div>
+        </div>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#656870" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </div>
+    </aside>
+
+    <!-- Center Terminal -->
+    <section class="terminal-pane" aria-label="SSH Terminal">
+      <div class="terminal-tabs">
+        <div class="tab-list">
+          <div class="term-tab">
+            <span class="status-dot"></span>
+            <span>core-sw1</span>
+          </div>
+        </div>
+        <span class="tab-meta">127.0.0.1:37723</span>
+      </div>
+
+      <div class="terminal-body" id="terminalBody">
+        <div class="term-line t-meta">[netaira] Trusted new host key SHA256:STb2JBNLeZJpJaOnrZj0cmZIQ9BrjSIoAnwuGbABIu8</div>
+        <div class="term-line t-meta">[netaira] authenticated with password</div>
+        <div class="t-spacer"></div>
+        <div class="term-line"><span class="t-prompt">core-sw1#</span><span class="t-cmd">show ip bgp summary</span></div>
+        <div class="term-line">BGP router identifier 10.255.0.1, local AS number 65001</div>
+        <div class="term-line">BGP table version is 482, main routing table version 482</div>
+        <div class="term-line">16 network entries using 3968 bytes of memory</div>
+        <div class="term-line">16 path entries using 2176 bytes of memory</div>
+        <div class="term-line">BGP activity 491/475 prefixes, 512/496 paths, scan interval 60 secs</div>
+        <div class="t-spacer"></div>
+        <div class="term-line t-head">Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd</div>
+        <div class="term-line"><span class="t-ip">10.0.0.2</span>        4        65002       0       0        1    0    0 03:02:14 <span class="t-down">Idle</span></div>
+        <div class="term-line"><span class="t-ip">10.0.0.6</span>        4        65000   61234   61190      482    0    0 5w6d           <span class="t-up">12</span></div>
+        <div class="t-spacer"></div>
+        <div class="term-line"><span class="t-prompt">core-sw1#</span><span class="t-cmd">show ip interface brief</span></div>
+        <div class="term-line t-head">Interface              IP-Address      OK? Method Status                Protocol</div>
+        <div class="term-line">Vlan1                  unassigned      YES NVRAM  <span class="t-down">administratively down down</span></div>
+        <div class="term-line">Vlan10                 10.10.10.1      YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="term-line">Vlan20                 10.10.20.1      YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="term-line">Vlan30                 10.10.30.1      YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="term-line">GigabitEthernet0/0     192.168.99.21   YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="term-line">GigabitEthernet1/0/1   10.0.0.5        YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="term-line">GigabitEthernet1/0/2   10.0.0.1        YES manual <span class="t-down">administratively down down</span></div>
+        <div class="term-line">GigabitEthernet1/0/3   unassigned      YES unset  <span class="t-up">up                    up</span></div>
+        <div class="term-line">GigabitEthernet1/0/4   unassigned      YES unset  <span class="t-down">down                  down</span></div>
+        <div class="term-line">Loopback0              10.255.0.1      YES NVRAM  <span class="t-up">up                    up</span></div>
+        <div class="t-spacer"></div>
+        <div class="term-line"><span class="t-prompt">core-sw1#</span><span class="cursor-block" aria-hidden="true"></span></div>
+      </div>
+    </section>
+
+    <!-- Right AI Panel (Aira) -->
+    <aside class="aira-pane" id="airaPane" aria-label="Aira AI Assistant">
+      <div class="aira-header">
+        <div class="aira-top-row">
+          <div class="aira-title-group">
+            <span class="aira-name">Aira</span>
+            <span class="aira-provider">Ollama</span>
+          </div>
+          <button class="readonly-pill" title="Aira can only run read-only show commands">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span>Read-only</span>
+          </button>
+        </div>
+
+        <div class="aira-controls-row">
+          <div class="scope-switch" role="tablist" aria-label="Assistant scope">
+            <button class="scope-btn" role="tab" aria-selected="false" data-scope="workspace">Workspace</button>
+            <button class="scope-btn active" role="tab" aria-selected="true" data-scope="core-sw1">core-sw1</button>
+          </div>
+          <div class="token-meter" title="Context window usage">
+            <div class="token-bar"><div class="token-bar-fill"></div></div>
+            <span>10k / 200k</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="aira-thread" id="airaThread">
+        <div class="msg-user">
+          <span class="msg-label">You</span>
+          <p class="msg-question">why is bgp to 10.0.0.2 down?</p>
+        </div>
+
+        <div class="cmd-steps">
+          <button class="cmd-chip" data-preview="preview-bgp" aria-expanded="false">
+            <span class="cmd-chip-left">
+              <svg class="cmd-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span class="cmd-chip-text">show ip bgp summary</span>
+            </span>
+            <span class="cmd-chip-meta">0.4s</span>
+          </button>
+          <div class="cmd-preview" id="preview-bgp">10.0.0.2  AS 65002  Up/Down 03:02:14  State: Idle</div>
+
+          <button class="cmd-chip" data-preview="preview-int" aria-expanded="false">
+            <span class="cmd-chip-left">
+              <svg class="cmd-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span class="cmd-chip-text">show ip interface brief</span>
+            </span>
+            <span class="cmd-chip-meta">0.4s</span>
+          </button>
+          <div class="cmd-preview" id="preview-int">GigabitEthernet1/0/2  10.0.0.1  administratively down  down</div>
+        </div>
+
+        <div class="msg-answer">
+          <p>BGP to <strong>10.0.0.2</strong> is <strong>Idle</strong> because its uplink is down.</p>
+          <ul class="answer-list">
+            <li><code>show ip bgp summary</code>: neighbor 10.0.0.2 (AS 65002) is Idle, never established.</li>
+            <li><code>show ip interface brief</code>: <strong>GigabitEthernet1/0/2</strong> is administratively down.</li>
+          </ul>
+          <p>The interface was shut. Running <code>no shutdown</code> on <code>Gi1/0/2</code> should bring the session back.</p>
+          <span class="answer-meta">Answered in 1.0s · 2 steps</span>
+        </div>
+      </div>
+
+      <div class="aira-composer-wrap">
+        <div class="composer-box">
+          <textarea class="composer-input" id="composerInput" rows="1" placeholder="Ask about core-sw1 (read-only)…"></textarea>
+          <div class="composer-footer">
+            <div class="composer-tools">
+              <button class="composer-tool-btn" title="Attach command output" aria-label="Attach command output">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                </svg>
+              </button>
+              <button class="composer-tool-btn" title="Attach image" aria-label="Attach image">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <circle cx="8.5" cy="9.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 20"></polyline>
+                </svg>
+              </button>
+            </div>
+            <div class="composer-right">
+              <span class="model-tag">qwen3:8b</span>
+              <button class="send-btn" id="sendBtn" aria-label="Send message">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"></line>
+                  <polyline points="5 12 12 5 19 12"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Status Bar -->
+  <footer class="statusbar">
+    <div class="status-left">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="status-device">core-sw1</span>
+      <span class="status-sep">·</span>
+      <span>Cisco IOS-XE</span>
+    </div>
+
+    <div class="status-right">
+      <button class="status-tab active">Session</button>
+      <button class="status-tab">Overview</button>
+      <button class="status-tab">Files</button>
+      <button class="status-tab">Device</button>
+      <button class="status-lock" title="Read-only mode active">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        <span>Read-only</span>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<script>
+  // Staggered terminal line reveal
+  document.querySelectorAll('.term-line').forEach((line, idx) => {
+    line.style.animationDelay = `${Math.min(idx * 18, 420)}ms`;
+  });
+
+  // Folder collapse micro-interaction
+  const labFolderBtn = document.getElementById('labFolderBtn');
+  const labFolderList = document.getElementById('labFolderList');
+  labFolderBtn.addEventListener('click', () => {
+    const expanded = labFolderBtn.getAttribute('aria-expanded') === 'true';
+    labFolderBtn.setAttribute('aria-expanded', String(!expanded));
+    labFolderList.classList.toggle('collapsed', expanded);
+  });
+
+  // Session search filter
+  const sessionSearch = document.getElementById('sessionSearch');
+  const sessionRows = Array.from(labFolderList.querySelectorAll('.tree-row'));
+  sessionSearch.addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    sessionRows.forEach((row) => {
+      const name = row.dataset.session.toLowerCase();
+      row.style.display = name.includes(q) ? 'flex' : 'none';
+    });
+  });
+
+  // Sidebar row selection
+  sessionRows.forEach((row) => {
+    row.addEventListener('click', () => {
+      sessionRows.forEach((r) => r.classList.remove('selected'));
+      row.classList.add('selected');
+    });
+  });
+
+  // Scope switch
+  const scopeBtns = document.querySelectorAll('.scope-btn');
+  const composerInput = document.getElementById('composerInput');
+  scopeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      scopeBtns.forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      const scope = btn.dataset.scope;
+      composerInput.placeholder = scope === 'workspace'
+        ? 'Ask across workspace (read-only)…'
+        : 'Ask about core-sw1 (read-only)…';
+    });
+  });
+
+  // Expandable command chips in Aira
+  document.querySelectorAll('.cmd-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const target = document.getElementById(chip.dataset.preview);
+      if (!target) return;
+      const open = target.classList.toggle('open');
+      chip.setAttribute('aria-expanded', String(open));
+    });
+  });
+
+  // Status bar tabs
+  const statusTabs = document.querySelectorAll('.status-tab');
+  statusTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      statusTabs.forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+
+  // Composer send micro-interaction
+  const sendBtn = document.getElementById('sendBtn');
+  const airaThread = document.getElementById('airaThread');
+  function submitQuestion() {
+    const text = composerInput.value.trim();
+    if (!text) return;
+    const block = document.createElement('div');
+    block.className = 'msg-user';
+    block.innerHTML = `<span class="msg-label">You</span><p class="msg-question"></p>`;
+    block.querySelector('.msg-question').textContent = text;
+    airaThread.appendChild(block);
+    composerInput.value = '';
+    airaThread.scrollTop = airaThread.scrollHeight;
+  }
+  sendBtn.addEventListener('click', submitQuestion);
+  composerInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitQuestion();
+    }
+  });
+</script>
+</body>
+</html>

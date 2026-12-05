@@ -19,7 +19,7 @@ test('mentions: autocomplete and the pre-filled fleet preview', async ({ hop }) 
     [1100, 700]
   ] as const) {
     await sizeTo(app, page, w, h)
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.type('@ai why is bgp down here and on @di')
     await expect(page.getByTestId('mention-list')).toBeVisible()
     await snapNarrow(page, 'mentions-terminal', w)

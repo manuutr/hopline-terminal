@@ -6,7 +6,7 @@ import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
-import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
+import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
 import { parseQuickConnect } from '../../lib/quickconnect'
@@ -146,6 +146,7 @@ export function CommandPalette(): React.JSX.Element | null {
       ? sessions.find((s) => s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
       : undefined
   const close = () => {
+    fadeOutCopy(document.querySelector('[data-command-surface]'))
     setCommandChosen(true)
     useUi.getState().set({ paletteOpen: false })
   }

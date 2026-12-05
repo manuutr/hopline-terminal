@@ -72,7 +72,7 @@ test('layouts: save a split tab, reopen it on launch with one unlock prompt, ski
     await saveAs(page, 'Core')
 
     // Split right with dist-eos1 (focused), then update "Core" with the current tabs.
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press(`${MOD}+D`)
     const launcher = page.locator('[data-launcher] input')
     await expect(launcher).toBeFocused()

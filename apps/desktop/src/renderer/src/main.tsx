@@ -7,12 +7,15 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { applyMotion, applyTheme, getThemePref } from './design/theme'
 import { MAX_VISIBLE } from './lib/notify'
 import { installFlushHandler } from './lib/save-queue'
+import { startCitedRows } from './features/ai/cited-rows'
 import './styles.css'
 
 applyMotion(localStorage.getItem('hopline.reduceMotion') === 'true')
 applyTheme(getThemePref(), false)
 // Answer main's "save scrollback now" at once, even with no terminal open (window close, quit).
 installFlushHandler()
+// Aira's answers point at their evidence: the terminal rows they name get a quiet tint.
+startCitedRows()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

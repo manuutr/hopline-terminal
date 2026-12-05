@@ -167,7 +167,7 @@ test('Files keyboard: Mod+J opens on the list, Esc gives the terminal back, a se
   const { page } = hop
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control+Shift'
   await open(hop, 'eos-keys', eos.port, 'eos', /dist-eos1[#>]\s*$/)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.press(`${mod}+J`)
   const panel = page.getByRole('region', { name: 'Files' })
   const list = panel.getByRole('listbox', { name: /Files in/ })
@@ -361,7 +361,7 @@ test('saved forwards start on connect and come back after a reconnect (L stays b
 
   // End the session on the device, then reconnect: the same local port works again and the
   // remote forward is requested on the new connection.
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('exit\r')
   const strip = page.getByRole('status').filter({ hasText: 'Disconnected' })
   await expect(strip).toBeVisible()

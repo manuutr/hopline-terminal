@@ -77,7 +77,7 @@ test('G6: a quick connect takes the device hostname; the address stays in the to
     const row = page.getByRole('tab', { selected: true })
     await expect(row).toHaveAccessibleName(host)
     await expect(row).toHaveAttribute('aria-description', new RegExp(`quick connect to admin@127\\.0\\.0\\.1:${port}`))
-    await expect(page.locator('[data-strip-session]')).toHaveText(host)
+    await expect(page.locator('[data-strip-name]')).toHaveText(host)
     await row.click({ button: 'right' })
     await expect(page.getByRole('menuitem', { name: `Save as ${host}…` })).toBeVisible()
     await page.keyboard.press('Escape')

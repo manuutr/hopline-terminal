@@ -61,7 +61,11 @@ test('ssh_config: preview counts, platforms, apply, and the sessions (with their
   // One by hand, the rest in bulk.
   await expect(dlg.getByLabel('Platform for bastion')).toHaveValue('auto')
   await dlg.getByLabel('Platform for bastion').selectOption('ios')
+  await expect(dlg.getByText(/guessed from the name/)).toBeVisible()
   await dlg.getByLabel('Platform for all').selectOption('iosxe')
+  // The summary counts what is still open: once every row has a platform it says so, not the old guesses.
+  await expect(dlg.getByText(/guessed from the name|without a platform/)).toHaveCount(0)
+  await expect(dlg.locator('[data-platforms-set]')).toBeVisible()
   // Leave one out.
   await dlg.getByLabel('Import socks-only').uncheck()
   await shot(page, 'import-review-ssh')

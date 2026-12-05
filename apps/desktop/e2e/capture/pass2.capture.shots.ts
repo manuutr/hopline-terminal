@@ -124,7 +124,7 @@ for (const [W, H] of SIZES) {
     await closeAll(page)
 
     // Split: the launcher in the new pane, then a second device.
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press(`${MOD}+D`)
     const launcher = page.locator('[data-launcher] input').last()
     await expect(launcher).toBeVisible()
@@ -257,7 +257,7 @@ for (const [W, H] of SIZES) {
     await closeAll(page)
 
     // The device panel.
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.getByRole('button', { name: 'Show the device panel' }).click()
     const device = page.getByRole('region', { name: 'Device' })
     await expect(device).toBeVisible()

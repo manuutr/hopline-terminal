@@ -157,7 +157,7 @@ test('guide: first run and the privacy step', async () => {
     }, false)
     await step(page, 'onboarding-steps', async () => {
       await page.getByTestId('privacy-continue').click()
-      await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+      await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
       await shot(page, 'onboarding-steps')
     }, false)
   } finally {
@@ -412,7 +412,7 @@ test('guide: button bar and multi-device runs', async ({ hop }) => {
     await shot(page, 'button-bar')
   })
   await step(page, 'multi-run-compare', async () => {
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press('Enter')
     await page.keyboard.press(`${MOD}+K`)
     await page.getByRole('combobox', { name: 'Command palette' }).fill('#Lab')
@@ -445,7 +445,7 @@ test('guide: neighbors and change check', async ({ hop }) => {
     await panel.getByRole('radio', { name: 'Check' }).click()
     await panel.getByRole('button', { name: 'Take before snapshot' }).click()
     await expect(panel.getByRole('button', { name: 'Compare now' })).toBeVisible()
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.type('configure terminal\rinterface GigabitEthernet1/0/3\rshutdown\rend\r')
     await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
     await panel.getByRole('button', { name: 'Compare now' }).click()
@@ -467,7 +467,7 @@ test('guide: neighbors and change check', async ({ hop }) => {
   }, false)
   await step(page, 'paste-preflight', async () => {
     await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('configure terminal\ninterface GigabitEthernet1/0/4\n description spare\n shutdown\nend\n'))
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press('Control+Shift+V')
     await expect(page.getByRole('dialog', { name: /^Paste 5 lines/ })).toBeVisible()
     await shot(page, 'paste-preflight')

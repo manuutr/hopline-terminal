@@ -88,7 +88,7 @@ for (const reduced of [false, true]) {
     })
 
     // 2. Pane split (new pane wipes in), zoom in and out, close (fade).
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.press(`${MOD}+D`)
     await expect(page.locator('[data-pane-id]')).toHaveCount(2)
     report['split-ms'] = await frames(page, dir, 'split')
@@ -154,7 +154,7 @@ test('motion frames handoff', async ({ hop }) => {
   await expect(page.getByPlaceholder(/Ask about core-sw1/)).toBeVisible()
   await page.keyboard.press(`${MOD}+I`)
   await expect(page.locator('.assistant-dock')).toHaveAttribute('data-open', 'false')
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.press(`${MOD}+L`)
   const input = page.getByPlaceholder(/Ask about core-sw1/).last()
   await input.fill('why is Gi1/0/2 down?')

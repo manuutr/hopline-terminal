@@ -78,7 +78,7 @@ test('axe: connected tab, splits, files, backups, multi-run', async ({ hop }) =>
 
   await showSessions(page)
   await axeCheck(page, 'connected tab with sidebar')
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
 
   await page.keyboard.press(`${MOD}+D`)
   const launcher = page.locator('[data-launcher] input')

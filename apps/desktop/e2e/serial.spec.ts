@@ -41,7 +41,7 @@ test('serial console session: open the port, log in, run a command', async ({ ho
   await hop.page.reload()
   await hop.page.getByText('console-1', { exact: true }).first().dblclick()
   await expect.poll(hop.termText).toMatch(/Opening .* at 9600 8N1/)
-  await hop.page.locator('.xterm').first().click()
+  await hop.page.locator('.xterm:visible').first().click()
   await hop.page.keyboard.type('\r')
   await expect.poll(hop.termText).toMatch(/Router>\s*$/)
   await hop.page.keyboard.type('show version\r')

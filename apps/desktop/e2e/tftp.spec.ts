@@ -66,7 +66,7 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
 
     // The device fetches the image (the user types the copy: Netaira never sends it).
     await page.keyboard.press('Escape')
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
     await page.keyboard.type(`copy tftp://127.0.0.1:${port}/image.bin flash:\n`)
     await expect.poll(hop.termText).toMatch(/Destination filename \[image\.bin\]\?\s*$/)
     await page.keyboard.press('Enter')

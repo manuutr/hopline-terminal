@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, ShieldCheck, SquarePen, Terminal, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
@@ -54,10 +54,15 @@ const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
 function IntroCard(): React.JSX.Element {
   const dismiss = async () => useUi.getState().setSettings(await window.netaira.settings.update({ aiIntroDismissed: true }))
   return (
-    <div data-testid="ai-intro" className="flex items-start gap-2 border-t border-line pt-2 text-xs leading-snug text-fg-muted animate-evidence-in">
-      <p className="flex-1 pt-1">Every command is checked before it runs. A change runs only after you approve its exact lines.</p>
-      <Button variant="ghost" size="sm" aria-label="Dismiss" onClick={() => void dismiss()}>
-        Dismiss
+    // A tip, as TipKit draws one: an icon, a short title, one line of detail, and a close button.
+    <div data-testid="ai-intro" className="flex items-start gap-2.5 rounded-lg bg-hover/60 py-2.5 pl-3 pr-1.5 text-xs leading-snug animate-evidence-in">
+      <ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-accent" />
+      <p className="flex-1">
+        <span className="block font-medium text-fg">Every command is checked before it runs.</span>
+        <span className="text-fg-muted">A change runs only after you approve its exact lines.</span>
+      </p>
+      <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => void dismiss()}>
+        <X />
       </Button>
     </div>
   )

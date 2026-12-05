@@ -51,8 +51,11 @@ async function addSession(page: Page, name: string, profile: string, kind = 'pas
   await dlg.getByPlaceholder('core-sw1').fill(name)
   await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('127.0.0.1')
   await dlg.locator('input[type=number]').first().fill(String(port))
-  const picker = dlg.locator('select').filter({ hasText: 'Ask for password on connect' })
-  await picker.selectOption({ label: `${profile} (admin · ${kind})` })
+  // The menu lists each profile with its user and kind as a hint; the field then shows the name.
+  await dlg.getByRole('combobox', { name: 'Credentials' }).click()
+  const option = page.getByRole('option').filter({ hasText: profile }).filter({ hasText: `admin · ${kind}` })
+  await option.click()
+  await expect(dlg.getByRole('combobox', { name: 'Credentials' })).toContainText(profile)
   await dlg.getByRole('button', { name: 'Add session' }).click()
   await expect(dlg).toBeHidden()
 }

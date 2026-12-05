@@ -147,7 +147,7 @@ test('Ask Aira bar: an image pasted with only its address as text is attached an
   const { page } = hop
   await hop.connect('core-sw1')
   await connectAnthropic(page)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.press(`${MOD}+L`)
   const bar = page.getByRole('region', { name: 'Ask Aira' })
   const input = bar.getByRole('textbox', { name: 'Ask Aira' })

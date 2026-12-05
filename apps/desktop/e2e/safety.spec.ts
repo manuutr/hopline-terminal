@@ -21,7 +21,7 @@ test('an idle session closes at once with Reopen; configuration mode asks first 
     await pw.press('Enter')
   }
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
-  await page.locator('.xterm').first().click()
+  await page.locator('.xterm:visible').first().click()
 
   // In configuration mode, Mod+W asks. Cancel has focus, so Enter keeps the session; Esc too.
   await page.keyboard.type('configure terminal\r')
@@ -103,7 +103,7 @@ test('Ctrl+Shift+6 sends Ctrl+^ (0x1E) to the device, and @ai still works after 
     await page.reload()
     await page.getByText('raw-dev', { exact: true }).first().dblclick()
     await expect.poll(hop.termText).toMatch(/raw-dev>$/) // (text() trims the trailing space)
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
 
     await page.keyboard.type('ping')
     await page.keyboard.press('Control+Shift+Digit6')
@@ -181,7 +181,7 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     await page.reload()
     await page.getByText('wan-dev', { exact: true }).first().dblclick()
     await expect.poll(hop.termText).toMatch(/wan-dev>$/)
-    await page.locator('.xterm').first().click()
+    await page.locator('.xterm:visible').first().click()
 
     // 1. Typed as fast as the keyboard goes: no byte of "@ai …" reaches the device.
     await page.keyboard.type('@ai why is bgp to 10.0.0.2 down?\r')
