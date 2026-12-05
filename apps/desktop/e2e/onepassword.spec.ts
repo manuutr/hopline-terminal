@@ -127,7 +127,11 @@ test('a profile reads its password from 1Password at connect time; the value nev
   expect(reads()).toBe(2)
 
   // The session host kept nothing: a reconnect reads 1Password again, through main.
-  await page.locator('.xterm').first().click()
+  // A new session identifies its platform first (it types `show version`): keys sent while that runs
+  // are not the user's line. Wait for it to finish and the prompt to come back.
+  await expect.poll(hop.termText, { timeout: 30_000 }).toMatch(/show version[\s\S]*core-sw1#\s*$/)
+  await expect(page.getByText('detecting platform')).toHaveCount(0)
+  await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('exit\r')
   await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
   await page.keyboard.type('\r')
