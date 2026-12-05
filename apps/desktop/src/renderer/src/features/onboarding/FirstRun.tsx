@@ -8,7 +8,6 @@ import { useUi } from '../../store'
 import { openImport } from '../import/store'
 import { useOnboarding } from './store'
 import { PrivacyStep } from '../privacy/PrivacyScreen'
-import { Pips } from './Checklist'
 import { AiraIntro } from './MeetAira'
 
 type Step = 0 | 1 | 2
@@ -149,10 +148,8 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
     <section aria-label="Get started" data-first-run className={frame}>
       <div className="mb-2 flex items-center">
         <h2 className="text-xs font-medium text-fg-muted">Get started</h2>
-        <span className="ml-2 flex items-center gap-2">
-          <Pips done={step} total={STEPS.length} />
-          <span className="text-2xs text-fg-subtle">Step {step + 1} of {STEPS.length}</span>
-        </span>
+        {/* One progress mark: the numbered steps below already show where you are (no pips too). */}
+        <span className="ml-2 text-2xs text-fg-subtle">Step {step + 1} of {STEPS.length}</span>
         {reviewed && <Button size="sm" variant="ghost" className="ml-auto mr-2" onClick={startTour}>Take a tour</Button>}
         <button type="button" className={cn(!reviewed && 'ml-auto', 'text-2xs text-fg-subtle hover:text-fg')} onClick={finishSteps}>
           Skip setup
